@@ -37,7 +37,7 @@ public sealed class PostgresFoundationTests
     public void MigrationSnapshotMatchesCurrentModel()
     {
         using var db = Context("Host=localhost;Database=nuqla_test;Username=nuqla_test");
-        Assert.Single(db.Database.GetMigrations());
+        Assert.NotEmpty(db.Database.GetMigrations());
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -60,7 +60,7 @@ public sealed class PostgresFoundationTests
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["ConnectionStrings:Nuqla"] = connection })));

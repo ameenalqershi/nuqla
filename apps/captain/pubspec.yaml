@@ -28,6 +28,8 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  nuqla_app:
+    path: ../../packages/nuqla_app
   nuqla_api_client:
     path: ../../packages/nuqla_api_client
   nuqla_core:

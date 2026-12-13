@@ -1,0 +1,12 @@
+[
+  "health",
+  "requestOtp",
+  "verifyOtp",
+  "adminLogin",
+  "refreshSession",
+  "logout",
+  "getProfile",
+  "updateProfile",
+  "getPreferences",
+  "updatePreferences"
+]
