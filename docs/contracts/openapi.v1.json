@@ -6634,7 +6634,7 @@
           "control"
         ],
         "x-work-item": "PRC-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "prc-01.listPricing",
         "security": [
           {
