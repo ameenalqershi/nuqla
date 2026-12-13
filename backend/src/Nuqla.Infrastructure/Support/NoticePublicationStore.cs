@@ -2,13 +2,29 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Support;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Support;
 
-public sealed class NoticePublicationStore(DbContext db) : INoticePublicationStore
+public sealed class NoticePublicationStore(DbContext db) : INoticePublicationStore, INoticePublicationQueue
 {
     private const string EventType = "support.notice.broadcast.requested";
+
+    public async Task<IReadOnlyList<Guid>> ReadDueAsync(DateTimeOffset now, Guid? after, int take, CancellationToken ct)
+    {
+        if (take is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(take));
+        // Use the immutable draft timestamp for candidate discovery; dispatcher
+        // validates the exact outbox payload under the transaction before effects.
+        var query = from message in db.Set<OutboxMessage>().AsNoTracking()
+                    join draft in db.Set<NoticeDraft>().AsNoTracking() on message.Id equals draft.Id
+                    where message.EventType == EventType && message.PublishedAt == null &&
+                          draft.ConfirmedAt != null && (draft.ScheduledAt ?? message.OccurredAt) <= now &&
+                          (after == null || message.Id.CompareTo(after.Value) > 0)
+                    orderby message.Id
+                    select message.Id;
+        return await query.Take(take).ToListAsync(ct);
+    }
 
     public async Task<PublicationRequest?> ReadAsync(Guid id, CancellationToken ct)
     {
