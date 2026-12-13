@@ -32,7 +32,7 @@ public sealed class FleetReportingAggregateService
         var facts=await authority.ReadAsync(actor,request,ct)??throw Unavailable();
         var snapshot=Validate(request,facts);
         await CheckCurrent(actor,request,snapshot,ct);
-        return snapshot;
+        return snapshot with { ReadStamp=new(actor.Id,actor.SessionId,request,snapshot with{ReadStamp=null}) };
     }
 
     public async Task RequireCurrentAsync(AuthenticatedActor actor,FleetReportingSelection selection,
@@ -40,8 +40,23 @@ public sealed class FleetReportingAggregateService
     {
         var request=Normalize(actor,selection);
         var snapshot=Validate(request,facts);
+        // Revisions may be local to a scope: matching revision numbers alone
+        // do not prove that a snapshot belongs to this actor or selection.
+        var stamp=facts.ReadStamp;
+        if(stamp is null || stamp.ActorId!=actor.Id || stamp.SessionId!=actor.SessionId ||
+            stamp.Selection.Operation!=request.Operation || stamp.Selection.CityId!=request.CityId ||
+            !SameZones(stamp.Selection.ZoneIds,request.ZoneIds) ||
+            !SameFacts(stamp.Original,snapshot)) throw Unavailable();
         await CheckCurrent(actor,request,snapshot,ct);
     }
+
+    private static bool SameZones(IReadOnlyList<Guid>? a,IReadOnlyList<Guid>? b) =>
+        a is null ? b is null : b is not null && a.SequenceEqual(b);
+
+    private static bool SameFacts(FleetReportingAggregate a,FleetReportingAggregate b) =>
+        a.CityId==b.CityId && a.Revision==b.Revision && a.ObservedAt==b.ObservedAt &&
+        a.Complete==b.Complete && a.AvailableCaptains==b.AvailableCaptains &&
+        a.PendingTrips==b.PendingTrips && a.Zones.SequenceEqual(b.Zones);
 
     private FleetReportingSelection Normalize(AuthenticatedActor actor,FleetReportingSelection selection)
     {
