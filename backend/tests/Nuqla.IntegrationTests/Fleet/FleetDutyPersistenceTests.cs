@@ -591,6 +591,91 @@ public sealed class FleetDutyPersistenceTests
                 ? new FleetEligibility(captainId != denied, vehicle) : null);
     }
 
+    [PostgresFact]
+    public async Task VehicleReviewRequiresScopedDecisionAndCurrentEvidenceAndCallerCommit()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "plate", "White", 4, 2020);
+        var evidence = new TestApprovalAuthority(captain) { Approved = true, VerifiedVehicle = vehicle.Id };
+        var authority = new TestDecisionAuthority();
+        var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "control", ["cap-02.reviewVehicle"]);
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.AddRange(category, vehicle);
+                await db.SaveChangesAsync(ct);
+            }
+            FleetVehicleReviewParticipant Review(FleetContext db) =>
+                new(new EfFleetCatalogStore(db), new EfFleetDutyStore(db), evidence, authority);
+            await using (var db = Open(connection))
+            {
+                var service = Review(db);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => service.StageAsync(actor, vehicle.Id, 1, new Decision("approve"), ct));
+                await using var tx = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.StageAsync(actor with { Permissions = [] }, vehicle.Id, 1, new Decision("approve"), ct))).Status);
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.StageAsync(actor, Guid.NewGuid(), 99, new Decision("approve"), ct))).Status);
+                authority.Access = true;
+                Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => service.StageAsync(actor, vehicle.Id, 99, new Decision("approve"), ct))).Status);
+                Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => service.StageAsync(actor, vehicle.Id, 1, new Decision("approve"), ct))).Status);
+                evidence.VerifiedDetailsVersion = 1;
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.StageAsync(actor, vehicle.Id, 1, new Decision("approve"), ct))).Status);
+                authority.Authorized = true;
+                var result = await service.StageAsync(actor, vehicle.Id, 1, new Decision("approve", "verified"), ct);
+                Assert.Equal("approved", result.Status);
+                Assert.Equal(new FleetVehicleReviewFacts(vehicle.Id, captain, 1, 1, category.Id, 1, true, "verified", null), authority.Facts);
+                await db.SaveChangesAsync(ct);
+                // Deliberately roll back; the participant cannot commit independently.
+            }
+            await using (var db = Open(connection))
+            {
+                var current = await new EfFleetCatalogStore(db).VehicleByIdAsync(vehicle.Id, ct);
+                Assert.NotNull(current);
+                Assert.Equal(VehicleApproval.Pending, current.Approval);
+                await using var tx = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                await Review(db).StageAsync(actor, vehicle.Id, 1, new Decision("approve", "verified"), ct);
+                await tx.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                var current = await new EfFleetCatalogStore(db).VehicleByIdAsync(vehicle.Id, ct);
+                Assert.NotNull(current);
+                Assert.Equal(VehicleApproval.Approved, current.Approval);
+                Assert.Equal(2L, current.Version);
+                Assert.Equal(1L, current.DetailsVersion);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    private sealed class TestDecisionAuthority : IFleetVehicleDecisionAuthority
+    {
+        public bool Access { get; set; }
+        public bool Authorized { get; set; }
+        public FleetVehicleReviewFacts? Facts { get; private set; }
+        public Task<bool> CanAccessAsync(AuthenticatedActor actor, Guid vehicleId, CancellationToken ct) => Task.FromResult(Access);
+        public Task<bool> AuthorizeAndStageAuditAsync(AuthenticatedActor actor, FleetVehicleReviewFacts facts, CancellationToken ct)
+        {
+            Facts = facts;
+            return Task.FromResult(Authorized);
+        }
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
