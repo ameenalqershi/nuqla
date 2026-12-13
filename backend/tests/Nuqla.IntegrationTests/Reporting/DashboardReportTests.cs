@@ -10,6 +10,7 @@ public sealed class DashboardReportTests
 {
     private static readonly DateTimeOffset Now = new(2026,12,13,5,0,0,TimeSpan.Zero);
     private static readonly Guid City = Guid.NewGuid();
+    private static readonly Guid Zone = Guid.NewGuid();
     private static readonly AuthenticatedActor Actor = new(Guid.NewGuid(), Guid.NewGuid(), "control",
         ["adm-01.getDashboard","adm-01.getAnalyticsSummary","adm-01.getDemandForecast","adm-01.listEvents","adm-01.getReportSummary"]);
     private static readonly ForecastPolicy Policy = new(3,2,5000,10000,TimeSpan.FromMinutes(5));
@@ -82,6 +83,39 @@ public sealed class DashboardReportTests
             s.SummaryAsync(Actor with {Permissions=[]},request,default))).Status);
     }
 
+    [Fact]
+    public async Task Composite_fence_rejects_wrong_session_operation_missing_source_and_changed_revision()
+    {
+        var p=new Ports();
+        var service=new DashboardReportService(p,p,new Clock(),Policy);
+        await service.DashboardAsync(Actor,default);
+        Assert.Equal(3,Assert.Single(p.CheckedFence!.Sources,x=>x.Source=="fleet").Revision);
+        Assert.Equal(Actor.SessionId,p.CheckedFence.SessionId);
+        Assert.Equal(City,p.CheckedFence.CityId);
+        Assert.Equal(Zone,Assert.Single(p.CheckedFence.ZoneIds!));
+        foreach(var alter in new Func<ReportCompositeFence,ReportCompositeFence>[]
+        {
+            f=>f with {SessionId=Guid.NewGuid()},
+            f=>f with {ActorId=Guid.NewGuid()},
+            f=>f with {Operation="getDemandForecast"},
+            f=>f with {CityId=Guid.NewGuid()},
+            f=>f with {Sources=f.Sources.Skip(1).ToArray()},
+            f=>f with {Sources=f.Sources.Select(x=>x.Source=="fleet"?x with {Revision=0}:x).ToArray()},
+            f=>f with {ZoneIds=[Zone,Zone]}
+        })
+        {
+            p.AlterFence=alter;
+            Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.DashboardAsync(Actor,default))).Status);
+        }
+        p.AlterFence=null;
+        p.StaleRevision=true;
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.DashboardAsync(Actor,default))).Status);
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.ForecastAsync(Actor,City,default))).Status);
+        p.StaleRevision=false;
+        p.AlterFence=f=>f with {ZoneIds=[Guid.NewGuid()]};
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.ForecastAsync(Actor,City,default))).Status);
+    }
+
     private sealed class Clock : TimeProvider {public override DateTimeOffset GetUtcNow()=>Now;}
     private sealed class Ports : IDashboardReportSource,IReportScope
     {
@@ -90,6 +124,21 @@ public sealed class DashboardReportTests
         public bool ZeroBaseline {get;set;}
         public bool Revoke {get;set;}
         private bool read;
+        public bool StaleRevision {get;set;}
+        public Func<ReportCompositeFence,ReportCompositeFence>? AlterFence {get;set;}
+        public ReportCompositeFence? CheckedFence {get;private set;}
+        private ReportCompositeFence Fence(AuthenticatedActor actor,string operation)
+        {
+            var fence = new ReportCompositeFence(operation,actor.Id,actor.SessionId,City,[Zone],
+                operation=="getDashboard" ? [new("trips",1),new("finance",2),new("fleet",3),new("alerts",4),new("captainReviews",5)]
+                : [new("fleet",3),new("history",6)]);
+            return AlterFence?.Invoke(fence) ?? fence;
+        }
+        public Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor,ReportCompositeFence fence,CancellationToken ct)
+        {
+            CheckedFence=fence;
+            return Task.FromResult(!StaleRevision);
+        }
         public ReportSelection? LastSelection {get;private set;}
         private readonly LiveEvent[] events = [
             new(Guid.NewGuid(),1,Now,"trip.changed",Guid.NewGuid(),1),
@@ -102,7 +151,7 @@ public sealed class DashboardReportTests
             return Task.FromResult(true);
         }
         public Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor,CancellationToken ct)=>
-            Task.FromResult<DashboardFacts?>(new(City,"City",Now,10,ZeroBaseline?0:8,new(80,"YER"),new(100,"YER"),2,3,1,1,[]));
+            Task.FromResult<DashboardFacts?>(new(City,"City",Now,10,ZeroBaseline?0:8,new(80,"YER"),new(100,"YER"),2,3,1,1,[],Fence(actor,"getDashboard")));
         public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct)=>
             Task.FromResult<AnalyticsFacts?>(new(City,10,8,1,10,7,2,30,40,4.5,[],null,null));
         public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)
@@ -114,7 +163,7 @@ public sealed class DashboardReportTests
         {
             read=Revoke;
             return Task.FromResult<ForecastFacts?>(new(City,Stale?Now.AddMinutes(-6):Now,
-                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),Incomplete?[6,8]:[6,8,8])],[],Now.AddHours(1),Now.AddHours(2)));
+                [new(Zone,"Zone",3,4,Now.AddHours(1),Incomplete?[6,8]:[6,8,8])],[],Now.AddHours(1),Now.AddHours(2),Fence(actor,"getDemandForecast")));
         }
         public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct)
         {
