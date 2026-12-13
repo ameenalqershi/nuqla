@@ -61,6 +61,14 @@ public sealed class PickupLocationCommitGuardTests
             var guard=new PickupLocationCommitGuard(new PostgresPickupLocationReadFence(db),
                 new PostgresZoneCatalogReadFence(db),new ZoneRepository(db),policy,clock);
             await Assert.ThrowsAsync<InvalidOperationException>(()=>guard.RequireCurrentAsync(estimate,point,default));
+            // Even holding the zone and exact captain locks is insufficient
+            // without the authoritative fleet eligibility lock.
+            await using(var tx=await new EfUnitOfWork(db).BeginAsync(ZoneCatalogTransaction.LockKey,default))
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey},0))");
+                var missingFleet=await Assert.ThrowsAsync<InvalidOperationException>(()=>guard.RequireCurrentAsync(estimate,point,default));
+                Assert.Contains("Fleet eligibility lock",missingFleet.Message);
+            }
             await using(var tx=await new EfUnitOfWork(db).BeginAsync("fleet:eligibility",default))
             {
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({ZoneCatalogTransaction.LockKey},0))");
