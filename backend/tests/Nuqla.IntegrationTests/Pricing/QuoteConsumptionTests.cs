@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Nuqla.Application.Common;
@@ -37,6 +38,13 @@ public sealed class QuoteConsumptionTests
             db.Add(tariff);
             await db.SaveChangesAsync();
             quoteId = (await Service(db).IssueResolvedAsync(rider, route, TimeSpan.FromMinutes(5), default)).Id;
+        }
+        await using (var db = Context())
+        {
+            await using var wrongIsolation = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Service(db).ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            await wrongIsolation.RollbackAsync();
         }
         await using (var db = Context())
         {
