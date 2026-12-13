@@ -460,4 +460,59 @@ public sealed class PromotionPersistenceTests
         Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
             reader.GetAsync(Actor(Guid.NewGuid()), default))).Status);
     }
+    [PostgresFact]
+    public async Task SignupWorkflowCommitsAccountAttributionAndProfileTogether()
+    {
+        var inviter = new UserAccount(Guid.NewGuid(), "+967700000005", "rider", Now.AddDays(-2));
+        var rider = new UserAccount(Guid.NewGuid(), "+967700000006", "rider", Now);
+        await using var store = await Store.CreateAsync(inviter,
+            new ReferralProfile(inviter.Id, "INVITER", "https://example.invalid/inviter"));
+        ReferralSignupWorkflow Workflow(DbContext db)
+        {
+            var repo = new ReferralProfileStore(db);
+            var identities = new ReferralIdentitySource(db);
+            return new(new ReferralSignupParticipant(repo, identities, new Clock(), TimeSpan.FromMinutes(5)),
+                new ReferralProvisioningParticipant(repo, identities,
+                    new ReferralSharePolicy("https://example.invalid/invite/")));
+        }
+        async Task<ReferralSignupResult> Signup(bool commit)
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Add(new UserAccount(rider.Id, rider.Phone, "rider", Now));
+            var workflow = Workflow(db);
+            Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+                workflow.CompleteAsync(rider.Id, "UNKNOWN", default))).Status);
+            Assert.DoesNotContain(db.ChangeTracker.Entries<ReferralProfile>(), e => e.State == EntityState.Added);
+            var result = await workflow.CompleteAsync(rider.Id, "INVITER", default);
+            Assert.Equal(inviter.Id, result.RequestedAttribution!.ReferrerId);
+            Assert.Equal(rider.Id, result.Profile.OwnerId);
+            Assert.Equal(result, await workflow.CompleteAsync(rider.Id, "INVITER", default));
+            await db.SaveChangesAsync();
+            if (commit) await tx.CommitAsync(); else await tx.RollbackAsync();
+            return result;
+        }
+        await Signup(false);
+        await using (var db = store.Context())
+        {
+            Assert.False(await db.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+            Assert.False(await db.Set<ReferralProfile>().AnyAsync(x => x.OwnerId == rider.Id));
+            Assert.Empty(await db.Set<ReferralAttribution>().ToListAsync());
+        }
+        var expected = await Signup(true);
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var workflow = Workflow(db);
+            Assert.Equal(expected.Profile, (await workflow.CompleteAsync(rider.Id, null, default)).Profile);
+            Assert.Equal(expected.Profile, (await workflow.CompleteAsync(rider.Id, "INVITER", default)).Profile);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                workflow.CompleteAsync(rider.Id, expected.Profile.Code, default))).Status);
+            await tx.CommitAsync();
+        }
+        await using var fresh = store.Context();
+        Assert.Equal(expected.Profile, await fresh.Set<ReferralProfile>().SingleAsync(x => x.OwnerId == rider.Id));
+        Assert.Equal(inviter.Id, (await fresh.Set<ReferralAttribution>().SingleAsync()).ReferrerId);
+        Assert.True(await fresh.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+    }
 }

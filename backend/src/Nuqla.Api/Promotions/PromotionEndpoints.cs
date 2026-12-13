@@ -45,6 +45,7 @@ public static class PromotionEndpoints
         services.AddScoped<IReferralIdentitySource>(sp => new ReferralIdentitySource(sp.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<ReferralProvisioningParticipant>();
         services.AddScoped<ReferralReadService>();
+        services.AddScoped<ReferralSignupWorkflow>();
         services.AddScoped(sp => new ReferralSignupParticipant(
             sp.GetRequiredService<IReferralAttributionRepository>(),
             sp.GetRequiredService<IReferralIdentitySource>(), sp.GetRequiredService<TimeProvider>(), attributionWindow));
