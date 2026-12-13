@@ -277,6 +277,139 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CommissionMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConsumedBookingId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DestinationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("DistanceMeters")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PickupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TariffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TariffVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumedBookingId")
+                        .IsUnique()
+                        .HasFilter("\"ConsumedBookingId\" IS NOT NULL");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("RiderId", "Id");
+
+                    b.HasIndex("TariffId", "TariffVersion");
+
+                    b.ToTable("fare_quotes", "pricing", t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_amount", "\"AmountMinorUnits\" >= 0 AND \"CommissionMinorUnits\" BETWEEN 0 AND \"AmountMinorUnits\"");
+
+                            t.HasCheckConstraint("ck_quote_consumption", "(\"ConsumedBookingId\" IS NULL AND \"ConsumedAt\" IS NULL) OR (\"ConsumedBookingId\" IS NOT NULL AND \"ConsumedAt\" IS NOT NULL AND \"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\")");
+
+                            t.HasCheckConstraint("ck_quote_expiration", "\"ExpiresAt\" > \"IssuedAt\"");
+
+                            t.HasCheckConstraint("ck_quote_measurements", "\"Seats\" > 0 AND \"DistanceMeters\" >= 0 AND \"DurationSeconds\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareTariff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BaseFare")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CommissionBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("MinimumFare")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PeakMultiplierBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PerKilometer")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PerMinute")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("WaitingPerMinute")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id", "Version");
+
+                    b.HasIndex("ZoneId", "CategoryId", "EffectiveFrom");
+
+                    b.ToTable("tariff_revisions", "pricing", t =>
+                        {
+                            t.HasCheckConstraint("ck_tariff_bps", "\"PeakMultiplierBasisPoints\" BETWEEN 1 AND 100000 AND \"CommissionBasisPoints\" BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_tariff_rates", "\"BaseFare\" >= 0 AND \"PerKilometer\" >= 0 AND \"PerMinute\" >= 0 AND \"MinimumFare\" >= 0 AND \"WaitingPerMinute\" >= 0");
+
+                            t.HasCheckConstraint("ck_tariff_version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -390,6 +523,73 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuote", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Pricing.FareTariff", null)
+                        .WithMany()
+                        .HasForeignKey("TariffId", "TariffVersion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Nuqla.Domain.Pricing.FareRouteEvidence", "RouteEvidence", b1 =>
+                        {
+                            b1.Property<Guid>("FareQuoteId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset>("CalculatedAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<long>("CategoryVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("DestinationLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("DestinationLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("DestinationMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("DestinationZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("DestinationZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("PickupLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("PickupLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("PickupMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("PickupZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("PickupZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.HasKey("FareQuoteId");
+
+                            b1.ToTable("fare_quote_route_evidence", "pricing", t =>
+                                {
+                                    t.HasCheckConstraint("ck_route_evidence_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180");
+
+                                    t.HasCheckConstraint("ck_route_evidence_policy", "\"PickupZoneId\" = \"DestinationZoneId\" AND \"PickupZoneVersion\" = \"DestinationZoneVersion\" AND \"PickupMultiplier\" = 10000 AND \"DestinationMultiplier\" = 10000");
+
+                                    t.HasCheckConstraint("ck_route_evidence_versions", "\"PickupZoneVersion\" > 0 AND \"DestinationZoneVersion\" > 0 AND \"CategoryVersion\" > 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("FareQuoteId");
+                        });
+
+                    b.Navigation("RouteEvidence");
                 });
 #pragma warning restore 612, 618
         }
