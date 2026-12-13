@@ -42,6 +42,18 @@ final class ReportingController extends ChangeNotifier {
   bool detailBusy = false;
   String? summaryError;
   String? detailError;
+  OperationsDashboard? _dashboard;
+  AnalyticsSummary? _analytics;
+  DemandForecast? _forecast;
+  List<LiveEvent> _events = const [];
+  String? _eventCursor;
+  final Set<String> _eventCursors = {};
+  bool eventsLoaded = false;
+  bool eventsBusy = false;
+  String? eventsError;
+  final Map<String, int> _overviewRequests = {};
+  final Set<String> _overviewBusy = {};
+  final Map<String, String> _overviewErrors = {};
   bool queryBusy = false;
   bool exportBusy = false;
   bool loaded = false;
@@ -49,6 +61,13 @@ final class ReportingController extends ChangeNotifier {
   String? exportError;
 
   List<ReportRow> get rows => _rows;
+  OperationsDashboard? get dashboard => _dashboard;
+  AnalyticsSummary? get analytics => _analytics;
+  DemandForecast? get forecast => _forecast;
+  List<LiveEvent> get events => _events;
+  bool get eventsHasMore => _eventCursor != null;
+  bool overviewBusy(String operation) => _overviewBusy.contains(operation);
+  String? overviewError(String operation) => _overviewErrors[operation];
   ReportSummary? get summary => _summary;
   TripReportSummary? get tripSummary => _detail is TripReportSummary ? _detail as TripReportSummary : null;
   RevenueReportSummary? get revenueSummary => _detail is RevenueReportSummary ? _detail as RevenueReportSummary : null;
@@ -97,6 +116,7 @@ final class ReportingController extends ChangeNotifier {
     _selection = null;
     _clearQuery();
     _clearSummaries();
+    _clearOverview();
     _clearExport();
   }
 
@@ -107,6 +127,167 @@ final class ReportingController extends ChangeNotifier {
     detailBusy = false;
     summaryError = null;
     detailError = null;
+  }
+
+  void _clearOverview() {
+    _dashboard = null;
+    _analytics = null;
+    _forecast = null;
+    _events = const [];
+    _eventCursor = null;
+    _eventCursors.clear();
+    eventsLoaded = false;
+    eventsBusy = false;
+    eventsError = null;
+    _overviewRequests.clear();
+    _overviewBusy.clear();
+    _overviewErrors.clear();
+  }
+
+  /// Each overview operation has independent permission and request identity.
+  /// The runtime must reset on navigation/session changes.
+  Future<void> _overview<T>(String op, void Function() clear,
+      Future<T> Function() read, void Function(T) accept) async {
+    if (_disposed) return;
+    clear();
+    final generation = _generation;
+    final serial = (_overviewRequests[op] ?? 0) + 1;
+    _overviewRequests[op] = serial;
+    bool current() => _current(generation) && _overviewRequests[op] == serial;
+    _overviewErrors.remove(op);
+    if (!_allows(op)) {
+      _overviewBusy.remove(op);
+      _overviewErrors[op] = 'لا توجد صلاحية لقراءة هذه البيانات.';
+      notifyListeners();
+      return;
+    }
+    _overviewBusy.add(op);
+    notifyListeners();
+    if (!current()) return;
+    try {
+      final result = await read();
+      if (current()) accept(result);
+    } catch (e) {
+      if (!current()) return;
+      if (_denied(e)) _resetState();
+      _overviewErrors[op] = _message(e);
+    } finally {
+      if (current()) _overviewBusy.remove(op);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> loadDashboard() => _overview<OperationsDashboard>(
+    'getDashboard', () => _dashboard = null, api.getDashboard, (value) {
+      if (value.generatedAt.isAfter(_now())) throw const FormatException('Future dashboard');
+      _dashboard = OperationsDashboard(cityId: value.cityId, cityName: value.cityName,
+        generatedAt: value.generatedAt, todayTrips: value.todayTrips,
+        tripChangeBasisPoints: value.tripChangeBasisPoints, todayRevenue: value.todayRevenue,
+        revenueChangeBasisPoints: value.revenueChangeBasisPoints,
+        availableCaptains: value.availableCaptains, pendingTrips: value.pendingTrips,
+        openAlerts: value.openAlerts, pendingCaptainReviews: value.pendingCaptainReviews,
+        daily: List.unmodifiable(value.daily));
+    });
+
+  Future<void> loadAnalytics({String? cityId, DateTime? from, DateTime? to}) =>
+    _overview<AnalyticsSummary>('getAnalyticsSummary', () => _analytics = null, () async {
+      if ((from == null) != (to == null) ||
+          (from != null && !from.isBefore(to!))) {
+        throw const FormatException('Invalid date range');
+      }
+      return api.getAnalyticsSummary(cityId: cityId, from: from, to: to);
+    }, (value) {
+      if ((value.peakFrom == null) != (value.peakTo == null) ||
+          (value.peakFrom != null && !value.peakFrom!.isBefore(value.peakTo!))) {
+        throw const FormatException('Invalid peak range');
+      }
+      _analytics = AnalyticsSummary(completionBasisPoints: value.completionBasisPoints,
+        completionChangeBasisPoints: value.completionChangeBasisPoints,
+        averageWaitSeconds: value.averageWaitSeconds, waitChangeSeconds: value.waitChangeSeconds,
+        cancellationBasisPoints: value.cancellationBasisPoints,
+        cancellationChangeBasisPoints: value.cancellationChangeBasisPoints,
+        satisfactionRating: value.satisfactionRating, daily: List.unmodifiable(value.daily),
+        peakFrom: value.peakFrom, peakTo: value.peakTo);
+    });
+
+  Future<void> loadForecast({String? cityId}) => _overview<DemandForecast>(
+    'getDemandForecast', () => _forecast = null,
+    () => api.getDemandForecast(cityId: cityId), (value) {
+      if ((cityId != null && value.cityId.toLowerCase() != cityId.toLowerCase()) ||
+          value.generatedAt.isAfter(_now()) ||
+          (value.peakFrom == null) != (value.peakTo == null) ||
+          (value.peakFrom != null && !value.peakFrom!.isBefore(value.peakTo!))) {
+        throw const FormatException('Mismatched forecast');
+      }
+      final zones = value.zones.map((z) => z.zoneId.toLowerCase()).toSet();
+      final forecasts = value.forecastZones.map((z) => z.zoneId.toLowerCase()).toSet();
+      if (zones.length != value.zones.length ||
+          forecasts.length != value.forecastZones.length ||
+          !setEquals(zones, forecasts)) {
+        throw const FormatException('Mismatched forecast zones');
+      }
+      _forecast = DemandForecast(cityId: value.cityId, zones: List.unmodifiable(value.zones),
+        peakFrom: value.peakFrom, peakTo: value.peakTo,
+        recommendedCaptainCount: value.recommendedCaptainCount, generatedAt: value.generatedAt,
+        forecastZones: List.unmodifiable(value.forecastZones),
+        historicalDaily: List.unmodifiable(value.historicalDaily));
+    });
+
+  Future<void> loadEvents() async {
+    if (_disposed || eventsBusy) return;
+    _events = const [];
+    _eventCursor = null;
+    _eventCursors.clear();
+    eventsLoaded = false;
+    await _eventPage(null);
+  }
+
+  Future<void> nextEventsPage() async {
+    if (eventsBusy || _eventCursor == null) return;
+    await _eventPage(_eventCursor);
+  }
+
+  Future<void> _eventPage(String? cursor) async {
+    if (_disposed) return;
+    if (!_allows('listEvents')) {
+      eventsError = 'لا توجد صلاحية لقراءة الأحداث.';
+      notifyListeners();
+      return;
+    }
+    final generation = _generation;
+    eventsBusy = true;
+    eventsError = null;
+    notifyListeners();
+    if (!_current(generation)) return;
+    try {
+      final page = await api.listEvents(cursor: cursor, limit: 25);
+      if (!_current(generation)) return;
+      final ids = _events.map((e) => e.eventId.toLowerCase()).toSet();
+      var last = _events.isEmpty ? 0 : _events.last.sequence;
+      if (page.items.length > 25 ||
+          (page.nextCursor != null && (page.nextCursor!.isEmpty ||
+            page.items.isEmpty || _eventCursors.contains(page.nextCursor)))) {
+        throw const FormatException('Invalid event page');
+      }
+      for (final event in page.items) {
+        if (event.sequence <= last || !ids.add(event.eventId.toLowerCase()) ||
+            event.version < 1 || event.occurredAt.isAfter(_now())) {
+          throw const FormatException('Invalid event sequence');
+        }
+        last = event.sequence;
+      }
+      _events = List.unmodifiable([..._events, ...page.items]);
+      _eventCursor = page.nextCursor;
+      if (_eventCursor != null) _eventCursors.add(_eventCursor!);
+      eventsLoaded = true;
+    } catch (e) {
+      if (!_current(generation)) return;
+      if (_denied(e)) _resetState();
+      eventsError = _message(e);
+    } finally {
+      if (_current(generation)) eventsBusy = false;
+      if (!_disposed) notifyListeners();
+    }
   }
 
   void _clearQuery() {
@@ -187,6 +368,7 @@ final class ReportingController extends ChangeNotifier {
         // Do not retain previously disclosed private data after denial.
         _clearQuery();
         _clearSummaries();
+        _clearOverview();
         _clearExport();
         ++_generation;
       }
@@ -354,6 +536,7 @@ final class ReportingController extends ChangeNotifier {
     if (_denied(error)) {
       _clearQuery();
       _clearSummaries();
+      _clearOverview();
       _clearExport();
       ++_generation;
     } else if (_job != null) {
@@ -383,6 +566,7 @@ final class ReportingController extends ChangeNotifier {
     _subscription.cancel();
     _clearQuery();
     _clearSummaries();
+    _clearOverview();
     _clearExport();
     _permissions = const {};
     _selection = null;

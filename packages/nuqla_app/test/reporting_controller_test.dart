@@ -268,4 +268,104 @@ void main() {
     expect(c.rows, isEmpty);
   });
 
+  test('overview permissions, exact analytics filters and dashboard transport', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      calls++;
+      expect(r.method, 'GET');
+      if (r.url.path == '/api/v1/dashboard') {
+        return http.Response(jsonEncode(OperationsDashboard(cityId: cityId, cityName: 'City',
+          generatedAt: now, todayTrips: 2, tripChangeBasisPoints: 0,
+          todayRevenue: const Money(minorUnits: 100, currency: 'YER'),
+          revenueChangeBasisPoints: 0, availableCaptains: 1, pendingTrips: 1,
+          openAlerts: 0, pendingCaptainReviews: 0, daily: []).toJson()), 200);
+      }
+      expect(r.url.path, '/api/v1/dashboard/analytics');
+      expect(r.url.queryParameters['cityId'], cityId);
+      expect(r.url.queryParameters['from'], selection().from.toIso8601String());
+      expect(r.url.queryParameters['to'], now.toIso8601String());
+      return http.Response(jsonEncode(const AnalyticsSummary(completionBasisPoints: 5000,
+        completionChangeBasisPoints: 0, averageWaitSeconds: 20, waitChangeSeconds: 0,
+        cancellationBasisPoints: 0, cancellationChangeBasisPoints: 0,
+        satisfactionRating: 4, daily: []).toJson()), 200);
+    }), sessions.stream, initial: admin(permissions: ['adm-01.getDashboard','adm-01.getAnalyticsSummary']));
+    await c.loadDashboard();
+    expect(c.dashboard?.todayTrips, 2);
+    await c.loadAnalytics(cityId: cityId, from: selection().from);
+    expect(calls, 1);
+    expect(c.overviewError('getAnalyticsSummary'), isNotNull);
+    await c.loadAnalytics(cityId: cityId, from: selection().from, to: now);
+    expect(c.analytics?.completionBasisPoints, 5000);
+    await c.loadForecast(cityId: cityId);
+    await c.loadEvents();
+    expect(calls, 2);
+    expect(c.forecast, isNull);
+    expect(c.eventsError, isNotNull);
+  });
+
+  test('forecast rejects wrong city and stale overlapping response', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    final pending = <Completer<http.Response>>[];
+    http.Response forecastFor(String city) => http.Response(jsonEncode(DemandForecast(
+      cityId: city, zones: [], recommendedCaptainCount: 0, generatedAt: now,
+      forecastZones: [], historicalDaily: []).toJson()), 200);
+    final c = makeController(MockClient((r) {
+      expect(r.url.path, '/api/v1/demand-forecast');
+      final result = Completer<http.Response>();
+      pending.add(result);
+      return result.future;
+    }), sessions.stream, initial: admin(permissions: ['adm-01.getDemandForecast']));
+    final a = c.loadForecast(cityId: firstId);
+    await Future<void>.delayed(Duration.zero);
+    final b = c.loadForecast(cityId: cityId);
+    await Future<void>.delayed(Duration.zero);
+    pending[1].complete(forecastFor(firstId));
+    await b;
+    expect(c.forecast, isNull);
+    expect(c.overviewError('getDemandForecast'), isNotNull);
+    pending[0].complete(forecastFor(firstId));
+    await a;
+    expect(c.forecast, isNull);
+    final reading = c.loadForecast(cityId: cityId);
+    await Future<void>.delayed(Duration.zero);
+    pending[2].complete(forecastFor(cityId));
+    await reading;
+    expect(c.forecast?.cityId, cityId);
+    sessions.add(null);
+    expect(c.forecast, isNull);
+  });
+
+  test('events reject duplicate or backward sequences, then clear on denial', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    LiveEvent event(String id, int seq) => LiveEvent(eventId: id, sequence: seq,
+      occurredAt: now, typeValue: 'trip.status.changed', resourceId: cityId, version: 1);
+    http.Response eventsPage(List<LiveEvent> items, String? cursor) => http.Response(
+      jsonEncode(LiveEventPage(items: items, nextCursor: cursor).toJson()), 200);
+    final c = makeController(MockClient((r) async {
+      expect(r.url.path, '/api/v1/events');
+      calls++;
+      if (calls == 1) return eventsPage([event(firstId, 1)], 'next');
+      expect(r.url.queryParameters['cursor'], 'next');
+      if (calls == 2) return eventsPage([event(secondId, 1)], null);
+      if (calls == 3) return eventsPage([event(secondId, 2)], 'next');
+      return http.Response('', 403);
+    }), sessions.stream, initial: admin(permissions: ['adm-01.listEvents']));
+    await c.loadEvents();
+    expect(c.events.single.sequence, 1);
+    await c.nextEventsPage();
+    expect(c.events.length, 1);
+    expect(c.eventsError, isNotNull);
+    await c.nextEventsPage();
+    expect(c.events.length, 1);
+    await c.nextEventsPage();
+    expect(c.events, isEmpty);
+    expect(c.eventsLoaded, isFalse);
+    expect(c.eventsError, isNotNull);
+  });
+
 }
