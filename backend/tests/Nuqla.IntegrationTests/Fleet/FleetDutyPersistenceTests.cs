@@ -278,6 +278,18 @@ public sealed class FleetDutyPersistenceTests
                 clock.Now = Now.Add(Limit);
                 Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
                 clock.Now = Now;
+                // A participant cannot write outside its caller transaction, nor
+                // under a different advisory key. It must never acquire the fleet
+                // lock itself (which would violate the agreed ordering).
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct));
+                await using (var wrongLock = await new TestWork(db).BeginAsync("fleet:test-wrong-lock", ct))
+                {
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct));
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        service.StageAcceptedLocationAsync(captain, Now, ct));
+                }
                 await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
                 Assert.False(await service.StageAcceptedLocationAsync(captain, Now, ct));
                 var future = await Assert.ThrowsAsync<AppFault>(() => service.StageAcceptedLocationAsync(captain, Now.AddSeconds(1), ct));
@@ -315,6 +327,29 @@ public sealed class FleetDutyPersistenceTests
                 Assert.Equal(DutyState.Offline, duty.Snapshot.State);
                 await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
                 Assert.False(await Service(db).StageAcceptedLocationAsync(captain, Now, ct));
+            }
+
+            // Pricing can re-read a category in the same request scope after a
+            // different transaction changed it. EF's tracked identity map must
+            // not silently return the original revision.
+            await using (var reader = Open(cs))
+            {
+                var catalog = new EfFleetCatalogStore(reader);
+                var tracked = await catalog.CategoryAsync(categoryId, ct);
+                Assert.NotNull(tracked);
+                Assert.Equal(1L, (await Service(reader).ResolveCategoryAsync(categoryId, 4, ct)).Version);
+                await using (var writer = Open(cs))
+                {
+                    await using var transaction = await new TestWork(writer).BeginAsync(FleetTransaction.LockKey, ct);
+                    var changed = await new EfFleetCatalogStore(writer).CategoryAsync(categoryId, ct);
+                    Assert.NotNull(changed);
+                    changed.Update(1, "Economy revised", 4, true, null);
+                    await transaction.CommitAsync(ct);
+                }
+                Assert.Equal(1L, tracked.Version);
+                var refreshed = await Service(reader).ResolveCategoryAsync(categoryId, 4, ct);
+                Assert.Equal(2L, refreshed.Version);
+                Assert.Equal("Economy revised", refreshed.Name);
             }
         }
         finally

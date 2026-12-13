@@ -19,7 +19,7 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
     public async Task<FleetCategoryCapacity> ResolveCategoryAsync(Guid categoryId, int passengers, CancellationToken ct)
     {
         if (categoryId == Guid.Empty || passengers <= 0) throw AppFault.Invalid("الفئة أو عدد الركاب غير صالح");
-        var category = await catalog.CategoryAsync(categoryId, ct) ?? throw AppFault.Missing();
+        var category = await catalog.ReadCategoryAsync(categoryId, ct) ?? throw AppFault.Missing();
         if (!category.Enabled || passengers > category.Seats)
             throw new AppFault(409, "state_conflict", "الفئة غير متاحة لعدد الركاب");
         return new(category.Id, category.Name, category.Seats, category.Version);
@@ -37,7 +37,7 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         var now = clock.GetUtcNow();
         foreach (var id in ids.Take(scanLimit))
         {
-            var duty = await duties.LoadAsync(id, ct);
+            var duty = await duties.ReadAsync(id, ct);
             var current = await eligibility.GetAsync(id, ct);
             if (current is { CaptainApproved: true, Vehicle: { } vehicle } &&
                 duty.CanAccept(true, vehicle, categoryId, passengers, now, presenceLimit))
@@ -57,7 +57,8 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
     {
         if (captainId == Guid.Empty || recordedAt > clock.GetUtcNow())
             throw AppFault.Invalid("بيانات حضور الكابتن غير صالحة");
-        var duty = await duties.LoadAsync(captainId, ct);
+        await duties.RequireDispatchTransactionAsync(ct);
+        var duty = await duties.ReadAsync(captainId, ct);
         var snapshot = duty.Snapshot;
         if (snapshot.State == DutyState.Offline ||
             (snapshot.LastHeartbeat is { } last && recordedAt <= last))
@@ -75,8 +76,9 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         ValidatePresence(presenceLimit);
         if (captainId == Guid.Empty || tripId == Guid.Empty || expectedVersion < 1)
             throw AppFault.Invalid("بيانات الإسناد غير صالحة");
+        await duties.RequireDispatchTransactionAsync(ct);
         await ResolveCategoryAsync(categoryId, passengers, ct);
-        var duty = await duties.LoadAsync(captainId, ct);
+        var duty = await duties.ReadAsync(captainId, ct);
         if (duty.Snapshot.Version != expectedVersion) throw AppFault.Version();
         var current = await eligibility.GetAsync(captainId, ct);
         if (current is not { CaptainApproved: true, Vehicle: { } vehicle })
@@ -98,7 +100,8 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         ValidatePresence(presenceLimit);
         if (captainId == Guid.Empty || tripId == Guid.Empty || expectedVersion < 1)
             throw AppFault.Invalid("بيانات الإسناد غير صالحة");
-        var duty = await duties.LoadAsync(captainId, ct);
+        await duties.RequireDispatchTransactionAsync(ct);
+        var duty = await duties.ReadAsync(captainId, ct);
         if (duty.Snapshot.Version != expectedVersion) throw AppFault.Version();
         var current = await eligibility.GetAsync(captainId, ct);
         try
