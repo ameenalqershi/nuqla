@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/src/notifications/application/notice_inbox_controller.dart';
+import 'package:nuqla_app/src/authentication/data/api_session_repository.dart';
+import 'package:nuqla_app/src/authentication/domain/session_vault.dart';
 
 const first = '11111111-1111-4111-8111-111111111111';
 const second = '22222222-2222-4222-8222-222222222222';
@@ -33,6 +35,17 @@ NoticeInboxController controller(MockClient transport, {
     sessionChanges: source.stream,
     initialSession: authenticated ? initialSession ?? session('rider') : null,
   );
+}
+
+final class _InboxSessionVault implements SessionVault {
+  _InboxSessionVault(this.value);
+  Session? value;
+  @override
+  Future<Session?> read() async => value;
+  @override
+  Future<void> write(Session session) async { value = session; }
+  @override
+  Future<void> clear() async { value = null; }
 }
 
 void main() {
@@ -206,5 +219,91 @@ void main() {
     expect(calls, 0);
     expect(c.items, isEmpty);
     expect(c.canList, isFalse);
+  });
+
+  test('real session repository restore and token rotation invalidate old inbox data', () async {
+    final vault = _InboxSessionVault(session('rider'));
+    var clock = now;
+    var listCalls = 0;
+    var refreshCalls = 0;
+    final repo = ApiSessionRepository(
+      baseUri: Uri.parse('https://api.test'), role: 'rider', vault: vault,
+      now: () => clock, transport: MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/refresh') {
+          refreshCalls++;
+          return http.Response(jsonEncode(Session(
+            accessToken: 'rotated-access-token', refreshToken: 'rotated-refresh-token',
+            expiresAt: clock.add(const Duration(minutes: 15)),
+            actorId: first, role: 'rider', permissions: const [],
+          ).toJson()), 200);
+        }
+        expect(request.url.path, '/api/v1/notifications');
+        listCalls++;
+        expect(request.headers['authorization'],
+          listCalls == 1 ? 'Bearer test-access-token' : 'Bearer rotated-access-token');
+        return page([notice(listCalls == 1 ? first : second)]);
+      }),
+    );
+    addTearDown(repo.dispose);
+    // A valid vault restore need not emit an event: pass its actual result.
+    final restored = await repo.restore();
+    expect(restored, isNotNull);
+    final c = NoticeInboxController(repo.api,
+      initialSession: restored, sessionChanges: repo.changes);
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.items.single.id, first);
+    clock = now.add(const Duration(minutes: 16));
+    expect(await repo.accessToken(), 'rotated-access-token');
+    await Future<void>.delayed(Duration.zero);
+    expect(refreshCalls, 1);
+    expect(c.items, isEmpty);
+    expect(c.canList, isTrue);
+    expect(c.loaded, isFalse);
+    await c.load();
+    expect(c.items.single.id, second);
+    expect(listCalls, 2);
+  });
+
+  test('real logout invalidates UI before network completes and clears persisted session', () async {
+    final vault = _InboxSessionVault(session('rider'));
+    final logoutStarted = Completer<void>();
+    final logoutReply = Completer<http.Response>();
+    var listCalls = 0;
+    final repo = ApiSessionRepository(
+      baseUri: Uri.parse('https://api.test'), role: 'rider', vault: vault,
+      now: () => now, transport: MockClient((request) {
+        if (request.url.path == '/api/v1/auth/logout') {
+          expect(request.method, 'POST');
+          logoutStarted.complete();
+          return logoutReply.future;
+        }
+        expect(request.url.path, '/api/v1/notifications');
+        listCalls++;
+        return Future.value(page([notice(first)]));
+      }),
+    );
+    addTearDown(repo.dispose);
+    final restored = await repo.restore();
+    final c = NoticeInboxController(repo.api,
+      initialSession: restored, sessionChanges: repo.changes);
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.items.single.id, first);
+    // Required shared-runtime ordering, not an implicit repository guarantee.
+    c.bindSession(null);
+    final pending = repo.logout();
+    await logoutStarted.future;
+    expect(c.items, isEmpty);
+    expect(c.canList, isFalse);
+    await c.load();
+    expect(await c.markRead(first), isFalse);
+    expect(listCalls, 1);
+    logoutReply.complete(http.Response('', 204));
+    await pending;
+    await Future<void>.delayed(Duration.zero);
+    expect(vault.value, isNull);
+    expect(await repo.accessToken(), isNull);
+    expect(c.canRead, isFalse);
   });
 }
