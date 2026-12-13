@@ -771,6 +771,18 @@
     }
   },
   {
+    "name": "Profile",
+    "variant": "cityId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "active",
+      "version": 123456789,
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
     "name": "UpdateProfile",
     "variant": "missing fullName",
     "value": {}
@@ -815,6 +827,36 @@
       "pushEnabled": true,
       "marketingEnabled": true,
       "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "Preferences",
+    "variant": "autoTipBasisPoints below minimum",
+    "value": {
+      "language": "اختبار NUQLA",
+      "pushEnabled": true,
+      "marketingEnabled": true,
+      "autoTipBasisPoints": -1
+    }
+  },
+  {
+    "name": "Preferences",
+    "variant": "autoTipBasisPoints above maximum",
+    "value": {
+      "language": "اختبار NUQLA",
+      "pushEnabled": true,
+      "marketingEnabled": true,
+      "autoTipBasisPoints": 10001
+    }
+  },
+  {
+    "name": "Preferences",
+    "variant": "autoTipBasisPoints int32",
+    "value": {
+      "language": "اختبار NUQLA",
+      "pushEnabled": true,
+      "marketingEnabled": true,
+      "autoTipBasisPoints": 2147483648
     }
   },
   {
@@ -903,7 +945,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -919,7 +962,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -936,6 +980,7 @@
       "seats": 2,
       "status": "pending",
       "version": 123456789,
+      "manufactureYear": 1900,
       "unexpectedProperty": true
     }
   },
@@ -952,7 +997,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -968,7 +1014,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -984,7 +1031,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -1000,7 +1048,8 @@
       "color": "اختبار NUQLA",
       "seats": 2147483648,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -1016,7 +1065,59 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "not-a-valid-enum",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
+    }
+  },
+  {
+    "name": "Vehicle",
+    "variant": "manufactureYear below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "status": "pending",
+      "version": 123456789,
+      "manufactureYear": 1899
+    }
+  },
+  {
+    "name": "Vehicle",
+    "variant": "manufactureYear above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "status": "pending",
+      "version": 123456789,
+      "manufactureYear": 2101
+    }
+  },
+  {
+    "name": "Vehicle",
+    "variant": "manufactureYear int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "status": "pending",
+      "version": 123456789,
+      "manufactureYear": 2147483648
     }
   },
   {
@@ -1027,7 +1128,8 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2
+      "seats": 2,
+      "manufactureYear": 1900
     }
   },
   {
@@ -1039,7 +1141,8 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2
+      "seats": 2,
+      "manufactureYear": 1900
     }
   },
   {
@@ -1052,6 +1155,7 @@
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
       "seats": 2,
+      "manufactureYear": 1900,
       "unexpectedProperty": true
     }
   },
@@ -1064,7 +1168,8 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2
+      "seats": 2,
+      "manufactureYear": 1900
     }
   },
   {
@@ -1076,7 +1181,47 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2147483648
+      "seats": 2147483648,
+      "manufactureYear": 1900
+    }
+  },
+  {
+    "name": "VehicleInput",
+    "variant": "manufactureYear below minimum",
+    "value": {
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "manufactureYear": 1899
+    }
+  },
+  {
+    "name": "VehicleInput",
+    "variant": "manufactureYear above maximum",
+    "value": {
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "manufactureYear": 2101
+    }
+  },
+  {
+    "name": "VehicleInput",
+    "variant": "manufactureYear int32",
+    "value": {
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "make": "اختبار NUQLA",
+      "model": "اختبار NUQLA",
+      "plate": "اختبار NUQLA",
+      "color": "اختبار NUQLA",
+      "seats": 2,
+      "manufactureYear": 2147483648
     }
   },
   {
@@ -1194,7 +1339,9 @@
     "variant": "missing uploadId",
     "value": {
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-12-13T01:00:00.000Z"
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -1203,7 +1350,9 @@
     "value": {
       "uploadId": null,
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-12-13T01:00:00.000Z"
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -1213,6 +1362,8 @@
       "uploadId": "12345678-1234-4234-8234-123456789abc",
       "uploadUrl": "https://example.invalid/fixture",
       "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA",
       "unexpectedProperty": true
     }
   },
@@ -1222,7 +1373,9 @@
     "value": {
       "uploadId": "not-a-uuid",
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-12-13T01:00:00.000Z"
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -1231,7 +1384,20 @@
     "value": {
       "uploadId": "12345678-1234-4234-8234-123456789abc",
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-02-30T00:00:00Z"
+      "expiresAt": "2026-02-30T00:00:00Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "UploadTicket",
+    "variant": "method enum",
+    "value": {
+      "uploadId": "12345678-1234-4234-8234-123456789abc",
+      "uploadUrl": "https://example.invalid/fixture",
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "not-a-valid-enum",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -1348,6 +1514,19 @@
     }
   },
   {
+    "name": "Captain",
+    "variant": "cityId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
     "name": "Availability",
     "variant": "missing state",
     "value": {}
@@ -1383,6 +1562,14 @@
     }
   },
   {
+    "name": "Availability",
+    "variant": "homewardUntil date-time",
+    "value": {
+      "state": "offline",
+      "homewardUntil": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
     "name": "ZoneInput",
     "variant": "missing name",
     "value": {
@@ -1392,7 +1579,9 @@
           "longitude": 2
         }
       ],
-      "enabled": true
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -1406,7 +1595,9 @@
           "longitude": 2
         }
       ],
-      "enabled": true
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -1421,7 +1612,73 @@
         }
       ],
       "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2,
       "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ZoneInput",
+    "variant": "cityId uuid",
+    "value": {
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "cityId": "not-a-uuid",
+      "priceMultiplierBasisPoints": 2
+    }
+  },
+  {
+    "name": "ZoneInput",
+    "variant": "priceMultiplierBasisPoints below minimum",
+    "value": {
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 0
+    }
+  },
+  {
+    "name": "ZoneInput",
+    "variant": "priceMultiplierBasisPoints above maximum",
+    "value": {
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 100001
+    }
+  },
+  {
+    "name": "ZoneInput",
+    "variant": "priceMultiplierBasisPoints int32",
+    "value": {
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2147483648
     }
   },
   {
@@ -1436,7 +1693,9 @@
         }
       ],
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -1452,7 +1711,9 @@
         }
       ],
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -1469,6 +1730,8 @@
       ],
       "enabled": true,
       "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2,
       "unexpectedProperty": true
     }
   },
@@ -1485,7 +1748,81 @@
         }
       ],
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
+    }
+  },
+  {
+    "name": "Zone",
+    "variant": "cityId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "version": 123456789,
+      "cityId": "not-a-uuid",
+      "priceMultiplierBasisPoints": 2
+    }
+  },
+  {
+    "name": "Zone",
+    "variant": "priceMultiplierBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 0
+    }
+  },
+  {
+    "name": "Zone",
+    "variant": "priceMultiplierBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 100001
+    }
+  },
+  {
+    "name": "Zone",
+    "variant": "priceMultiplierBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "polygon": [
+        {
+          "latitude": 2,
+          "longitude": 2
+        }
+      ],
+      "enabled": true,
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2147483648
     }
   },
   {
@@ -1803,7 +2140,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1831,7 +2174,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1860,6 +2209,12 @@
       "commissionBasisPoints": 2,
       "enabled": true,
       "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z",
       "unexpectedProperty": true
     }
   },
@@ -1888,7 +2243,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1916,7 +2277,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1944,7 +2311,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1972,7 +2345,13 @@
       },
       "commissionBasisPoints": -1,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -2000,7 +2379,13 @@
       },
       "commissionBasisPoints": 10001,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -2028,7 +2413,149 @@
       },
       "commissionBasisPoints": 2147483648,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingRule",
+    "variant": "peakMultiplierBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 0,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingRule",
+    "variant": "peakMultiplierBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 100001,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingRule",
+    "variant": "peakMultiplierBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2147483648,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingRule",
+    "variant": "effectiveFrom date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-02-30T00:00:00Z"
     }
   },
   {
@@ -2038,7 +2565,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -2049,7 +2580,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -2061,6 +2596,10 @@
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
       "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2,
       "unexpectedProperty": true
     }
   },
@@ -2072,7 +2611,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -2083,7 +2626,11 @@
       "radiusMeters": 2147483648,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -2094,7 +2641,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2147483648,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -2105,7 +2656,191 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2147483648,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "etaWeightBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": -1,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "etaWeightBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 10001,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "etaWeightBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2147483648,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "distanceWeightBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": -1,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "distanceWeightBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 10001,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "distanceWeightBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2147483648,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "ratingWeightBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": -1,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "ratingWeightBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 10001,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "ratingWeightBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2147483648,
+      "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "fairnessWeightBasisPoints below minimum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": -1
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "fairnessWeightBasisPoints above maximum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 10001
+    }
+  },
+  {
+    "name": "DispatchRule",
+    "variant": "fairnessWeightBasisPoints int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "radiusMeters": 2,
+      "offerTimeoutSeconds": 2,
+      "maxAttempts": 2,
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2147483648
     }
   },
   {
@@ -3200,6 +3935,270 @@
     }
   },
   {
+    "name": "Trip",
+    "variant": "actualDurationSeconds int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "actualDurationSeconds": 2147483648
+    }
+  },
+  {
+    "name": "Trip",
+    "variant": "arrivedAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "arrivedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "Trip",
+    "variant": "startedAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "startedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "Trip",
+    "variant": "waitStartedAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "waitStartedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
     "name": "TripAction",
     "variant": "missing action",
     "value": {}
@@ -3232,6 +4231,14 @@
     "value": {
       "action": "arrive",
       "captainId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "TripAction",
+    "variant": "cancellationQuoteId uuid",
+    "value": {
+      "action": "arrive",
+      "cancellationQuoteId": "not-a-uuid"
     }
   },
   {
@@ -3521,6 +4528,30 @@
     }
   },
   {
+    "name": "TripRating",
+    "variant": "tipBasisPoints below minimum",
+    "value": {
+      "score": 2,
+      "tipBasisPoints": -1
+    }
+  },
+  {
+    "name": "TripRating",
+    "variant": "tipBasisPoints above maximum",
+    "value": {
+      "score": 2,
+      "tipBasisPoints": 10001
+    }
+  },
+  {
+    "name": "TripRating",
+    "variant": "tipBasisPoints int32",
+    "value": {
+      "score": 2,
+      "tipBasisPoints": 2147483648
+    }
+  },
+  {
     "name": "TripReceipt",
     "variant": "missing tripId",
     "value": {
@@ -3767,7 +4798,9 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -3778,7 +4811,9 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -3790,6 +4825,8 @@
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
       "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
       "unexpectedProperty": true
     }
   },
@@ -3801,7 +4838,9 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -3813,6 +4852,8 @@
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
       "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
       "tripId": "not-a-uuid"
     }
   },
@@ -3824,7 +4865,9 @@
       "status": "not-a-valid-enum",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -3835,7 +4878,36 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-02-30T00:00:00Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "assignedStaffId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "assignedStaffId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "updatedAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-02-30T00:00:00Z"
     }
   },
   {
@@ -4011,7 +5083,8 @@
     "name": "TopUpRequest",
     "variant": "missing amount",
     "value": {
-      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -4019,7 +5092,8 @@
     "variant": "null amount",
     "value": {
       "amount": null,
-      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -4031,6 +5105,7 @@
         "currency": "YER"
       },
       "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "12345678-1234-4234-8234-123456789abc",
       "unexpectedProperty": true
     }
   },
@@ -4042,7 +5117,20 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "paymentMethodId": "not-a-uuid"
+      "paymentMethodId": "not-a-uuid",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "TopUpRequest",
+    "variant": "quoteId uuid",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "not-a-uuid"
     }
   },
   {
@@ -4052,7 +5140,8 @@
       "amount": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -4063,19 +5152,45 @@
       "amount": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
     "name": "TransferRequest",
     "variant": "unknown member",
     "value": {
-      "recipientPhone": "اختبار NUQLA",
+      "recipientPhone": "+967700000000",
       "amount": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
+      "quoteId": "12345678-1234-4234-8234-123456789abc",
       "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TransferRequest",
+    "variant": "recipientPhone pattern",
+    "value": {
+      "recipientPhone": "invalid",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "TransferRequest",
+    "variant": "quoteId uuid",
+    "value": {
+      "recipientPhone": "+967700000000",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "quoteId": "not-a-uuid"
     }
   },
   {
@@ -4204,6 +5319,17 @@
       "kind": "not-a-valid-enum",
       "label": "اختبار NUQLA",
       "enabled": true
+    }
+  },
+  {
+    "name": "PaymentMethod",
+    "variant": "providerId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "kind": "cash",
+      "label": "اختبار NUQLA",
+      "enabled": true,
+      "providerId": "not-a-uuid"
     }
   },
   {
@@ -4408,7 +5534,8 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original"
     }
   },
   {
@@ -4420,7 +5547,8 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original"
     }
   },
   {
@@ -4433,6 +5561,7 @@
         "currency": "YER"
       },
       "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original",
       "unexpectedProperty": true
     }
   },
@@ -4445,7 +5574,21 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original"
+    }
+  },
+  {
+    "name": "RefundRequest",
+    "variant": "refundMethod enum",
+    "value": {
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "not-a-valid-enum"
     }
   },
   {
@@ -5293,7 +6436,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -5315,7 +6465,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -5338,6 +6495,13 @@
       },
       "status": "pending",
       "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
       "unexpectedProperty": true
     }
   },
@@ -5360,7 +6524,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -5382,7 +6553,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -5404,7 +6582,72 @@
         "currency": "YER"
       },
       "status": "not-a-valid-enum",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "periodFrom date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-02-30T00:00:00Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "periodTo date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-02-30T00:00:00Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -5912,6 +7155,26 @@
     }
   },
   {
+    "name": "NoticeInput",
+    "variant": "cityId uuid",
+    "value": {
+      "title": "اختبار NUQLA",
+      "body": "اختبار NUQLA",
+      "audience": "riders",
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "NoticeInput",
+    "variant": "scheduledAt date-time",
+    "value": {
+      "title": "اختبار NUQLA",
+      "body": "اختبار NUQLA",
+      "audience": "riders",
+      "scheduledAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
     "name": "TicketInput",
     "variant": "missing subject",
     "value": {
@@ -6043,7 +7306,9 @@
           "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -6062,7 +7327,9 @@
           "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -6082,6 +7349,8 @@
         }
       ],
       "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
       "unexpectedProperty": true
     }
   },
@@ -6101,7 +7370,9 @@
           "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -6120,7 +7391,74 @@
           "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "Ticket",
+    "variant": "assignedStaffId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "subject": "اختبار NUQLA",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "messages": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "senderId": "12345678-1234-4234-8234-123456789abc",
+          "body": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "assignedStaffId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Ticket",
+    "variant": "tripId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "subject": "اختبار NUQLA",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "messages": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "senderId": "12345678-1234-4234-8234-123456789abc",
+          "body": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "tripId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Ticket",
+    "variant": "createdAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "subject": "اختبار NUQLA",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "messages": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "senderId": "12345678-1234-4234-8234-123456789abc",
+          "body": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-02-30T00:00:00Z"
     }
   },
   {
@@ -6180,6 +7518,36 @@
     }
   },
   {
+    "name": "Staff",
+    "variant": "roleId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "active": true,
+      "version": 123456789,
+      "roleId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Staff",
+    "variant": "cityId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "active": true,
+      "version": 123456789,
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
     "name": "StaffInput",
     "variant": "missing name",
     "value": {
@@ -6210,6 +7578,30 @@
         "اختبار NUQLA"
       ],
       "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "StaffInput",
+    "variant": "roleId uuid",
+    "value": {
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "roleId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "StaffInput",
+    "variant": "cityId uuid",
+    "value": {
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "cityId": "not-a-uuid"
     }
   },
   {
@@ -6459,6 +7851,46 @@
     }
   },
   {
+    "name": "ReportRequest",
+    "variant": "cityId uuid",
+    "value": {
+      "kind": "trips",
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ReportRequest",
+    "variant": "categoryId uuid",
+    "value": {
+      "kind": "trips",
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "categoryId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ReportRequest",
+    "variant": "paymentMethodId uuid",
+    "value": {
+      "kind": "trips",
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "paymentMethodId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ReportRequest",
+    "variant": "exportFormat enum",
+    "value": {
+      "kind": "trips",
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "exportFormat": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "ReportRow",
     "variant": "missing id",
     "value": {
@@ -6703,7 +8135,14 @@
     "name": "SystemStatus",
     "variant": "missing status",
     "value": {
-      "checkedAt": "2026-12-13T01:00:00.000Z"
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2
     }
   },
   {
@@ -6711,7 +8150,14 @@
     "variant": "null status",
     "value": {
       "status": null,
-      "checkedAt": "2026-12-13T01:00:00.000Z"
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2
     }
   },
   {
@@ -6720,6 +8166,13 @@
     "value": {
       "status": "healthy",
       "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2,
       "unexpectedProperty": true
     }
   },
@@ -6728,7 +8181,14 @@
     "variant": "status enum",
     "value": {
       "status": "not-a-valid-enum",
-      "checkedAt": "2026-12-13T01:00:00.000Z"
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2
     }
   },
   {
@@ -6736,7 +8196,29 @@
     "variant": "checkedAt date-time",
     "value": {
       "status": "healthy",
-      "checkedAt": "2026-02-30T00:00:00Z"
+      "checkedAt": "2026-02-30T00:00:00Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2
+    }
+  },
+  {
+    "name": "SystemStatus",
+    "variant": "pendingJobs int32",
+    "value": {
+      "status": "healthy",
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2147483648
     }
   },
   {
@@ -8309,7 +9791,8 @@
           "color": "اختبار NUQLA",
           "seats": 2,
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "manufactureYear": 1900
         }
       ],
       "unexpectedProperty": true
@@ -8370,7 +9853,9 @@
             }
           ],
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "cityId": "12345678-1234-4234-8234-123456789abc",
+          "priceMultiplierBasisPoints": 2
         }
       ],
       "unexpectedProperty": true
@@ -8415,7 +9900,13 @@
           },
           "commissionBasisPoints": 2,
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "waitingPerMinute": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "peakMultiplierBasisPoints": 2,
+          "effectiveFrom": "2026-12-13T01:00:00.000Z"
         }
       ],
       "unexpectedProperty": true
@@ -8495,7 +9986,11 @@
           "radiusMeters": 2,
           "offerTimeoutSeconds": 2,
           "maxAttempts": 2,
-          "version": 123456789
+          "version": 123456789,
+          "etaWeightBasisPoints": 2,
+          "distanceWeightBasisPoints": 2,
+          "ratingWeightBasisPoints": 2,
+          "fairnessWeightBasisPoints": 2
         }
       ],
       "unexpectedProperty": true
@@ -8605,7 +10100,9 @@
           "status": "open",
           "category": "اختبار NUQLA",
           "createdAt": "2026-12-13T01:00:00.000Z",
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "updatedAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "unexpectedProperty": true
@@ -8796,7 +10293,14 @@
             "currency": "YER"
           },
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "cashCollected": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "periodFrom": "2026-12-13T01:00:00.000Z",
+          "periodTo": "2026-12-13T01:00:00.000Z",
+          "referenceNumber": "اختبار NUQLA"
         }
       ],
       "unexpectedProperty": true
@@ -8952,7 +10456,9 @@
               "createdAt": "2026-12-13T01:00:00.000Z"
             }
           ],
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "unexpectedProperty": true
@@ -9196,6 +10702,2807 @@
           "mode": "sandbox",
           "successBasisPoints": 2,
           "version": 123456789
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "City",
+    "variant": "missing id",
+    "value": {
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "City",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "City",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "City",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "missing newPhone",
+    "value": {}
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "null newPhone",
+    "value": {
+      "newPhone": null
+    }
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "unknown member",
+    "value": {
+      "newPhone": "+967700000000",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "newPhone pattern",
+    "value": {
+      "newPhone": "invalid"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "missing challengeId",
+    "value": {
+      "code": "123456"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "null challengeId",
+    "value": {
+      "challengeId": null,
+      "code": "123456"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "unknown member",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "challengeId uuid",
+    "value": {
+      "challengeId": "not-a-uuid",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "code pattern",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "invalid"
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "missing fullName",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "null fullName",
+    "value": {
+      "fullName": null,
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "unknown member",
+    "value": {
+      "fullName": "اختبار NUQLA",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "cityId uuid",
+    "value": {
+      "fullName": "اختبار NUQLA",
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "missing nationalNumber",
+    "value": {
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "null nationalNumber",
+    "value": {
+      "nationalNumber": null,
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "unknown member",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "identityUploadId uuid",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "not-a-uuid",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "drivingLicenseUploadId uuid",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "missing fileName",
+    "value": {
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "null fileName",
+    "value": {
+      "fileName": null,
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "unknown member",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "sizeBytes below minimum",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 0,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "sizeBytes above maximum",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 20971521,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "sha256 pattern",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "invalid",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "purpose enum",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "missing id",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "missing url",
+    "value": {
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "null url",
+    "value": {
+      "url": null,
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "unknown member",
+    "value": {
+      "url": "https://example.invalid/fixture",
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "expiresAt date-time",
+    "value": {
+      "url": "https://example.invalid/fixture",
+      "expiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "missing decision",
+    "value": {}
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "null decision",
+    "value": {
+      "decision": null
+    }
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "unknown member",
+    "value": {
+      "decision": "approve",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "decision enum",
+    "value": {
+      "decision": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "missing action",
+    "value": {
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "null action",
+    "value": {
+      "action": null,
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "unknown member",
+    "value": {
+      "action": "suspend",
+      "reasonCode": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "action enum",
+    "value": {
+      "action": "not-a-valid-enum",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "until date-time",
+    "value": {
+      "action": "suspend",
+      "reasonCode": "اختبار NUQLA",
+      "until": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "missing challengeId",
+    "value": {
+      "code": "123456"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "null challengeId",
+    "value": {
+      "challengeId": null,
+      "code": "123456"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "unknown member",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "challengeId uuid",
+    "value": {
+      "challengeId": "not-a-uuid",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "code pattern",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "invalid"
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "missing profile",
+    "value": {
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "null profile",
+    "value": {
+      "profile": null,
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "unknown member",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "active",
+        "version": 123456789
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "tripCount int32",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "active",
+        "version": 123456789
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2147483648,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "cancelledTripCount int32",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "active",
+        "version": 123456789
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2147483648,
+      "openTicketCount": 2
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "openTicketCount int32",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "active",
+        "version": 123456789
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2147483648
+    }
+  },
+  {
+    "name": "CityPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "CityPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "CityPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "missing tripId",
+    "value": {
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "null tripId",
+    "value": {
+      "tripId": null,
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "unknown member",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "tripId uuid",
+    "value": {
+      "tripId": "not-a-uuid",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "expiresAt date-time",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-02-30T00:00:00Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "id uuid",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "not-a-uuid"
+    }
+  },
+  {
+    "name": "CancellationRequest",
+    "variant": "missing reasonCode",
+    "value": {}
+  },
+  {
+    "name": "CancellationRequest",
+    "variant": "null reasonCode",
+    "value": {
+      "reasonCode": null
+    }
+  },
+  {
+    "name": "CancellationRequest",
+    "variant": "unknown member",
+    "value": {
+      "reasonCode": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "missing tripId",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "null tripId",
+    "value": {
+      "tripId": null,
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "unknown member",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "tripId uuid",
+    "value": {
+      "tripId": "not-a-uuid",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "confirmedAt date-time",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "missing tripId",
+    "value": {
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "null tripId",
+    "value": {
+      "tripId": null,
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "unknown member",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "tripId uuid",
+    "value": {
+      "tripId": "not-a-uuid",
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "durationSeconds int32",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2147483648
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "missing captainId",
+    "value": {
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "available": true
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "null captainId",
+    "value": {
+      "captainId": null,
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "available": true
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "unknown member",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "available": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "captainId uuid",
+    "value": {
+      "captainId": "not-a-uuid",
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "available": true
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "pickupEtaSeconds int32",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2147483648,
+      "pickupDistanceMeters": 123456789,
+      "available": true
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "missing captainId",
+    "value": {
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "null captainId",
+    "value": {
+      "captainId": null,
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "unknown member",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "captainId uuid",
+    "value": {
+      "captainId": "not-a-uuid",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "missing zones",
+    "value": {
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "null zones",
+    "value": {
+      "zones": null,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "unknown member",
+    "value": {
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "generatedAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "generatedAt date-time",
+    "value": {
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "generatedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "missing destination",
+    "value": {
+      "until": "2026-12-13T01:00:00.000Z",
+      "enabled": true
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "null destination",
+    "value": {
+      "destination": null,
+      "until": "2026-12-13T01:00:00.000Z",
+      "enabled": true
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "unknown member",
+    "value": {
+      "destination": {
+        "latitude": 2,
+        "longitude": 2
+      },
+      "until": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "until date-time",
+    "value": {
+      "destination": {
+        "latitude": 2,
+        "longitude": 2
+      },
+      "until": "2026-02-30T00:00:00Z",
+      "enabled": true
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "missing tripCount",
+    "value": {
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "null tripCount",
+    "value": {
+      "tripCount": null,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "unknown member",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "tripCount int32",
+    "value": {
+      "tripCount": 2147483648,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "onlineMinutes int32",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2147483648,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "from date-time",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-02-30T00:00:00Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "to date-time",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "missing name",
+    "value": {
+      "seats": 2,
+      "enabled": true
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "null name",
+    "value": {
+      "name": null,
+      "seats": 2,
+      "enabled": true
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "unknown member",
+    "value": {
+      "name": "اختبار NUQLA",
+      "seats": 2,
+      "enabled": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "seats int32",
+    "value": {
+      "name": "اختبار NUQLA",
+      "seats": 2147483648,
+      "enabled": true
+    }
+  },
+  {
+    "name": "DispatchCandidatePage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "DispatchCandidatePage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "DispatchCandidatePage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "captainId": "12345678-1234-4234-8234-123456789abc",
+          "displayName": "اختبار NUQLA",
+          "pickupEtaSeconds": 2,
+          "pickupDistanceMeters": 123456789,
+          "available": true
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "missing id",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "expiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "missing id",
+    "value": {
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "expiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "missing recipientPhone",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "null recipientPhone",
+    "value": {
+      "recipientPhone": null,
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "unknown member",
+    "value": {
+      "recipientPhone": "+967700000000",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "recipientPhone pattern",
+    "value": {
+      "recipientPhone": "invalid",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "missing id",
+    "value": {
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "providerId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "providerId": "not-a-uuid",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "missing providerId",
+    "value": {
+      "accountPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "null providerId",
+    "value": {
+      "providerId": null,
+      "accountPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "unknown member",
+    "value": {
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "accountPhone": "+967700000000",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "providerId uuid",
+    "value": {
+      "providerId": "not-a-uuid",
+      "accountPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "accountPhone pattern",
+    "value": {
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "accountPhone": "invalid"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "missing paymentId",
+    "value": {
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "null paymentId",
+    "value": {
+      "paymentId": null,
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "unknown member",
+    "value": {
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "paymentId uuid",
+    "value": {
+      "paymentId": "not-a-uuid",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "occurredAt date-time",
+    "value": {
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "missing decision",
+    "value": {}
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "null decision",
+    "value": {
+      "decision": null
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "unknown member",
+    "value": {
+      "decision": "approve",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "decision enum",
+    "value": {
+      "decision": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "payoutMethodId uuid",
+    "value": {
+      "decision": "approve",
+      "payoutMethodId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "missing amount",
+    "value": {
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "null amount",
+    "value": {
+      "amount": null,
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "unknown member",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "incurredAt date-time",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "missing totalExpenses",
+    "value": {
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "null totalExpenses",
+    "value": {
+      "totalExpenses": null,
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "unknown member",
+    "value": {
+      "totalExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "from date-time",
+    "value": {
+      "totalExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-02-30T00:00:00Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "to date-time",
+    "value": {
+      "totalExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "missing id",
+    "value": {
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "missing amount",
+    "value": {
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "null amount",
+    "value": {
+      "amount": null,
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "unknown member",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "paymentMethodId uuid",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "paymentMethodId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "RiderPaymentProviderPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "RiderPaymentProviderPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "RiderPaymentProviderPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PayoutMethodPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "PayoutMethodPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "PayoutMethodPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "providerId": "12345678-1234-4234-8234-123456789abc",
+          "label": "اختبار NUQLA",
+          "maskedAccount": "اختبار NUQLA",
+          "active": true
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "missing status",
+    "value": {}
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "null status",
+    "value": {
+      "status": null
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "unknown member",
+    "value": {
+      "status": "open",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "status enum",
+    "value": {
+      "status": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "assignedStaffId uuid",
+    "value": {
+      "status": "open",
+      "assignedStaffId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "missing decision",
+    "value": {
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "null decision",
+    "value": {
+      "decision": null,
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "unknown member",
+    "value": {
+      "decision": "investigate",
+      "reasonCode": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "decision enum",
+    "value": {
+      "decision": "not-a-valid-enum",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "assignedStaffId uuid",
+    "value": {
+      "decision": "investigate",
+      "reasonCode": "اختبار NUQLA",
+      "assignedStaffId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "missing staffId",
+    "value": {}
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "null staffId",
+    "value": {
+      "staffId": null
+    }
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "unknown member",
+    "value": {
+      "staffId": "12345678-1234-4234-8234-123456789abc",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "staffId uuid",
+    "value": {
+      "staffId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "missing recipientCount",
+    "value": {
+      "audience": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "null recipientCount",
+    "value": {
+      "recipientCount": null,
+      "audience": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "unknown member",
+    "value": {
+      "recipientCount": 2,
+      "audience": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "recipientCount int32",
+    "value": {
+      "recipientCount": 2147483648,
+      "audience": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "cityId uuid",
+    "value": {
+      "recipientCount": 2,
+      "audience": "اختبار NUQLA",
+      "cityId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "scheduledAt date-time",
+    "value": {
+      "recipientCount": 2,
+      "audience": "اختبار NUQLA",
+      "scheduledAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "missing id",
+    "value": {
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789
+    }
+  },
+  {
+    "name": "StaffRoleInput",
+    "variant": "missing name",
+    "value": {
+      "permissions": [
+        "اختبار NUQLA"
+      ]
+    }
+  },
+  {
+    "name": "StaffRoleInput",
+    "variant": "null name",
+    "value": {
+      "name": null,
+      "permissions": [
+        "اختبار NUQLA"
+      ]
+    }
+  },
+  {
+    "name": "StaffRoleInput",
+    "variant": "unknown member",
+    "value": {
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "missing staffMfaRequired",
+    "value": {
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "null staffMfaRequired",
+    "value": {
+      "staffMfaRequired": null,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "unknown member",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "sessionMinutes below minimum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 0,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "sessionMinutes above maximum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 1441,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "sessionMinutes int32",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2147483648,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "maxLoginAttempts below minimum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 0,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "maxLoginAttempts above maximum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 21,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "maxLoginAttempts int32",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2147483648,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "missing staffMfaRequired",
+    "value": {
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "null staffMfaRequired",
+    "value": {
+      "staffMfaRequired": null,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "unknown member",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "sessionMinutes below minimum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 0,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "sessionMinutes above maximum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 1441,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "sessionMinutes int32",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2147483648,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "maxLoginAttempts below minimum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 0,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "maxLoginAttempts above maximum",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 21,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "maxLoginAttempts int32",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2147483648,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "missing kind",
+    "value": {
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "null kind",
+    "value": {
+      "kind": null,
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "unknown member",
+    "value": {
+      "kind": "اختبار NUQLA",
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "from date-time",
+    "value": {
+      "kind": "اختبار NUQLA",
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-02-30T00:00:00Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "to date-time",
+    "value": {
+      "kind": "اختبار NUQLA",
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "missing cityId",
+    "value": {
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "null cityId",
+    "value": {
+      "cityId": null,
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "unknown member",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "cityId uuid",
+    "value": {
+      "cityId": "not-a-uuid",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "peakFrom date-time",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z",
+      "peakFrom": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "peakTo date-time",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z",
+      "peakTo": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "recommendedCaptainCount int32",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2147483648,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "generatedAt date-time",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "missing serviceName",
+    "value": {
+      "status": "healthy"
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "null serviceName",
+    "value": {
+      "serviceName": null,
+      "status": "healthy"
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "unknown member",
+    "value": {
+      "serviceName": "اختبار NUQLA",
+      "status": "healthy",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "status enum",
+    "value": {
+      "serviceName": "اختبار NUQLA",
+      "status": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "AuditDetail",
+    "variant": "missing event",
+    "value": {
+      "actorDisplayName": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AuditDetail",
+    "variant": "null event",
+    "value": {
+      "event": null,
+      "actorDisplayName": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AuditDetail",
+    "variant": "unknown member",
+    "value": {
+      "event": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "actorId": "12345678-1234-4234-8234-123456789abc",
+        "action": "اختبار NUQLA",
+        "resourceType": "اختبار NUQLA",
+        "occurredAt": "2026-12-13T01:00:00.000Z",
+        "correlationId": "اختبار NUQLA"
+      },
+      "actorDisplayName": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "StaffRolePage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "StaffRolePage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "StaffRolePage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "permissions": [
+            "اختبار NUQLA"
+          ],
+          "version": 123456789
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "TripStatusEventPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "TripStatusEventPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "TripStatusEventPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "unexpectedProperty": true

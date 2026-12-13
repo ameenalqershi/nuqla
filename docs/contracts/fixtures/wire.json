@@ -280,7 +280,8 @@
     "value": {
       "username": "اختبار NUQLA",
       "password": "اختبار NUQLA",
-      "otpCode": "اختبار NUQLA"
+      "otpCode": "اختبار NUQLA",
+      "email": "اختبار NUQLA"
     }
   },
   {
@@ -346,7 +347,8 @@
       "email": "اختبار NUQLA",
       "emergencyPhone": "اختبار NUQLA",
       "status": "active",
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -380,7 +382,8 @@
     "value": {
       "language": "اختبار NUQLA",
       "pushEnabled": true,
-      "marketingEnabled": true
+      "marketingEnabled": true,
+      "autoTipBasisPoints": 2
     }
   },
   {
@@ -429,7 +432,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -445,7 +449,8 @@
       "color": "اختبار NUQLA",
       "seats": 2,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "manufactureYear": 1900
     }
   },
   {
@@ -457,7 +462,8 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2
+      "seats": 2,
+      "manufactureYear": 1900
     }
   },
   {
@@ -469,7 +475,8 @@
       "model": "اختبار NUQLA",
       "plate": "اختبار NUQLA",
       "color": "اختبار NUQLA",
-      "seats": 2
+      "seats": 2,
+      "manufactureYear": 1900
     }
   },
   {
@@ -491,7 +498,8 @@
       "name": "اختبار NUQLA",
       "seats": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "vehicleRequirements": "اختبار NUQLA"
     }
   },
   {
@@ -511,7 +519,13 @@
       "kind": "اختبار NUQLA",
       "status": "pending",
       "expiresAt": "2026-12-13T01:00:00.000Z",
-      "rejectionReason": "اختبار NUQLA"
+      "rejectionReason": "اختبار NUQLA",
+      "file": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fileName": "اختبار NUQLA",
+        "contentType": "اختبار NUQLA",
+        "sizeBytes": 123456789
+      }
     }
   },
   {
@@ -520,7 +534,9 @@
     "value": {
       "uploadId": "12345678-1234-4234-8234-123456789abc",
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-12-13T01:00:00.000Z"
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -529,7 +545,9 @@
     "value": {
       "uploadId": "12345678-1234-4234-8234-123456789abc",
       "uploadUrl": "https://example.invalid/fixture",
-      "expiresAt": "2026-12-13T01:00:00.000Z"
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "method": "PUT",
+      "contentType": "اختبار NUQLA"
     }
   },
   {
@@ -580,10 +598,13 @@
         "color": "اختبار NUQLA",
         "seats": 2,
         "status": "pending",
-        "version": 123456789
+        "version": 123456789,
+        "manufactureYear": 1900
       },
       "rating": 2,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -602,7 +623,8 @@
         "latitude": 2,
         "longitude": 2
       },
-      "breakUntil": "2026-12-13T01:00:00.000Z"
+      "breakUntil": "2026-12-13T01:00:00.000Z",
+      "homewardUntil": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -616,7 +638,9 @@
           "longitude": 2
         }
       ],
-      "enabled": true
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -630,7 +654,9 @@
           "longitude": 2
         }
       ],
-      "enabled": true
+      "enabled": true,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -646,7 +672,9 @@
         }
       ],
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -662,7 +690,9 @@
         }
       ],
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "priceMultiplierBasisPoints": 2
     }
   },
   {
@@ -782,7 +812,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -810,7 +846,13 @@
       },
       "commissionBasisPoints": 2,
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -821,7 +863,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -832,7 +878,11 @@
       "radiusMeters": 2,
       "offerTimeoutSeconds": 2,
       "maxAttempts": 2,
-      "version": 123456789
+      "version": 123456789,
+      "etaWeightBasisPoints": 2,
+      "distanceWeightBasisPoints": 2,
+      "ratingWeightBasisPoints": 2,
+      "fairnessWeightBasisPoints": 2
     }
   },
   {
@@ -1042,7 +1092,9 @@
         "id": "12345678-1234-4234-8234-123456789abc",
         "kind": "cash",
         "label": "اختبار NUQLA",
-        "enabled": true
+        "enabled": true,
+        "providerId": "12345678-1234-4234-8234-123456789abc",
+        "providerName": "اختبار NUQLA"
       },
       "timeline": [
         {
@@ -1094,7 +1146,13 @@
       },
       "paymentStatus": "pending",
       "version": 123456789,
-      "updatedAt": "2026-12-13T01:00:00.000Z"
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "actualDistanceMeters": 123456789,
+      "actualDurationSeconds": 2,
+      "arrivedAt": "2026-12-13T01:00:00.000Z",
+      "startedAt": "2026-12-13T01:00:00.000Z",
+      "waitStartedAt": "2026-12-13T01:00:00.000Z",
+      "cancellationReasonCode": "اختبار NUQLA"
     }
   },
   {
@@ -1111,7 +1169,8 @@
       "action": "arrive",
       "reasonCode": "اختبار NUQLA",
       "startCode": "اختبار NUQLA",
-      "captainId": "12345678-1234-4234-8234-123456789abc"
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "cancellationQuoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -1196,7 +1255,8 @@
     "variant": "full",
     "value": {
       "score": 2,
-      "comment": "اختبار NUQLA"
+      "comment": "اختبار NUQLA",
+      "tipBasisPoints": 2
     }
   },
   {
@@ -1264,7 +1324,9 @@
         "id": "12345678-1234-4234-8234-123456789abc",
         "kind": "cash",
         "label": "اختبار NUQLA",
-        "enabled": true
+        "enabled": true,
+        "providerId": "12345678-1234-4234-8234-123456789abc",
+        "providerName": "اختبار NUQLA"
       },
       "issuedAt": "2026-12-13T01:00:00.000Z"
     }
@@ -1303,7 +1365,10 @@
       "location": {
         "latitude": 2,
         "longitude": 2
-      }
+      },
+      "attachmentIds": [
+        "12345678-1234-4234-8234-123456789abc"
+      ]
     }
   },
   {
@@ -1314,7 +1379,9 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1326,7 +1393,10 @@
       "status": "open",
       "category": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+      "updatedAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1399,7 +1469,8 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -1410,29 +1481,33 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
     "name": "TransferRequest",
     "variant": "required",
     "value": {
-      "recipientPhone": "اختبار NUQLA",
+      "recipientPhone": "+967700000000",
       "amount": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
     "name": "TransferRequest",
     "variant": "full",
     "value": {
-      "recipientPhone": "اختبار NUQLA",
+      "recipientPhone": "+967700000000",
       "amount": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "notes": "اختبار NUQLA",
+      "quoteId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -1478,7 +1553,9 @@
       "id": "12345678-1234-4234-8234-123456789abc",
       "kind": "cash",
       "label": "اختبار NUQLA",
-      "enabled": true
+      "enabled": true,
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "providerName": "اختبار NUQLA"
     }
   },
   {
@@ -1510,7 +1587,16 @@
       "checkoutUrl": "https://example.invalid/fixture",
       "failureCode": "اختبار NUQLA",
       "updatedAt": "2026-12-13T01:00:00.000Z",
-      "version": 123456789
+      "version": 123456789,
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "providerName": "اختبار NUQLA"
     }
   },
   {
@@ -1568,7 +1654,8 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original"
     }
   },
   {
@@ -1580,7 +1667,8 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "original"
     }
   },
   {
@@ -1834,7 +1922,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -1856,7 +1951,14 @@
         "currency": "YER"
       },
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA"
     }
   },
   {
@@ -1910,7 +2012,11 @@
       },
       "validFrom": "2026-12-13T01:00:00.000Z",
       "validTo": "2026-12-13T01:00:00.000Z",
-      "enabled": true
+      "enabled": true,
+      "maximumDiscount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -1941,7 +2047,11 @@
       "validFrom": "2026-12-13T01:00:00.000Z",
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
-      "version": 123456789
+      "version": 123456789,
+      "maximumDiscount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -2062,7 +2172,9 @@
     "value": {
       "title": "اختبار NUQLA",
       "body": "اختبار NUQLA",
-      "audience": "riders"
+      "audience": "riders",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "scheduledAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -2081,7 +2193,10 @@
       "subject": "اختبار NUQLA",
       "category": "اختبار NUQLA",
       "message": "اختبار NUQLA",
-      "tripId": "12345678-1234-4234-8234-123456789abc"
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "attachmentIds": [
+        "12345678-1234-4234-8234-123456789abc"
+      ]
     }
   },
   {
@@ -2101,43 +2216,56 @@
       "id": "12345678-1234-4234-8234-123456789abc",
       "senderId": "12345678-1234-4234-8234-123456789abc",
       "body": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "attachments": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "fileName": "اختبار NUQLA",
+          "contentType": "اختبار NUQLA",
+          "sizeBytes": 123456789
+        }
+      ]
+    }
+  },
+  {
+    "name": "MessageInput",
+    "variant": "required",
+    "value": {
+      "body": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "MessageInput",
+    "variant": "full",
+    "value": {
+      "body": "اختبار NUQLA",
+      "attachmentIds": [
+        "12345678-1234-4234-8234-123456789abc"
+      ]
+    }
+  },
+  {
+    "name": "Ticket",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "subject": "اختبار NUQLA",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "messages": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "senderId": "12345678-1234-4234-8234-123456789abc",
+          "body": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
       "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
-    "name": "MessageInput",
-    "variant": "required",
-    "value": {
-      "body": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "MessageInput",
-    "variant": "full",
-    "value": {
-      "body": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "Ticket",
-    "variant": "required",
-    "value": {
-      "id": "12345678-1234-4234-8234-123456789abc",
-      "subject": "اختبار NUQLA",
-      "status": "open",
-      "category": "اختبار NUQLA",
-      "messages": [
-        {
-          "id": "12345678-1234-4234-8234-123456789abc",
-          "senderId": "12345678-1234-4234-8234-123456789abc",
-          "body": "اختبار NUQLA",
-          "createdAt": "2026-12-13T01:00:00.000Z"
-        }
-      ],
-      "version": 123456789
-    }
-  },
-  {
     "name": "Ticket",
     "variant": "full",
     "value": {
@@ -2150,10 +2278,23 @@
           "id": "12345678-1234-4234-8234-123456789abc",
           "senderId": "12345678-1234-4234-8234-123456789abc",
           "body": "اختبار NUQLA",
-          "createdAt": "2026-12-13T01:00:00.000Z"
+          "createdAt": "2026-12-13T01:00:00.000Z",
+          "attachments": [
+            {
+              "id": "12345678-1234-4234-8234-123456789abc",
+              "fileName": "اختبار NUQLA",
+              "contentType": "اختبار NUQLA",
+              "sizeBytes": 123456789
+            }
+          ]
         }
       ],
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "priority": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -2181,7 +2322,10 @@
         "اختبار NUQLA"
       ],
       "active": true,
-      "version": 123456789
+      "version": 123456789,
+      "email": "اختبار NUQLA",
+      "roleId": "12345678-1234-4234-8234-123456789abc",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -2203,7 +2347,10 @@
       "username": "اختبار NUQLA",
       "permissions": [
         "اختبار NUQLA"
-      ]
+      ],
+      "email": "اختبار NUQLA",
+      "roleId": "12345678-1234-4234-8234-123456789abc",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -2227,7 +2374,12 @@
       "resourceId": "12345678-1234-4234-8234-123456789abc",
       "requesterId": "12345678-1234-4234-8234-123456789abc",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -2242,7 +2394,8 @@
     "variant": "full",
     "value": {
       "decision": "approve",
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "notes": "اختبار NUQLA"
     }
   },
   {
@@ -2308,7 +2461,11 @@
       "from": "2026-12-13T01:00:00.000Z",
       "to": "2026-12-13T01:00:00.000Z",
       "zoneId": "12345678-1234-4234-8234-123456789abc",
-      "status": "اختبار NUQLA"
+      "status": "اختبار NUQLA",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "exportFormat": "csv"
     }
   },
   {
@@ -2421,7 +2578,14 @@
     "variant": "required",
     "value": {
       "status": "healthy",
-      "checkedAt": "2026-12-13T01:00:00.000Z"
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2
     }
   },
   {
@@ -2429,7 +2593,15 @@
     "variant": "full",
     "value": {
       "status": "healthy",
-      "checkedAt": "2026-12-13T01:00:00.000Z"
+      "checkedAt": "2026-12-13T01:00:00.000Z",
+      "services": [
+        {
+          "serviceName": "اختبار NUQLA",
+          "status": "healthy"
+        }
+      ],
+      "pendingJobs": 2,
+      "lastIncidentSummary": "اختبار NUQLA"
     }
   },
   {
@@ -3028,7 +3200,10 @@
             "اختبار NUQLA"
           ],
           "active": true,
-          "version": 123456789
+          "version": 123456789,
+          "email": "اختبار NUQLA",
+          "roleId": "12345678-1234-4234-8234-123456789abc",
+          "cityId": "12345678-1234-4234-8234-123456789abc"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3061,7 +3236,12 @@
           "resourceId": "12345678-1234-4234-8234-123456789abc",
           "requesterId": "12345678-1234-4234-8234-123456789abc",
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "amount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3094,7 +3274,8 @@
           "email": "اختبار NUQLA",
           "emergencyPhone": "اختبار NUQLA",
           "status": "active",
-          "version": 123456789
+          "version": 123456789,
+          "cityId": "12345678-1234-4234-8234-123456789abc"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3205,7 +3386,13 @@
           "kind": "اختبار NUQLA",
           "status": "pending",
           "expiresAt": "2026-12-13T01:00:00.000Z",
-          "rejectionReason": "اختبار NUQLA"
+          "rejectionReason": "اختبار NUQLA",
+          "file": {
+            "id": "12345678-1234-4234-8234-123456789abc",
+            "fileName": "اختبار NUQLA",
+            "contentType": "اختبار NUQLA",
+            "sizeBytes": 123456789
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3248,10 +3435,13 @@
             "color": "اختبار NUQLA",
             "seats": 2,
             "status": "pending",
-            "version": 123456789
+            "version": 123456789,
+            "manufactureYear": 1900
           },
           "rating": 2,
-          "version": 123456789
+          "version": 123456789,
+          "cityId": "12345678-1234-4234-8234-123456789abc",
+          "referenceNumber": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3272,7 +3462,8 @@
           "color": "اختبار NUQLA",
           "seats": 2,
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "manufactureYear": 1900
         }
       ]
     }
@@ -3292,7 +3483,8 @@
           "color": "اختبار NUQLA",
           "seats": 2,
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "manufactureYear": 1900
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3323,7 +3515,8 @@
           "name": "اختبار NUQLA",
           "seats": 2,
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "vehicleRequirements": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3344,7 +3537,9 @@
             }
           ],
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "cityId": "12345678-1234-4234-8234-123456789abc",
+          "priceMultiplierBasisPoints": 2
         }
       ]
     }
@@ -3364,7 +3559,9 @@
             }
           ],
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "cityId": "12345678-1234-4234-8234-123456789abc",
+          "priceMultiplierBasisPoints": 2
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3397,7 +3594,13 @@
           },
           "commissionBasisPoints": 2,
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "waitingPerMinute": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "peakMultiplierBasisPoints": 2,
+          "effectiveFrom": "2026-12-13T01:00:00.000Z"
         }
       ]
     }
@@ -3429,7 +3632,13 @@
           },
           "commissionBasisPoints": 2,
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "waitingPerMinute": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "peakMultiplierBasisPoints": 2,
+          "effectiveFrom": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3524,7 +3733,11 @@
           "radiusMeters": 2,
           "offerTimeoutSeconds": 2,
           "maxAttempts": 2,
-          "version": 123456789
+          "version": 123456789,
+          "etaWeightBasisPoints": 2,
+          "distanceWeightBasisPoints": 2,
+          "ratingWeightBasisPoints": 2,
+          "fairnessWeightBasisPoints": 2
         }
       ]
     }
@@ -3539,7 +3752,11 @@
           "radiusMeters": 2,
           "offerTimeoutSeconds": 2,
           "maxAttempts": 2,
-          "version": 123456789
+          "version": 123456789,
+          "etaWeightBasisPoints": 2,
+          "distanceWeightBasisPoints": 2,
+          "ratingWeightBasisPoints": 2,
+          "fairnessWeightBasisPoints": 2
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3648,7 +3865,9 @@
             "id": "12345678-1234-4234-8234-123456789abc",
             "kind": "cash",
             "label": "اختبار NUQLA",
-            "enabled": true
+            "enabled": true,
+            "providerId": "12345678-1234-4234-8234-123456789abc",
+            "providerName": "اختبار NUQLA"
           },
           "timeline": [
             {
@@ -3700,7 +3919,13 @@
           },
           "paymentStatus": "pending",
           "version": 123456789,
-          "updatedAt": "2026-12-13T01:00:00.000Z"
+          "updatedAt": "2026-12-13T01:00:00.000Z",
+          "actualDistanceMeters": 123456789,
+          "actualDurationSeconds": 2,
+          "arrivedAt": "2026-12-13T01:00:00.000Z",
+          "startedAt": "2026-12-13T01:00:00.000Z",
+          "waitStartedAt": "2026-12-13T01:00:00.000Z",
+          "cancellationReasonCode": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3716,7 +3941,9 @@
           "status": "open",
           "category": "اختبار NUQLA",
           "createdAt": "2026-12-13T01:00:00.000Z",
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "updatedAt": "2026-12-13T01:00:00.000Z"
         }
       ]
     }
@@ -3732,7 +3959,10 @@
           "status": "open",
           "category": "اختبار NUQLA",
           "createdAt": "2026-12-13T01:00:00.000Z",
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+          "updatedAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3800,7 +4030,9 @@
           "id": "12345678-1234-4234-8234-123456789abc",
           "kind": "cash",
           "label": "اختبار NUQLA",
-          "enabled": true
+          "enabled": true,
+          "providerId": "12345678-1234-4234-8234-123456789abc",
+          "providerName": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3841,7 +4073,16 @@
           "checkoutUrl": "https://example.invalid/fixture",
           "failureCode": "اختبار NUQLA",
           "updatedAt": "2026-12-13T01:00:00.000Z",
-          "version": 123456789
+          "version": 123456789,
+          "fee": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "total": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "providerName": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -3941,7 +4182,14 @@
             "currency": "YER"
           },
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "cashCollected": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "periodFrom": "2026-12-13T01:00:00.000Z",
+          "periodTo": "2026-12-13T01:00:00.000Z",
+          "referenceNumber": "اختبار NUQLA"
         }
       ]
     }
@@ -3967,7 +4215,14 @@
             "currency": "YER"
           },
           "status": "pending",
-          "version": 123456789
+          "version": 123456789,
+          "cashCollected": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "periodFrom": "2026-12-13T01:00:00.000Z",
+          "periodTo": "2026-12-13T01:00:00.000Z",
+          "referenceNumber": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4043,7 +4298,11 @@
           "validFrom": "2026-12-13T01:00:00.000Z",
           "validTo": "2026-12-13T01:00:00.000Z",
           "enabled": true,
-          "version": 123456789
+          "version": 123456789,
+          "maximumDiscount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4138,7 +4397,9 @@
               "createdAt": "2026-12-13T01:00:00.000Z"
             }
           ],
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ]
     }
@@ -4158,10 +4419,23 @@
               "id": "12345678-1234-4234-8234-123456789abc",
               "senderId": "12345678-1234-4234-8234-123456789abc",
               "body": "اختبار NUQLA",
-              "createdAt": "2026-12-13T01:00:00.000Z"
+              "createdAt": "2026-12-13T01:00:00.000Z",
+              "attachments": [
+                {
+                  "id": "12345678-1234-4234-8234-123456789abc",
+                  "fileName": "اختبار NUQLA",
+                  "contentType": "اختبار NUQLA",
+                  "sizeBytes": 123456789
+                }
+              ]
             }
           ],
-          "version": 123456789
+          "version": 123456789,
+          "referenceNumber": "اختبار NUQLA",
+          "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+          "tripId": "12345678-1234-4234-8234-123456789abc",
+          "priority": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4453,6 +4727,1292 @@
           "lastReconciledAt": "2026-12-13T01:00:00.000Z",
           "successBasisPoints": 2,
           "version": 123456789
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "City",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "City",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "required",
+    "value": {
+      "newPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PhoneChangeRequest",
+    "variant": "full",
+    "value": {
+      "newPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "required",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "PhoneChangeConfirmation",
+    "variant": "full",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "required",
+    "value": {
+      "fullName": "اختبار NUQLA",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainRegistration",
+    "variant": "full",
+    "value": {
+      "fullName": "اختبار NUQLA",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "required",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "full",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "required",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "FileUploadRequest",
+    "variant": "full",
+    "value": {
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 2,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "purpose": "identity"
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789
+    }
+  },
+  {
+    "name": "Attachment",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fileName": "اختبار NUQLA",
+      "contentType": "اختبار NUQLA",
+      "sizeBytes": 123456789
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "required",
+    "value": {
+      "url": "https://example.invalid/fixture",
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "AttachmentAccess",
+    "variant": "full",
+    "value": {
+      "url": "https://example.invalid/fixture",
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "required",
+    "value": {
+      "decision": "approve"
+    }
+  },
+  {
+    "name": "DocumentDecision",
+    "variant": "full",
+    "value": {
+      "decision": "approve",
+      "reasonCode": "اختبار NUQLA",
+      "reuploadInstructions": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "required",
+    "value": {
+      "action": "suspend",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountAction",
+    "variant": "full",
+    "value": {
+      "action": "suspend",
+      "reasonCode": "اختبار NUQLA",
+      "until": "2026-12-13T01:00:00.000Z",
+      "notes": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "required",
+    "value": {
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "AccountDeletionRequest",
+    "variant": "full",
+    "value": {
+      "reasonCode": "اختبار NUQLA",
+      "notes": "اختبار NUQLA",
+      "challengeId": "12345678-1234-4234-8234-123456789abc",
+      "code": "123456"
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "required",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "active",
+        "version": 123456789
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2
+    }
+  },
+  {
+    "name": "RiderAdminSummary",
+    "variant": "full",
+    "value": {
+      "profile": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "email": "اختبار NUQLA",
+        "emergencyPhone": "اختبار NUQLA",
+        "status": "active",
+        "version": 123456789,
+        "cityId": "12345678-1234-4234-8234-123456789abc"
+      },
+      "wallet": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "available": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "held": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "version": 123456789
+      },
+      "tripCount": 2,
+      "cancelledTripCount": 2,
+      "openTicketCount": 2,
+      "rating": 2
+    }
+  },
+  {
+    "name": "CityPage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "CityPage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "required",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationQuote",
+    "variant": "full",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "currency": "YER",
+      "canCancel": true,
+      "reason": "اختبار NUQLA",
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "tripVersion": 123456789,
+      "id": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "CancellationRequest",
+    "variant": "required",
+    "value": {
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CancellationRequest",
+    "variant": "full",
+    "value": {
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "required",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TripCashConfirmation",
+    "variant": "full",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "confirmedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "required",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2
+    }
+  },
+  {
+    "name": "TripFinancialSummary",
+    "variant": "full",
+    "value": {
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "fare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netEarnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "distanceMeters": 123456789,
+      "durationSeconds": 2
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "required",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "available": true
+    }
+  },
+  {
+    "name": "DispatchCandidate",
+    "variant": "full",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "displayName": "اختبار NUQLA",
+      "pickupEtaSeconds": 2,
+      "pickupDistanceMeters": 123456789,
+      "rating": 2,
+      "available": true
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "required",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TripReassignment",
+    "variant": "full",
+    "value": {
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "notes": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "required",
+    "value": {
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneDemandMap",
+    "variant": "full",
+    "value": {
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "required",
+    "value": {
+      "destination": {
+        "latitude": 2,
+        "longitude": 2
+      },
+      "until": "2026-12-13T01:00:00.000Z",
+      "enabled": true
+    }
+  },
+  {
+    "name": "HomewardMode",
+    "variant": "full",
+    "value": {
+      "destination": {
+        "latitude": 2,
+        "longitude": 2
+      },
+      "until": "2026-12-13T01:00:00.000Z",
+      "enabled": true
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "required",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ShiftSummary",
+    "variant": "full",
+    "value": {
+      "tripCount": 2,
+      "onlineMinutes": 2,
+      "earnings": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "required",
+    "value": {
+      "name": "اختبار NUQLA",
+      "seats": 2,
+      "enabled": true
+    }
+  },
+  {
+    "name": "VehicleCategoryInput",
+    "variant": "full",
+    "value": {
+      "name": "اختبار NUQLA",
+      "seats": 2,
+      "enabled": true,
+      "vehicleRequirements": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "DispatchCandidatePage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "captainId": "12345678-1234-4234-8234-123456789abc",
+          "displayName": "اختبار NUQLA",
+          "pickupEtaSeconds": 2,
+          "pickupDistanceMeters": 123456789,
+          "available": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "DispatchCandidatePage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "captainId": "12345678-1234-4234-8234-123456789abc",
+          "displayName": "اختبار NUQLA",
+          "pickupEtaSeconds": 2,
+          "pickupDistanceMeters": 123456789,
+          "rating": 2,
+          "available": true
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TopUpQuote",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuote",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "recipientDisplayName": "اختبار NUQLA",
+      "maskedRecipient": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "required",
+    "value": {
+      "recipientPhone": "+967700000000",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
+    }
+  },
+  {
+    "name": "TransferQuoteRequest",
+    "variant": "full",
+    "value": {
+      "recipientPhone": "+967700000000",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "notes": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "required",
+    "value": {
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "accountPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PayoutMethodInput",
+    "variant": "full",
+    "value": {
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "accountPhone": "+967700000000"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "required",
+    "value": {
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PaymentReceipt",
+    "variant": "full",
+    "value": {
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "fee": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "total": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "providerName": "اختبار NUQLA",
+      "status": "اختبار NUQLA",
+      "occurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "required",
+    "value": {
+      "decision": "approve"
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "full",
+    "value": {
+      "decision": "approve",
+      "reasonCode": "اختبار NUQLA",
+      "payoutMethodId": "12345678-1234-4234-8234-123456789abc",
+      "externalReference": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "required",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseInput",
+    "variant": "full",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "category": "اختبار NUQLA",
+      "incurredAt": "2026-12-13T01:00:00.000Z",
+      "notes": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "required",
+    "value": {
+      "totalExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ExpenseSummary",
+    "variant": "full",
+    "value": {
+      "totalExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "netAfterExpenses": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "RiderPaymentProvider",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "enabled": true
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "required",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "TopUpQuoteRequest",
+    "variant": "full",
+    "value": {
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "RiderPaymentProviderPage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "RiderPaymentProviderPage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "enabled": true
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "PayoutMethodPage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "providerId": "12345678-1234-4234-8234-123456789abc",
+          "label": "اختبار NUQLA",
+          "maskedAccount": "اختبار NUQLA",
+          "active": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "PayoutMethodPage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "providerId": "12345678-1234-4234-8234-123456789abc",
+          "label": "اختبار NUQLA",
+          "maskedAccount": "اختبار NUQLA",
+          "active": true
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "required",
+    "value": {
+      "status": "open"
+    }
+  },
+  {
+    "name": "TicketUpdate",
+    "variant": "full",
+    "value": {
+      "status": "open",
+      "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+      "message": "اختبار NUQLA",
+      "attachmentIds": [
+        "12345678-1234-4234-8234-123456789abc"
+      ]
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "required",
+    "value": {
+      "decision": "investigate",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "IncidentDecision",
+    "variant": "full",
+    "value": {
+      "decision": "investigate",
+      "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA",
+      "notes": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "required",
+    "value": {
+      "staffId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "IncidentAssignment",
+    "variant": "full",
+    "value": {
+      "staffId": "12345678-1234-4234-8234-123456789abc",
+      "reasonCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "required",
+    "value": {
+      "recipientCount": 2,
+      "audience": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "NoticePreview",
+    "variant": "full",
+    "value": {
+      "recipientCount": 2,
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "audience": "اختبار NUQLA",
+      "scheduledAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789
+    }
+  },
+  {
+    "name": "StaffRole",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "version": 123456789
+    }
+  },
+  {
+    "name": "StaffRoleInput",
+    "variant": "required",
+    "value": {
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ]
+    }
+  },
+  {
+    "name": "StaffRoleInput",
+    "variant": "full",
+    "value": {
+      "name": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ]
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "required",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicy",
+    "variant": "full",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true,
+      "version": 123456789
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "required",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "SecurityPolicyInput",
+    "variant": "full",
+    "value": {
+      "staffMfaRequired": true,
+      "sessionMinutes": 2,
+      "maxLoginAttempts": 2,
+      "financialApprovalRequired": true
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "required",
+    "value": {
+      "kind": "اختبار NUQLA",
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ReportSummary",
+    "variant": "full",
+    "value": {
+      "kind": "اختبار NUQLA",
+      "metrics": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "series": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "required",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "DemandForecast",
+    "variant": "full",
+    "value": {
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "zones": [
+        {
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneName": "اختبار NUQLA",
+          "demand": "low",
+          "availableCaptains": 2,
+          "pendingTrips": 2
+        }
+      ],
+      "peakFrom": "2026-12-13T01:00:00.000Z",
+      "peakTo": "2026-12-13T01:00:00.000Z",
+      "recommendedCaptainCount": 2,
+      "generatedAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "required",
+    "value": {
+      "serviceName": "اختبار NUQLA",
+      "status": "healthy"
+    }
+  },
+  {
+    "name": "ServiceStatus",
+    "variant": "full",
+    "value": {
+      "serviceName": "اختبار NUQLA",
+      "status": "healthy"
+    }
+  },
+  {
+    "name": "AuditDetail",
+    "variant": "required",
+    "value": {
+      "event": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "actorId": "12345678-1234-4234-8234-123456789abc",
+        "action": "اختبار NUQLA",
+        "resourceType": "اختبار NUQLA",
+        "occurredAt": "2026-12-13T01:00:00.000Z",
+        "correlationId": "اختبار NUQLA"
+      },
+      "actorDisplayName": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "AuditDetail",
+    "variant": "full",
+    "value": {
+      "event": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "actorId": "12345678-1234-4234-8234-123456789abc",
+        "action": "اختبار NUQLA",
+        "resourceType": "اختبار NUQLA",
+        "resourceId": "12345678-1234-4234-8234-123456789abc",
+        "occurredAt": "2026-12-13T01:00:00.000Z",
+        "correlationId": "اختبار NUQLA"
+      },
+      "actorDisplayName": "اختبار NUQLA",
+      "previousValue": "اختبار NUQLA",
+      "newValue": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffRolePage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "permissions": [
+            "اختبار NUQLA"
+          ],
+          "version": 123456789
+        }
+      ]
+    }
+  },
+  {
+    "name": "StaffRolePage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "name": "اختبار NUQLA",
+          "permissions": [
+            "اختبار NUQLA"
+          ],
+          "version": 123456789
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "TripStatusEventPage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "TripStatusEventPage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"

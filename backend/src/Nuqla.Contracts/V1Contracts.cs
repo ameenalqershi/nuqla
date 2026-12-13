@@ -71,7 +71,8 @@ public sealed record OtpVerify(
 public sealed record AdminLogin(
     [property: JsonPropertyName("username"), JsonRequired] string Username,
     [property: JsonPropertyName("password"), JsonRequired] string Password,
-    [property: JsonPropertyName("otpCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OtpCode = null);
+    [property: JsonPropertyName("otpCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OtpCode = null,
+    [property: JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email = null);
 
 public sealed record RefreshRequest(
     [property: JsonPropertyName("refreshToken"), JsonRequired] string RefreshToken);
@@ -91,7 +92,8 @@ public sealed record Profile(
     [property: JsonPropertyName("status"), JsonRequired] string Status,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email = null,
-    [property: JsonPropertyName("emergencyPhone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmergencyPhone = null);
+    [property: JsonPropertyName("emergencyPhone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmergencyPhone = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null);
 
 public sealed record UpdateProfile(
     [property: JsonPropertyName("fullName"), JsonRequired] string FullName,
@@ -101,7 +103,8 @@ public sealed record UpdateProfile(
 public sealed record Preferences(
     [property: JsonPropertyName("language"), JsonRequired] string Language,
     [property: JsonPropertyName("pushEnabled"), JsonRequired] bool PushEnabled,
-    [property: JsonPropertyName("marketingEnabled"), JsonRequired] bool MarketingEnabled);
+    [property: JsonPropertyName("marketingEnabled"), JsonRequired] bool MarketingEnabled,
+    [property: JsonPropertyName("autoTipBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AutoTipBasisPoints = null);
 
 public sealed record Reason(
     [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
@@ -122,7 +125,8 @@ public sealed record Vehicle(
     [property: JsonPropertyName("color"), JsonRequired] string Color,
     [property: JsonPropertyName("seats"), JsonRequired] int Seats,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("manufactureYear"), JsonRequired] int ManufactureYear);
 
 public sealed record VehicleInput(
     [property: JsonPropertyName("categoryId"), JsonRequired] Guid CategoryId,
@@ -130,26 +134,31 @@ public sealed record VehicleInput(
     [property: JsonPropertyName("model"), JsonRequired] string Model,
     [property: JsonPropertyName("plate"), JsonRequired] string Plate,
     [property: JsonPropertyName("color"), JsonRequired] string Color,
-    [property: JsonPropertyName("seats"), JsonRequired] int Seats);
+    [property: JsonPropertyName("seats"), JsonRequired] int Seats,
+    [property: JsonPropertyName("manufactureYear"), JsonRequired] int ManufactureYear);
 
 public sealed record VehicleCategory(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("name"), JsonRequired] string Name,
     [property: JsonPropertyName("seats"), JsonRequired] int Seats,
     [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("vehicleRequirements"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VehicleRequirements = null);
 
 public sealed record Document(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("kind"), JsonRequired] string Kind,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
     [property: JsonPropertyName("expiresAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ExpiresAt = null,
-    [property: JsonPropertyName("rejectionReason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RejectionReason = null);
+    [property: JsonPropertyName("rejectionReason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RejectionReason = null,
+    [property: JsonPropertyName("file"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Attachment? File = null);
 
 public sealed record UploadTicket(
     [property: JsonPropertyName("uploadId"), JsonRequired] Guid UploadId,
     [property: JsonPropertyName("uploadUrl"), JsonRequired] string UploadUrl,
-    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt);
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
+    [property: JsonPropertyName("method"), JsonRequired] string Method,
+    [property: JsonPropertyName("contentType"), JsonRequired] string ContentType);
 
 public sealed record DocumentInput(
     [property: JsonPropertyName("kind"), JsonRequired] string Kind,
@@ -164,24 +173,31 @@ public sealed record Captain(
     [property: JsonPropertyName("availability"), JsonRequired] string Availability,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("vehicle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Vehicle? Vehicle = null,
-    [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null);
+    [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
+    [property: JsonPropertyName("referenceNumber"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceNumber = null);
 
 public sealed record Availability(
     [property: JsonPropertyName("state"), JsonRequired] string State,
     [property: JsonPropertyName("homeDestination"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? HomeDestination = null,
-    [property: JsonPropertyName("breakUntil"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? BreakUntil = null);
+    [property: JsonPropertyName("breakUntil"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? BreakUntil = null,
+    [property: JsonPropertyName("homewardUntil"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? HomewardUntil = null);
 
 public sealed record ZoneInput(
     [property: JsonPropertyName("name"), JsonRequired] string Name,
     [property: JsonPropertyName("polygon"), JsonRequired] IReadOnlyList<GeoPoint> Polygon,
-    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled);
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
+    [property: JsonPropertyName("cityId"), JsonRequired] Guid CityId,
+    [property: JsonPropertyName("priceMultiplierBasisPoints"), JsonRequired] int PriceMultiplierBasisPoints);
 
 public sealed record Zone(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("name"), JsonRequired] string Name,
     [property: JsonPropertyName("polygon"), JsonRequired] IReadOnlyList<GeoPoint> Polygon,
     [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("cityId"), JsonRequired] Guid CityId,
+    [property: JsonPropertyName("priceMultiplierBasisPoints"), JsonRequired] int PriceMultiplierBasisPoints);
 
 public sealed record FareRequest(
     [property: JsonPropertyName("pickup"), JsonRequired] Address Pickup,
@@ -213,14 +229,21 @@ public sealed record PricingRule(
     [property: JsonPropertyName("minimumFare"), JsonRequired] Money MinimumFare,
     [property: JsonPropertyName("commissionBasisPoints"), JsonRequired] int CommissionBasisPoints,
     [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("waitingPerMinute"), JsonRequired] Money WaitingPerMinute,
+    [property: JsonPropertyName("peakMultiplierBasisPoints"), JsonRequired] int PeakMultiplierBasisPoints,
+    [property: JsonPropertyName("effectiveFrom"), JsonRequired] DateTimeOffset EffectiveFrom);
 
 public sealed record DispatchRule(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("radiusMeters"), JsonRequired] int RadiusMeters,
     [property: JsonPropertyName("offerTimeoutSeconds"), JsonRequired] int OfferTimeoutSeconds,
     [property: JsonPropertyName("maxAttempts"), JsonRequired] int MaxAttempts,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("etaWeightBasisPoints"), JsonRequired] int EtaWeightBasisPoints,
+    [property: JsonPropertyName("distanceWeightBasisPoints"), JsonRequired] int DistanceWeightBasisPoints,
+    [property: JsonPropertyName("ratingWeightBasisPoints"), JsonRequired] int RatingWeightBasisPoints,
+    [property: JsonPropertyName("fairnessWeightBasisPoints"), JsonRequired] int FairnessWeightBasisPoints);
 
 public sealed record BookingRequest(
     [property: JsonPropertyName("quoteId"), JsonRequired] Guid QuoteId,
@@ -267,13 +290,20 @@ public sealed record Trip(
     [property: JsonPropertyName("pickupEtaSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PickupEtaSeconds = null,
     [property: JsonPropertyName("dropoffEtaSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DropoffEtaSeconds = null,
     [property: JsonPropertyName("completedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CompletedAt = null,
-    [property: JsonPropertyName("finalFare"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? FinalFare = null);
+    [property: JsonPropertyName("finalFare"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? FinalFare = null,
+    [property: JsonPropertyName("actualDistanceMeters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ActualDistanceMeters = null,
+    [property: JsonPropertyName("actualDurationSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ActualDurationSeconds = null,
+    [property: JsonPropertyName("arrivedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ArrivedAt = null,
+    [property: JsonPropertyName("startedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? StartedAt = null,
+    [property: JsonPropertyName("waitStartedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? WaitStartedAt = null,
+    [property: JsonPropertyName("cancellationReasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CancellationReasonCode = null);
 
 public sealed record TripAction(
     [property: JsonPropertyName("action"), JsonRequired] string Action,
     [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
     [property: JsonPropertyName("startCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartCode = null,
-    [property: JsonPropertyName("captainId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CaptainId = null);
+    [property: JsonPropertyName("captainId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CaptainId = null,
+    [property: JsonPropertyName("cancellationQuoteId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CancellationQuoteId = null);
 
 public sealed record TripOffer(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -289,7 +319,8 @@ public sealed record TripOffer(
 
 public sealed record TripRating(
     [property: JsonPropertyName("score"), JsonRequired] int Score,
-    [property: JsonPropertyName("comment"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Comment = null);
+    [property: JsonPropertyName("comment"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Comment = null,
+    [property: JsonPropertyName("tipBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TipBasisPoints = null);
 
 public sealed record TripReceipt(
     [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
@@ -310,7 +341,8 @@ public sealed record IncidentInput(
     [property: JsonPropertyName("category"), JsonRequired] string Category,
     [property: JsonPropertyName("description"), JsonRequired] string Description,
     [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null,
-    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? Location = null);
+    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? Location = null,
+    [property: JsonPropertyName("attachmentIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Guid>? AttachmentIds = null);
 
 public sealed record Incident(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -318,7 +350,10 @@ public sealed record Incident(
     [property: JsonPropertyName("category"), JsonRequired] string Category,
     [property: JsonPropertyName("createdAt"), JsonRequired] DateTimeOffset CreatedAt,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
-    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null);
+    [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber,
+    [property: JsonPropertyName("updatedAt"), JsonRequired] DateTimeOffset UpdatedAt,
+    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null,
+    [property: JsonPropertyName("assignedStaffId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AssignedStaffId = null);
 
 public sealed record Wallet(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -336,11 +371,14 @@ public sealed record LedgerEntry(
 
 public sealed record TopUpRequest(
     [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
-    [property: JsonPropertyName("paymentMethodId"), JsonRequired] Guid PaymentMethodId);
+    [property: JsonPropertyName("paymentMethodId"), JsonRequired] Guid PaymentMethodId,
+    [property: JsonPropertyName("quoteId"), JsonRequired] Guid QuoteId);
 
 public sealed record TransferRequest(
     [property: JsonPropertyName("recipientPhone"), JsonRequired] string RecipientPhone,
-    [property: JsonPropertyName("amount"), JsonRequired] Money Amount);
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("quoteId"), JsonRequired] Guid QuoteId,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
 
 public sealed record TransferReceipt(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -352,7 +390,9 @@ public sealed record PaymentMethod(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("kind"), JsonRequired] string Kind,
     [property: JsonPropertyName("label"), JsonRequired] string Label,
-    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled);
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
+    [property: JsonPropertyName("providerId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProviderId = null,
+    [property: JsonPropertyName("providerName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderName = null);
 
 public sealed record PaymentIntent(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -362,7 +402,10 @@ public sealed record PaymentIntent(
     [property: JsonPropertyName("updatedAt"), JsonRequired] DateTimeOffset UpdatedAt,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("checkoutUrl"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CheckoutUrl = null,
-    [property: JsonPropertyName("failureCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureCode = null);
+    [property: JsonPropertyName("failureCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureCode = null,
+    [property: JsonPropertyName("fee"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Fee = null,
+    [property: JsonPropertyName("total"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Total = null,
+    [property: JsonPropertyName("providerName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderName = null);
 
 public sealed record PaymentRequest(
     [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
@@ -376,7 +419,8 @@ public sealed record TipRequest(
 public sealed record RefundRequest(
     [property: JsonPropertyName("paymentId"), JsonRequired] Guid PaymentId,
     [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
-    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode);
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
+    [property: JsonPropertyName("refundMethod"), JsonRequired] string RefundMethod);
 
 public sealed record Refund(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -439,7 +483,11 @@ public sealed record Settlement(
     [property: JsonPropertyName("commission"), JsonRequired] Money Commission,
     [property: JsonPropertyName("net"), JsonRequired] Money Net,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("cashCollected"), JsonRequired] Money CashCollected,
+    [property: JsonPropertyName("periodFrom"), JsonRequired] DateTimeOffset PeriodFrom,
+    [property: JsonPropertyName("periodTo"), JsonRequired] DateTimeOffset PeriodTo,
+    [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber);
 
 public sealed record Expense(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -455,7 +503,8 @@ public sealed record PromotionInput(
     [property: JsonPropertyName("validTo"), JsonRequired] DateTimeOffset ValidTo,
     [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
     [property: JsonPropertyName("discountBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DiscountBasisPoints = null,
-    [property: JsonPropertyName("discountAmount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? DiscountAmount = null);
+    [property: JsonPropertyName("discountAmount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? DiscountAmount = null,
+    [property: JsonPropertyName("maximumDiscount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? MaximumDiscount = null);
 
 public sealed record Promotion(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -466,7 +515,8 @@ public sealed record Promotion(
     [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("discountBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DiscountBasisPoints = null,
-    [property: JsonPropertyName("discountAmount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? DiscountAmount = null);
+    [property: JsonPropertyName("discountAmount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? DiscountAmount = null,
+    [property: JsonPropertyName("maximumDiscount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? MaximumDiscount = null);
 
 public sealed record CouponCheck(
     [property: JsonPropertyName("code"), JsonRequired] string Code,
@@ -500,22 +550,27 @@ public sealed record Notice(
 public sealed record NoticeInput(
     [property: JsonPropertyName("title"), JsonRequired] string Title,
     [property: JsonPropertyName("body"), JsonRequired] string Body,
-    [property: JsonPropertyName("audience"), JsonRequired] string Audience);
+    [property: JsonPropertyName("audience"), JsonRequired] string Audience,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
+    [property: JsonPropertyName("scheduledAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ScheduledAt = null);
 
 public sealed record TicketInput(
     [property: JsonPropertyName("subject"), JsonRequired] string Subject,
     [property: JsonPropertyName("category"), JsonRequired] string Category,
     [property: JsonPropertyName("message"), JsonRequired] string Message,
-    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null);
+    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null,
+    [property: JsonPropertyName("attachmentIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Guid>? AttachmentIds = null);
 
 public sealed record TicketMessage(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
     [property: JsonPropertyName("senderId"), JsonRequired] Guid SenderId,
     [property: JsonPropertyName("body"), JsonRequired] string Body,
-    [property: JsonPropertyName("createdAt"), JsonRequired] DateTimeOffset CreatedAt);
+    [property: JsonPropertyName("createdAt"), JsonRequired] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("attachments"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Attachment>? Attachments = null);
 
 public sealed record MessageInput(
-    [property: JsonPropertyName("body"), JsonRequired] string Body);
+    [property: JsonPropertyName("body"), JsonRequired] string Body,
+    [property: JsonPropertyName("attachmentIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Guid>? AttachmentIds = null);
 
 public sealed record Ticket(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -523,7 +578,12 @@ public sealed record Ticket(
     [property: JsonPropertyName("status"), JsonRequired] string Status,
     [property: JsonPropertyName("category"), JsonRequired] string Category,
     [property: JsonPropertyName("messages"), JsonRequired] IReadOnlyList<TicketMessage> Messages,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber,
+    [property: JsonPropertyName("createdAt"), JsonRequired] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("assignedStaffId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AssignedStaffId = null,
+    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null,
+    [property: JsonPropertyName("priority"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Priority = null);
 
 public sealed record Staff(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -531,12 +591,18 @@ public sealed record Staff(
     [property: JsonPropertyName("username"), JsonRequired] string Username,
     [property: JsonPropertyName("permissions"), JsonRequired] IReadOnlyList<string> Permissions,
     [property: JsonPropertyName("active"), JsonRequired] bool Active,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email = null,
+    [property: JsonPropertyName("roleId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RoleId = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null);
 
 public sealed record StaffInput(
     [property: JsonPropertyName("name"), JsonRequired] string Name,
     [property: JsonPropertyName("username"), JsonRequired] string Username,
-    [property: JsonPropertyName("permissions"), JsonRequired] IReadOnlyList<string> Permissions);
+    [property: JsonPropertyName("permissions"), JsonRequired] IReadOnlyList<string> Permissions,
+    [property: JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email = null,
+    [property: JsonPropertyName("roleId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RoleId = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null);
 
 public sealed record Approval(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -544,11 +610,14 @@ public sealed record Approval(
     [property: JsonPropertyName("resourceId"), JsonRequired] Guid ResourceId,
     [property: JsonPropertyName("requesterId"), JsonRequired] Guid RequesterId,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("referenceNumber"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceNumber = null,
+    [property: JsonPropertyName("amount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Amount = null);
 
 public sealed record Decision(
     [property: JsonPropertyName("decision"), JsonRequired] string DecisionValue,
-    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
 
 public sealed record Metric(
     [property: JsonPropertyName("key"), JsonRequired] string Key,
@@ -564,7 +633,11 @@ public sealed record ReportRequest(
     [property: JsonPropertyName("from"), JsonRequired] DateTimeOffset From,
     [property: JsonPropertyName("to"), JsonRequired] DateTimeOffset To,
     [property: JsonPropertyName("zoneId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ZoneId = null,
-    [property: JsonPropertyName("status"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null);
+    [property: JsonPropertyName("status"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
+    [property: JsonPropertyName("categoryId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CategoryId = null,
+    [property: JsonPropertyName("paymentMethodId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? PaymentMethodId = null,
+    [property: JsonPropertyName("exportFormat"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExportFormat = null);
 
 public sealed record ReportRow(
     [property: JsonPropertyName("id"), JsonRequired] Guid Id,
@@ -596,7 +669,10 @@ public sealed record AuditEvent(
 
 public sealed record SystemStatus(
     [property: JsonPropertyName("status"), JsonRequired] string Status,
-    [property: JsonPropertyName("checkedAt"), JsonRequired] DateTimeOffset CheckedAt);
+    [property: JsonPropertyName("checkedAt"), JsonRequired] DateTimeOffset CheckedAt,
+    [property: JsonPropertyName("services"), JsonRequired] IReadOnlyList<ServiceStatus> Services,
+    [property: JsonPropertyName("pendingJobs"), JsonRequired] int PendingJobs,
+    [property: JsonPropertyName("lastIncidentSummary"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LastIncidentSummary = null);
 
 public sealed record ZoneDemand(
     [property: JsonPropertyName("zoneId"), JsonRequired] Guid ZoneId,
@@ -844,5 +920,294 @@ public sealed record ReconciliationPage(
 
 public sealed record PaymentProviderStatusPage(
     [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<PaymentProviderStatus> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record City(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled);
+
+public sealed record PhoneChangeRequest(
+    [property: JsonPropertyName("newPhone"), JsonRequired] string NewPhone);
+
+public sealed record PhoneChangeConfirmation(
+    [property: JsonPropertyName("challengeId"), JsonRequired] Guid ChallengeId,
+    [property: JsonPropertyName("code"), JsonRequired] string Code);
+
+public sealed record CaptainRegistration(
+    [property: JsonPropertyName("fullName"), JsonRequired] string FullName,
+    [property: JsonPropertyName("cityId"), JsonRequired] Guid CityId);
+
+public sealed record CaptainIdentitySubmission(
+    [property: JsonPropertyName("nationalNumber"), JsonRequired] string NationalNumber,
+    [property: JsonPropertyName("identityUploadId"), JsonRequired] Guid IdentityUploadId,
+    [property: JsonPropertyName("drivingLicenseUploadId"), JsonRequired] Guid DrivingLicenseUploadId);
+
+public sealed record FileUploadRequest(
+    [property: JsonPropertyName("fileName"), JsonRequired] string FileName,
+    [property: JsonPropertyName("contentType"), JsonRequired] string ContentType,
+    [property: JsonPropertyName("sizeBytes"), JsonRequired] long SizeBytes,
+    [property: JsonPropertyName("sha256"), JsonRequired] string Sha256,
+    [property: JsonPropertyName("purpose"), JsonRequired] string Purpose);
+
+public sealed record Attachment(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("fileName"), JsonRequired] string FileName,
+    [property: JsonPropertyName("contentType"), JsonRequired] string ContentType,
+    [property: JsonPropertyName("sizeBytes"), JsonRequired] long SizeBytes);
+
+public sealed record AttachmentAccess(
+    [property: JsonPropertyName("url"), JsonRequired] string Url,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt);
+
+public sealed record DocumentDecision(
+    [property: JsonPropertyName("decision"), JsonRequired] string Decision,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("reuploadInstructions"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReuploadInstructions = null);
+
+public sealed record AccountAction(
+    [property: JsonPropertyName("action"), JsonRequired] string Action,
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
+    [property: JsonPropertyName("until"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Until = null,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record AccountDeletionRequest(
+    [property: JsonPropertyName("challengeId"), JsonRequired] Guid ChallengeId,
+    [property: JsonPropertyName("code"), JsonRequired] string Code,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record RiderAdminSummary(
+    [property: JsonPropertyName("profile"), JsonRequired] Profile Profile,
+    [property: JsonPropertyName("wallet"), JsonRequired] Wallet Wallet,
+    [property: JsonPropertyName("tripCount"), JsonRequired] int TripCount,
+    [property: JsonPropertyName("cancelledTripCount"), JsonRequired] int CancelledTripCount,
+    [property: JsonPropertyName("openTicketCount"), JsonRequired] int OpenTicketCount,
+    [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null);
+
+public sealed record CityPage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<City> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record CancellationQuote(
+    [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
+    [property: JsonPropertyName("fee"), JsonRequired] Money Fee,
+    [property: JsonPropertyName("currency"), JsonRequired] string Currency,
+    [property: JsonPropertyName("canCancel"), JsonRequired] bool CanCancel,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
+    [property: JsonPropertyName("tripVersion"), JsonRequired] long TripVersion,
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("reason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null);
+
+public sealed record CancellationRequest(
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode);
+
+public sealed record TripCashConfirmation(
+    [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("confirmedAt"), JsonRequired] DateTimeOffset ConfirmedAt);
+
+public sealed record TripFinancialSummary(
+    [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
+    [property: JsonPropertyName("fare"), JsonRequired] Money Fare,
+    [property: JsonPropertyName("commission"), JsonRequired] Money Commission,
+    [property: JsonPropertyName("netEarnings"), JsonRequired] Money NetEarnings,
+    [property: JsonPropertyName("cashCollected"), JsonRequired] Money CashCollected,
+    [property: JsonPropertyName("distanceMeters"), JsonRequired] long DistanceMeters,
+    [property: JsonPropertyName("durationSeconds"), JsonRequired] int DurationSeconds);
+
+public sealed record DispatchCandidate(
+    [property: JsonPropertyName("captainId"), JsonRequired] Guid CaptainId,
+    [property: JsonPropertyName("displayName"), JsonRequired] string DisplayName,
+    [property: JsonPropertyName("pickupEtaSeconds"), JsonRequired] int PickupEtaSeconds,
+    [property: JsonPropertyName("pickupDistanceMeters"), JsonRequired] long PickupDistanceMeters,
+    [property: JsonPropertyName("available"), JsonRequired] bool Available,
+    [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null);
+
+public sealed record TripReassignment(
+    [property: JsonPropertyName("captainId"), JsonRequired] Guid CaptainId,
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record ZoneDemandMap(
+    [property: JsonPropertyName("zones"), JsonRequired] IReadOnlyList<ZoneDemand> Zones,
+    [property: JsonPropertyName("generatedAt"), JsonRequired] DateTimeOffset GeneratedAt);
+
+public sealed record HomewardMode(
+    [property: JsonPropertyName("destination"), JsonRequired] GeoPoint Destination,
+    [property: JsonPropertyName("until"), JsonRequired] DateTimeOffset Until,
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled);
+
+public sealed record ShiftSummary(
+    [property: JsonPropertyName("tripCount"), JsonRequired] int TripCount,
+    [property: JsonPropertyName("onlineMinutes"), JsonRequired] int OnlineMinutes,
+    [property: JsonPropertyName("earnings"), JsonRequired] Money Earnings,
+    [property: JsonPropertyName("from"), JsonRequired] DateTimeOffset From,
+    [property: JsonPropertyName("to"), JsonRequired] DateTimeOffset To);
+
+public sealed record VehicleCategoryInput(
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("seats"), JsonRequired] int Seats,
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled,
+    [property: JsonPropertyName("vehicleRequirements"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VehicleRequirements = null);
+
+public sealed record DispatchCandidatePage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<DispatchCandidate> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record TopUpQuote(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("fee"), JsonRequired] Money Fee,
+    [property: JsonPropertyName("total"), JsonRequired] Money Total,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt);
+
+public sealed record TransferQuote(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("recipientDisplayName"), JsonRequired] string RecipientDisplayName,
+    [property: JsonPropertyName("maskedRecipient"), JsonRequired] string MaskedRecipient,
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("fee"), JsonRequired] Money Fee,
+    [property: JsonPropertyName("total"), JsonRequired] Money Total,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt);
+
+public sealed record TransferQuoteRequest(
+    [property: JsonPropertyName("recipientPhone"), JsonRequired] string RecipientPhone,
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record PayoutMethod(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("providerId"), JsonRequired] Guid ProviderId,
+    [property: JsonPropertyName("label"), JsonRequired] string Label,
+    [property: JsonPropertyName("maskedAccount"), JsonRequired] string MaskedAccount,
+    [property: JsonPropertyName("active"), JsonRequired] bool Active);
+
+public sealed record PayoutMethodInput(
+    [property: JsonPropertyName("providerId"), JsonRequired] Guid ProviderId,
+    [property: JsonPropertyName("accountPhone"), JsonRequired] string AccountPhone);
+
+public sealed record PaymentReceipt(
+    [property: JsonPropertyName("paymentId"), JsonRequired] Guid PaymentId,
+    [property: JsonPropertyName("reference"), JsonRequired] string Reference,
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("fee"), JsonRequired] Money Fee,
+    [property: JsonPropertyName("total"), JsonRequired] Money Total,
+    [property: JsonPropertyName("status"), JsonRequired] string Status,
+    [property: JsonPropertyName("occurredAt"), JsonRequired] DateTimeOffset OccurredAt,
+    [property: JsonPropertyName("providerName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderName = null);
+
+public sealed record SettlementDecision(
+    [property: JsonPropertyName("decision"), JsonRequired] string Decision,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("payoutMethodId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? PayoutMethodId = null,
+    [property: JsonPropertyName("externalReference"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExternalReference = null);
+
+public sealed record ExpenseInput(
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("category"), JsonRequired] string Category,
+    [property: JsonPropertyName("incurredAt"), JsonRequired] DateTimeOffset IncurredAt,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record ExpenseSummary(
+    [property: JsonPropertyName("totalExpenses"), JsonRequired] Money TotalExpenses,
+    [property: JsonPropertyName("netAfterExpenses"), JsonRequired] Money NetAfterExpenses,
+    [property: JsonPropertyName("from"), JsonRequired] DateTimeOffset From,
+    [property: JsonPropertyName("to"), JsonRequired] DateTimeOffset To);
+
+public sealed record RiderPaymentProvider(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("enabled"), JsonRequired] bool Enabled);
+
+public sealed record TopUpQuoteRequest(
+    [property: JsonPropertyName("amount"), JsonRequired] Money Amount,
+    [property: JsonPropertyName("paymentMethodId"), JsonRequired] Guid PaymentMethodId);
+
+public sealed record RiderPaymentProviderPage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<RiderPaymentProvider> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record PayoutMethodPage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<PayoutMethod> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record TicketUpdate(
+    [property: JsonPropertyName("status"), JsonRequired] string Status,
+    [property: JsonPropertyName("assignedStaffId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AssignedStaffId = null,
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null,
+    [property: JsonPropertyName("attachmentIds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Guid>? AttachmentIds = null);
+
+public sealed record IncidentDecision(
+    [property: JsonPropertyName("decision"), JsonRequired] string Decision,
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode,
+    [property: JsonPropertyName("assignedStaffId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AssignedStaffId = null,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record IncidentAssignment(
+    [property: JsonPropertyName("staffId"), JsonRequired] Guid StaffId,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
+
+public sealed record NoticePreview(
+    [property: JsonPropertyName("recipientCount"), JsonRequired] int RecipientCount,
+    [property: JsonPropertyName("audience"), JsonRequired] string Audience,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
+    [property: JsonPropertyName("scheduledAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ScheduledAt = null);
+
+public sealed record StaffRole(
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("permissions"), JsonRequired] IReadOnlyList<string> Permissions,
+    [property: JsonPropertyName("version"), JsonRequired] long Version);
+
+public sealed record StaffRoleInput(
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("permissions"), JsonRequired] IReadOnlyList<string> Permissions);
+
+public sealed record SecurityPolicy(
+    [property: JsonPropertyName("staffMfaRequired"), JsonRequired] bool StaffMfaRequired,
+    [property: JsonPropertyName("sessionMinutes"), JsonRequired] int SessionMinutes,
+    [property: JsonPropertyName("maxLoginAttempts"), JsonRequired] int MaxLoginAttempts,
+    [property: JsonPropertyName("financialApprovalRequired"), JsonRequired] bool FinancialApprovalRequired,
+    [property: JsonPropertyName("version"), JsonRequired] long Version);
+
+public sealed record SecurityPolicyInput(
+    [property: JsonPropertyName("staffMfaRequired"), JsonRequired] bool StaffMfaRequired,
+    [property: JsonPropertyName("sessionMinutes"), JsonRequired] int SessionMinutes,
+    [property: JsonPropertyName("maxLoginAttempts"), JsonRequired] int MaxLoginAttempts,
+    [property: JsonPropertyName("financialApprovalRequired"), JsonRequired] bool FinancialApprovalRequired);
+
+public sealed record ReportSummary(
+    [property: JsonPropertyName("kind"), JsonRequired] string Kind,
+    [property: JsonPropertyName("metrics"), JsonRequired] IReadOnlyList<Metric> Metrics,
+    [property: JsonPropertyName("series"), JsonRequired] IReadOnlyList<Metric> Series,
+    [property: JsonPropertyName("from"), JsonRequired] DateTimeOffset From,
+    [property: JsonPropertyName("to"), JsonRequired] DateTimeOffset To);
+
+public sealed record DemandForecast(
+    [property: JsonPropertyName("cityId"), JsonRequired] Guid CityId,
+    [property: JsonPropertyName("zones"), JsonRequired] IReadOnlyList<ZoneDemand> Zones,
+    [property: JsonPropertyName("recommendedCaptainCount"), JsonRequired] int RecommendedCaptainCount,
+    [property: JsonPropertyName("generatedAt"), JsonRequired] DateTimeOffset GeneratedAt,
+    [property: JsonPropertyName("peakFrom"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PeakFrom = null,
+    [property: JsonPropertyName("peakTo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PeakTo = null);
+
+public sealed record ServiceStatus(
+    [property: JsonPropertyName("serviceName"), JsonRequired] string ServiceName,
+    [property: JsonPropertyName("status"), JsonRequired] string Status);
+
+public sealed record AuditDetail(
+    [property: JsonPropertyName("event"), JsonRequired] AuditEvent Event,
+    [property: JsonPropertyName("actorDisplayName"), JsonRequired] string ActorDisplayName,
+    [property: JsonPropertyName("previousValue"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PreviousValue = null,
+    [property: JsonPropertyName("newValue"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NewValue = null);
+
+public sealed record StaffRolePage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<StaffRole> Items,
+    [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record TripStatusEventPage(
+    [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<TripStatusEvent> Items,
     [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
 
