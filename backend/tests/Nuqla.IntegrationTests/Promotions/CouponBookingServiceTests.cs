@@ -25,6 +25,7 @@ public sealed class CouponBookingServiceTests
     {
         public CouponBookingSnapshot? Snapshot { get; set; } = snapshot;
         public int Reads { get; private set; }
+        public Action? AfterLockRead { get; set; }
         public List<CouponRedemption> Staged { get; } = [];
         public Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code, CancellationToken ct)
         {
@@ -33,6 +34,7 @@ public sealed class CouponBookingServiceTests
             Assert.NotEqual(Guid.Empty, quoteId);
             Assert.Equal("CODE", code);
             Reads++;
+            AfterLockRead?.Invoke();
             return Task.FromResult(Snapshot);
         }
         public Task StageRedemptionAsync(CouponRedemption redemption, CancellationToken ct)
@@ -143,6 +145,48 @@ public sealed class CouponBookingServiceTests
         repo.Snapshot = snapshot with { Account = snapshot.Account with { ActorId = Guid.NewGuid() } };
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
             Service(repo).EvaluateForQuoteAsync(Actor, quote, "CODE", default))).Status);
+        Assert.Empty(repo.Staged);
+    }
+    [Fact]
+    public async Task InvalidCountsAndOversizedCodeCannotStageRedemption()
+    {
+        var snapshot = Snapshot;
+        var repo = new Repo(snapshot);
+        var service = Service(repo);
+        var quote = Quote;
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.EvaluateForQuoteAsync(Actor, quote, new string('X', 129), default))).Status);
+        Assert.Equal(0, repo.Reads);
+        var binding = await service.EvaluateForQuoteAsync(Actor, quote, "CODE", default);
+        foreach (var account in new[]
+        {
+            snapshot.Account with { CompletedTrips = -1 },
+            snapshot.Account with { TotalRedemptions = -1 },
+            snapshot.Account with { ActorRedemptions = -1 },
+            snapshot.Account with { ActorRedemptions = 1 }
+        })
+        {
+            repo.Snapshot = snapshot with { Account = account };
+            Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() =>
+                service.RedeemForBookingAsync(Actor, quote, Guid.NewGuid(), binding, default))).Status);
+        }
+        Assert.Empty(repo.Staged);
+    }
+
+    [Fact]
+    public async Task ExpiryWhileWaitingForCatalogLockPreventsBindingAndRedemption()
+    {
+        var clock = new Clock();
+        var repo = new Repo(Snapshot);
+        var service = Service(repo, clock);
+        var quote = Quote;
+        var binding = await service.EvaluateForQuoteAsync(Actor, quote, "CODE", default);
+        repo.AfterLockRead = () => clock.NowAt = binding.ExpiresAt;
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.RedeemForBookingAsync(Actor, quote, Guid.NewGuid(), binding, default))).Status);
+        clock.NowAt = Now;
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.EvaluateForQuoteAsync(Actor, quote, "CODE", default))).Status);
         Assert.Empty(repo.Staged);
     }
 }

@@ -23,12 +23,13 @@ public sealed class CouponCheckService(ICouponCheckReader reader, TimeProvider c
     public async Task<CouponResult> CheckAsync(AuthenticatedActor actor, CouponCheck request, CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
-        if (string.IsNullOrWhiteSpace(request.Code) || request.QuoteId == Guid.Empty)
+        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Trim().Length > 128 || request.QuoteId == Guid.Empty)
             throw AppFault.Invalid("بيانات القسيمة غير صحيحة");
         var code = request.Code.Trim();
         var snapshot = await reader.ReadAsync(actor.Id, code, request.QuoteId, ct);
         if (snapshot is null) return new CouponResult(false, ReasonCode: "coupon_not_found");
         if (snapshot.Account.ActorId != actor.Id) throw AppFault.Forbidden();
+        CouponFactsGuard.RequireConsistentCounts(snapshot.Account);
         var now = clock.GetUtcNow();
         CouponDecision decision;
         if (request.QuoteId is null)
@@ -41,8 +42,9 @@ public sealed class CouponCheckService(ICouponCheckReader reader, TimeProvider c
                 return new CouponResult(false, ReasonCode: "quote_not_found");
             if (quote.Currency != "YER")
                 return new CouponResult(false, ReasonCode: "currency_mismatch");
+            if (quote.FareMinor < 0) throw CouponFactsGuard.Unavailable();
             decision = CouponPolicy.Evaluate(snapshot.Terms, code,
-                new CouponContext(actor.Id, quote.QuoteId, quote.OwnerId, quote.ExpiresAt, quote.FareMinor,
+                new CouponContext(actor.Id, quote.QuoteId, quote.OwnerId, PromotionTimestamp.Persisted(quote.ExpiresAt), quote.FareMinor,
                     snapshot.Account.CompletedTrips, snapshot.Account.TotalRedemptions,
                     snapshot.Account.ActorRedemptions, quote.AlreadyRedeemed), now, rounding);
         }
