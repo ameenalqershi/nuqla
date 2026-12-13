@@ -51,6 +51,25 @@ public static class TrackingEndpoints
             .ForOperation("updateZone");
     }
 
+    // Explicit activation only with durable CAP/ID-02 resource scope.
+    public static IServiceCollection AddCaptainLocationReads<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, ICaptainLocationAuthority
+    {
+        services.AddScoped<ICaptainLocationAuthority, TAuthority>();
+        services.AddScoped<CaptainLocationService>();
+        return services;
+    }
+
+    public static void MapCaptainLocationReads(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/captains/locations", async (HttpContext c, CaptainLocationService service,
+            string? cursor, int? limit, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ListAsync(Actor(c), cursor, limit ?? 25, ct));
+        }).ForOperation("listCaptainLocations").RequireRateLimiting("maps");
+    }
+
     // Explicit activation only after approved city data and current resource scope exist.
     public static IServiceCollection AddMapContext<TAuthority>(this IServiceCollection services)
         where TAuthority : class, ICityGeographyAuthority
