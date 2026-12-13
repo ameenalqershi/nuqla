@@ -15,7 +15,7 @@ public sealed class SupportApplicationTests
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 3, 0, 0, TimeSpan.Zero);
     private AuthenticatedActor Actor(Guid id, string role = "rider", params string[] permissions)
         => new(id, Guid.NewGuid(), role, permissions);
-    private SupportTicketService Tickets => new(_ports, _ports, _ports, new FixedClock());
+    private SupportTicketService Tickets => new(_ports, _ports, _ports, new FixedClock(), new SupportNoticePublisher(_ports));
     private NoticeInboxService Notices => new(_ports, _ports, new FixedClock());
     private Task<Ticket> Create() => Tickets.CreateAsync(Actor(_owner),
         new TicketInput("Help", "trip", "Need help"), "create-ticket-key-001", default);
@@ -76,6 +76,10 @@ public sealed class SupportApplicationTests
             "close-ticket-key-002", default);
         Assert.Equal("closed", closed.Status);
         Assert.Equal(3, closed.Version);
+        var notice = Assert.Single(_ports.Notices);
+        Assert.Equal(_owner, notice.RecipientId);
+        Assert.Equal("إغلاق التذكرة", notice.Title);
+        Assert.False(Assert.Single(_ports.PushRequests));
         Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
             Tickets.AddMessageAsync(Actor(_owner), ticket.Id, new MessageInput("Again"),
                 "add-message-key-002", default))).Status);
@@ -105,17 +109,51 @@ public sealed class SupportApplicationTests
             Notices.ListAsync(Actor(_owner, "control"), null, 25, default))).Status);
     }
 
+    [Fact]
+    public async Task StaffReplyNotifiesOwnerInPreferredLanguageWithoutLeakingMessage()
+    {
+        var ticket = await Create();
+        _ports.ControlScope = true;
+        _ports.Preferences = new("en", true);
+        var staff = Actor(Guid.NewGuid(), "control", "eng-02.addTicketMessage");
+        await Tickets.AddMessageAsync(staff, ticket.Id, new MessageInput("Private ticket text"),
+            "staff-message-key-001", default);
+        var notice = Assert.Single(_ports.Notices);
+        Assert.Equal(_owner, notice.RecipientId);
+        Assert.Equal(ticket.Id, notice.ResourceId);
+        Assert.Equal("Support reply", notice.Title);
+        Assert.DoesNotContain("Private ticket text", notice.Body);
+        Assert.True(Assert.Single(_ports.PushRequests));
+        Assert.Equal(NoticeDeliveryStatus.Pending, notice.DeliveryStatus);
+    }
+
+    [Fact]
+    public async Task InactiveRecipientDoesNotReceiveNewNotice()
+    {
+        var ticket = await Create();
+        _ports.ControlScope = true;
+        _ports.Preferences = null;
+        await Tickets.CloseAsync(Actor(Guid.NewGuid(), "control", "eng-02.closeTicket"),
+            ticket.Id, new Reason("resolved"), 1, "close-inactive-key-001", default);
+        Assert.Empty(_ports.Notices);
+        Assert.Empty(_ports.PushRequests);
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork
+    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore
     {
         public List<SupportTicket> Tickets { get; } = [];
         public List<RecipientNotice> Notices { get; } = [];
         public bool ControlScope { get; set; }
-        public Task<SupportTicket?> GetTicketAsync(Guid id, CancellationToken ct) =>
+        public SupportNoticePreferences? Preferences { get; set; } = new("ar", false);
+        public List<bool> PushRequests { get; } = [];
+        public Task<SupportNoticePreferences?> GetActivePreferencesAsync(Guid recipientId, CancellationToken ct) => Task.FromResult(Preferences);
+        public void Stage(RecipientNotice notice, bool requestPush) { Notices.Add(notice); PushRequests.Add(requestPush); }
+        public Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct) =>
             Task.FromResult(Tickets.SingleOrDefault(t => t.Id == id));
         public void AddTicket(SupportTicket ticket) => Tickets.Add(ticket);
         public Task<RecipientNotice?> GetNoticeAsync(Guid actor, Guid id, CancellationToken ct) =>

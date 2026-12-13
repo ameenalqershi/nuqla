@@ -8,7 +8,7 @@ using WireMessage = Nuqla.Contracts.V1.TicketMessage;
 namespace Nuqla.Application.Support;
 
 public sealed class SupportTicketService(ISupportRepository repository, ISupportResourcePolicy policy,
-    IIdempotentCommand commands, TimeProvider clock)
+    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices)
 {
     public async Task<Ticket> CreateAsync(AuthenticatedActor actor, TicketInput request,
         string key, CancellationToken ct)
@@ -47,7 +47,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         return await commands.ExecuteAsync(actor.Id, "addTicketMessage", key, new { id, request },
             "ticket:" + id, async () =>
         {
-            var ticket = await AuthorizedTicket(actor, id, "addTicketMessage", false, ct);
+            var ticket = await AuthorizedTicket(actor, id, "addTicketMessage", false, ct, forUpdate: true);
             var verified = await AuthorizeAttachments(actor, request.AttachmentIds, ct);
             Mutate(() =>
             {
@@ -55,6 +55,8 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                     clock.GetUtcNow(), ticket.Version, verified.Select(x => x.Id));
                 return true;
             });
+            if (actor.Role == "control")
+                await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, clock.GetUtcNow(), ct);
             return MapMessage(ticket.Messages[^1], verified);
         }, ct);
     }
@@ -67,7 +69,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         return await commands.ExecuteAsync(actor.Id, "closeTicket", key, new { id, request, version },
             "ticket:" + id, async () =>
         {
-            var ticket = await AuthorizedTicket(actor, id, "closeTicket", true, ct);
+            var ticket = await AuthorizedTicket(actor, id, "closeTicket", true, ct, forUpdate: true);
             if (ticket.Version != version) throw AppFault.Version();
             var reason = string.IsNullOrWhiteSpace(request.Notes) ? request.ReasonCode :
                 request.ReasonCode + ": " + request.Notes;
@@ -76,19 +78,20 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 ticket.Close(actor.Id, true, reason, version, clock.GetUtcNow());
                 return true;
             });
+            await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, clock.GetUtcNow(), ct);
             return await MapAsync(actor, ticket, ct);
         }, ct);
     }
 
     private async Task<SupportTicket> AuthorizedTicket(AuthenticatedActor actor, Guid id,
-        string operation, bool controlOnly, CancellationToken ct)
+        string operation, bool controlOnly, CancellationToken ct, bool forUpdate = false)
     {
         var control = actor.Role == "control";
         if (actor.Id == Guid.Empty || (controlOnly && !control) ||
             actor.Role is not ("rider" or "captain" or "control") ||
             (control && !actor.Permissions.Contains("eng-02." + operation, StringComparer.Ordinal)))
             throw AppFault.Forbidden();
-        var ticket = await repository.GetTicketAsync(id, ct);
+        var ticket = await repository.GetTicketAsync(id, forUpdate, ct);
         if (ticket is null || (!control && (ticket.RequesterId != actor.Id ||
             (actor.Role == "rider") != (ticket.RequesterRole == TicketRequesterRole.Rider))) ||
             (control && !await policy.CanAccessTicketAsync(actor, ticket, operation, ct)))

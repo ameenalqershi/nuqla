@@ -1,0 +1,163 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Nuqla.Domain.Support;
+using Nuqla.Domain.Identity;
+using Nuqla.Application.Support;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Nuqla.Infrastructure.Support;
+
+namespace Nuqla.IntegrationTests.Support;
+
+public sealed class SupportPersistenceTests
+{
+    // Private schema, not the shared production migration snapshot. No other
+    // test or agent's data is modified.
+    private static readonly string Schema = "support_test_" + Guid.NewGuid().ToString("N");
+
+    [PostgresFact]
+    public async Task TicketsAndNoticesSurviveReloadAndRejectStaleUpdates()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>()
+            .UseNpgsql(builder.ConnectionString).Options;
+        var owner = Guid.NewGuid();
+        var staff = Guid.NewGuid();
+        var attachment = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var ticket = new SupportTicket(owner, TicketRequesterRole.Rider, "Help",
+            "trip", "First", now, attachmentIds: [attachment]);
+        var notice = new RecipientNotice(owner, "Notice", "Body", "support", now,
+            ticket.Id, "ticket");
+
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            setup.AddRange(ticket, notice);
+            await setup.SaveChangesAsync();
+
+            await using var first = new SupportTestContext(options);
+            await using var second = new SupportTestContext(options);
+            var one = new SupportRepository(first);
+            var two = new SupportRepository(second);
+            var a = Assert.IsType<SupportTicket>(await one.GetTicketAsync(ticket.Id, true, default));
+            var b = Assert.IsType<SupportTicket>(await two.GetTicketAsync(ticket.Id, true, default));
+            Assert.Equal(attachment, Assert.Single(Assert.Single(a.Messages).AttachmentIds));
+            a.Assign(staff, true, staff, 1, now);
+            a.AddMessage(owner, false, "Second", now.AddSeconds(1), 2);
+            await first.SaveChangesAsync();
+            b.AddMessage(owner, false, "Stale", now.AddSeconds(2), 1);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+
+            await using var fresh = new SupportTestContext(options);
+            var repo = new SupportRepository(fresh);
+            var loaded = Assert.IsType<SupportTicket>(await repo.GetTicketAsync(ticket.Id, false, default));
+            Assert.Equal(3, loaded.Version);
+            Assert.Equal(TicketStatus.InProgress, loaded.Status);
+            Assert.Equal("Second", loaded.Messages[1].Body);
+            Assert.Equal(staff, loaded.AssignedStaffId);
+            Assert.Empty(await repo.ListNoticesAsync(Guid.NewGuid(), null, 10, default));
+            Assert.Null(await repo.GetNoticeAsync(Guid.NewGuid(), notice.Id, default));
+            var own = Assert.IsType<RecipientNotice>(await repo.GetNoticeAsync(owner, notice.Id, default));
+            own.MarkRead(owner, now.AddSeconds(5));
+            await fresh.SaveChangesAsync();
+            await using var verify = new SupportTestContext(options);
+            Assert.NotNull((await new SupportRepository(verify).GetNoticeAsync(owner, notice.Id, default))!.ReadAt);
+        }
+        finally
+        {
+            // Schema is generated locally from a GUID, never from request input.
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    [PostgresFact]
+    public async Task NoticeAndOutboxCommitOrRollbackTogetherAndRespectPreferences()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>()
+            .UseNpgsql(builder.ConnectionString).Options;
+        var owner = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var account = new UserAccount(owner, "+967777000000", "rider", now);
+        account.UpdatePreferences("en", true, false);
+        var ticket = new SupportTicket(owner, TicketRequesterRole.Rider, "Private subject", "trip", "Private body", now);
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            setup.Add(account);
+            await setup.SaveChangesAsync();
+            await using (var db = new SupportTestContext(options))
+            {
+                var publisher = new SupportNoticePublisher(new SupportNoticeStore(db));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await publisher.StageAsync(ticket, SupportNoticeKind.StaffReply, now, default);
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+            }
+            await using (var db = new SupportTestContext(options))
+            {
+                Assert.Empty(await db.Set<RecipientNotice>().ToListAsync());
+                Assert.Empty(await db.Set<OutboxMessage>().ToListAsync());
+                var publisher = new SupportNoticePublisher(new SupportNoticeStore(db));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await publisher.StageAsync(ticket, SupportNoticeKind.StaffReply, now, default);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            await using (var db = new SupportTestContext(options))
+            {
+                var notice = Assert.Single(await db.Set<RecipientNotice>().ToListAsync());
+                var request = Assert.Single(await db.Set<OutboxMessage>().ToListAsync());
+                Assert.Equal(notice.Id, request.Id);
+                Assert.Equal("Support reply", notice.Title);
+                Assert.Equal(NoticeDeliveryStatus.Pending, notice.DeliveryStatus);
+                Assert.DoesNotContain("Private", request.Payload);
+                var recipient = await db.Set<UserAccount>().SingleAsync();
+                recipient.UpdatePreferences("ar", false, false);
+                await db.SaveChangesAsync();
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await new SupportNoticePublisher(new SupportNoticeStore(db))
+                    .StageAsync(ticket, SupportNoticeKind.TicketClosed, now, default);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            await using var verify = new SupportTestContext(options);
+            Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync());
+            Assert.Equal(1, await verify.Set<OutboxMessage>().CountAsync());
+            Assert.True(await verify.Set<RecipientNotice>().AnyAsync(n => n.Title == "إغلاق التذكرة"));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    private sealed class SupportTestContext(DbContextOptions<SupportTestContext> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder model)
+        {
+            SupportConfiguration.Configure(model, Schema);
+            model.Entity<UserAccount>().ToTable("accounts", Schema).HasKey(x => x.Id);
+            model.Entity<OutboxMessage>().ToTable("outbox", Schema).HasKey(x => x.Id);
+        }
+    }
+}
