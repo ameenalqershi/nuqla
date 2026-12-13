@@ -461,12 +461,115 @@ public sealed class SupportPersistenceTests
         await command.ExecuteNonQueryAsync();
     }
 
+    [PostgresFact]
+    public async Task ReportingProjectionRequiresCompleteScopeAndFreshReportingSession()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>().UseNpgsql(builder.ConnectionString).Options;
+        var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+        var owner = Guid.NewGuid();
+        var staff = Guid.NewGuid();
+        var account = new UserAccount(staff, "+10000000001", "control", now.AddMinutes(-1));
+        account.SetPermissions(["adm-01.getDashboard", "adm-01.getRiderReport"]);
+        var session = new LoginSession(Guid.NewGuid(), staff, Guid.NewGuid(), "test-access-hash", "test-refresh-hash", now.AddMinutes(-1));
+        var actor = new Nuqla.Application.Identity.AuthenticatedActor(staff, session.Id, "control", account.Permissions);
+        var open = new SupportTicket(owner, TicketRequesterRole.Rider, "Open", "trip", "Details", now.AddMinutes(-5));
+        var closed = new SupportTicket(owner, TicketRequesterRole.Rider, "Closed", "trip", "Details", now.AddMinutes(-5));
+        closed.Assign(staff, true, staff, 1, now.AddMinutes(-4));
+        closed.Close(staff, true, "resolved", 2, now.AddMinutes(-3));
+        var foreign = new SupportTicket(Guid.NewGuid(), TicketRequesterRole.Rider, "Foreign", "trip", "Details", now.AddMinutes(-5));
+        var captain = new SupportTicket(Guid.NewGuid(), TicketRequesterRole.Captain, "Captain", "trip", "Details", now.AddMinutes(-5));
+        var boundary = new SupportTicket(owner, TicketRequesterRole.Rider, "Boundary", "trip", "Details", now);
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await CreateSchemaAsync(setup, builder.ConnectionString);
+            setup.AddRange(account, session, open, closed, foreign, captain, boundary);
+            await setup.SaveChangesAsync();
+            await using var db = new SupportTestContext(options);
+            var scope = new ReportScopeStub();
+            var reader = new SupportReportingReader(db, scope, new ReportClock(now));
+            var city = Guid.NewGuid();
+            var dashboard = new SupportReportRequest("getDashboard", city);
+            var complaints = new SupportReportRequest("getRiderReport", city, now.AddDays(-1), now);
+            scope.Value = new("r1", [open.Id, closed.Id], true);
+            var facts = Assert.IsType<SupportReportFacts>(await reader.ReadAsync(actor, dashboard, default));
+            Assert.Equal("openSupportTickets", facts.Metric);
+            Assert.Equal(1, facts.Count);
+            Assert.Equal(now, facts.ObservedAt);
+            Assert.Equal("r1", facts.ScopeRevision);
+            Assert.True(await reader.IsCurrentAsync(actor, dashboard, facts, default));
+            Assert.False(await reader.IsCurrentAsync(actor, dashboard with { CityId = Guid.NewGuid() }, facts, default));
+            var complaintFacts = Assert.IsType<SupportReportFacts>(await reader.ReadAsync(actor, complaints, default));
+            Assert.Equal("riderComplaintTickets", complaintFacts.Metric);
+            Assert.Equal(2, complaintFacts.Count);
+            open.AddMessage(owner, false, "Changed", now, 1);
+            await setup.SaveChangesAsync();
+            Assert.False(await reader.IsCurrentAsync(actor, dashboard, facts, default));
+            Assert.Null(await reader.ReadAsync(actor with { SessionId = Guid.NewGuid() }, dashboard, default));
+            Assert.Null(await reader.ReadAsync(actor with { Permissions = ["eng-02.getSupportSummary"] }, dashboard, default));
+            scope.Value = new("r2", [open.Id], false);
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            scope.Value = new("r2", [open.Id, Guid.NewGuid()], true);
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            scope.Value = new("r2", [open.Id, open.Id], true);
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            scope.Value = new("r2", [captain.Id], true);
+            Assert.Null(await reader.ReadAsync(actor, complaints, default));
+            scope.Value = new("r2", [boundary.Id], true);
+            Assert.Null(await reader.ReadAsync(actor, complaints, default));
+            scope.Value = new("r2", [open.Id], true);
+            scope.Next = new("r3", [foreign.Id], true);
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            scope.Value = new("r4", [], true);
+            Assert.Equal(0, Assert.IsType<SupportReportFacts>(await reader.ReadAsync(actor, dashboard, default)).Count);
+            account.SetPermissions([]);
+            await setup.SaveChangesAsync();
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            account.SetPermissions(["adm-01.getDashboard"]);
+            session.Revoke(now);
+            await setup.SaveChangesAsync();
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    private sealed class ReportClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class ReportScopeStub : ISupportReportingScope
+    {
+        public SupportReportTicketScope? Value { get; set; }
+        public SupportReportTicketScope? Next { get; set; }
+        public Task<SupportReportTicketScope?> ResolveAsync(Nuqla.Application.Identity.AuthenticatedActor actor,
+            SupportReportRequest request, DateTimeOffset observedAt, CancellationToken ct)
+        {
+            var result = Value;
+            if (Next is not null) { Value = Next; Next = null; }
+            return Task.FromResult(result);
+        }
+    }
+
     private sealed class SupportTestContext(DbContextOptions<SupportTestContext> options) : DbContext(options)
     {
         protected override void OnModelCreating(ModelBuilder model)
         {
             SupportConfiguration.Configure(model, Schema);
             model.Entity<UserAccount>().ToTable("accounts", Schema).HasKey(x => x.Id);
+            model.Entity<LoginSession>().ToTable("sessions", Schema).HasKey(x => x.Id);
             model.Entity<OutboxMessage>().ToTable("outbox", Schema).HasKey(x => x.Id);
         }
     }
