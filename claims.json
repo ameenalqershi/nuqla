@@ -18,11 +18,15 @@
       "issue": 10,
       "agent": "map01-agent-20261213-0650",
       "paths": [
+        "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
         "backend/src/Nuqla.Application/Geography/ITrackingRepository.cs",
         "backend/src/Nuqla.Application/Geography/IZoneRepository.cs",
         "backend/src/Nuqla.Application/Geography/TrackingService.cs",
         "backend/src/Nuqla.Application/Geography/ZoneService.cs",
         "backend/src/Nuqla.Domain/Geography",
+        "backend/src/Nuqla.Infrastructure/Geography/TrackingRepository.cs",
+        "backend/src/Nuqla.Infrastructure/Geography/ZoneRepository.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Geography",
         "backend/tests/Nuqla.UnitTests/Geography"
       ],
