@@ -209,7 +209,7 @@ public sealed class ReportingMigrationTests
     private sealed class newRows:IReportRows
     {
         private readonly ReportRow row=new(Guid.NewGuid(),"test row",[new Metric("count",1,"count")]);
-        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,ReportSelection selection,Guid? after,int take,CancellationToken ct)=>
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,string operation, ReportSelection selection,Guid? after,int take,CancellationToken ct)=>
             Task.FromResult<IReadOnlyList<ReportRow>>(after is null?[row]:[]);
     }
 

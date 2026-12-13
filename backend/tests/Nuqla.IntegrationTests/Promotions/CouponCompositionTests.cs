@@ -88,4 +88,40 @@ public sealed class CouponCompositionTests
         Assert.NotNull(sp.GetRequiredService<PersistedCouponBookingParticipant>());
         Assert.Null(sp.GetService<IIncentiveLedger>());
     }
+    [Fact]
+    public void RepeatedCouponRegistrationCannotSilentlyChangeRoundingOrDescriptors()
+    {
+        var services = Services();
+        services.AddScoped<IRiderCouponTripFactsSource, Trips>();
+        services.AddScoped<ICouponQuoteFactsSource, Quotes>();
+        services.AddCouponParticipants(DiscountRounding.Down);
+        var original = services.ToArray();
+        Assert.Throws<InvalidOperationException>(() => services.AddCouponParticipants(DiscountRounding.NearestTiesUp));
+        Assert.Throws<InvalidOperationException>(() => services.AddCouponParticipants(DiscountRounding.Down));
+        Assert.Equal(original, services.ToArray());
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true, ValidateScopes = true
+        });
+        using var scope = provider.CreateScope();
+        Assert.Single(scope.ServiceProvider.GetServices<CouponCheckService>());
+        Assert.Single(scope.ServiceProvider.GetServices<CouponBookingService>());
+    }
+
+    [Theory]
+    [InlineData(typeof(PromotionRepository))]
+    [InlineData(typeof(ICouponCheckReader))]
+    [InlineData(typeof(ICouponBookingRepository))]
+    [InlineData(typeof(CouponCheckService))]
+    [InlineData(typeof(CouponBookingService))]
+    [InlineData(typeof(PersistedCouponBookingParticipant))]
+    public void ConflictingCoreRegistrationIsRejectedBeforeAnyDescriptorsAreAdded(Type serviceType)
+    {
+        var services = Services();
+        services.AddScoped(serviceType, _ => throw new InvalidOperationException("Must not resolve conflicting registration."));
+        var original = services.ToArray();
+        Assert.Throws<InvalidOperationException>(() => services.AddCouponParticipants(DiscountRounding.Down));
+        Assert.Equal(original, services.ToArray());
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(ICouponQuoteBindingStore));
+    }
 }

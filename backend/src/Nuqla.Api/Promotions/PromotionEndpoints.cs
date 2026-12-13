@@ -92,6 +92,15 @@ public static class PromotionEndpoints
         DiscountRounding rounding)
     {
         if (!Enum.IsDefined(rounding)) throw new ArgumentOutOfRangeException(nameof(rounding));
+        // A second registration must not silently retain an earlier rounding policy
+        // or mix separately registered preview and redemption participants.
+        if (services.Any(d => d.ServiceType == typeof(PromotionRepository) ||
+            d.ServiceType == typeof(ICouponCheckReader) ||
+            d.ServiceType == typeof(ICouponBookingRepository) ||
+            d.ServiceType == typeof(CouponCheckService) ||
+            d.ServiceType == typeof(CouponBookingService) ||
+            d.ServiceType == typeof(PersistedCouponBookingParticipant)))
+            throw new InvalidOperationException("Coupon participants already configured or conflicting registration present.");
         services.AddCouponBindingStore();
         services.TryAddScoped<PromotionRepository>(sp => new(
             sp.GetRequiredService<NuqlaDbContext>(),

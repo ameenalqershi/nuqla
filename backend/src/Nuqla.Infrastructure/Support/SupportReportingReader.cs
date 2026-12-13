@@ -43,25 +43,41 @@ public sealed class SupportReportingReader(DbContext db, ISupportReportingScope 
         if (ids is null) return null;
         // Only project fields needed for the aggregate. Missing rows make the
         // authority snapshot incomplete; never report a misleading partial count.
-        var rows = await db.Set<SupportTicket>().AsNoTracking().Where(t => ids.Contains(t.Id))
-            .Select(t => new { t.Id, t.Status, t.RequesterRole, t.CreatedAt, t.Version }).ToListAsync(ct);
-        if (rows.Count != ids.Length || rows.Any(t => t.CreatedAt > observedAt) ||
+        var rows = await ReadRowsAsync(ids, ct);
+        if (rows.Length != ids.Length || rows.Any(t => t.CreatedAt > observedAt) ||
             (!dashboard && rows.Any(t => t.RequesterRole != TicketRequesterRole.Rider ||
                 t.CreatedAt < request.From || t.CreatedAt >= request.To))) return null;
         var refreshed = await authority.ResolveAsync(actor, request, observedAt, ct);
         var currentIds = ValidIds(refreshed);
         if (currentIds is null || refreshed!.Revision != scope!.Revision ||
-            !ids.SequenceEqual(currentIds) || !await CurrentAsync(actor, request.Operation, ct)) return null;
+            !ids.SequenceEqual(currentIds)) return null;
+        // The scope authority can await other modules while a ticket changes.
+        // Re-read the exact bounded cohort after that await, not just its count.
+        // This detects changes during the scope round-trip; it does not claim
+        // a distributed lock or replace the consumer's final IsCurrentAsync.
+        var confirmedRows = await ReadRowsAsync(ids, ct);
+        if (!rows.SequenceEqual(confirmedRows) ||
+            !await CurrentAsync(actor, request.Operation, ct)) return null;
         // Evidence binds the exact selection, actor, original observation and
         // authorized row revisions. Only a digest leaves this module.
         var evidence = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
             actor.Id, actor.SessionId, request, observedAt, scope.Revision,
-            rows = rows.OrderBy(t => t.Id).ToArray()
+            rows
         })));
         return new(dashboard ? "openSupportTickets" : "riderComplaintTickets",
-            dashboard ? rows.Count(t => t.Status is TicketStatus.Open or TicketStatus.InProgress) : rows.Count,
+            dashboard ? rows.Count(t => t.Status is TicketStatus.Open or TicketStatus.InProgress) : rows.Length,
             observedAt, scope.Revision, evidence);
+    }
+
+    private sealed record TicketRevision(Guid Id, TicketStatus Status, TicketRequesterRole RequesterRole,
+        DateTimeOffset CreatedAt, long Version);
+
+    private async Task<TicketRevision[]> ReadRowsAsync(Guid[] ids, CancellationToken ct)
+    {
+        var rows = await db.Set<SupportTicket>().AsNoTracking().Where(t => ids.Contains(t.Id))
+            .Select(t => new TicketRevision(t.Id, t.Status, t.RequesterRole, t.CreatedAt, t.Version)).ToListAsync(ct);
+        return rows.OrderBy(t => t.Id).ToArray();
     }
 
     private static Guid[]? ValidIds(SupportReportTicketScope? scope)

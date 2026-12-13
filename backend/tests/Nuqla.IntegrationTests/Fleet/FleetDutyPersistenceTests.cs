@@ -278,6 +278,9 @@ public sealed class FleetDutyPersistenceTests
                 var candidate = Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
                 Assert.Equal(captain, candidate.CaptainId);
                 Assert.Equal(2L, candidate.DutyVersion);
+                authority.OnVerify = () => clock.Now = Now.Add(Limit);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                authority.OnVerify = null;
                 clock.Now = Now.Add(Limit);
                 Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
                 clock.Now = Now;
@@ -460,6 +463,15 @@ public sealed class FleetDutyPersistenceTests
                 await transaction.CommitAsync(ct);
             }
             authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                await using var tx = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                authority.OnVerify = () => clock.Now = Now.AddMinutes(5) + Limit;
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                authority.OnVerify = null;
+                clock.Now = Now.AddMinutes(5);
+                await tx.CommitAsync(ct);
+            }
             await using (var db = Open(connection))
             {
                 var batch = new FleetAutoResumeBatch(new EfFleetDutyStore(db), Service(db), new TestWork(db), clock);
@@ -949,8 +961,12 @@ public sealed class FleetDutyPersistenceTests
         public long VerifiedDetailsVersion { get; set; }
         public Task<bool> CaptainApprovedAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(id == captain && Approved);
-        public Task<bool> VehicleDocumentsVerifiedAsync(Guid id, Guid vehicle, long version, CancellationToken ct) =>
-            Task.FromResult(id == captain && vehicle == VerifiedVehicle && version == VerifiedDetailsVersion);
+        public Action? OnVerify { get; set; }
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid id, Guid vehicle, long version, CancellationToken ct)
+        {
+            OnVerify?.Invoke();
+            return Task.FromResult(id == captain && vehicle == VerifiedVehicle && version == VerifiedDetailsVersion);
+        }
     }
 
     // Interleave the independent writer at the transaction boundary without
