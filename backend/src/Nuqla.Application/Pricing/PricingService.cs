@@ -11,7 +11,7 @@ public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid
     int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
-    IPricingBookingCouponGuard? couponGuard = null)
+    IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null)
 {
     // Serialize tariff selection, revisions and quote persistence on the same lock.
     // Booking must independently lock its trip/quote and revalidate against the current tariff.
@@ -71,6 +71,8 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync(TariffLock, ct);
         var quote = await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+        if (maximumRouteAge is { } age)
+            await FinalizeVerifiedIssueAsync([quote], [context], age, ct);
         await tx.CommitAsync(ct);
         return quote;
     }
@@ -80,7 +82,22 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         TimeSpan lifetime, TimeSpan maximumRouteAge, CancellationToken ct)
     {
         await repository.AcquireTariffLockAsync(ct);
-        return await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+        var quote = await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+        await FinalizeVerifiedIssueAsync([quote], [context], maximumRouteAge, ct);
+        return quote;
+    }
+
+    // Coupon binding must stage before zone fencing (pricing -> promotions -> zones).
+    // The caller must roll back the entire transaction on any failure.
+    internal async Task<(DomainQuote Quote, T Binding)> StageVerifiedIssueWithCouponAsync<T>(
+        AuthenticatedActor actor, ResolvedFareContext context, TimeSpan lifetime,
+        TimeSpan maximumRouteAge, Func<DomainQuote, Task<T>> stageBinding, CancellationToken ct)
+    {
+        await repository.AcquireTariffLockAsync(ct);
+        var quote = await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+        var binding = await stageBinding(quote);
+        await FinalizeVerifiedIssueAsync([quote], [context], maximumRouteAge, ct);
+        return (quote, binding);
     }
 
     // Resolve external providers before opening this transaction. All options use
@@ -95,6 +112,16 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         var quotes = new List<DomainQuote>(contexts.Count);
         foreach (var context in contexts)
             quotes.Add(await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct, now));
+        await FinalizeVerifiedIssueAsync(quotes, contexts, maximumRouteAge, ct);
+        await tx.CommitAsync(ct);
+        return quotes;
+    }
+
+    private async Task FinalizeVerifiedIssueAsync(IReadOnlyList<DomainQuote> quotes,
+        IReadOnlyList<ResolvedFareContext> contexts, TimeSpan maximumRouteAge, CancellationToken ct)
+    {
+        foreach (var context in contexts)
+            await RequireCurrentZonesAsync(context.Evidence!, ct);
         var finalTime = clock.GetUtcNow();
         if (quotes.Any(q => q.ExpiresAt <= finalTime) ||
             contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge)))
@@ -106,9 +133,12 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
                 effective.Id != quote.TariffId || effective.Version != quote.TariffVersion)
                 throw new AppFault(409, "state_conflict", "تغيرت التعرفة أثناء التقدير");
         }
-        await tx.CommitAsync(ct);
-        return quotes;
     }
+
+    private Task RequireCurrentZonesAsync(FareRouteEvidence evidence, CancellationToken ct) =>
+        zoneGuard is null
+            ? throw new AppFault(503, "storage_unavailable", "تعذر التحقق النهائي من مناطق الخدمة")
+            : zoneGuard.RequireCurrentAsync(evidence, ct);
 
     private async Task<DomainQuote> StageIssueAsync(AuthenticatedActor actor, ResolvedFareContext context,
         TimeSpan lifetime, TimeSpan? maximumRouteAge, CancellationToken ct, DateTimeOffset? snapshotTime = null)
@@ -193,7 +223,9 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
                 receipt.BookingId != bookingId || receipt.GrossFareMinor != quote.AmountMinorUnits ||
                 receipt.DiscountMinor < 0 || receipt.DiscountMinor > quote.AmountMinorUnits)))
             throw new AppFault(409, "state_conflict", "ارتباط القسيمة غير صالح");
-        // The promotions lock/provider may have delayed the operation across expiry,
+        if (maximumRouteAge is not null)
+            await RequireCurrentZonesAsync(current.Evidence!, ct);
+        // The promotions/zone lock may have delayed the operation across expiry,
         // route freshness or a scheduled tariff revision. Re-read at the new instant
         // under the still-held pricing lock before marking the quote consumed.
         now = clock.GetUtcNow();

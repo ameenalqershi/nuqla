@@ -45,7 +45,7 @@ public sealed class FareOptionsServiceTests
         async Task<FareOptions> Issue(FareRequest payload, params VerifiedQuoteInput[] inputs)
         {
             await using var db = Context();
-            var service = new FareOptionsService(new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock));
+            var service = new FareOptionsService(new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock, zoneGuard: new TestZoneCommitGuard()));
             return await service.IssueAsync(actor, payload, _ => Task.FromResult<IReadOnlyList<VerifiedQuoteInput>>(inputs),
                 10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default);
         }
