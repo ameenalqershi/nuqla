@@ -83,6 +83,7 @@ public sealed class CoordinatedFareContextTests
             Task.FromResult(origin == Observation.Point ? new RoadRouteMetrics(700, 45, Now) : new RoadRouteMetrics(1500, 90, Now));
         public Task<LocationObservation?> GetLatestAsync(Guid captainId, CancellationToken ct) =>
             Task.FromResult<LocationObservation?>(captainId == duty.CaptainId ? Observation : null);
+        public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) => throw new NotSupportedException();
         public Task StoreLatestAsync(Guid captainId, LocationObservation observation, CancellationToken ct) => throw new NotSupportedException();
         public Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<FleetCategory?>(id == Category.Id ? Category : null);
