@@ -1,0 +1,22 @@
+<Project>
+  <Target Name="CheckNuqlaProjectBoundaries" BeforeTargets="PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'Nuqla.Api' Or
+                     '$(MSBuildProjectName)' == 'Nuqla.Application' Or
+                     '$(MSBuildProjectName)' == 'Nuqla.Infrastructure' Or
+                     '$(MSBuildProjectName)' == 'Nuqla.Contracts' Or
+                     '$(MSBuildProjectName)' == 'Nuqla.Domain'">
+    <ItemGroup>
+      <_AllowedLayer Include="Nuqla.Application;Nuqla.Infrastructure;Nuqla.Contracts"
+                     Condition="'$(MSBuildProjectName)' == 'Nuqla.Api'" />
+      <_AllowedLayer Include="Nuqla.Domain;Nuqla.Contracts"
+                     Condition="'$(MSBuildProjectName)' == 'Nuqla.Application'" />
+      <_AllowedLayer Include="Nuqla.Application;Nuqla.Domain"
+                     Condition="'$(MSBuildProjectName)' == 'Nuqla.Infrastructure'" />
+      <_AllowedProject Include="@(_AllowedLayer->'$(MSBuildThisFileDirectory)src/%(Identity)/%(Identity).csproj')" />
+      <_ForbiddenProject Include="@(ProjectReference)" />
+      <_ForbiddenProject Remove="@(_AllowedProject)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />
+    </ItemGroup>
+    <Error Code="NUQLA001" Condition="'@(_ForbiddenProject)' != ''"
+           Text="$(MSBuildProjectName) cannot reference @(_ForbiddenProject, ', '). See docs/architecture/overview.md for the allowed dependencies." />
+  </Target>
+</Project>
