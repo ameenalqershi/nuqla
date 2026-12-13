@@ -8,7 +8,7 @@ namespace Nuqla.Application.Pricing;
 
 /// <summary>Internal trusted context from routing, service zone and fleet services, never a public DTO.</summary>
 public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
-    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies);
+    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock)
 {
@@ -58,10 +58,22 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
 
     public async Task<DomainQuote> IssueResolvedAsync(AuthenticatedActor actor, ResolvedFareContext context,
         TimeSpan lifetime, CancellationToken ct)
+        => await IssueCoreAsync(actor, context, lifetime, null, ct);
+
+    public Task<DomainQuote> IssueVerifiedAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, TimeSpan maximumRouteAge, CancellationToken ct) =>
+        IssueCoreAsync(actor, context, lifetime, maximumRouteAge, ct);
+
+    private async Task<DomainQuote> IssueCoreAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, TimeSpan? maximumRouteAge, CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync(TariffLock, ct);
         var now = clock.GetUtcNow();
+        if (maximumRouteAge is { } age)
+            ValidateEvidence(context, now, age);
+        else if (context.Evidence is not null)
+            throw AppFault.Invalid("يلزم مسار التحقق المعتمد لبيانات الطريق");
         var tariff = await repository.EffectiveAsync(context.ZoneId, context.CategoryId, now, ct);
         if (tariff is null || !tariff.Enabled)
             throw new AppFault(409, "state_conflict", "لا تتوفر تعرفة سارية لهذه الفئة");
@@ -74,6 +86,7 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         }
         catch (ArgumentException) { throw AppFault.Invalid("بيانات تقدير الأجرة غير صحيحة"); }
         catch (OverflowException) { throw AppFault.Invalid("قيمة الأجرة خارج النطاق"); }
+        if (context.Evidence is { } evidence) quote.BindRouteEvidence(evidence);
         repository.AddQuote(quote);
         await tx.CommitAsync(ct);
         return quote;
@@ -91,18 +104,42 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
     /// Context must be re-resolved by authoritative route/zone/fleet services, not copied from the request.
     /// </summary>
     public async Task<DomainQuote> ConsumeForBookingAsync(AuthenticatedActor actor, Guid quoteId,
-        Guid bookingId, ResolvedFareContext current, int requestedSeats, CancellationToken ct)
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, CancellationToken ct) =>
+        await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, null, ct);
+
+    public Task<DomainQuote> ConsumeVerifiedForBookingAsync(AuthenticatedActor actor, Guid quoteId,
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan maximumRouteAge, CancellationToken ct) =>
+        ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge, ct);
+
+    private async Task<DomainQuote> ConsumeCoreAsync(AuthenticatedActor actor, Guid quoteId,
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan? maximumRouteAge, CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
         var quote = await repository.LockOwnedQuoteForBookingAsync(actor.Id, quoteId, ct) ?? throw AppFault.Missing();
         var now = clock.GetUtcNow();
+        if (maximumRouteAge is { } age)
+        {
+            ValidateEvidence(current, now, age);
+            if (quote.RouteEvidence is null || !quote.RouteEvidence.Matches(current.Evidence!))
+                throw new AppFault(409, "state_conflict", "تغيرت بيانات المسار أو الفئة؛ اطلب عرضًا جديدًا");
+        }
+        else if (quote.RouteEvidence is not null || current.Evidence is not null)
+            throw new AppFault(409, "state_conflict", "يلزم التحقق من بيانات المسار المعتمدة");
         var tariff = await repository.EffectiveAsync(current.ZoneId, current.CategoryId, now, ct);
         if (tariff is null || !quote.CanBook(actor.Id, current.PickupId, current.DestinationId,
                 current.ZoneId, current.CategoryId, requestedSeats, current.Seats, tariff, now))
             throw new AppFault(409, "state_conflict", "عرض السعر لم يعد صالحًا؛ اطلب عرضًا جديدًا");
         quote.MarkConsumed(bookingId, now);
         return quote;
+    }
+
+    private static void ValidateEvidence(ResolvedFareContext context, DateTimeOffset now, TimeSpan maximumRouteAge)
+    {
+        if (context.Evidence is not { } evidence || evidence.PickupZoneId != context.ZoneId ||
+            !evidence.IsFresh(now, maximumRouteAge) || !evidence.HasSupportedZonePolicy ||
+            context.DistanceMeters <= 0 || context.DurationSeconds <= 0)
+            throw new AppFault(409, "state_conflict", "بيانات المسار غير صالحة أو سياسة المنطقة غير معتمدة");
     }
 
     private static void RequireControl(AuthenticatedActor actor, string permission)

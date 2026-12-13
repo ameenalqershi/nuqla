@@ -41,5 +41,15 @@ public sealed class FareQuoteConfiguration : IEntityTypeConfiguration<FareQuote>
         b.HasIndex(x => x.ExpiresAt);
         b.Property(x => x.ConsumedBookingId).IsConcurrencyToken();
         b.HasIndex(x => x.ConsumedBookingId).IsUnique().HasFilter("\"ConsumedBookingId\" IS NOT NULL");
+        b.OwnsOne(x => x.RouteEvidence, evidence =>
+        {
+            evidence.ToTable("fare_quote_route_evidence", "pricing", t =>
+            {
+                t.HasCheckConstraint("ck_route_evidence_versions", "\"PickupZoneVersion\" > 0 AND \"DestinationZoneVersion\" > 0 AND \"CategoryVersion\" > 0");
+                t.HasCheckConstraint("ck_route_evidence_policy", "\"PickupZoneId\" = \"DestinationZoneId\" AND \"PickupZoneVersion\" = \"DestinationZoneVersion\" AND \"PickupMultiplier\" = 10000 AND \"DestinationMultiplier\" = 10000");
+                t.HasCheckConstraint("ck_route_evidence_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180");
+            });
+            evidence.Ignore(x => x.HasSupportedZonePolicy);
+        });
     }
 }

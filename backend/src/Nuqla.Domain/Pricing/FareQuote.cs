@@ -34,6 +34,17 @@ public sealed class FareQuote
     public DateTimeOffset ExpiresAt { get; private set; }
     public Guid? ConsumedBookingId { get; private set; }
     public DateTimeOffset? ConsumedAt { get; private set; }
+    public FareRouteEvidence? RouteEvidence { get; private set; }
+
+    public void BindRouteEvidence(FareRouteEvidence evidence)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        if (RouteEvidence is not null || ConsumedBookingId.HasValue ||
+            evidence.PickupZoneId != ZoneId || !evidence.HasSupportedZonePolicy ||
+            evidence.CalculatedAt > IssuedAt)
+            throw new InvalidOperationException("Invalid or already bound fare evidence.");
+        RouteEvidence = evidence;
+    }
 
     // Called only after revalidation in the same transaction as the booking.
     public void MarkConsumed(Guid bookingId, DateTimeOffset now)
