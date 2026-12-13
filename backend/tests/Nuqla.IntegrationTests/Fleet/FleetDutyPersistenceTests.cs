@@ -294,7 +294,17 @@ public sealed class FleetDutyPersistenceTests
                 Assert.False(await service.StageAcceptedLocationAsync(captain, Now, ct));
                 var future = await Assert.ThrowsAsync<AppFault>(() => service.StageAcceptedLocationAsync(captain, Now.AddSeconds(1), ct));
                 Assert.Equal(400, future.Status);
-                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct);
+                var evidence = new FleetAssignmentEvidence(candidate.VehicleId, capacity.Version, candidate.DutyVersion);
+                var staleCategory = await Assert.ThrowsAsync<AppFault>(() =>
+                    service.StageAssignmentAsync(captain, trip, categoryId, 4, evidence with { CategoryVersion = 2 }, Limit, ct));
+                Assert.Equal(412, staleCategory.Status);
+                var wrongVehicle = await Assert.ThrowsAsync<AppFault>(() =>
+                    service.StageAssignmentAsync(captain, trip, categoryId, 4, evidence with { VehicleId = Guid.NewGuid() }, Limit, ct));
+                Assert.Equal(409, wrongVehicle.Status);
+                var staleDuty = await Assert.ThrowsAsync<AppFault>(() =>
+                    service.StageAssignmentAsync(captain, trip, categoryId, 4, evidence with { DutyVersion = 1 }, Limit, ct));
+                Assert.Equal(412, staleDuty.Status);
+                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 4, evidence, Limit, ct);
                 Assert.Equal(DutyState.Busy, assigned.State);
                 // Flush, then dispose without commit to prove the caller controls atomicity.
                 await db.SaveChangesAsync(ct);
