@@ -63,7 +63,11 @@ public sealed class SupportHttpTests
         builder.Services.AddSingleton<ISupportTripAuthority, NoTrips>();
         builder.Services.AddSingleton<ISupportAssignmentAuthority, TestAssignment>();
         builder.Services.AddSingleton(new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, "https://support.example.invalid/contact"));
-        builder.Services.AddSupportCore().AddSupportInformation();
+        var audience = new TestAudience();
+        var storage = new TestStorage();
+        builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
+        builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments();
         await using var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -72,6 +76,8 @@ public sealed class SupportHttpTests
         app.UseAuthorization();
         app.MapSupport();
         app.MapSupportInformation();
+        app.MapSupportBroadcast();
+        app.MapSupportAttachments();
         try
         {
             await using (var scope = app.Services.CreateAsyncScope())
@@ -90,11 +96,38 @@ public sealed class SupportHttpTests
             using var noPermission = app.GetTestClient();
             Assert.Equal(HttpStatusCode.Unauthorized, (await rider.GetAsync(Tickets)).StatusCode);
             var riderSession = await SeedSession(app, rider, "rider");
-            await SeedSession(app, stranger, "rider");
+            var strangerSession = await SeedSession(app, stranger, "rider");
             var control = await SeedSession(app, staff, "control", "eng-02.updateTicket", "eng-02.getTicket",
-                "eng-02.listTickets", "eng-02.addTicketMessage", "eng-02.closeTicket", "eng-02.getSupportSummary");
+                "eng-02.listTickets", "eng-02.addTicketMessage", "eng-02.closeTicket", "eng-02.getSupportSummary",
+                "eng-02.previewNotification", "eng-02.sendNotification", "eng-02.getAttachmentAccess");
             await SeedSession(app, noPermission, "control");
-            var input = new TicketInput("Lost item", "trip", "Details");
+            // External signing and scanning are test doubles; HTTP, session,
+            // state transitions, database transactions and idempotency are real.
+            const string uploads = "/api/v1/attachments/uploads";
+            var uploadInput = new FileUploadRequest("receipt.pdf", "application/pdf", 100, new string('a', 64), "ticket");
+            var uploadKey = Guid.NewGuid().ToString();
+            var upload = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            var uploadReplay = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            Assert.Equal(upload.UploadId, uploadReplay.UploadId);
+            Assert.Equal("PUT", upload.Method);
+            var uploadPath = uploads + "/" + upload.UploadId;
+            var accessPath = "/api/v1/attachments/" + upload.UploadId + "/access";
+            Assert.Equal("pending", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(uploadPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Send(stranger, HttpMethod.Post, uploadPath + "/complete", new {}, Guid.NewGuid().ToString())).StatusCode);
+            var completeKey = Guid.NewGuid().ToString();
+            Assert.Equal("verifying", (await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            await using (var scanScope = app.Services.CreateAsyncScope())
+                await scanScope.ServiceProvider.GetRequiredService<AttachmentVerificationService>().VerifyAsync(upload.UploadId, default);
+            var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
+            Assert.Equal("ready", ready.Status);
+            Assert.Equal(upload.UploadId, ready.AttachmentId);
+            Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await rider.GetAsync(accessPath))).ExpiresAt);
+            Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(accessPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
+            var input = new TicketInput("Lost item", "trip", "Details", AttachmentIds: [upload.UploadId]);
             var key = Guid.NewGuid().ToString();
             var responses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Send(rider, HttpMethod.Post, Tickets, input, key)));
             var results = await Task.WhenAll(responses.Select(Read<Ticket>));
@@ -111,6 +144,9 @@ public sealed class SupportHttpTests
             Assert.Equal(HttpStatusCode.BadRequest, (await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId))).StatusCode);
             var assigned = await Read<Ticket>(await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId), version: 1));
             Assert.Equal(2, assigned.Version);
+            Assert.Equal(upload.UploadId, Assert.Single(assigned.Messages[0].Attachments!).Id);
+            Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await staff.GetAsync(accessPath))).ExpiresAt);
+            Assert.Equal("immutable-test-version", storage.LastReadVersion);
             Assert.Equal(HttpStatusCode.PreconditionFailed, (await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId), version: 1)).StatusCode);
             var replyKey = Guid.NewGuid().ToString();
             var reply = await Read<Nuqla.Contracts.V1.TicketMessage>(await Send(staff, HttpMethod.Post, path + "/messages", new MessageInput("Private reply"), replyKey));
@@ -119,7 +155,8 @@ public sealed class SupportHttpTests
             var closed = await Read<Ticket>(await Send(staff, HttpMethod.Post, path + "/close", new Reason("resolved"), Guid.NewGuid().ToString(), 3));
             Assert.Equal("closed", closed.Status);
             Assert.Equal(4, closed.Version);
-            Assert.Equal(3, closed.Messages.Count);
+            Assert.Equal(2, closed.Messages.Count);
+            Assert.Equal(reply.Id, closed.Messages[^1].Id);
             Assert.Equal(1, (await Read<SupportSummary>(await staff.GetAsync(Tickets + "/summary"))).ClosedThisWeek);
             Assert.Equal(HttpStatusCode.Forbidden, (await rider.GetAsync(Tickets + "/summary")).StatusCode);
             var inbox = await Read<NoticePage>(await rider.GetAsync(Notices));
@@ -132,11 +169,35 @@ public sealed class SupportHttpTests
             Assert.Equal(HttpStatusCode.NoContent, (await rider.PostAsync(read, null)).StatusCode);
             Assert.NotNull((await Read<NoticePage>(await rider.GetAsync(Notices))).Items.Single(n => n.Id == inbox.Items[0].Id).ReadAt);
             Assert.Equal("https://support.example.invalid/contact", (await Read<SupportContact>(await rider.GetAsync("/api/v1/support/contact"))).Uri);
+            // A publication receipt is not proof of actual delivery.
+            audience.Ids = [riderSession.ActorId, strangerSession.ActorId];
+            var noticeInput = new NoticeInput("Service notice", "Planned maintenance", "riders", ScheduledAt: Now.AddMinutes(5));
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(rider, HttpMethod.Post, Notices + "/preview", noticeInput)).StatusCode);
+            var preview = await Read<NoticePreview>(await Send(staff, HttpMethod.Post, Notices + "/preview", noticeInput));
+            Assert.Equal(2, preview.RecipientCount);
+            var confirm = new NoticeConfirmation(preview.Id);
+            audience.Ids = [riderSession.ActorId, Guid.NewGuid()];
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(staff, HttpMethod.Post, Notices, confirm, Guid.NewGuid().ToString())).StatusCode);
+            audience.Ids = [strangerSession.ActorId, riderSession.ActorId];
+            var publicationKey = Guid.NewGuid().ToString();
+            var published = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Send(staff, HttpMethod.Post, Notices, confirm, publicationKey)));
+            var receipts = await Task.WhenAll(published.Select(Read<Notice>));
+            Assert.All(receipts, r => Assert.Equal(preview.Id, r.Id));
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(staff, HttpMethod.Post, Notices, confirm, Guid.NewGuid().ToString())).StatusCode);
+            Assert.Equal(2, (await Read<NoticePage>(await rider.GetAsync(Notices))).Items.Count);
             await using var final = app.Services.CreateAsyncScope();
             var verify = final.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-            Assert.Single(await verify.Set<SupportTicket>().ToListAsync());
+            var storedTicket = Assert.Single(await verify.Set<SupportTicket>().ToListAsync());
+            Assert.Equal("resolved", storedTicket.ClosureReason);
+            Assert.Equal(2, storedTicket.Messages.Count);
             Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync(n => n.RecipientId == riderSession.ActorId));
             Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
+            Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.notice.broadcast.requested").ToListAsync());
+            var storedAttachment = Assert.Single(await verify.Set<SupportAttachment>().ToListAsync());
+            Assert.Equal(storedTicket.Id, storedAttachment.TicketId);
+            var uploadRecord = Assert.Single(await verify.IdempotencyRecords.Where(r => r.OperationId == "createAttachmentUpload").ToListAsync());
+            Assert.DoesNotContain("https://", uploadRecord.ResponseJson);
         }
         finally
         {
@@ -186,5 +247,23 @@ public sealed class SupportHttpTests
     {
         public Task<bool> CanTriageAsync(AuthenticatedActor actor, SupportTicket ticket, CancellationToken ct) => Task.FromResult(ticket.AssignedStaffId is null);
         public Task<bool> CanAssignAsync(AuthenticatedActor actor, SupportTicket ticket, Guid? targetStaffId, CancellationToken ct) => Task.FromResult(targetStaffId == actor.Id);
+    }
+    private sealed class TestAudience : INoticeAudienceAuthority
+    {
+        public IReadOnlyCollection<Guid>? Ids { get; set; }
+        public Task<IReadOnlyCollection<Guid>?> ResolveAsync(AuthenticatedActor actor, string operation, string audience, Guid? cityId, CancellationToken ct) => Task.FromResult(Ids);
+    }
+    private sealed class TestStorage : IPrivateAttachmentStorage
+    {
+        public string? LastReadVersion { get; private set; }
+        public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(a.Id,
+            "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType, [new UploadHeader("Content-Type", a.ContentType)]));
+        public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
+        {
+            LastReadVersion = objectVersion;
+            return Task.FromResult(new AttachmentAccess("https://storage.example.invalid/read", expiresAt));
+        }
+        public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
     }
 }
