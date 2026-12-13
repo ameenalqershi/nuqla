@@ -30,7 +30,7 @@ public sealed class QuoteConsumptionTests
         var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
             100, 200, 60, 0, 30, 15000, 1250, clock.Now, true);
         var route = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId, 4, 1500, 90, false);
-        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock);
+        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard());
         Guid quoteId;
         await using (var db = Context())
         {
@@ -52,6 +52,11 @@ public sealed class QuoteConsumptionTests
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
             await using var tx = await new EfUnitOfWork(db).BeginAsync("test-rollback:" + quoteId, default);
+            var unconfigured = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock);
+            var unavailable = await Assert.ThrowsAsync<AppFault>(() =>
+                unconfigured.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            Assert.Equal(503, unavailable.Status);
+            Assert.Null((await service.GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
             var wrongRoute = await Assert.ThrowsAsync<AppFault>(() =>
                 service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route with { DestinationId = Guid.NewGuid() }, 1, default));
             Assert.Equal(409, wrongRoute.Status);

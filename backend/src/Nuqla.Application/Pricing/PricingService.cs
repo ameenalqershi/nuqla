@@ -10,7 +10,8 @@ namespace Nuqla.Application.Pricing;
 public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
     int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
 
-public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock)
+public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
+    IPricingBookingCouponGuard? couponGuard = null)
 {
     // Serialize tariff selection, revisions and quote persistence on the same lock.
     // Booking must independently lock its trip/quote and revalidate against the current tariff.
@@ -121,14 +122,23 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
     /// </summary>
     public async Task<DomainQuote> ConsumeForBookingAsync(AuthenticatedActor actor, Guid quoteId,
         Guid bookingId, ResolvedFareContext current, int requestedSeats, CancellationToken ct) =>
-        await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, null, ct);
+        (await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, null, false, ct)).Quote;
 
-    public Task<DomainQuote> ConsumeVerifiedForBookingAsync(AuthenticatedActor actor, Guid quoteId,
+    public async Task<DomainQuote> ConsumeVerifiedForBookingAsync(AuthenticatedActor actor, Guid quoteId,
         Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan maximumRouteAge, CancellationToken ct) =>
-        ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge, ct);
+        (await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge, false, ct)).Quote;
 
-    private async Task<DomainQuote> ConsumeCoreAsync(AuthenticatedActor actor, Guid quoteId,
-        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan? maximumRouteAge, CancellationToken ct)
+    // Only a coordinated internal participant can request coupon redemption.
+    internal async Task<(DomainQuote Quote, CouponConsumptionReceipt Redemption)> ConsumeVerifiedWithCouponAsync(
+        AuthenticatedActor actor, Guid quoteId, Guid bookingId, ResolvedFareContext current,
+        int requestedSeats, TimeSpan maximumRouteAge, CancellationToken ct)
+    {
+        var result = await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge, true, ct);
+        return (result.Quote, result.Coupon!);
+    }
+
+    private async Task<(DomainQuote Quote, CouponConsumptionReceipt? Coupon)> ConsumeCoreAsync(AuthenticatedActor actor, Guid quoteId,
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan? maximumRouteAge, bool requireCoupon, CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
@@ -146,8 +156,19 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         if (tariff is null || !quote.CanBook(actor.Id, current.PickupId, current.DestinationId,
                 current.ZoneId, current.CategoryId, requestedSeats, current.Seats, tariff, now))
             throw new AppFault(409, "state_conflict", "عرض السعر لم يعد صالحًا؛ اطلب عرضًا جديدًا");
+        // Even the plain path must consult the authoritative binding store. No configured
+        // authority means booking is not ready, not that a quote has no coupon.
+        if (couponGuard is null)
+            throw new AppFault(503, "storage_unavailable", "تعذر التحقق من ارتباط القسيمة");
+        var receipt = await couponGuard.StageAsync(actor, quote, bookingId, requireCoupon, ct);
+        if (requireCoupon != (receipt is not null) ||
+            (receipt is not null && (receipt.QuoteId != quote.Id || receipt.RiderId != actor.Id ||
+                receipt.BookingId != bookingId || receipt.GrossFareMinor != quote.AmountMinorUnits ||
+                receipt.DiscountMinor < 0 || receipt.DiscountMinor > quote.AmountMinorUnits)))
+            throw new AppFault(409, "state_conflict", "ارتباط القسيمة غير صالح");
+        // Caller must roll back the entire transaction on any participant failure.
         quote.MarkConsumed(bookingId, now);
-        return quote;
+        return (quote, receipt);
     }
 
     private static void ValidateEvidence(ResolvedFareContext context, DateTimeOffset now, TimeSpan maximumRouteAge)

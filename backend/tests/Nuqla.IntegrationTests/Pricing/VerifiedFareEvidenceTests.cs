@@ -35,7 +35,7 @@ public sealed class VerifiedFareEvidenceTests
                 categoryVersion, pickupLatitude, 44.2, 15.4, 44.3, calculatedAt ?? clock.Now);
         var context = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
             4, 1500, 90, false, Evidence());
-        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock);
+        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard());
         Guid id;
         await using (var db = Context())
         {
