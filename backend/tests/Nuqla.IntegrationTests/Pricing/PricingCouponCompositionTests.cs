@@ -6,6 +6,8 @@ using Nuqla.Application.Promotions;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Pricing;
+using Nuqla.Infrastructure.Promotions;
+using Nuqla.Api.Promotions;
 
 namespace Nuqla.IntegrationTests.Pricing;
 
@@ -15,6 +17,43 @@ public sealed class PricingCouponCompositionTests
     {
         public Task<RiderCouponTripFacts> ReadAsync(Guid riderId, CancellationToken ct) =>
             throw new InvalidOperationException("Resolution-only test");
+    }
+
+    [Theory]
+    [InlineData(typeof(PromotionRepository))]
+    [InlineData(typeof(ICouponCheckReader))]
+    [InlineData(typeof(ICouponBookingRepository))]
+    [InlineData(typeof(CouponCheckService))]
+    [InlineData(typeof(CouponBookingService))]
+    [InlineData(typeof(PersistedCouponBookingParticipant))]
+    public void ConflictingEngRegistrationCannotLeavePartialPricingComposition(Type conflict)
+    {
+        IServiceCollection services = new ServiceCollection();
+        services.AddScoped<IRiderCouponTripFactsSource, Trips>();
+        services.Add(ServiceDescriptor.Scoped(conflict, _ => throw new InvalidOperationException("Not resolved")));
+        var before = services.ToArray();
+        Assert.Throws<InvalidOperationException>(() => services.AddPricingCouponIntegration(DiscountRounding.Down));
+        Assert.Equal(before, services.ToArray());
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(CouponFareFactsReader));
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(IPricingBookingCouponGuard));
+    }
+
+    [Fact]
+    public void ExistingBindingOnlyRegistrationIsPreservedButAmbiguousBindingIsRejected()
+    {
+        IServiceCollection services = new ServiceCollection();
+        services.AddScoped<IRiderCouponTripFactsSource, Trips>();
+        services.AddCouponBindingStore();
+        var existing = Assert.Single(services.Where(d => d.ServiceType == typeof(ICouponQuoteBindingStore)));
+        services.AddPricingCouponIntegration(DiscountRounding.Down);
+        Assert.Same(existing, Assert.Single(services.Where(d => d.ServiceType == typeof(ICouponQuoteBindingStore))));
+        IServiceCollection ambiguous = new ServiceCollection();
+        ambiguous.AddScoped<IRiderCouponTripFactsSource, Trips>();
+        ambiguous.Add(existing);
+        ambiguous.Add(existing);
+        var before = ambiguous.ToArray();
+        Assert.Throws<InvalidOperationException>(() => ambiguous.AddPricingCouponIntegration(DiscountRounding.Down));
+        Assert.Equal(before, ambiguous.ToArray());
     }
 
     [Fact]
