@@ -36,7 +36,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.AddRange(ticket, notice);
             await setup.SaveChangesAsync();
 
@@ -97,7 +97,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.Add(account);
             await setup.SaveChangesAsync();
             await using (var db = new SupportTestContext(options))
@@ -171,7 +171,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.AddRange(ready, pending, ticket);
             await setup.SaveChangesAsync();
             await using (var db = new SupportTestContext(options))
@@ -203,6 +203,16 @@ public sealed class SupportPersistenceTests
                 "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
             await command.ExecuteNonQueryAsync();
         }
+    }
+
+    // Generated DDL contains regex quantifiers such as {64}. Execute directly via
+    // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
+    private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private sealed class SupportTestContext(DbContextOptions<SupportTestContext> options) : DbContext(options)
