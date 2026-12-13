@@ -51,6 +51,68 @@ public static class TrackingEndpoints
             .ForOperation("updateZone");
     }
 
+    // No activation until the approved policy and scoped aggregate source exist.
+    public static IServiceCollection AddFleetDemandReads<TAuthority>(this IServiceCollection services,
+        FleetDemandReadPolicy approvedPolicy)
+        where TAuthority : class, IFleetDemandAuthority
+    {
+        services.AddSingleton(approvedPolicy);
+        services.AddScoped<IFleetDemandAuthority, TAuthority>();
+        services.AddScoped<FleetDemandService>();
+        return services;
+    }
+
+    public static void MapFleetDemandReads(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/fleet/snapshot", async (HttpContext c, FleetDemandService service, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetFleetSnapshotAsync(Actor(c), ct));
+        }).ForOperation("getFleetSnapshot").RequireRateLimiting("maps");
+        app.MapGet("/api/v1/demand-map", async (HttpContext c, FleetDemandService service, Guid? cityId, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetDemandMapAsync(Actor(c), cityId, ct));
+        }).ForOperation("getDemandMap").RequireRateLimiting("maps");
+    }
+
+    // Explicit activation only with durable CAP/ID-02 resource scope.
+    public static IServiceCollection AddCaptainLocationReads<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, ICaptainLocationAuthority
+    {
+        services.AddScoped<ICaptainLocationAuthority, TAuthority>();
+        services.AddScoped<CaptainLocationService>();
+        return services;
+    }
+
+    public static void MapCaptainLocationReads(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/captains/locations", async (HttpContext c, CaptainLocationService service,
+            string? cursor, int? limit, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ListAsync(Actor(c), cursor, limit ?? 25, ct));
+        }).ForOperation("listCaptainLocations").RequireRateLimiting("maps");
+    }
+
+    // Explicit activation only after approved city data and current resource scope exist.
+    public static IServiceCollection AddMapContext<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, ICityGeographyAuthority
+    {
+        services.AddScoped<ICityGeographyAuthority, TAuthority>();
+        services.AddScoped<MapContextService>();
+        return services;
+    }
+
+    public static void MapGeographyContext(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/locations/context", async (JsonElement body, HttpContext c, MapContextService service, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ResolveAsync(Actor(c), RequestContracts.Decode<GeoPoint>(body), ct));
+        }).ForOperation("getMapContext").RequireRateLimiting("maps");
+    }
+
     // Explicit activation only after TRP-01/ID-02 supply the durable scoped authority.
     public static IServiceCollection AddTripTracking<TAuthority>(this IServiceCollection services)
         where TAuthority : class, ITripTrackingAuthority
