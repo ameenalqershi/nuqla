@@ -98,6 +98,7 @@
       "paths": [
         "backend/src/Nuqla.Application/Reporting",
         "backend/src/Nuqla.Domain/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.UnitTests/Reporting"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
