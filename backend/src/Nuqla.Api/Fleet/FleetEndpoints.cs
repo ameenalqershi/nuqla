@@ -41,6 +41,44 @@ public static class FleetEndpoints
         }).ForOperation("updateVehicle");
     }
 
+    // Explicit opt-in: caller must register a durable IFleetVehicleReadAuthority.
+    // Keep separate from public category/own vehicle catalog registration.
+    public static IServiceCollection AddScopedFleetVehicleReader(this IServiceCollection services)
+    {
+        services.AddScoped<ScopedFleetVehicleReader>();
+        return services;
+    }
+
+    public static void MapScopedFleetVehicleReader(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/vehicles", async (HttpContext c, ScopedFleetVehicleReader service,
+            string? cursor, int? limit, Guid? cityId, Guid? categoryId, string? documentStatus,
+            CancellationToken ct) => Results.Ok(await service.ListAsync(Actor(c),
+                new FleetVehicleFilter(cityId, categoryId, documentStatus), cursor, limit ?? 25, ct)))
+            .ForOperation("listVehicles");
+    }
+
+    // Sensitive review remains independently opt-in, requiring real CAP-01
+    // and ID-02 authorities in the caller's scoped composition.
+    public static IServiceCollection AddFleetVehicleReview(this IServiceCollection services)
+    {
+        services.AddScoped<FleetVehicleReviewParticipant>();
+        services.AddScoped<FleetVehicleReviewCommand>();
+        return services;
+    }
+
+    public static void MapFleetVehicleReview(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/vehicles/{id:guid}/decision", async (Guid id, JsonElement body,
+            HttpContext c, FleetVehicleReviewCommand command, CancellationToken ct) =>
+        {
+            var vehicle = await command.ExecuteAsync(Actor(c), id, c.Version(),
+                RequestContracts.Decode<Decision>(body), c.Request.Headers["Idempotency-Key"].ToString(), ct);
+            c.Response.Headers.ETag = $"\"{vehicle.Version}\"";
+            return Results.Ok(vehicle);
+        }).ForOperation("reviewVehicle");
+    }
+
     private static AuthenticatedActor Actor(HttpContext c)
     {
         var user = c.User;
