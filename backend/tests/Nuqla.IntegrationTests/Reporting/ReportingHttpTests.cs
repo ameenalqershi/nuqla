@@ -30,6 +30,38 @@ public sealed class ReportingHttpTests
     private static readonly DateTimeOffset Now = new(2026,12,13,4,0,0,TimeSpan.Zero);
 
     [Fact]
+    public async Task Explicit_operation_selection_does_not_expose_unqualified_routes()
+    {
+        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+        builder.WebHost.UseTestServer();
+        var ports=new Ports();
+        builder.Services.AddSingleton<IReportScope>(ports);
+        builder.Services.AddSingleton<IReportRows>(ports);
+        builder.Services.AddReportingQuery();
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions,TestAuth>("test",_=>{});
+        builder.Services.AddAuthorization();
+        builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+        builder.Services.AddProblemDetails();
+        await using var app=builder.Build();
+        app.UseExceptionHandler();app.UseAuthentication();app.UseAuthorization();
+        app.MapReportingOperations();
+        Assert.Throws<ArgumentException>(()=>app.MapReportingOperations("queryReport","unknown"));
+        Assert.Throws<ArgumentException>(()=>app.MapReportingOperations("queryReport","queryReport"));
+        Assert.Throws<InvalidOperationException>(()=>app.MapReportingOperations("queryReport","getTripReport"));
+        app.MapReportingOperations("queryReport");
+        Assert.Throws<InvalidOperationException>(()=>app.MapReportingOperations("queryReport"));
+        await app.StartAsync();
+        using var client=app.GetTestClient();
+        var input=new ReportRequest("trips",Now,Now.AddDays(1),ExportFormat:"csv");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsJsonAsync("/api/v1/reports/query",input)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","owner");
+        Assert.Equal(HttpStatusCode.OK,(await client.PostAsJsonAsync("/api/v1/reports/query",input)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsJsonAsync("/api/v1/reports/trips/summary",new ReportFilter(Now,Now.AddDays(1)))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsJsonAsync("/api/v1/reports/exports",input)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/v1/dashboard")).StatusCode);
+    }
+
+    [Fact]
     public async Task Contract_routes_enforce_roles_permissions_session_filters_and_ownership()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
