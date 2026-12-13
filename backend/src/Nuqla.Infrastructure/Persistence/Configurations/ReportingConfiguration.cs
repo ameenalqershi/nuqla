@@ -18,6 +18,8 @@ public static class ReportingConfiguration
             t.HasCheckConstraint("ck_report_export_status", "status IN ('Queued','Running','Ready','Failed')");
             t.HasCheckConstraint("ck_report_export_ready",
                 "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL)");
+            t.HasCheckConstraint("ck_report_export_deleted",
+                "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
             t.HasCheckConstraint("ck_report_export_artifact",
                 "artifact_key IS NULL OR artifact_key = 'report-exports/' || replace(owner_id::text, '-', '') || '/' || replace(id::text, '-', '') || '.' || format");
         });
@@ -27,12 +29,13 @@ public static class ReportingConfiguration
         exports.Property(x => x.Format).HasColumnName("format").HasMaxLength(3).IsRequired();
         exports.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(8).IsConcurrencyToken();
         exports.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        exports.Property(x => x.ArtifactDeletedAt).HasColumnName("artifact_deleted_at");
         exports.Property(x => x.ArtifactKey).HasColumnName("artifact_key").HasMaxLength(128);
         exports.Property(x => x.Selection).HasColumnName("selection").HasColumnType("jsonb")
             .HasConversion(v => Encode(v), v => Decode(v)).IsRequired();
         exports.HasIndex(x => new { x.OwnerId, x.Id });
         exports.HasIndex(x => new { x.Status, x.Id });
-        exports.HasIndex(x => x.ExpiresAt);
+        exports.HasIndex(x => new { x.ExpiresAt, x.Id }).HasFilter("status = 'Ready' AND artifact_deleted_at IS NULL");
     }
 
     private static string Encode(ReportSelection value) => JsonSerializer.Serialize(value);

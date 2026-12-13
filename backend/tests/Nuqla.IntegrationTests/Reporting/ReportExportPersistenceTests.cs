@@ -20,6 +20,7 @@ public sealed class ReportExportPersistenceTests
         Assert.Contains("ck_report_export_ready", ddl);
         Assert.Contains("jsonb", ddl);
         Assert.Contains("ck_report_export_artifact", ddl);
+        Assert.Contains("ck_report_export_deleted", ddl);
     }
 
     [PostgresFact]
@@ -94,6 +95,18 @@ public sealed class ReportExportPersistenceTests
             Assert.False(ready.CanDownload(owner, expiry));
             Assert.False(ready.CanDownload(Guid.NewGuid(), Now));
             Assert.Equal(export.Id, ready.Id);
+            var retention = new ExpiredReportArtifacts(verify);
+            Assert.Empty(await retention.ReadExpiredAsync(Now,10,default));
+            var cutoff = ready.ExpiresAt!.Value;
+            Assert.Equal(export.Id,Assert.Single(await retention.ReadExpiredAsync(cutoff,10,default)).Id);
+            Assert.False(await retention.MarkDeletedAsync(export.Id,Now,default));
+            Assert.True(await retention.MarkDeletedAsync(export.Id,cutoff,default));
+            Assert.False(await retention.MarkDeletedAsync(export.Id,cutoff,default));
+            Assert.Empty(await retention.ReadExpiredAsync(cutoff,10,default));
+            var deleted = Assert.IsType<ReportExport>(await new ReportExportRepository(verify).FindOwnedAsync(owner,export.Id,default));
+            Assert.Equal(cutoff,deleted.ArtifactDeletedAt);
+            Assert.Equal(cutoff,deleted.ExpiresAt);
+            Assert.False(deleted.CanDownload(owner,Now)); // Clock rollback cannot re-enable a deleted artifact.
             using var identifiers = new NpgsqlCommandBuilder();
             var table = identifiers.QuoteIdentifier(Schema) + ".exports";
             await using var invalidConnection = new NpgsqlConnection(builder.ConnectionString);
