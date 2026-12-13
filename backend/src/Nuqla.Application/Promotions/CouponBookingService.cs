@@ -88,6 +88,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         var snapshot = await repository.LockAndReadAsync(actor.Id, quote.QuoteId, code.Trim(), ct)
             ?? throw Conflict();
         if (snapshot.Account.ActorId != actor.Id) throw AppFault.Forbidden();
+        CouponFactsGuard.RequireConsistentCounts(snapshot.Account);
         return snapshot;
     }
 
@@ -113,7 +114,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         if (actor.Role != "rider" || actor.Id == Guid.Empty || quote.RiderId != actor.Id)
             throw AppFault.Forbidden();
         if (quote.QuoteId == Guid.Empty || quote.GrossFareMinor < 0 || quote.Currency != "YER" ||
-            string.IsNullOrWhiteSpace(code))
+            string.IsNullOrWhiteSpace(code) || code.Trim().Length > 128)
             throw AppFault.Invalid("بيانات عرض السعر أو القسيمة غير صحيحة");
     }
 

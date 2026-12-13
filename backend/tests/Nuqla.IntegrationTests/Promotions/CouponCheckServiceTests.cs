@@ -136,4 +136,37 @@ public sealed class CouponCheckServiceTests
             Assert.Equal("coupon_ineligible", result.ReasonCode);
         }
     }
+    [Fact]
+    public async Task InvalidAuthorityFactsFailClosedAndOversizedCodeNeverReadsStorage()
+    {
+        var snapshot = Snapshot;
+        var reader = new Reader(snapshot);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
+            Service(reader).CheckAsync(Actor(), new CouponCheck(new string('X', 129), Quote), default))).Status);
+        Assert.Equal(0, reader.Calls);
+        foreach (var account in new[]
+        {
+            snapshot.Account with { CompletedTrips = -1 },
+            snapshot.Account with { TotalRedemptions = -1 },
+            snapshot.Account with { ActorRedemptions = -1 },
+            snapshot.Account with { ActorRedemptions = 1 }
+        })
+            Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() =>
+                Service(new Reader(snapshot with { Account = account }))
+                    .CheckAsync(Actor(), new CouponCheck("CODE"), default))).Status);
+        Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() =>
+            Service(new Reader(snapshot with { Quote = snapshot.Quote! with { FareMinor = -1 } }))
+                .CheckAsync(Actor(), new CouponCheck("CODE", Quote), default))).Status);
+    }
+
+    [Fact]
+    public async Task PreviewNeverExtendsSubMicrosecondQuoteDeadline()
+    {
+        var snapshot = Snapshot;
+        var result = await Service(new Reader(snapshot with { Quote = snapshot.Quote! with { ExpiresAt = Now.AddTicks(9) } }))
+            .CheckAsync(Actor(), new CouponCheck("CODE", Quote), default);
+        Assert.False(result.Eligible);
+        Assert.Equal("quote_expired", result.ReasonCode);
+        Assert.Null(result.Discount);
+    }
 }
