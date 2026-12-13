@@ -14,6 +14,8 @@ public interface IFleetDutyStore
         throw new InvalidOperationException("Fleet transaction verification is not available.");
     Task<IReadOnlyList<Guid>> DueAutomaticBreakIdsAsync(DateTimeOffset now, Guid? after, int take, CancellationToken ct) =>
         throw new NotSupportedException("Automatic break discovery is not configured.");
+    Task<IReadOnlyList<Guid>> ExpiredHomewardIdsAsync(DateTimeOffset now, Guid? after, int take, CancellationToken ct) =>
+        throw new NotSupportedException("Homeward expiry discovery is not configured.");
     Task<IReadOnlyList<Guid>> OnlineCaptainIdsAsync(Guid categoryId, Guid? after, int take, CancellationToken ct);
     Task<CaptainDuty> LoadAsync(Guid captainId, CancellationToken ct);
     Task StageAsync(CaptainDuty duty, long expectedVersion, CancellationToken ct);
