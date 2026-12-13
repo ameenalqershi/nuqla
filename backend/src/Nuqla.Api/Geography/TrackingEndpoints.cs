@@ -1,0 +1,67 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Nuqla.Api.Http;
+using Nuqla.Application.Common;
+using Nuqla.Application.Geography;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Geography;
+using Nuqla.Infrastructure.Geography;
+
+namespace Nuqla.Api.Geography;
+
+public static class TrackingEndpoints
+{
+    // Registration is deliberately explicit and paired with the geography
+    // migration. No production routes are advertised before that integration.
+    public static IServiceCollection AddGeographyTracking(this IServiceCollection services,
+        LocationAcceptancePolicy policy)
+    {
+        services.AddSingleton(policy);
+        services.AddScoped<ITrackingRepository, TrackingRepository>();
+        services.AddScoped<IZoneRepository, ZoneRepository>();
+        services.AddScoped<TrackingService>();
+        services.AddScoped<ZoneService>();
+        services.AddScoped<IFareGeography, FareGeographyService>();
+        services.AddScoped<IFleetGeography, FleetGeographyService>();
+        services.AddHttpClient<IRoadRouteProvider, GoogleRoadRouteProvider>(client =>
+            client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
+        return services;
+    }
+
+    public static void MapGeographyTracking(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/captains/me/location", async (JsonElement body, HttpContext c, TrackingService service, CancellationToken ct) =>
+        {
+            await service.UpdateOwnLocationAsync(Actor(c), RequestContracts.Decode<LocationUpdate>(body), ct);
+            return Results.NoContent();
+        }).ForOperation("updateLocation").RequireRateLimiting("maps");
+
+        app.MapGet("/api/v1/zones", async (HttpContext c, ZoneService service, Guid? cityId, string? cursor, int? limit, CancellationToken ct) =>
+            Results.Ok(await service.ListAsync(Actor(c), cityId, cursor, limit ?? 25, ct))).ForOperation("listZones");
+
+        app.MapPost("/api/v1/zones", async (JsonElement body, HttpContext c, ZoneService service, CancellationToken ct) =>
+            Versioned(c, await service.CreateAsync(Actor(c), RequestContracts.Decode<ZoneInput>(body),
+                c.Request.Headers["Idempotency-Key"].ToString(), ct))).ForOperation("createZone");
+
+        app.MapPut("/api/v1/zones/{id}", async (Guid id, JsonElement body, HttpContext c, ZoneService service, CancellationToken ct) =>
+            Versioned(c, await service.UpdateAsync(Actor(c), id, RequestContracts.Decode<ZoneInput>(body), c.Version(), ct)))
+            .ForOperation("updateZone");
+    }
+
+    private static AuthenticatedActor Actor(HttpContext c)
+    {
+        var user = c.User;
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) || id == Guid.Empty ||
+            !Guid.TryParse(user.FindFirstValue("sid"), out var session) || session == Guid.Empty)
+            throw AppFault.Forbidden();
+        return new(id, session, user.FindFirstValue(ClaimTypes.Role) ?? "",
+            user.FindAll("permission").Select(p => p.Value).ToArray());
+    }
+
+    private static IResult Versioned(HttpContext context, Zone zone)
+    {
+        context.Response.Headers.ETag = $"\"{zone.Version}\"";
+        return Results.Ok(zone);
+    }
+}
