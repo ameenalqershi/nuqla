@@ -272,18 +272,23 @@ public sealed class ReportingHttpTests
             new(Guid.NewGuid(),1,Now,"trip.changed",Guid.NewGuid(),1),
             new(Guid.NewGuid(),2,Now,"trip.changed",Guid.NewGuid(),2)];
         public Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor,CancellationToken ct) =>
-            Task.FromResult<DashboardFacts?>(Unavailable?null:new(City,"City",Now,10,8,new(80,"YER"),new(100,"YER"),2,3,1,1,[]));
+            Task.FromResult<DashboardFacts?>(Unavailable?null:new(City,"City",Now,10,8,new(80,"YER"),new(100,"YER"),2,3,1,1,[],Fence(actor,"getDashboard")));
         public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct) =>
             Task.FromResult<AnalyticsFacts?>(Unavailable?null:new(City,10,8,1,10,7,2,30,40,4.5,[],null,null));
         public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct) =>
             Task.FromResult<ReportSummary?>(Unavailable?null:new(selection.Kind,[new("count",3,"count")],[],selection.From,selection.To));
         public Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor,Guid? cityId,CancellationToken ct) =>
             Task.FromResult<ForecastFacts?>(Unavailable?null:new(City,Now,
-                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),[6,8,8])],[],Now.AddHours(1),Now.AddHours(2)));
+                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),[6,8,8])],[],Now.AddHours(1),Now.AddHours(2),Fence(actor,"getDemandForecast")));
         public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<LiveEvent>?>(Unavailable?null:events.Where(x=>x.Sequence>after).Take(take).ToArray());
         public Task<bool> IsCurrentAsync(AuthenticatedActor actor,string operation,Guid? cityId,CancellationToken ct) =>
             Task.FromResult(Allowed && (cityId is null || cityId==City));
+        public Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor,ReportCompositeFence fence,CancellationToken ct) =>
+            Task.FromResult(Allowed && fence.CityId==City && fence.ActorId==actor.Id && fence.SessionId==actor.SessionId);
+        private ReportCompositeFence Fence(AuthenticatedActor actor,string operation) => new(operation,actor.Id,actor.SessionId,City,null,
+            operation=="getDashboard" ? [new("trips",1),new("finance",2),new("fleet",3),new("alerts",4),new("captainReviews",5)]
+            : [new("fleet",3),new("history",6)]);
         public bool Allowed { get; set; } = true;
         public bool Unavailable { get; set; }
         public bool RevokeAfterRead { get; set; }

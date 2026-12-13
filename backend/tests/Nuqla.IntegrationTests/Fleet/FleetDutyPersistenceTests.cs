@@ -832,6 +832,72 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task ExpiredHomewardSweepClearsOnlyExpiredDestinationsAndIsRepeatable()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var clock = new TestClock { Now = Now.AddMinutes(5) };
+        var ct = CancellationToken.None;
+        var expired = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var renewed = Guid.NewGuid();
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                foreach (var id in expired.Append(renewed))
+                {
+                    var duty = new CaptainDuty(id);
+                    duty.GoOnline(1, true, new FleetVehicle(Guid.NewGuid(), id, Guid.NewGuid(), 4, VehicleApproval.Approved), Now);
+                    duty.SetHomeward(2, new HomeDestination(15, 44, Now.AddMinutes(id == renewed ? 10 : 5)), Now);
+                    db.Add(new FleetDutyRecord(duty));
+                }
+                await db.SaveChangesAsync(ct);
+            }
+            async Task<HomewardExpiryPage> Sweep(Guid? after, int limit)
+            {
+                await using var db = Open(connection);
+                return await new FleetHomewardExpiryBatch(new EfFleetDutyStore(db), new TestWork(db), clock)
+                    .RunAsync(after, limit, ct);
+            }
+            var first = await Sweep(null, 1);
+            Assert.Equal(1, first.Cleared);
+            Assert.NotNull(first.NextCursor);
+            var second = await Sweep(first.NextCursor, 1);
+            Assert.Equal(new HomewardExpiryPage(1, 1, null), second);
+            Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
+            await using (var db = Open(connection))
+            {
+                var rows = await db.Set<FleetDutyRecord>().AsNoTracking().ToListAsync(ct);
+                Assert.All(rows.Where(r => expired.Contains(r.CaptainId)), row =>
+                {
+                    Assert.Null(row.HomeLatitude);
+                    Assert.Null(row.HomeLongitude);
+                    Assert.Null(row.HomeUntil);
+                    Assert.Equal(DutyState.Online, row.State);
+                    Assert.Equal(4L, row.Version);
+                });
+                Assert.NotNull(Assert.Single(rows, r => r.CaptainId == renewed).HomeUntil);
+            }
+            clock.Now = Now.AddMinutes(10);
+            var concurrent = await Task.WhenAll(Sweep(null, 10), Sweep(null, 10));
+            Assert.Equal(1, concurrent.Sum(p => p.Cleared));
+            Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
