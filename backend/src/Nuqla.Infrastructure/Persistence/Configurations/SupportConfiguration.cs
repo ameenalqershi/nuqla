@@ -70,6 +70,7 @@ public static class SupportConfiguration
         drafts.Property(x => x.Title).HasMaxLength(200).IsRequired();
         drafts.Property(x => x.Body).HasMaxLength(5000).IsRequired();
         drafts.Property(x => x.Audience).HasMaxLength(16).IsRequired();
+        drafts.Property(x => x.RecipientFingerprint).HasMaxLength(64).IsRequired();
         drafts.Property(x => x.ConfirmedAt).IsConcurrencyToken();
         drafts.HasIndex(x => new { x.CreatorId, x.ExpiresAt });
 
