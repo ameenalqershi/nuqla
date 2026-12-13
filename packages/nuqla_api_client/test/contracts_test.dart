@@ -19,7 +19,7 @@ void main() {
       return http.Response(jsonEncode({'id':'00000000-0000-0000-0000-000000000001','amount':{'minorUnits':1000,'currency':'YER'},'status':'completed','createdAt':'2026-12-13T00:00:00Z'}), 200);
     });
     final client = NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'test-token');
-    final receipt = await client.transferFunds(body: const TransferRequest(recipientPhone: '+967700000000', amount: Money(minorUnits: 1000, currency: 'YER')), idempotencyKey: 'unique-key-123456789');
+    final receipt = await client.transferFunds(body: const TransferRequest(quoteId: '12345678-1234-4234-8234-123456789abc', recipientPhone: '+967700000000', amount: Money(minorUnits: 1000, currency: 'YER')), idempotencyKey: 'unique-key-123456789');
     expect(receipt.amount.minorUnits, 1000);
   });
   test('Health uses anonymous versioned route', () async {

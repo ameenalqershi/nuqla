@@ -11,7 +11,8 @@ const fixture=(s,full,key='')=>{
  if(s.format==='date-time')return '2026-12-13T01:00:00.000Z';
  if(s.format==='uri')return 'https://example.invalid/fixture';
  if(key==='currency')return 'YER';
- if(key==='phone')return '+967700000000';
+ if(['phone','newPhone','accountPhone','recipientPhone'].includes(key))return '+967700000000';
+ if(key==='sha256')return 'a'.repeat(64);
  if(key==='code'&&s.pattern)return '123456';
  return 'اختبار NUQLA';
 };
