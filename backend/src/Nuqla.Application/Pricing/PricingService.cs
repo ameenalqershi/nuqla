@@ -83,11 +83,30 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
     }
 
-    private async Task<DomainQuote> StageIssueAsync(AuthenticatedActor actor, ResolvedFareContext context,
-        TimeSpan lifetime, TimeSpan? maximumRouteAge, CancellationToken ct)
+    // Resolve external providers before opening this transaction. All options use
+    // one tariff snapshot instant and commit together; never return unpersisted IDs.
+    internal async Task<IReadOnlyList<DomainQuote>> IssueVerifiedBatchAsync(AuthenticatedActor actor,
+        IReadOnlyList<ResolvedFareContext> contexts, TimeSpan lifetime, TimeSpan maximumRouteAge,
+        CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        await using var tx = await work.BeginAsync(TariffLock, ct);
         var now = clock.GetUtcNow();
+        var quotes = new List<DomainQuote>(contexts.Count);
+        foreach (var context in contexts)
+            quotes.Add(await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct, now));
+        if (quotes.Any(q => q.ExpiresAt <= clock.GetUtcNow()) ||
+            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(clock.GetUtcNow(), maximumRouteAge)))
+            throw new AppFault(409, "state_conflict", "انتهت صلاحية بيانات التقدير");
+        await tx.CommitAsync(ct);
+        return quotes;
+    }
+
+    private async Task<DomainQuote> StageIssueAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, TimeSpan? maximumRouteAge, CancellationToken ct, DateTimeOffset? snapshotTime = null)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        var now = snapshotTime ?? clock.GetUtcNow();
         if (maximumRouteAge is { } age)
             ValidateEvidence(context, now, age);
         else if (context.Evidence is not null)
