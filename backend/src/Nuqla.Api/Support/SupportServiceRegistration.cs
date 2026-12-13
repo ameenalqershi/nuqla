@@ -40,8 +40,19 @@ public static class SupportServiceRegistration
     // Explicit opt-in consumer; requires a real publication authority and host.
     public static IServiceCollection AddSupportPublicationDispatch(this IServiceCollection services)
     {
-        services.AddScoped<INoticePublicationStore>(s => new NoticePublicationStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<NoticePublicationStore>(s => new NoticePublicationStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<INoticePublicationStore>(s => s.GetRequiredService<NoticePublicationStore>());
+        services.AddScoped<INoticePublicationQueue>(s => s.GetRequiredService<NoticePublicationStore>());
         services.AddScoped<NoticePublicationDispatcher>();
+        return services;
+    }
+
+    public static IServiceCollection AddSupportPublicationWorker(this IServiceCollection services, NoticePublicationWorkerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHostedService<NoticePublicationWorker>();
         return services;
     }
 
