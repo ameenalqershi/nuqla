@@ -38,8 +38,19 @@ public static class ReportingServiceRegistration
         return services;
     }
 
+    // The configured origin is trusted configuration, never the request Host.
+    // MapReportingDownloadGateway must also be explicitly qualified and enabled.
+    public static IServiceCollection AddReportingDownloadLinks(this IServiceCollection services, Uri publicOrigin)
+    {
+        Absent(services, typeof(IReportArtifactLinks), typeof(AuthenticatedReportLinks));
+        services.AddSingleton<IReportArtifactLinks>(new AuthenticatedReportLinks(publicOrigin));
+        return services;
+    }
+
     public static IServiceCollection AddReportingExports(this IServiceCollection services)
     {
+        if (services.Count(x => x.ServiceType == typeof(IPdfReportRenderer) && !x.IsKeyedService) > 1)
+            throw new InvalidOperationException("Only one qualified PDF renderer may be registered.");
         Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IReportScope),
             typeof(IReportExportAuthority), typeof(IIdempotentCommand), typeof(IReportRows),
             typeof(IReportArtifactLinks), typeof(IPrivateReportArtifacts),

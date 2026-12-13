@@ -14,6 +14,7 @@ using Nuqla.Domain.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Support;
@@ -49,6 +50,78 @@ public sealed class SupportHttpTests
             foreach (var entity in modelBuilder.Model.GetEntityTypes())
                 if (entity.GetTableName() is not null) entity.SetSchema(Schema);
         }
+    }
+
+    [Fact]
+    public void CompositionRejectsMissingDependenciesAndInvalidWorkerOptionsBeforeMutation()
+    {
+        var services = new ServiceCollection();
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportInformation());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportBroadcast());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPublicationDispatch());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportAttachments());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushConsumption());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPublicationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportAttachmentVerificationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddSupportPushWorker(new(0, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Empty(services);
+    }
+
+    [Fact]
+    public async Task ExplicitCompositionResolvesScopedServicesWithoutDefaultWorkersAndRejectsDuplicates()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Configuration["ConnectionStrings:Nuqla"] = "Host=localhost;Database=nuqla_test;Username=nuqla_test";
+        builder.AddNuqla();
+        var services = builder.Services;
+        services.AddSingleton<ISupportTripAuthority, NoTrips>();
+        services.AddSingleton<ISupportAssignmentAuthority, TestAssignment>();
+        services.AddSingleton(new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, "https://support.example.invalid/contact"));
+        services.AddSingleton<INoticeAudienceAuthority, TestAudience>();
+        services.AddSingleton<INoticePublicationAuthority, TestPublicationAuthority>();
+        services.AddSingleton<IPrivateAttachmentStorage, TestStorage>();
+        services.AddSingleton<ISupportPushProvider, TestPush>();
+        // Duplicate external authority must be rejected, not silently selected.
+        services.AddSingleton<ISupportTripAuthority, NoTrips>();
+        var before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Equal(before, services.Count);
+        services.RemoveAt(services.Count - 1);
+        services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
+        before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushConsumption());
+        Assert.Equal(before, services.Count);
+        Assert.DoesNotContain(services, s => s.ServiceType == typeof(IHostedService) &&
+            (s.ImplementationType == typeof(NoticePushWorker) || s.ImplementationType == typeof(NoticePublicationWorker) || s.ImplementationType == typeof(AttachmentVerificationWorker)));
+        services.AddSupportPublicationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)))
+            .AddSupportAttachmentVerificationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)))
+            .AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+        before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Equal(before, services.Count);
+        await using var app = builder.Build(); // No StartAsync: no background work or database connection.
+        await using var first = app.Services.CreateAsyncScope();
+        await using var second = app.Services.CreateAsyncScope();
+        var sp = first.ServiceProvider;
+        Assert.Same(sp.GetRequiredService<INoticePushStore>(), sp.GetRequiredService<INoticePushQueue>());
+        Assert.Same(sp.GetRequiredService<INoticePublicationStore>(), sp.GetRequiredService<INoticePublicationQueue>());
+        Assert.Same(sp.GetRequiredService<IAttachmentVerificationRequests>(), sp.GetRequiredService<IAttachmentVerificationQueue>());
+        Assert.NotSame(sp.GetRequiredService<INoticePushStore>(), second.ServiceProvider.GetRequiredService<INoticePushStore>());
+        Assert.NotNull(sp.GetRequiredService<SupportTicketService>());
+        Assert.NotNull(sp.GetRequiredService<NoticeInboxService>());
+        Assert.NotNull(sp.GetRequiredService<SupportInformationService>());
+        Assert.NotNull(sp.GetRequiredService<NoticeBroadcastService>());
+        Assert.NotNull(sp.GetRequiredService<NoticePublicationDispatcher>());
+        Assert.NotNull(sp.GetRequiredService<AttachmentUploadService>());
+        Assert.NotNull(sp.GetRequiredService<AttachmentVerificationConsumer>());
+        Assert.NotNull(sp.GetRequiredService<NoticePushConsumer>());
+        var workers = app.Services.GetServices<IHostedService>().ToArray();
+        Assert.Single(workers.OfType<NoticePublicationWorker>());
+        Assert.Single(workers.OfType<AttachmentVerificationWorker>());
+        Assert.Single(workers.OfType<NoticePushWorker>());
     }
 
     [PostgresFact]
@@ -330,24 +403,39 @@ public sealed class SupportHttpTests
                 await using var scope = app.Services.CreateAsyncScope();
                 return await scope.ServiceProvider.GetRequiredService<NoticePushConsumer>().ConsumeAsync(eventId, default);
             }
+            async Task<IReadOnlyList<Guid>> PendingPush(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<INoticePushQueue>().ReadPendingAsync(after, 10, default);
+            }
+            using var pushWorker = new NoticePushWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new NoticePushWorkerOptions(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<NoticePushWorker>.Instance);
+            Assert.Equal(pushEvents, await PendingPush());
+            Assert.Equal(pushEvents[1], Assert.Single(await PendingPush(pushEvents[0])));
             Assert.Equal(PushConsumptionResult.Missing, await ConsumePush(verificationEvent));
             push.Outcome = PushProviderOutcome.Retry;
             Assert.Equal(PushConsumptionResult.Retry, await ConsumePush(pushEvents[0]));
+            Assert.Equal(1, await pushWorker.RunBatchAsync(default));
+            Assert.Equal(2, push.Calls);
+            Assert.Equal(pushEvents, await PendingPush());
             Assert.Null((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[0])).PublishedAt);
             Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             push.Outcome = PushProviderOutcome.ConfirmedDelivery;
             var pushResults = await Task.WhenAll(ConsumePush(pushEvents[0]), ConsumePush(pushEvents[0]));
             Assert.Contains(PushConsumptionResult.Processed, pushResults);
             Assert.Contains(PushConsumptionResult.AlreadyProcessed, pushResults);
-            Assert.Equal(2, push.Calls);
+            Assert.Equal(3, push.Calls);
             Assert.Equal((pushEvents[0], riderSession.ActorId, pushEvents[0]), push.LastRequest);
             Assert.Equal(NoticeDeliveryStatus.Delivered, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
             recipient.UpdatePreferences("ar", false, true);
             await verify.SaveChangesAsync();
-            Assert.Equal(PushConsumptionResult.Suppressed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(1, await pushWorker.RunBatchAsync(default));
+            Assert.Empty(await PendingPush());
+            Assert.Equal(0, await pushWorker.RunBatchAsync(default));
             Assert.Equal(PushConsumptionResult.AlreadyProcessed, await ConsumePush(pushEvents[1]));
-            Assert.Equal(2, push.Calls);
+            Assert.Equal(3, push.Calls);
             Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[1])).PublishedAt);
             Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[1])).DeliveryStatus);
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);

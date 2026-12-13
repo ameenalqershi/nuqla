@@ -26,7 +26,7 @@ public sealed class CaptainLocationTests
         f.Tracking.Rows[Scope(5).CaptainId] = Observation();
         var result = await f.Service.ListAsync(Staff,null,10,default);
         Assert.Equal(new[]{"online","busy","break"},result.Items.Select(x=>x.Availability));
-        Assert.Equal(3,f.Authority.Rechecked.Count);
+        Assert.Equal(6,f.Authority.Rechecked.Count);
         Assert.DoesNotContain(Scope(5).CaptainId,f.Tracking.Reads);
         Assert.Null(result.NextCursor);
     }
@@ -120,14 +120,49 @@ public sealed class CaptainLocationTests
         Assert.Empty(f.Tracking.Reads);
     }
 
+    [Fact]
+    public async Task Earlier_row_expiring_during_later_scope_check_is_excluded()
+    {
+        var f=new Fixture();
+        var a=Scope(1);var b=Scope(2);
+        f.Authority.Scopes=[a,b];
+        f.Tracking.Rows[a.CaptainId]=Observation(-59);
+        f.Tracking.Rows[b.CaptainId]=Observation(-5);
+        f.Authority.Resolve=id=>
+        {
+            if(id==b.CaptainId) f.Time.Current=Now.AddSeconds(2);
+            return id==a.CaptainId?a:b;
+        };
+        var page=await f.Service.ListAsync(Staff,null,10,default);
+        Assert.Equal(b.CaptainId,Assert.Single(page.Items).CaptainId);
+    }
+
+    [Fact]
+    public async Task Earlier_row_revoked_during_later_scope_check_rejects_page()
+    {
+        var f=new Fixture();
+        var a=Scope(1);var b=Scope(2);
+        f.Authority.Scopes=[a,b];
+        f.Tracking.Rows[a.CaptainId]=Observation();
+        f.Tracking.Rows[b.CaptainId]=Observation();
+        var revoked=false;
+        f.Authority.Resolve=id=>
+        {
+            if(id==b.CaptainId){revoked=true;return b;}
+            return revoked?null:a;
+        };
+        Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>f.Service.ListAsync(Staff,null,10,default))).Status);
+    }
+
     private sealed class Fixture
     {
         public AuthorityPort Authority { get; } = new();
         public TrackingPort Tracking { get; } = new();
+        public Clock Time {get;}=new();
         public CaptainLocationService Service => new(Authority,Tracking,
-            new LocationAcceptancePolicy(TimeSpan.FromMinutes(1),TimeSpan.Zero,50),new Clock());
+            new LocationAcceptancePolicy(TimeSpan.FromMinutes(1),TimeSpan.Zero,50),Time);
     }
-    private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow()=>Now; }
+    private sealed class Clock : TimeProvider { public DateTimeOffset Current{get;set;}=Now; public override DateTimeOffset GetUtcNow()=>Current; }
     private sealed class AuthorityPort : ICaptainLocationAuthority
     {
         public CaptainLocationScope[] Scopes {get;set;}=[];
