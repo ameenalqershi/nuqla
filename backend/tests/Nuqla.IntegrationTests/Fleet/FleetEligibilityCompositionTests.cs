@@ -60,6 +60,18 @@ public sealed class FleetEligibilityCompositionTests
         AssertUnchanged(services);
     }
 
+    [Fact]
+    public void MaintenanceRejectsMissingCompositionAndInvalidScheduleAtomically()
+    {
+        var services = Services();
+        var before = services.ToArray();
+        var schedule = new FleetEligibilityReconciliationSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 10);
+        Assert.Throws<InvalidOperationException>(() => services.AddFleetEligibilityMaintenance(schedule));
+        Assert.Equal(before, services.ToArray());
+        Assert.Throws<ArgumentException>(() => services.AddFleetEligibilityMaintenance(schedule with { BatchSize = 101 }));
+        Assert.Equal(before, services.ToArray());
+    }
+
     private static void AssertUnchanged(IServiceCollection services)
     {
         var before = services.ToArray();
