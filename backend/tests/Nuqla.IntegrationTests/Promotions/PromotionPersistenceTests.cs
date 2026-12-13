@@ -114,7 +114,7 @@ public sealed class PromotionPersistenceTests
     }
 
     [Fact]
-    public void ExplicitModelBuildsWithoutChangingProductionModel()
+    public void ExplicitAndProductionModelsIncludePromotionStorage()
     {
         var options = new DbContextOptionsBuilder<TestContext>()
             .UseNpgsql("Host=localhost;Database=nuqla_test;Username=nuqla_test").Options;
@@ -130,8 +130,10 @@ public sealed class PromotionPersistenceTests
         var production = new DbContextOptionsBuilder<Nuqla.Infrastructure.Persistence.NuqlaDbContext>()
             .UseNpgsql("Host=localhost;Database=nuqla_test;Username=nuqla_test").Options;
         using var main = new Nuqla.Infrastructure.Persistence.NuqlaDbContext(production);
-        Assert.Null(main.Model.FindEntityType(typeof(VersionedPromotion)));
-        Assert.Null(main.Model.FindEntityType(typeof(CouponRedemption)));
+        Assert.NotNull(main.Model.FindEntityType(typeof(VersionedPromotion)));
+        Assert.NotNull(main.Model.FindEntityType(typeof(CouponRedemption)));
+        Assert.NotNull(main.Model.FindEntityType(typeof(QuotedCoupon)));
+        Assert.False(main.Database.HasPendingModelChanges());
     }
 
     [PostgresFact]

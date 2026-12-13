@@ -14,5 +14,6 @@
   "updatePlace",
   "deletePlace",
   "searchLocations",
-  "reverseGeocode"
+  "reverseGeocode",
+  "listPricing"
 ]

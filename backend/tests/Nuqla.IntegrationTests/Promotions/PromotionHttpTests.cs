@@ -246,7 +246,8 @@ public sealed class PromotionHttpTests
         public override void Customize(ModelBuilder modelBuilder, DbContext context)
         {
             base.Customize(modelBuilder, context);
-            PromotionConfiguration.Configure(modelBuilder, IsolatedSchema);
+            if (modelBuilder.Model.FindEntityType(typeof(VersionedPromotion)) is null)
+                PromotionConfiguration.Configure(modelBuilder, IsolatedSchema);
             foreach (var entity in modelBuilder.Model.GetEntityTypes())
                 if (entity.GetTableName() is not null) entity.SetSchema(IsolatedSchema);
         }
