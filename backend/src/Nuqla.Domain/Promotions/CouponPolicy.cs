@@ -12,6 +12,7 @@ public sealed class PromotionTerms
         int? basisPoints, long? fixedMinor, long? maximumMinor, int? totalQuota, int? perActorQuota)
     {
         if (id == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(title) ||
+            code.Trim().Length > 128 || title.Trim().Length > 200 ||
             validTo <= validFrom || !Enum.IsDefined(kind) || !Enum.IsDefined(eligibility) ||
             maximumMinor is <= 0 || totalQuota is <= 0 || perActorQuota is <= 0 ||
             (kind == DiscountKind.Percentage && (basisPoints is null or <= 0 or > 10000 || fixedMinor.HasValue)) ||

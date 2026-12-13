@@ -7,10 +7,11 @@ namespace Nuqla.Application.Promotions;
 
 public sealed record CouponQuoteFacts(Guid QuoteId, Guid OwnerId, DateTimeOffset ExpiresAt,
     long FareMinor, string Currency, bool AlreadyRedeemed);
-public sealed record CouponCheckSnapshot(PromotionTerms Terms, CouponAccountFacts Account, CouponQuoteFacts? Quote);
+public sealed record CouponCheckSnapshot(PromotionTerms Terms, CouponAccountFacts Account, CouponQuoteFacts? Quote, bool FirstTripAlreadyClaimed);
 
 /// <summary>Read consistent authoritative promotion, rider, trip and quote facts. Never use client prices.
-/// Quote-less checks omit Quote; quote-specific reads must not disclose another rider's quote.</summary>
+/// Quote-less checks omit Quote; quote-specific reads must not disclose another rider's quote.
+/// FareMinor is the gross, pre-discount amount. FirstTripAlreadyClaimed includes pending claims across campaigns.</summary>
 public interface ICouponCheckReader
 {
     Task<CouponCheckSnapshot?> ReadAsync(Guid riderId, string code, Guid? quoteId, CancellationToken ct);
@@ -45,6 +46,8 @@ public sealed class CouponCheckService(ICouponCheckReader reader, TimeProvider c
                     snapshot.Account.CompletedTrips, snapshot.Account.TotalRedemptions,
                     snapshot.Account.ActorRedemptions, quote.AlreadyRedeemed), now, rounding);
         }
+        if (decision.Eligible && snapshot.Terms.Eligibility == PromotionEligibility.FirstTrip && snapshot.FirstTripAlreadyClaimed)
+            return new CouponResult(false, ReasonCode: "coupon_ineligible");
         return new CouponResult(decision.Eligible,
             decision.DiscountMinor is long amount ? new Money(amount, "YER") : null, decision.ReasonCode);
     }

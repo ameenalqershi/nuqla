@@ -17,7 +17,7 @@ public sealed class CouponCheckServiceTests
         new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
             true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, 1000, 5, 1),
         new CouponAccountFacts(Rider, 0, 0, 0),
-        new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1001, "YER", false));
+        new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1001, "YER", false), false);
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
     private sealed class Reader(CouponCheckSnapshot? snapshot) : ICouponCheckReader
     {
@@ -120,5 +120,20 @@ public sealed class CouponCheckServiceTests
         Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
             Service(reader).CheckAsync(Actor(), new CouponCheck("CODE", Guid.Empty), default))).Status);
         Assert.Equal(1, reader.Calls);
+    }
+    [Fact]
+    public async Task PendingFirstTripClaimAcrossCampaignsBlocksBothPreviews()
+    {
+        var snapshot = Snapshot;
+        var terms = new PromotionTerms(Guid.NewGuid(), "CODE", "First trip", Now.AddDays(-1), Now.AddDays(1),
+            true, DiscountKind.Percentage, PromotionEligibility.FirstTrip, 5000, null, null, 5, 1);
+        var reader = new Reader(snapshot with { Terms = terms, FirstTripAlreadyClaimed = true });
+        foreach (var request in new[] { new CouponCheck("CODE"), new CouponCheck("CODE", Quote) })
+        {
+            var result = await Service(reader).CheckAsync(Actor(), request, default);
+            Assert.False(result.Eligible);
+            Assert.Null(result.Discount);
+            Assert.Equal("coupon_ineligible", result.ReasonCode);
+        }
     }
 }
