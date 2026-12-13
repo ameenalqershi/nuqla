@@ -61,8 +61,18 @@ public static class SupportServiceRegistration
         services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<AttachmentUploadService>();
         services.AddScoped<AttachmentVerificationService>();
-        services.AddScoped<IAttachmentVerificationRequests>(s => new AttachmentVerificationRequests(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<AttachmentVerificationRequests>(s => new AttachmentVerificationRequests(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<IAttachmentVerificationRequests>(s => s.GetRequiredService<AttachmentVerificationRequests>());
+        services.AddScoped<IAttachmentVerificationQueue>(s => s.GetRequiredService<AttachmentVerificationRequests>());
         services.AddScoped<AttachmentVerificationConsumer>();
+        return services;
+    }
+    public static IServiceCollection AddSupportAttachmentVerificationWorker(this IServiceCollection services, AttachmentVerificationWorkerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHostedService<AttachmentVerificationWorker>();
         return services;
     }
 }

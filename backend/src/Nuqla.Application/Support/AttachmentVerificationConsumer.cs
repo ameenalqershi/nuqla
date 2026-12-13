@@ -5,6 +5,11 @@ namespace Nuqla.Application.Support;
 
 public sealed record AttachmentVerificationRequest(Guid EventId, Guid UploadId, bool Processed);
 
+public interface IAttachmentVerificationQueue
+{
+    Task<IReadOnlyList<Guid>> ReadPendingAsync(Guid? after, int take, CancellationToken ct);
+}
+
 public interface IAttachmentVerificationRequests
 {
     Task<AttachmentVerificationRequest?> ReadAsync(Guid eventId, CancellationToken ct);
