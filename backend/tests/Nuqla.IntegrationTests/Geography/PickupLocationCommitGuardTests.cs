@@ -40,9 +40,12 @@ public sealed class PickupLocationCommitGuardTests
             var zone=new ServiceZone(Guid.NewGuid(),Guid.NewGuid(),"Test zone",
                 [new(15,44),new(15,45),new(16,45),new(16,44)],true,10000);
             var point=new GeoCoordinate(15.4,44.4);
-            setup.Add(captain);
-            new ZoneRepository(setup).Add(zone);
-            await setup.SaveChangesAsync();
+            await using (var seedCatalog = await new EfUnitOfWork(setup).BeginAsync(ZoneCatalogTransaction.LockKey,default))
+            {
+                setup.Add(captain);
+                new ZoneRepository(setup).Add(zone);
+                await seedCatalog.CommitAsync(default);
+            }
             var lockKey=TrackingTransaction.LockKey(captain.Id);
             await using(var seed=new NuqlaDbContext(options.Options))
             await using(var tx=await new EfUnitOfWork(seed).BeginAsync(lockKey,default))
@@ -58,6 +61,14 @@ public sealed class PickupLocationCommitGuardTests
             var guard=new PickupLocationCommitGuard(new PostgresPickupLocationReadFence(db),
                 new PostgresZoneCatalogReadFence(db),new ZoneRepository(db),policy,clock);
             await Assert.ThrowsAsync<InvalidOperationException>(()=>guard.RequireCurrentAsync(estimate,point,default));
+            // Even holding the zone and exact captain locks is insufficient
+            // without the authoritative fleet eligibility lock.
+            await using(var tx=await new EfUnitOfWork(db).BeginAsync(ZoneCatalogTransaction.LockKey,default))
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey},0))");
+                var missingFleet=await Assert.ThrowsAsync<InvalidOperationException>(()=>guard.RequireCurrentAsync(estimate,point,default));
+                Assert.Contains("Fleet eligibility lock",missingFleet.Message);
+            }
             await using(var tx=await new EfUnitOfWork(db).BeginAsync("fleet:eligibility",default))
             {
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({ZoneCatalogTransaction.LockKey},0))");
