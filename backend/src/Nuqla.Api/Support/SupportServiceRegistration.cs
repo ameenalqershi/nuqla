@@ -117,6 +117,15 @@ public static class SupportServiceRegistration
         services.AddHostedService<AttachmentVerificationWorker>();
         return services;
     }
+    public static IServiceCollection AddSupportReportingProjection(this IServiceCollection services)
+    {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(ISupportReportingScope));
+        Absent(services, typeof(ISupportReportingReader));
+        services.AddScoped<ISupportReportingReader>(s => new SupportReportingReader(s.GetRequiredService<NuqlaDbContext>(),
+            s.GetRequiredService<ISupportReportingScope>(), s.GetRequiredService<TimeProvider>()));
+        return services;
+    }
+
     private static void Require(IServiceCollection services, params Type[] types)
     {
         foreach (var type in types)
