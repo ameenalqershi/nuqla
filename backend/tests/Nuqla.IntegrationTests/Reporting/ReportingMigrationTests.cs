@@ -108,6 +108,7 @@ public sealed class ReportingMigrationTests
             Assert.Equal("queued",job.Status);
             Assert.Equal(job.Id,(await Read<ExportJob>(await Create(owner,input,"valid-key-0000001"))).Id);
             Assert.Equal(HttpStatusCode.Conflict,(await Create(owner,input with{ExportFormat="pdf"},"valid-key-0000001")).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Create(owner,input with{ExportFormat="pdf"},"valid-key-0000002")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound,(await other.GetAsync(Exports+"/"+job.Id)).StatusCode);
             await using(var scope=app.Services.CreateAsyncScope())
             {

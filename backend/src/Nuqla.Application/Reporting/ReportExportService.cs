@@ -25,7 +25,7 @@ public interface IReportArtifactLinks
 }
 
 public sealed class ReportExportService(IReportExportRepository repository, IReportScope scope,
-    IReportArtifactLinks links, IIdempotentCommand commands, TimeProvider clock)
+    IReportArtifactLinks links, IIdempotentCommand commands, TimeProvider clock, IPdfReportRenderer? pdf = null)
 {
     public async Task<ExportJob> CreateAsync(AuthenticatedActor actor, ReportRequest request, string key, CancellationToken ct)
     {
@@ -43,6 +43,10 @@ public sealed class ReportExportService(IReportExportRepository repository, IRep
         return await commands.ExecuteAsync(actor.Id, "createExport", key, request, "report-export:" + actor.Id,
             () =>
             {
+                // Inside the idempotent action: existing successful replays and
+                // mismatched-key conflicts retain their original semantics.
+                if (request.ExportFormat == "pdf" && pdf is null)
+                    throw new AppFault(503, "report_format_unavailable", "تصدير PDF غير متاح حاليًا");
                 var export = new ReportExport(actor.Id, selection, request.ExportFormat!);
                 repository.Add(export);
                 return Task.FromResult(Map(export, null));
