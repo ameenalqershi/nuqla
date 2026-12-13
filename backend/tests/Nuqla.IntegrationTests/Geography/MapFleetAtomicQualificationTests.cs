@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Geography;
@@ -11,27 +13,15 @@ using Nuqla.Domain.Identity;
 using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
-using Nuqla.Infrastructure.Persistence.Configurations;
 using Npgsql;
 
 namespace Nuqla.IntegrationTests.Geography;
 
-// Qualification-only model until CAP's serial migration lands. Both production
-// repositories and services use the same scoped NuqlaDbContext and transaction.
+// Qualification against the actual serial production migrations, without activating
+// any endpoints. Both repositories use one scoped NuqlaDbContext and transaction.
 public sealed class MapFleetAtomicQualificationTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
-
-    public sealed class CombinedModel(ModelCustomizerDependencies dependencies)
-        : RelationalModelCustomizer(dependencies)
-    {
-        public override void Customize(ModelBuilder builder, DbContext context)
-        {
-            base.Customize(builder, context);
-            FleetCatalogConfiguration.Configure(builder);
-            FleetDutyConfiguration.Configure(builder.Entity<FleetDutyRecord>());
-        }
-    }
 
     [PostgresFact]
     public async Task Accepted_GPS_and_fleet_presence_commit_or_rollback_together()
@@ -43,7 +33,6 @@ public sealed class MapFleetAtomicQualificationTests
         cs.Database = "nuqla_map_fleet_" + Guid.NewGuid().ToString("N") + "_test";
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
         NuqlaDbContext.Configure(options, cs.ConnectionString);
-        options.ReplaceService<IModelCustomizer, CombinedModel>();
         NuqlaDbContext Open() => new(options.Options);
         var captain = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "captain", []);
         var offline = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "captain", []);
@@ -82,10 +71,31 @@ public sealed class MapFleetAtomicQualificationTests
         var created = false;
         try
         {
-            created = await setup.Database.EnsureCreatedAsync();
-            Assert.True(created);
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            await setup.GetService<IMigrator>().MigrateAsync("20261213042816_GeographyStorage");
+            Assert.False(setup.Database.HasPendingModelChanges());
             setup.Add(new UserAccount(captain.Id, IdentityTestHost.Phone(), "captain", initial));
             setup.Add(new UserAccount(offline.Id, IdentityTestHost.Phone(), "captain", initial));
+            await setup.SaveChangesAsync();
+            // Store an accepted observation before upgrading from MAP to CAP.
+            await Tracking(setup).UpdateOwnLocationAsync(offline, Update(1, -5), default);
+            await DatabaseMigrator.MigrateAsync(setup);
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            Assert.Equal(setup.Database.GetMigrations().ToArray(),
+                (await setup.Database.GetAppliedMigrationsAsync()).ToArray());
+            var migrationIds = setup.Database.GetMigrations().ToArray();
+            var geographyIndex = Array.IndexOf(migrationIds, "20261213042816_GeographyStorage");
+            Assert.True(geographyIndex >= 0);
+            Assert.Equal("20261213044008_FleetStorage", migrationIds[geographyIndex + 1]);
+            await using (var upgraded = Open())
+            {
+                var before = await new TrackingRepository(upgraded).GetLatestAsync(offline.Id, default);
+                Assert.NotNull(before);
+                Assert.Equal(1, before.Sequence);
+                Assert.Equal(Now.AddSeconds(-5), before.RecordedAt);
+            }
             var duty = new CaptainDuty(captain.Id);
             duty.GoOnline(1, true, new FleetVehicle(Guid.NewGuid(), captain.Id, Guid.NewGuid(), 4, VehicleApproval.Approved), initial);
             setup.Add(new FleetDutyRecord(duty));
@@ -142,12 +152,12 @@ public sealed class MapFleetAtomicQualificationTests
             await using (var db = Open())
             {
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey, default);
-                Assert.False(await Stage(db, offline, Update(1)));
+                Assert.False(await Stage(db, offline, Update(2)));
                 await tx.CommitAsync(default);
             }
             await using (var db = Open())
             {
-                Assert.NotNull(await new TrackingRepository(db).GetLatestAsync(offline.Id, default));
+                Assert.Equal(2, (await new TrackingRepository(db).GetLatestAsync(offline.Id, default))!.Sequence);
                 var offlineDuty = await new EfFleetDutyStore(db).ReadAsync(offline.Id, default);
                 Assert.Equal(DutyState.Offline, offlineDuty.Snapshot.State);
                 Assert.Null(offlineDuty.Snapshot.LastHeartbeat);
