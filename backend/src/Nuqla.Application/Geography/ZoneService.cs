@@ -26,7 +26,7 @@ public sealed class ZoneService(IZoneRepository repository, IUnitOfWork work, II
     {
         Require(actor, "map-01.createZone");
         var zone = Build(Guid.NewGuid(), request, 1);
-        return commands.ExecuteAsync(actor.Id, "createZone", key, request, "zones:create:" + request.CityId, () =>
+        return commands.ExecuteAsync(actor.Id, "createZone", key, request, ZoneCatalogTransaction.LockKey, () =>
         {
             repository.Add(zone);
             return Task.FromResult(Map(zone));
@@ -37,7 +37,7 @@ public sealed class ZoneService(IZoneRepository repository, IUnitOfWork work, II
     {
         Require(actor, "map-01.updateZone");
         if (id == Guid.Empty || version < 1) throw AppFault.Invalid("معرف المنطقة أو الإصدار غير صحيح");
-        await using var transaction = await work.BeginAsync("zone:" + id, ct);
+        await using var transaction = await work.BeginAsync(ZoneCatalogTransaction.LockKey, ct);
         var old = await repository.GetAsync(id, ct) ?? throw AppFault.Missing();
         if (old.Version != version) throw AppFault.Version();
         var zone = Build(old.Id, request, checked(old.Version + 1));

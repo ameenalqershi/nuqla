@@ -8,7 +8,13 @@ public interface IFleetCatalogStore
     // identity-map instance left over from an earlier advisory read.
     Task<FleetCategory?> ReadCategoryAsync(Guid id, CancellationToken ct) => CategoryAsync(id, ct);
     Task<RegisteredVehicle?> ReadVehicleForCaptainAsync(Guid captainId, CancellationToken ct) => VehicleForCaptainAsync(captainId, ct);
+    // Prevent category changes by independent writers until caller commit.
+    Task FenceCategoriesAsync(CancellationToken ct) =>
+        throw new NotSupportedException("Fleet category transaction fence is not configured.");
     Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct);
+    Task<RegisteredVehicle?> ReadVehicleByIdAsync(Guid vehicleId, CancellationToken ct) => VehicleByIdAsync(vehicleId, ct);
+    Task<RegisteredVehicle?> VehicleByIdAsync(Guid vehicleId, CancellationToken ct) =>
+        throw new NotSupportedException("Vehicle review storage is not configured.");
     Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct);
     Task<IReadOnlyList<FleetCategory>> CategoriesAsync(Guid? after, int take, bool enabledOnly, CancellationToken ct);
     void Add(RegisteredVehicle vehicle);

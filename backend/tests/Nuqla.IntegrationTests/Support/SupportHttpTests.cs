@@ -13,6 +13,7 @@ using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Support;
@@ -95,9 +96,11 @@ public sealed class SupportHttpTests
         var dispatchScope = new TestPublicationAuthority();
         builder.Services.AddSingleton<INoticePublicationAuthority>(dispatchScope);
         var storage = new TestStorage();
+        var push = new TestPush();
+        builder.Services.AddSingleton<ISupportPushProvider>(push);
         builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
         builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
-        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch();
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
         await using var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -176,8 +179,46 @@ public sealed class SupportHttpTests
             var completeKey = Guid.NewGuid().ToString();
             Assert.Equal("verifying", (await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey))).Status);
             Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
-            await using (var scanScope = app.Services.CreateAsyncScope())
-                await scanScope.ServiceProvider.GetRequiredService<AttachmentVerificationService>().VerifyAsync(upload.UploadId, default);
+            Guid verificationEvent;
+            await using (var eventScope = app.Services.CreateAsyncScope())
+            {
+                var db = eventScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                verificationEvent = (await db.OutboxMessages.AsNoTracking().SingleAsync(o => o.EventType == "support.attachment.verify.requested")).Id;
+            }
+            async Task<AttachmentConsumptionResult> Consume(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<AttachmentVerificationConsumer>().ConsumeAsync(eventId, default);
+            }
+            async Task<IReadOnlyList<Guid>> PendingVerification(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<IAttachmentVerificationQueue>().ReadPendingAsync(after, 10, default);
+            }
+            using var attachmentWorker = new AttachmentVerificationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new AttachmentVerificationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<AttachmentVerificationWorker>.Instance);
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
+            Assert.Empty(await PendingVerification(verificationEvent));
+            Assert.Equal(AttachmentConsumptionResult.Missing, await Consume(Guid.NewGuid()));
+            storage.FailScan = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Consume(verificationEvent));
+            Assert.Equal(1, await attachmentWorker.RunBatchAsync(default));
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
+            Assert.Equal("verifying", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            await using (var failedScope = app.Services.CreateAsyncScope())
+            {
+                var db = failedScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                Assert.Null((await db.OutboxMessages.SingleAsync(o => o.Id == verificationEvent)).PublishedAt);
+            }
+            storage.FailScan = false;
+            var scanResults = await Task.WhenAll(Consume(verificationEvent), Consume(verificationEvent));
+            Assert.Contains(AttachmentConsumptionResult.Processed, scanResults);
+            Assert.Contains(AttachmentConsumptionResult.AlreadyProcessed, scanResults);
+            Assert.Equal(AttachmentConsumptionResult.AlreadyProcessed, await Consume(verificationEvent));
+            Assert.Empty(await PendingVerification());
+            Assert.Equal(0, await attachmentWorker.RunBatchAsync(default));
             var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
             Assert.Equal("ready", ready.Status);
             Assert.Equal(upload.UploadId, ready.AttachmentId);
@@ -249,7 +290,8 @@ public sealed class SupportHttpTests
             Assert.Equal(2, storedTicket.Messages.Count);
             Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync(n => n.RecipientId == riderSession.ActorId));
             Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
-            Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            var consumedVerification = Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            Assert.NotNull(consumedVerification.PublishedAt);
             Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.notice.broadcast.requested").ToListAsync());
             var storedAttachment = Assert.Single(await verify.Set<SupportAttachment>().ToListAsync());
             Assert.Equal(storedTicket.Id, storedAttachment.TicketId);
@@ -260,21 +302,61 @@ public sealed class SupportHttpTests
                 await using var scope = app.Services.CreateAsyncScope();
                 return await scope.ServiceProvider.GetRequiredService<NoticePublicationDispatcher>().DispatchAsync(preview.Id, default);
             }
+            async Task<IReadOnlyList<Guid>> Due(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<INoticePublicationQueue>().ReadDueAsync(clock.GetUtcNow(), after, 10, default);
+            }
+            using var worker = new NoticePublicationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new NoticePublicationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<NoticePublicationWorker>.Instance);
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
             Assert.Equal(PublicationDispatchResult.NotDue, await Dispatch());
             clock.Now = Now.AddMinutes(5);
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
+            Assert.Empty(await Due(preview.Id));
             Assert.Equal(PublicationDispatchResult.ScopeBlocked, await Dispatch());
+            Assert.Equal(1, await worker.RunBatchAsync(default));
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, Guid.NewGuid()], true);
             await Assert.ThrowsAsync<InvalidOperationException>(Dispatch);
             // Only the rider opts into marketing. A fresh account read must
             // exclude the stranger even though both were in the confirmed set.
+            var pushEvents = await verify.OutboxMessages.AsNoTracking().Where(o => o.EventType == "support.notice.push.requested").OrderBy(o => o.Id).Select(o => o.Id).ToListAsync();
+            Assert.Equal(2, pushEvents.Count);
+            async Task<PushConsumptionResult> ConsumePush(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<NoticePushConsumer>().ConsumeAsync(eventId, default);
+            }
+            Assert.Equal(PushConsumptionResult.Missing, await ConsumePush(verificationEvent));
+            push.Outcome = PushProviderOutcome.Retry;
+            Assert.Equal(PushConsumptionResult.Retry, await ConsumePush(pushEvents[0]));
+            Assert.Null((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[0])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
+            push.Outcome = PushProviderOutcome.ConfirmedDelivery;
+            var pushResults = await Task.WhenAll(ConsumePush(pushEvents[0]), ConsumePush(pushEvents[0]));
+            Assert.Contains(PushConsumptionResult.Processed, pushResults);
+            Assert.Contains(PushConsumptionResult.AlreadyProcessed, pushResults);
+            Assert.Equal(2, push.Calls);
+            Assert.Equal((pushEvents[0], riderSession.ActorId, pushEvents[0]), push.LastRequest);
+            Assert.Equal(NoticeDeliveryStatus.Delivered, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
             recipient.UpdatePreferences("ar", false, true);
             await verify.SaveChangesAsync();
+            Assert.Equal(PushConsumptionResult.Suppressed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(PushConsumptionResult.AlreadyProcessed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(2, push.Calls);
+            Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[1])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[1])).DeliveryStatus);
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);
             var dispatchResults = await Task.WhenAll(Dispatch(), Dispatch());
             Assert.Contains(PublicationDispatchResult.Processed, dispatchResults);
             Assert.Contains(PublicationDispatchResult.AlreadyProcessed, dispatchResults);
             Assert.Equal(PublicationDispatchResult.AlreadyProcessed, await Dispatch());
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
             var publicationInbox = await Read<NoticePage>(await rider.GetAsync(Notices));
             Assert.Equal(3, publicationInbox.Items.Count);
             var materialized = Assert.Single(publicationInbox.Items, n => n.ResourceId == preview.Id);
@@ -355,6 +437,7 @@ public sealed class SupportHttpTests
     private sealed class TestStorage : IPrivateAttachmentStorage
     {
         public string? LastReadVersion { get; private set; }
+        public bool FailScan { get; set; }
         public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(a.Id,
             "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType, [new UploadHeader("Content-Type", a.ContentType)]));
         public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
@@ -363,11 +446,24 @@ public sealed class SupportHttpTests
             return Task.FromResult(new AttachmentAccess("https://storage.example.invalid/read", expiresAt));
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
-            Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
+            FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
+                Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
     }
     private sealed class TestPublicationAuthority : INoticePublicationAuthority
     {
         public PublicationEligibility? Eligibility { get; set; }
         public Task<PublicationEligibility?> ReauthorizeAsync(NoticeDraft draft, IReadOnlyCollection<Guid> confirmedRecipients, CancellationToken ct) => Task.FromResult(Eligibility);
+    }
+    private sealed class TestPush : ISupportPushProvider
+    {
+        public PushProviderOutcome Outcome { get; set; }
+        public int Calls { get; private set; }
+        public (Guid, Guid, Guid) LastRequest { get; private set; }
+        public Task<PushProviderOutcome> DeliverAsync(Guid eventId, Guid recipientId, Guid noticeId, CancellationToken ct)
+        {
+            Calls++;
+            LastRequest = (eventId, recipientId, noticeId);
+            return Task.FromResult(Outcome);
+        }
     }
 }

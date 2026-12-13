@@ -5,6 +5,7 @@ namespace Nuqla.Application.Fleet;
 
 public sealed record FleetCategoryCapacity(Guid Id, string Name, int Seats, long Version);
 public sealed record FleetCandidate(Guid CaptainId, Guid VehicleId, long DutyVersion);
+public sealed record FleetAssignmentEvidence(Guid VehicleId, long CategoryVersion, long DutyVersion);
 public sealed record FleetCandidatePage(IReadOnlyList<FleetCandidate> Candidates, Guid? NextCursor);
 
 /// <summary>
@@ -23,6 +24,20 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         if (!category.Enabled || passengers > category.Seats)
             throw new AppFault(409, "state_conflict", "الفئة غير متاحة لعدد الركاب");
         return new(category.Id, category.Name, category.Seats, category.Version);
+    }
+
+    /// <summary>Transaction-only category fence for pricing and booking. A quote
+    /// does not reserve a captain; this verifies only the quoted category revision
+    /// and capacity under the shared fleet lock, held until the caller commits.</summary>
+    public async Task<FleetCategoryCapacity> RequireCurrentCategoryAsync(Guid categoryId, int passengers,
+        long expectedCategoryVersion, CancellationToken ct)
+    {
+        if (expectedCategoryVersion < 1) throw AppFault.Invalid("إصدار الفئة غير صالح");
+        await duties.RequireDispatchTransactionAsync(ct);
+        await catalog.FenceCategoriesAsync(ct);
+        var current = await ResolveCategoryAsync(categoryId, passengers, ct);
+        if (current.Version != expectedCategoryVersion) throw AppFault.Version();
+        return current;
     }
 
     public async Task<FleetCandidatePage> FindCandidatesAsync(Guid categoryId, int passengers,
@@ -70,18 +85,38 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
 
     /// <summary>Caller holds FleetTransaction.LockKey and validates the trip/offer;
     /// this method stages only, so trip and duty changes commit or roll back together.</summary>
-    public async Task<DutySnapshot> StageAssignmentAsync(Guid captainId, Guid tripId, Guid categoryId,
-        int passengers, long expectedVersion, TimeSpan presenceLimit, CancellationToken ct)
+    public Task<DutySnapshot> StageAssignmentAsync(Guid captainId, Guid tripId, Guid categoryId,
+        int passengers, long expectedVersion, TimeSpan presenceLimit, CancellationToken ct) =>
+        StageAssignmentCoreAsync(captainId, tripId, categoryId, passengers, expectedVersion, null, presenceLimit, ct);
+
+    /// <summary>Offer-aware assignment. The trusted dispatcher supplies the vehicle,
+    /// category revision and duty revision from its validated offer. MAP evidence
+    /// remains a separate caller-owned guard before commit.</summary>
+    public Task<DutySnapshot> StageAssignmentAsync(Guid captainId, Guid tripId, Guid categoryId,
+        int passengers, FleetAssignmentEvidence evidence, TimeSpan presenceLimit, CancellationToken ct)
+    {
+        if (evidence.VehicleId == Guid.Empty || evidence.CategoryVersion < 1 || evidence.DutyVersion < 1)
+            throw AppFault.Invalid("أدلة الإسناد غير صالحة");
+        return StageAssignmentCoreAsync(captainId, tripId, categoryId, passengers,
+            evidence.DutyVersion, evidence, presenceLimit, ct);
+    }
+
+    private async Task<DutySnapshot> StageAssignmentCoreAsync(Guid captainId, Guid tripId, Guid categoryId,
+        int passengers, long expectedVersion, FleetAssignmentEvidence? evidence, TimeSpan presenceLimit, CancellationToken ct)
     {
         ValidatePresence(presenceLimit);
         if (captainId == Guid.Empty || tripId == Guid.Empty || expectedVersion < 1)
             throw AppFault.Invalid("بيانات الإسناد غير صالحة");
         await duties.RequireDispatchTransactionAsync(ct);
-        await ResolveCategoryAsync(categoryId, passengers, ct);
+        if (evidence is not null)
+            await RequireCurrentCategoryAsync(categoryId, passengers, evidence.CategoryVersion, ct);
+        else
+            await ResolveCategoryAsync(categoryId, passengers, ct);
         var duty = await duties.ReadAsync(captainId, ct);
         if (duty.Snapshot.Version != expectedVersion) throw AppFault.Version();
         var current = await eligibility.GetAsync(captainId, ct);
-        if (current is not { CaptainApproved: true, Vehicle: { } vehicle })
+        if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
+            (evidence is not null && vehicle.Id != evidence.VehicleId))
             throw Conflict();
         try
         {

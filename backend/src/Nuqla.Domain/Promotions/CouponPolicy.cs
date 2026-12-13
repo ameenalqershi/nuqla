@@ -4,6 +4,14 @@ public enum DiscountKind { Percentage, Fixed }
 public enum PromotionEligibility { All, FirstTrip }
 public enum DiscountRounding { Down, NearestTiesUp }
 
+/// <summary>PostgreSQL stores UTC timestamps at microsecond precision. Truncate
+/// without extending validity beyond the supplied deadline.</summary>
+public static class PromotionTimestamp
+{
+    public static DateTimeOffset Persisted(DateTimeOffset value) =>
+        new(value.UtcTicks - value.UtcTicks % 10, TimeSpan.Zero);
+}
+
 /// <summary>Commercial terms are supplied by the server, not seeded by the domain.</summary>
 public sealed class PromotionTerms
 {
@@ -11,6 +19,8 @@ public sealed class PromotionTerms
         DateTimeOffset validTo, bool enabled, DiscountKind kind, PromotionEligibility eligibility,
         int? basisPoints, long? fixedMinor, long? maximumMinor, int? totalQuota, int? perActorQuota)
     {
+        validFrom = PromotionTimestamp.Persisted(validFrom);
+        validTo = PromotionTimestamp.Persisted(validTo);
         if (id == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(title) ||
             code.Trim().Length > 128 || title.Trim().Length > 200 ||
             validTo <= validFrom || !Enum.IsDefined(kind) || !Enum.IsDefined(eligibility) ||

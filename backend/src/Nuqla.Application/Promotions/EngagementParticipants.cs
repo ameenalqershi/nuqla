@@ -97,7 +97,13 @@ public sealed class IncentiveSettlementParticipant(IIncentiveSettlementRepositor
         if (campaignId == Guid.Empty || captainId == Guid.Empty) throw AppFault.Invalid("بيانات الحافز غير صحيحة");
         await repository.LockAsync(ct);
         var existing = await repository.FindSettlementAsync(campaignId, captainId, ct);
-        if (existing is not null) return existing;
+        if (existing is not null)
+        {
+            if (existing.CampaignId != campaignId || existing.CaptainId != captainId ||
+                existing.LedgerEntryId == Guid.Empty || existing.AmountMinor <= 0)
+                throw new AppFault(503, "storage_unavailable", "سجل تسوية الحافز غير صالح");
+            return existing;
+        }
         var snapshot = await repository.ReadAssignedAsync(campaignId, captainId, ct) ?? throw AppFault.Missing();
         if (snapshot.CaptainId != captainId || snapshot.Campaign.Id != campaignId) throw AppFault.Forbidden();
         var now = clock.GetUtcNow();

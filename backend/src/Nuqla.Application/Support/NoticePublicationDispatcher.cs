@@ -21,6 +21,11 @@ public interface INoticePublicationAuthority
 
 public sealed record PublicationRecipient(Guid Id, bool PushEnabled, bool MarketingEnabled);
 
+public interface INoticePublicationQueue
+{
+    Task<IReadOnlyList<Guid>> ReadDueAsync(DateTimeOffset now, Guid? after, int take, CancellationToken ct);
+}
+
 public interface INoticePublicationStore
 {
     Task<PublicationRequest?> ReadAsync(Guid id, CancellationToken ct);
