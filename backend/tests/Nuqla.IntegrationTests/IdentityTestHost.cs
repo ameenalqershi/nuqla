@@ -29,7 +29,7 @@ public sealed class IdentityTestHost : WebApplicationFactory<Program>
     public async Task InitializeAsync()
     {
         await using var scope = Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<NuqlaDbContext>().Database.MigrateAsync();
+        await DatabaseMigrator.MigrateAsync(scope.ServiceProvider.GetRequiredService<NuqlaDbContext>());
     }
     public static string Phone() => "+9677" + Random.Shared.Next(10000000, 99999999);
 }

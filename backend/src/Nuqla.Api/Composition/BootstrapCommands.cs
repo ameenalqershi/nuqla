@@ -14,7 +14,7 @@ public static class BootstrapCommands
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
         if (db.Database.ProviderName is null) throw new InvalidOperationException("Database configuration is required.");
-        if (migrate) { await db.Database.MigrateAsync(); app.Logger.LogInformation("Database migration completed."); }
+        if (migrate) { await DatabaseMigrator.MigrateAsync(db); app.Logger.LogInformation("Database migration completed."); }
         if (!bootstrap) return;
         var config = app.Configuration;
         var email = config["Bootstrap:Email"]?.Trim().ToLowerInvariant();
