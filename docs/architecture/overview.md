@@ -42,6 +42,8 @@ PostgreSQL 17 with EF Core and Npgsql stores accounts and sessions under `identi
 
 Use UTC timestamps, UUIDs and integer minor units. Replayable writes bind an idempotency key to the actor, operation and payload. A retry with a different payload fails. Versioned updates check the resource version. Authorization checks both actor permissions and resource scope. Sensitive administrative decisions require a distinct approver and an audit record. The approved initial operating scope is Yemen, YER, Google Maps and direct cash collection. [Identity and profile](identity.md) · [Operating decisions](operating-scope.md)
 
+Public endpoints require abuse throttling. Before enabling a payment provider, authenticate its webhook deliveries, reject replays, and reconcile provider transactions with the wallet ledger. Commercial tariffs and additional providers require owner approval. [Operating decisions](operating-scope.md) · [Qualification requirements](../contracts/acceptance-gaps.md)
+
 Redis is proposed for short-lived presence and cache entries. Cache loss must be recoverable from authoritative state or fresh presence. Assignment, financial and authorization decisions depend on durable evidence. PostGIS is proposed for spatial queries as the geography module grows.
 
 ## ADR 3 · Deliver committed events through an outbox
