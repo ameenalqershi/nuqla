@@ -21,6 +21,12 @@ public interface IPrivateAttachmentStorage
     Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct);
     Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct);
 }
+/// <summary>Adapters translate known temporary signing outages to this type.
+/// Cancellation and unexpected programming failures must not be disguised.</summary>
+public sealed class AttachmentStorageUnavailableException : Exception
+{
+    public AttachmentStorageUnavailableException() : base("Attachment storage unavailable.") { }
+}
 public sealed record AttachmentVerificationEvidence(string ObjectVersion, long SizeBytes,
     string DetectedContentType, string Sha256, bool ScanClean);
 
@@ -55,13 +61,14 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
         var attachment = await Owned(actor, id, false, ct);
         if (attachment.Status != AttachmentUploadStatus.Pending || clock.GetUtcNow() >= attachment.ExpiresAt)
             throw new AppFault(409, "state_conflict", "انتهت صلاحية الرفع أو تم إنهاؤه");
-        var signed = await storage.SignPutAsync(attachment, ct);
-        if (signed.UploadId != id || signed.Method != "PUT" || signed.ContentType != attachment.ContentType ||
+        var signed = await SignAsync(() => storage.SignPutAsync(attachment, ct));
+        if (signed is null || signed.RequiredHeaders is null || signed.UploadId != id || signed.Method != "PUT" || signed.ContentType != attachment.ContentType ||
             signed.ExpiresAt > attachment.ExpiresAt || signed.ExpiresAt <= clock.GetUtcNow() ||
             !Https(signed.UploadUrl) || signed.RequiredHeaders.Any(h =>
+                h is null || string.IsNullOrWhiteSpace(h.Name) ||
                 h.Name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
                 h.Name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)))
-            throw new AppFault(503, "storage_unavailable", "خدمة التخزين غير جاهزة");
+            throw StorageUnavailable();
         return signed;
     }
 
@@ -109,11 +116,20 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
             if (!allowed) throw AppFault.Missing();
         }
         var expires = clock.GetUtcNow().AddMinutes(2);
-        var signed = await storage.SignReadAsync(id, row.ObjectVersion, expires, ct);
-        if (!Https(signed.Url) || signed.ExpiresAt > expires || signed.ExpiresAt <= clock.GetUtcNow())
-            throw new AppFault(503, "storage_unavailable", "خدمة التخزين غير جاهزة");
+        var signed = await SignAsync(() => storage.SignReadAsync(id, row.ObjectVersion, expires, ct));
+        if (signed is null || !Https(signed.Url) || signed.ExpiresAt > expires || signed.ExpiresAt <= clock.GetUtcNow())
+            throw StorageUnavailable();
         return signed;
     }
+
+    private static async Task<T> SignAsync<T>(Func<Task<T>> sign)
+    {
+        try { return await sign(); }
+        catch (AttachmentStorageUnavailableException) { throw StorageUnavailable(); }
+    }
+
+    private static AppFault StorageUnavailable() =>
+        new(503, "storage_unavailable", "خدمة التخزين غير جاهزة");
 
     private async Task<SupportAttachment> Owned(AuthenticatedActor actor, Guid id, bool forUpdate, CancellationToken ct)
     {

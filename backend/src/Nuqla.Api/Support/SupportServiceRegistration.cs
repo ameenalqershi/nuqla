@@ -15,7 +15,25 @@ public static class SupportServiceRegistration
     {
         Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(ISupportTripAuthority), typeof(ISupportAssignmentAuthority));
         Absent(services, typeof(ISupportRepository), typeof(ISupportAttachmentAuthority), typeof(ISupportResourcePolicy), typeof(ISupportNoticeStore), typeof(SupportNoticePublisher), typeof(SupportTicketService), typeof(NoticeInboxService));
+        // Full legacy composition remains atomic: all required descriptors
+        // were checked above before any of the independent families are added.
+        return services.AddSupportRepository().AddSupportTickets().AddSupportInbox();
+    }
+
+    public static IServiceCollection AddSupportRepository(this IServiceCollection services)
+    {
+        Require(services, typeof(NuqlaDbContext));
+        Absent(services, typeof(ISupportRepository));
         services.AddScoped<ISupportRepository>(s => new SupportRepository(s.GetRequiredService<NuqlaDbContext>()));
+        return services;
+    }
+
+    public static IServiceCollection AddSupportTickets(this IServiceCollection services)
+    {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork),
+            typeof(IIdempotentCommand), typeof(ISupportRepository), typeof(ISupportTripAuthority), typeof(ISupportAssignmentAuthority));
+        Absent(services, typeof(ISupportAttachmentAuthority), typeof(ISupportResourcePolicy), typeof(ISupportNoticeStore),
+            typeof(SupportNoticePublisher), typeof(SupportTicketService));
         services.AddScoped<ISupportAttachmentAuthority>(s => new SupportAttachmentAuthority(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<ISupportResourcePolicy>(s => new SupportResourcePolicy(s.GetRequiredService<NuqlaDbContext>(),
             s.GetRequiredService<ISupportTripAuthority>(), s.GetRequiredService<ISupportAttachmentAuthority>(),
@@ -23,6 +41,15 @@ public static class SupportServiceRegistration
         services.AddScoped<ISupportNoticeStore>(s => new SupportNoticeStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<SupportNoticePublisher>();
         services.AddScoped<SupportTicketService>();
+        return services;
+    }
+
+    // Recipient-scoped inbox does not depend on trip/assignment, signing,
+    // broadcast or push adapters. No worker is implicitly enabled.
+    public static IServiceCollection AddSupportInbox(this IServiceCollection services)
+    {
+        Require(services, typeof(ISupportRepository), typeof(IUnitOfWork), typeof(TimeProvider));
+        Absent(services, typeof(NoticeInboxService));
         services.AddScoped<NoticeInboxService>();
         return services;
     }
