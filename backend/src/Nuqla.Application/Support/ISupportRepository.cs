@@ -10,6 +10,8 @@ public interface ISupportRepository
 {
     Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct);
     void AddTicket(SupportTicket ticket);
+    Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId, TicketRequesterRole? requesterRole,
+        Guid? after, int take, CancellationToken ct);
     Task<RecipientNotice?> GetNoticeAsync(Guid recipientId, Guid id, CancellationToken ct);
     Task<IReadOnlyList<RecipientNotice>> ListNoticesAsync(Guid recipientId, Guid? after,
         int take, CancellationToken ct);

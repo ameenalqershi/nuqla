@@ -36,7 +36,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.AddRange(ticket, notice);
             await setup.SaveChangesAsync();
 
@@ -60,6 +60,11 @@ public sealed class SupportPersistenceTests
             Assert.Equal(TicketStatus.InProgress, loaded.Status);
             Assert.Equal("Second", loaded.Messages[1].Body);
             Assert.Equal(staff, loaded.AssignedStaffId);
+            Assert.Equal(ticket.Id, Assert.Single(await repo.ListTicketsAsync(owner, TicketRequesterRole.Rider, null, 10, default)).Id);
+            Assert.Empty(await repo.ListTicketsAsync(owner, TicketRequesterRole.Captain, null, 10, default));
+            Assert.Empty(await repo.ListTicketsAsync(Guid.NewGuid(), TicketRequesterRole.Rider, null, 10, default));
+            Assert.Equal(ticket.Id, Assert.Single(await repo.ListTicketsAsync(staff, null, null, 10, default)).Id);
+            Assert.Empty(await repo.ListTicketsAsync(staff, null, ticket.Id, 10, default));
             Assert.Empty(await repo.ListNoticesAsync(Guid.NewGuid(), null, 10, default));
             Assert.Null(await repo.GetNoticeAsync(Guid.NewGuid(), notice.Id, default));
             var own = Assert.IsType<RecipientNotice>(await repo.GetNoticeAsync(owner, notice.Id, default));
@@ -97,7 +102,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.Add(account);
             await setup.SaveChangesAsync();
             await using (var db = new SupportTestContext(options))
@@ -171,7 +176,7 @@ public sealed class SupportPersistenceTests
         await using var setup = new SupportTestContext(options);
         try
         {
-            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            await CreateSchemaAsync(setup, builder.ConnectionString);
             setup.AddRange(ready, pending, ticket);
             await setup.SaveChangesAsync();
             await using (var db = new SupportTestContext(options))
@@ -203,6 +208,16 @@ public sealed class SupportPersistenceTests
                 "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
             await command.ExecuteNonQueryAsync();
         }
+    }
+
+    // Generated DDL contains regex quantifiers such as {64}. Execute directly via
+    // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
+    private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private sealed class SupportTestContext(DbContextOptions<SupportTestContext> options) : DbContext(options)

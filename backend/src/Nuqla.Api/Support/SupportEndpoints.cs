@@ -18,6 +18,10 @@ public static class SupportEndpoints
             Versioned(c, await s.CreateAsync(Actor(c), RequestContracts.Decode<TicketInput>(body),
                 Key(c), ct))).ForOperation("createTicket");
 
+        app.MapGet("/api/v1/tickets", async (HttpContext c, SupportTicketService s,
+            string? cursor, int? limit, CancellationToken ct) =>
+            Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listTickets");
+
         app.MapGet("/api/v1/tickets/{id:guid}", async (Guid id, HttpContext c,
             SupportTicketService s, CancellationToken ct) =>
             Versioned(c, await s.GetAsync(Actor(c), id, ct))).ForOperation("getTicket");

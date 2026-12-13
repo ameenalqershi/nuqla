@@ -144,6 +144,39 @@ public sealed class SupportApplicationTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    [Fact]
+    public async Task TicketListIsOwnerRoleScopedAndPaged()
+    {
+        var first = await Create();
+        var second = await Create();
+        await Tickets.CreateAsync(Actor(Guid.NewGuid()), new TicketInput("Other", "trip", "Private"), "other-ticket-key-001", default);
+        await Tickets.CreateAsync(Actor(_owner, "captain"), new TicketInput("Captain", "trip", "Private"), "captain-ticket-key-001", default);
+        var page = await Tickets.ListAsync(Actor(_owner), null, 1, default);
+        Assert.Single(page.Items);
+        Assert.NotNull(page.NextCursor);
+        var next = await Tickets.ListAsync(Actor(_owner), page.NextCursor, 1, default);
+        Assert.Single(next.Items);
+        Assert.Null(next.NextCursor);
+        Assert.Equal(new[] { first.Id, second.Id }.OrderBy(x => x), page.Items.Concat(next.Items).Select(x => x.Id).OrderBy(x => x));
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => Tickets.ListAsync(Actor(_owner), "bad", 25, default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => Tickets.ListAsync(Actor(_owner), null, 101, default))).Status);
+    }
+
+    [Fact]
+    public async Task ControlListRequiresPermissionAndAssignedResourceScope()
+    {
+        var ticket = await Create();
+        await Create();
+        var staff = Guid.NewGuid();
+        var domain = _ports.Tickets.Single(t => t.Id == ticket.Id);
+        domain.Assign(staff, true, staff, 1, Now);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Tickets.ListAsync(Actor(staff, "control"), null, 25, default))).Status);
+        var actor = Actor(staff, "control", "eng-02.listTickets");
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Tickets.ListAsync(actor, null, 25, default))).Status);
+        _ports.ControlScope = true;
+        Assert.Equal(ticket.Id, Assert.Single((await Tickets.ListAsync(actor, null, 25, default)).Items).Id);
+    }
+
     private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore
     {
         public List<SupportTicket> Tickets { get; } = [];
@@ -156,6 +189,10 @@ public sealed class SupportApplicationTests
         public Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct) =>
             Task.FromResult(Tickets.SingleOrDefault(t => t.Id == id));
         public void AddTicket(SupportTicket ticket) => Tickets.Add(ticket);
+        public Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId, TicketRequesterRole? role, Guid? after, int take, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SupportTicket>>(Tickets.Where(t => role is { } r
+                ? t.RequesterId == actorId && t.RequesterRole == r : t.AssignedStaffId == actorId)
+                .Where(t => after is null || t.Id.CompareTo(after.Value) > 0).OrderBy(t => t.Id).Take(take).ToArray());
         public Task<RecipientNotice?> GetNoticeAsync(Guid actor, Guid id, CancellationToken ct) =>
             Task.FromResult(Notices.SingleOrDefault(n => n.RecipientId == actor && n.Id == id));
         public Task<IReadOnlyList<RecipientNotice>> ListNoticesAsync(Guid actor, Guid? after,

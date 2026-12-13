@@ -114,6 +114,48 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         return duty.Snapshot;
     }
 
+    /// <summary>Internal worker participant. Auto-resume requires current approval,
+    /// the same selected vehicle, an elapsed automatic break and fresh presence.
+    /// The worker owns scheduling and the fleet transaction; this never commits.</summary>
+    public async Task<bool> StageAutoResumeAsync(Guid captainId, TimeSpan presenceLimit, CancellationToken ct)
+    {
+        ValidatePresence(presenceLimit);
+        if (captainId == Guid.Empty) throw AppFault.Invalid("هوية الكابتن غير صالحة");
+        await duties.RequireDispatchTransactionAsync(ct);
+        var duty = await duties.ReadAsync(captainId, ct);
+        var snapshot = duty.Snapshot;
+        var now = clock.GetUtcNow();
+        if (snapshot.State != DutyState.Break || snapshot.ResumeMode != BreakResume.Automatic ||
+            snapshot.BreakUntil is not { } until || now < until)
+            return false;
+        var current = await eligibility.GetAsync(captainId, ct);
+        if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
+            !duty.TryAutoResume(snapshot.Version, true, vehicle, now, presenceLimit))
+            return false;
+        await duties.StageAsync(duty, snapshot.Version, ct);
+        return true;
+    }
+
+    /// <summary>CAP-01 or an expiry worker may reconcile revoked eligibility using
+    /// current authoritative facts in a caller-owned transaction. An active trip
+    /// is never silently released: DSP/TRP completes or cancels it explicitly.</summary>
+    public async Task<bool> StageEligibilityRevocationAsync(Guid captainId, CancellationToken ct)
+    {
+        if (captainId == Guid.Empty) throw AppFault.Invalid("هوية الكابتن غير صالحة");
+        await duties.RequireDispatchTransactionAsync(ct);
+        var duty = await duties.ReadAsync(captainId, ct);
+        var snapshot = duty.Snapshot;
+        if (snapshot.State is DutyState.Offline or DutyState.Busy) return false;
+        var current = await eligibility.GetAsync(captainId, ct);
+        if (current is { CaptainApproved: true, Vehicle: { } vehicle } &&
+            vehicle.CaptainId == captainId && vehicle.Id == snapshot.VehicleId &&
+            vehicle.Approval == VehicleApproval.Approved)
+            return false;
+        duty.GoOffline(snapshot.Version);
+        await duties.StageAsync(duty, snapshot.Version, ct);
+        return true;
+    }
+
     private static void ValidatePresence(TimeSpan limit)
     {
         if (limit <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(limit));

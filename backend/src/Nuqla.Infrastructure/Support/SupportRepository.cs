@@ -17,6 +17,17 @@ public sealed class SupportRepository(DbContext db) : ISupportRepository
 
     public void AddTicket(SupportTicket ticket) => db.Set<SupportTicket>().Add(ticket);
 
+    public async Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId,
+        TicketRequesterRole? requesterRole, Guid? after, int take, CancellationToken ct)
+    {
+        var query = db.Set<SupportTicket>().AsNoTracking();
+        query = requesterRole is { } role
+            ? query.Where(t => t.RequesterId == actorId && t.RequesterRole == role)
+            : query.Where(t => t.AssignedStaffId == actorId);
+        return await query.Where(t => after == null || t.Id.CompareTo(after.Value) > 0)
+            .OrderBy(t => t.Id).Take(take).ToListAsync(ct);
+    }
+
     public Task<RecipientNotice?> GetNoticeAsync(Guid recipientId, Guid id, CancellationToken ct) =>
         db.Set<RecipientNotice>().SingleOrDefaultAsync(n => n.RecipientId == recipientId && n.Id == id, ct);
 
