@@ -50,6 +50,31 @@ public sealed class CoordinatedFareContextTests
         Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Resolve(request))).Status);
     }
 
+    [Fact]
+    public async Task OptionsDiscardPickupEtaThatExpiresDuringFinalCatalogRecheck()
+    {
+        var data = new Data();
+        var clock = new TestClock { Now = data.Now };
+        data.Observation = new(data.Observation.Point, data.Now.AddSeconds(-50), 5, 1);
+        var geography = new FareGeographyService(data, data, data);
+        var fleet = new FleetDispatchService(data, data, data, clock);
+        var etas = new FleetGeographyService(data, data, data,
+            new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50), clock);
+        var resolver = new CoordinatedFareContextResolver(geography, fleet, etas, clock);
+        var rider = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var request = new FareRequest(data.Pickup, data.Destination, data.Category.Id);
+        // At the final catalog read, the trip route is still fresh but the
+        // candidate's previously accepted GPS observation has aged out.
+        data.CategoryRead = count =>
+        {
+            if (count >= 4) clock.Now = data.Now.AddSeconds(15);
+        };
+        var results = await resolver.ResolveOptionsAsync(rider, request, data, 2, false, 10,
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, default);
+        Assert.True(data.CategoryReads >= 4);
+        Assert.Empty(results);
+    }
+
     private sealed class Data : ILocationProvider, IZoneRepository, IRoadRouteProvider, ITrackingRepository,
         IFleetCatalogStore, IFleetDutyStore, IFleetEligibilitySource
     {
@@ -60,6 +85,8 @@ public sealed class CoordinatedFareContextTests
         public ServiceZone Zone { get; set; } = new(Guid.NewGuid(), Guid.NewGuid(), "test zone",
             [new(15, 44), new(15, 45), new(16, 45), new(16, 44)], true, 10000);
         public bool Approved { get; set; } = true;
+        public int CategoryReads { get; private set; }
+        public Action<int>? CategoryRead { get; set; }
         public LocationObservation Observation { get; set; }
         private readonly CaptainDuty duty;
         private readonly FleetVehicle vehicle;
@@ -85,8 +112,12 @@ public sealed class CoordinatedFareContextTests
             Task.FromResult<LocationObservation?>(captainId == duty.CaptainId ? Observation : null);
         public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) => throw new NotSupportedException();
         public Task StoreLatestAsync(Guid captainId, LocationObservation observation, CancellationToken ct) => throw new NotSupportedException();
-        public Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct) =>
-            Task.FromResult<FleetCategory?>(id == Category.Id ? Category : null);
+        public Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct)
+        {
+            CategoryReads++;
+            CategoryRead?.Invoke(CategoryReads);
+            return Task.FromResult<FleetCategory?>(id == Category.Id ? Category : null);
+        }
         public Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FleetCategory>> CategoriesAsync(Guid? after, int take, bool enabledOnly, CancellationToken ct) => throw new NotSupportedException();
         public void Add(RegisteredVehicle vehicle) => throw new NotSupportedException();
