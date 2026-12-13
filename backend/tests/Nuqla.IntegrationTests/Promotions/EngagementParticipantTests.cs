@@ -69,7 +69,7 @@ public sealed class EngagementParticipantTests
         public IncentiveCampaign Campaign { get; } = new(Guid.NewGuid(), "Campaign", Now.AddDays(-1), Now.AddDays(1), 2, 1000);
         public IReadOnlyList<CompletedTripFact> Trips { get; set; } =
             [new(Guid.NewGuid(), Captain, Now.AddHours(-1)), new(Guid.NewGuid(), Captain, Now)];
-        public IncentiveSettlement? Settlement { get; private set; }
+        public IncentiveSettlement? Settlement { get; set; }
         public bool Assigned { get; set; } = true;
         public Guid Entry { get; set; } = Guid.NewGuid();
         public int LedgerWrites { get; private set; }
@@ -123,5 +123,22 @@ public sealed class EngagementParticipantTests
         Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() =>
             repo.Service.SettleAsync(repo.Campaign.Id, Captain, default))).Status);
         Assert.Null(repo.Settlement);
+    }
+    [Fact]
+    public async Task MalformedOrForeignSettlementReplayFailsClosedWithoutAnotherCredit()
+    {
+        var repo = new Incentives();
+        var valid = new IncentiveSettlement(repo.Campaign.Id, Captain, Guid.NewGuid(), 1000, Now);
+        foreach (var invalid in new[]
+        {
+            valid with { CampaignId = Guid.NewGuid() }, valid with { CaptainId = Guid.NewGuid() },
+            valid with { LedgerEntryId = Guid.Empty }, valid with { AmountMinor = 0 }
+        })
+        {
+            repo.Settlement = invalid;
+            Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() =>
+                repo.Service.SettleAsync(repo.Campaign.Id, Captain, default))).Status);
+        }
+        Assert.Equal(0, repo.LedgerWrites);
     }
 }
