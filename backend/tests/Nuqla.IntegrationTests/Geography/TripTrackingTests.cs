@@ -103,6 +103,45 @@ public sealed class TripTrackingTests
             .GetRouteAsync(Actor(scope.RiderId,"rider"),scope.TripId,default))).Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Gps_changed_during_final_authority_read_is_not_disclosed(bool route)
+    {
+        var scope=Scope();
+        var row=new Tracking(scope.CaptainId,Observation());
+        var authority=new Authority(scope){OnRead = n => {if(n==2) row.Current=Observation(-1,2);}};
+        var service=Service(authority,row,new Roads());
+        var actor=Actor(scope.RiderId,"rider");
+        var fault=await Assert.ThrowsAsync<AppFault>(async () =>
+        {
+            if(route) await service.GetRouteAsync(actor,scope.TripId,default);
+            else await service.GetLocationAsync(actor,scope.TripId,default);
+        });
+        Assert.Equal(409,fault.Status);
+    }
+
+    [Theory]
+    [InlineData("old")]
+    [InlineData("future")]
+    [InlineData("identical")]
+    [InlineData("invalid")]
+    public async Task Invalid_or_noncurrent_geometry_from_any_adapter_fails_closed(string kind)
+    {
+        var scope=Scope();
+        var roads=new Roads();
+        roads.Geometry=kind switch
+        {
+            "old"=>roads.Geometry with{CalculatedAt=Now.AddSeconds(-1)},
+            "future"=>roads.Geometry with{CalculatedAt=Now.AddSeconds(1)},
+            "identical"=>roads.Geometry with{Points=[new(15.35,44.2),new(15.35,44.2)]},
+            _=>roads.Geometry with{Points=[new(91,44.2),new(15.4,44.3)]}
+        };
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>Service(new Authority(scope),
+            new Tracking(scope.CaptainId,Observation()),roads)
+            .GetRouteAsync(Actor(scope.RiderId,"rider"),scope.TripId,default))).Status);
+    }
+
     [Fact]
     public async Task Google_geojson_geometry_uses_correct_coordinate_order()
     {
@@ -148,8 +187,9 @@ public sealed class TripTrackingTests
     {
         public TripTrackingScope? Current {get;set;} = scope;
         public int Reads {get;private set;}
+        public Action<int>? OnRead {get;set;}
         public Task<TripTrackingScope?> ResolveAsync(AuthenticatedActor actor,Guid tripId,string operation,CancellationToken ct)
-        {Reads++;return Task.FromResult(Current);}
+        {Reads++;OnRead?.Invoke(Reads);return Task.FromResult(Current);}
     }
     private sealed class Tracking(Guid captainId,LocationObservation? value) : ITrackingRepository
     {
@@ -166,7 +206,8 @@ public sealed class TripTrackingTests
         public GeoCoordinate Origin {get;private set;}
         public GeoCoordinate Destination {get;private set;}
         public int Calls {get;private set;}
+        public RouteGeometry Geometry {get;set;} = new([new(15.35,44.2),new(15.4,44.3)],1234,321,Now);
         public Task<RouteGeometry> ComputeGeometryAsync(GeoCoordinate origin,GeoCoordinate destination,CancellationToken ct)
-        {Origin=origin;Destination=destination;Calls++;OnCompute?.Invoke();return Task.FromResult(new RouteGeometry([new(15.35,44.2),new(15.4,44.3)],1234,321,Now));}
+        {Origin=origin;Destination=destination;Calls++;OnCompute?.Invoke();return Task.FromResult(Geometry);}
     }
 }

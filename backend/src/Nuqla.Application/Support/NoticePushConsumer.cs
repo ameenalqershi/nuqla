@@ -18,6 +18,11 @@ public interface ISupportPushProvider
     Task<PushProviderOutcome> DeliverAsync(Guid eventId, Guid recipientId, Guid noticeId, CancellationToken ct);
 }
 
+public interface INoticePushQueue
+{
+    Task<IReadOnlyList<Guid>> ReadPendingAsync(Guid? after, int take, CancellationToken ct);
+}
+
 public interface INoticePushStore
 {
     Task<NoticePushRequest?> ReadAsync(Guid eventId, CancellationToken ct);

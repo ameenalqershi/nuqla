@@ -74,7 +74,7 @@ public static class ReportingEndpoints
             Results.Ok(await service.GetAsync(Actor(c), id, ct))).ForOperation("getExport");
     }
 
-    private static AuthenticatedActor Actor(HttpContext c)
+    internal static AuthenticatedActor Actor(HttpContext c)
     {
         if (!Guid.TryParse(c.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) || id == Guid.Empty ||
             !Guid.TryParse(c.User.FindFirstValue("sid"), out var session) || session == Guid.Empty)

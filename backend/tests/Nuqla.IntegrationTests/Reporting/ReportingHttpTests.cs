@@ -16,6 +16,7 @@ using Nuqla.Application.Identity;
 using Nuqla.Application.Reporting;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Reporting;
+using Nuqla.Infrastructure.Reporting;
 
 namespace Nuqla.IntegrationTests.Reporting;
 
@@ -158,6 +159,89 @@ public sealed class ReportingHttpTests
         ports.Allowed = false;
         Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(dashboard)).StatusCode);
         void Login(string token) => client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+    }
+
+    [Fact]
+    public async Task Private_gateway_requires_authentication_owner_and_current_scope_and_never_serves_inline()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"nuqla-gateway-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var ports=new Ports();
+            var job=new ReportExport(Owner,new("trips",Now.AddDays(-1),Now),"csv");
+            job.Start();job.Complete(Now,Now.AddMinutes(5));ports.Add(job);
+            var storage=new PrivateFileReportArtifacts(root);
+            await storage.WriteAsync(job.ArtifactKey!,System.Text.Encoding.UTF8.GetBytes("private report"),default);
+            var clock=new MutableClock();
+            var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+            builder.WebHost.UseTestServer();
+            builder.Services.AddSingleton<IReportScope>(ports);
+            builder.Services.AddSingleton<IReportExportRepository>(ports);
+            builder.Services.AddSingleton<IPrivateReportArtifactReader>(storage);
+            builder.Services.AddSingleton<TimeProvider>(clock);
+            builder.Services.AddReportingDownloadLinks(new Uri("https://reports.example.invalid"));
+            builder.Services.AddScoped<ReportDownloadService>();
+            builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions,TestAuth>("test",_=>{});
+            builder.Services.AddAuthorization();
+            builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+            builder.Services.AddProblemDetails();
+            await using var app=builder.Build();
+            app.UseExceptionHandler();app.UseAuthentication();app.UseAuthorization();
+            app.MapReportingDownloadGateway();
+            await app.StartAsync();
+            using var client=app.GetTestClient();
+            var links=app.Services.GetRequiredService<IReportArtifactLinks>();
+            var locator=await links.CreateReadLinkAsync(job.ArtifactKey!,job.ExpiresAt!.Value,default);
+            Assert.Equal("https://reports.example.invalid/private/report-exports/"+job.Id,locator.AbsoluteUri);
+            Assert.DoesNotContain(Owner.ToString("N"),locator.AbsoluteUri);
+            Assert.Empty(locator.Query);
+            var path=locator.AbsolutePath;
+            Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+            Login("rider");Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            Login("no-permission");Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            Login("bad-session");Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+            Login("other");Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            Login("owner");
+            using(var response=await client.GetAsync(path))
+            {
+                Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+                Assert.Equal("private report",await response.Content.ReadAsStringAsync());
+                Assert.Equal("text/csv",response.Content.Headers.ContentType!.MediaType);
+                Assert.Equal("attachment",response.Content.Headers.ContentDisposition!.DispositionType);
+                Assert.Contains(job.Id.ToString("N"),response.Content.Headers.ContentDisposition.FileName!);
+                Assert.True(response.Headers.CacheControl!.NoStore);
+                Assert.True(response.Headers.CacheControl.Private);
+                Assert.Equal("nosniff",Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+                Assert.Equal("no-referrer",Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+            }
+            ports.Allowed=false;Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            ports.Allowed=true;
+            clock.Value=job.ExpiresAt.Value;
+            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            clock.Value=Now;
+            await storage.DeleteAsync(job.ArtifactKey!,default);
+            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            void Login(string token)=>client.DefaultRequestHeaders.Authorization=new("Bearer",token);
+        }
+        finally {Directory.Delete(root,true);}
+    }
+
+    [Theory]
+    [InlineData("http://example.invalid")]
+    [InlineData("https://user:password@example.invalid")]
+    [InlineData("https://example.invalid/path")]
+    [InlineData("https://example.invalid/?query=1")]
+    [InlineData("https://example.invalid/#fragment")]
+    public void Gateway_rejects_unsafe_configured_origins(string origin)
+    {
+        Assert.Throws<ArgumentException>(()=>new AuthenticatedReportLinks(new Uri(origin)));
+    }
+
+    private sealed class MutableClock : TimeProvider
+    {
+        public DateTimeOffset Value {get;set;}=Now;
+        public override DateTimeOffset GetUtcNow()=>Value;
     }
 
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }

@@ -33,6 +33,74 @@ public sealed class PricingPersistenceTests
         new(Yer(200), Yer(300), Yer(60), Yer(0), Yer(30), 15000, 1250, when, enabled);
 
     [PostgresFact]
+    public async Task ScopedRevisionRequiresExactIndependentApprovalAndLiveScope()
+    {
+        var clock = new TestClock { Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero) };
+        var admin = Actor("control", "prc-01.updatePricing");
+        var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+            100, 200, 60, 0, 30, 15000, 1250, clock.Now, true);
+        await using (var db = Context())
+        {
+            await DatabaseMigrator.MigrateAsync(db);
+            db.Add(tariff);
+            await db.SaveChangesAsync();
+        }
+        var authority = new Approval(clock);
+        var input = Revision(clock.Now.AddMinutes(2));
+        async Task<PricingRule> Update(long version)
+        {
+            await using var db = Context();
+            return await new ScopedPricingAdministration(Service(db, clock), authority)
+                .UpdateAsync(admin, tariff.Id, version, input, default);
+        }
+        authority.Access = false;
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        Assert.Equal(0, authority.Calls);
+        authority.Access = true;
+        authority.Mode = "self";
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        authority.Mode = "digest";
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        authority.Mode = "expired";
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        authority.Mode = "revoke";
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        authority.Access = true;
+        authority.Mode = "valid";
+        await using (var verify = Context())
+            Assert.Equal(1, await verify.Set<FareTariff>().CountAsync(t => t.Id == tariff.Id));
+        var revised = await Update(1);
+        Assert.Equal(2, revised.Version);
+        Assert.Equal(tariff.ZoneId, revised.ZoneId);
+        Assert.Equal(input.BaseFare, revised.BaseFare);
+        Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Update(1))).Status);
+        await using var final = Context();
+        Assert.Equal(2, await final.Set<FareTariff>().CountAsync(t => t.Id == tariff.Id));
+    }
+
+    // Controlled authority only: durable ID-02 proposal/audit is a separate gate.
+    private sealed class Approval(TestClock clock) : IPricingAdministrationAuthority
+    {
+        public bool Access { get; set; } = true;
+        public string Mode { get; set; } = "valid";
+        public int Calls { get; private set; }
+        public Task<bool> CanAccessAsync(AuthenticatedActor actor, Guid tariffId, CancellationToken ct) =>
+            Task.FromResult(Access);
+        public Task<PricingApprovalReceipt?> StageApprovedChangeAsync(AuthenticatedActor actor,
+            PricingChange change, CancellationToken ct)
+        {
+            Calls++;
+            Assert.Equal(change.Before.Version + 1, change.After.Version);
+            Assert.Equal(ScopedPricingAdministration.ComputeDigest(change.Before, change.After), change.Digest);
+            if (Mode == "revoke") Access = false;
+            return Task.FromResult<PricingApprovalReceipt?>(new(Guid.NewGuid(), Guid.NewGuid(),
+                Mode == "self" ? actor.Id : Guid.NewGuid(), actor.Id,
+                Mode == "digest" ? "different" : change.Digest,
+                Mode == "expired" ? clock.Now : clock.Now.AddMinutes(1)));
+        }
+    }
+
+    [PostgresFact]
     public async Task ImmutableRevisionsAndQuotesSurviveRestartAndEnforceActorAndEffectiveVersion()
     {
         var clock = new TestClock { Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero) };

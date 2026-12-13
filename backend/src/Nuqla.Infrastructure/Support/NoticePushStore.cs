@@ -7,9 +7,18 @@ using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Support;
 
-public sealed class NoticePushStore(DbContext db) : INoticePushStore
+public sealed class NoticePushStore(DbContext db) : INoticePushStore, INoticePushQueue
 {
     private const string EventType = "support.notice.push.requested";
+
+    public async Task<IReadOnlyList<Guid>> ReadPendingAsync(Guid? after, int take, CancellationToken ct)
+    {
+        if (take is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(take));
+        return await db.Set<OutboxMessage>().AsNoTracking()
+            .Where(m => m.EventType == EventType && m.PublishedAt == null &&
+                (after == null || m.Id.CompareTo(after.Value) > 0))
+            .OrderBy(m => m.Id).Select(m => m.Id).Take(take).ToListAsync(ct);
+    }
 
     public async Task<NoticePushRequest?> ReadAsync(Guid eventId, CancellationToken ct)
     {
