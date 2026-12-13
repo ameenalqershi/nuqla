@@ -45,6 +45,21 @@ public static class PromotionConfiguration
         r.HasIndex(x => new { x.PromotionId, x.RiderId });
         r.HasOne<VersionedPromotion>().WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Restrict);
 
+        var binding = model.Entity<QuotedCoupon>();
+        binding.ToTable("quote_bindings", schema, t =>
+        {
+            t.HasCheckConstraint("ck_coupon_binding_ids", "\"QuoteId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"RiderId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+            t.HasCheckConstraint("ck_coupon_binding_amount", "\"GrossFareMinor\" >= 0 AND \"DiscountMinor\" >= 0 AND \"DiscountMinor\" <= \"GrossFareMinor\"");
+            t.HasCheckConstraint("ck_coupon_binding_version", "\"PromotionVersion\" >= 1");
+            t.HasCheckConstraint("ck_coupon_binding_code", "length(trim(\"Code\")) > 0");
+        });
+        binding.HasKey(x => x.QuoteId);
+        binding.Property(x => x.QuoteId).ValueGeneratedNever();
+        binding.Property(x => x.Code).UseCollation("C").HasMaxLength(128).IsRequired();
+        binding.Ignore(x => x.NetFareMinor);
+        binding.HasOne<VersionedPromotion>().WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Restrict);
+        binding.HasIndex(x => x.ExpiresAt);
+
         var profiles = model.Entity<ReferralProfile>();
         profiles.ToTable("referral_profiles", schema, t =>
         {

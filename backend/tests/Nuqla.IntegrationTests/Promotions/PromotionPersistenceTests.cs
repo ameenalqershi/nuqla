@@ -122,6 +122,7 @@ public sealed class PromotionPersistenceTests
         var script = db.Database.GenerateCreateScript();
         Assert.Contains("ck_promotion_discount", script);
         Assert.Contains("ck_redemption_amount", script);
+        Assert.Contains("ck_coupon_binding_amount", script);
         Assert.Contains("ck_referral_distinct_accounts", script);
         Assert.Contains("ck_incentive_settlement_amount", script);
         Assert.Contains("CREATE UNIQUE INDEX", script);
@@ -348,5 +349,68 @@ public sealed class PromotionPersistenceTests
         var repo = new EngagementRepository(fresh, trips);
         Assert.Empty(await repo.ListAsync(Guid.NewGuid(), null, 10, default));
         Assert.Equal(campaign.Id, Assert.Single(await repo.ListAsync(captain, null, 10, default)).Campaign.Id);
+    }
+    [PostgresFact]
+    public async Task DurableCouponBindingIsImmutableOwnerScopedAndRolledBackWithRedemption()
+    {
+        var campaign = Campaign("CODE");
+        var other = Campaign("OTHER");
+        var quote = Quote(Guid.NewGuid());
+        await using var store = await Store.CreateAsync(campaign, other);
+        PersistedCouponBookingParticipant Participant(TestContext db) =>
+            new(Service(Repo(db)), new CouponQuoteBindingStore(db));
+
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var binding = await Participant(db).BindForIssueAsync(Actor(quote.RiderId), quote, "CODE", default);
+            Assert.Equal(500, binding.DiscountMinor);
+            await db.SaveChangesAsync();
+            await tx.RollbackAsync();
+        }
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            Assert.Null(await new CouponQuoteBindingStore(db).ReadOwnedBindingAsync(quote.RiderId, quote.QuoteId, default));
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Participant(db)
+                .RedeemForBookingAsync(Actor(quote.RiderId), quote, Guid.NewGuid(), default))).Status);
+        }
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = Participant(db);
+            var first = await participant.BindForIssueAsync(Actor(quote.RiderId), quote, "CODE", default);
+            Assert.Equal(first, await participant.BindForIssueAsync(Actor(quote.RiderId), quote, "CODE", default));
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => participant
+                .BindForIssueAsync(Actor(quote.RiderId), quote, "OTHER", default))).Status);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var bindings = new CouponQuoteBindingStore(db);
+            Assert.Null(await bindings.ReadOwnedBindingAsync(Guid.NewGuid(), quote.QuoteId, default));
+            var loaded = await bindings.ReadOwnedBindingAsync(quote.RiderId, quote.QuoteId, default);
+            Assert.NotNull(loaded);
+            Assert.Equal(campaign.Id, loaded.PromotionId);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Participant(db).RedeemForBookingAsync(
+                Actor(quote.RiderId), quote with { GrossFareMinor = 1 }, Guid.NewGuid(), default))).Status);
+            await Participant(db).RedeemForBookingAsync(Actor(quote.RiderId), quote, Guid.NewGuid(), default);
+            await db.SaveChangesAsync();
+            await tx.RollbackAsync();
+        }
+        await using (var db = store.Context())
+        {
+            Assert.Single(await db.Set<QuotedCoupon>().ToListAsync());
+            Assert.Empty(await db.Set<CouponRedemption>().ToListAsync());
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await Participant(db).RedeemForBookingAsync(Actor(quote.RiderId), quote, Guid.NewGuid(), default);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        await using var fresh = store.Context();
+        Assert.Single(await fresh.Set<QuotedCoupon>().ToListAsync());
+        Assert.Equal(500, Assert.Single(await fresh.Set<CouponRedemption>().ToListAsync()).DiscountMinor);
     }
 }
