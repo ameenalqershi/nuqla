@@ -24,7 +24,7 @@ public sealed record HomeDestination
 public sealed record DutySnapshot(
     DutyState State, long Version, DateTimeOffset? LastHeartbeat,
     DateTimeOffset? BreakUntil, BreakResume? ResumeMode,
-    HomeDestination? Homeward, Guid? AssignedTrip);
+    HomeDestination? Homeward, Guid? AssignedTrip, Guid? VehicleId);
 
 /// <summary>
 /// Domain command boundary. Approval and vehicle are authoritative server-side
@@ -34,7 +34,7 @@ public sealed record DutySnapshot(
 public sealed class CaptainDuty
 {
     private readonly object gate = new();
-    private DutySnapshot state = new(DutyState.Offline, 1, null, null, null, null, null);
+    private DutySnapshot state = new(DutyState.Offline, 1, null, null, null, null, null, null);
     public Guid CaptainId { get; }
     public DutySnapshot Snapshot { get { lock (gate) return state; } }
 
@@ -51,7 +51,7 @@ public sealed class CaptainDuty
             RequireVersion(expectedVersion);
             RequireNotBusy();
             if (!Approved(captainApproved, vehicle)) throw new InvalidOperationException("Approved captain and owned approved vehicle required.");
-            Set(state with { State = DutyState.Online, LastHeartbeat = now, BreakUntil = null, ResumeMode = null, Homeward = null });
+            Set(state with { State = DutyState.Online, LastHeartbeat = now, BreakUntil = null, ResumeMode = null, Homeward = null, VehicleId = vehicle.Id });
         }
     }
 
@@ -61,7 +61,7 @@ public sealed class CaptainDuty
         {
             RequireVersion(expectedVersion);
             RequireNotBusy();
-            Set(state with { State = DutyState.Offline, LastHeartbeat = null, BreakUntil = null, ResumeMode = null, Homeward = null });
+            Set(state with { State = DutyState.Offline, LastHeartbeat = null, BreakUntil = null, ResumeMode = null, Homeward = null, VehicleId = null });
         }
     }
 
@@ -97,7 +97,7 @@ public sealed class CaptainDuty
             ValidatePresenceLimit(presenceLimit);
             if (state.State != DutyState.Break || state.ResumeMode != BreakResume.Automatic ||
                 state.BreakUntil is not { } until || now < until ||
-                !Approved(captainApproved, vehicle) || !Fresh(now, presenceLimit)) return false;
+                !Approved(captainApproved, vehicle) || state.VehicleId != vehicle.Id || !Fresh(now, presenceLimit)) return false;
             Set(state with { State = DutyState.Online, BreakUntil = null, ResumeMode = null });
             return true;
         }
@@ -152,9 +152,9 @@ public sealed class CaptainDuty
             ValidatePresenceLimit(presenceLimit);
             if (tripId == Guid.Empty || state.State != DutyState.Busy || state.AssignedTrip != tripId)
                 throw new InvalidOperationException("Only the current trip can release the assignment.");
-            var online = Approved(captainApproved, vehicle) && Fresh(now, presenceLimit);
+            var online = Approved(captainApproved, vehicle) && state.VehicleId == vehicle.Id && Fresh(now, presenceLimit);
             Set(state with { State = online ? DutyState.Online : DutyState.Offline,
-                AssignedTrip = null, LastHeartbeat = online ? state.LastHeartbeat : null });
+                AssignedTrip = null, LastHeartbeat = online ? state.LastHeartbeat : null, VehicleId = online ? state.VehicleId : null });
         }
     }
 
@@ -162,7 +162,7 @@ public sealed class CaptainDuty
         captainApproved && vehicle.CaptainId == CaptainId && vehicle.Approval == VehicleApproval.Approved;
     private bool Eligible(bool captainApproved, FleetVehicle vehicle, Guid categoryId, int passengers, DateTimeOffset now, TimeSpan limit) =>
         state.State == DutyState.Online && state.AssignedTrip is null && captainApproved &&
-        vehicle.IsEligible(CaptainId, categoryId, passengers) && Fresh(now, limit);
+        state.VehicleId == vehicle.Id && vehicle.IsEligible(CaptainId, categoryId, passengers) && Fresh(now, limit);
     private bool Fresh(DateTimeOffset now, TimeSpan limit) =>
         state.LastHeartbeat is { } last && last <= now && now - last < limit;
     private static void ValidatePresenceLimit(TimeSpan limit)

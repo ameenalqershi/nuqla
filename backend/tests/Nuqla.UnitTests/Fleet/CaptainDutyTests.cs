@@ -8,8 +8,9 @@ public sealed class CaptainDutyTests
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
     private readonly Guid captain = Guid.NewGuid();
     private readonly Guid category = Guid.NewGuid();
-    private FleetVehicle Vehicle(VehicleApproval approval = VehicleApproval.Approved, Guid? owner = null, Guid? kind = null, int seats = 4)
-        => new(Guid.NewGuid(), owner ?? captain, kind ?? category, seats, approval);
+    private readonly Guid vehicleId = Guid.NewGuid();
+    private FleetVehicle Vehicle(VehicleApproval approval = VehicleApproval.Approved, Guid? owner = null, Guid? kind = null, int seats = 4, Guid? id = null)
+        => new(id ?? vehicleId, owner ?? captain, kind ?? category, seats, approval);
     private CaptainDuty Online()
     {
         var duty = new CaptainDuty(captain);
@@ -46,6 +47,7 @@ public sealed class CaptainDutyTests
         Assert.False(duty.CanAccept(true, Vehicle(), category, 5, Now, Limit));
         Assert.False(duty.CanAccept(true, Vehicle(), category, 0, Now, Limit));
         Assert.False(duty.CanAccept(true, Vehicle(kind: Guid.NewGuid()), category, 1, Now, Limit));
+        Assert.False(duty.CanAccept(true, Vehicle(id: Guid.NewGuid()), category, 1, Now, Limit));
         Assert.False(duty.CanAccept(true, Vehicle(owner: Guid.NewGuid()), category, 1, Now, Limit));
         Assert.False(duty.CanAccept(true, Vehicle(VehicleApproval.Disabled), category, 1, Now, Limit));
         Assert.False(duty.CanAccept(false, Vehicle(), category, 1, Now, Limit));
