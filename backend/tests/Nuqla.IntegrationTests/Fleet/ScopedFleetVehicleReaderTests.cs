@@ -92,7 +92,7 @@ public sealed class ScopedFleetVehicleReaderTests
         public void Add(RegisteredVehicle item) => throw new NotSupportedException();
     }
 
-    private sealed class ScopeSource : IFleetVehicleReadAuthority
+    internal sealed class ScopeSource : IFleetVehicleReadAuthority
     {
         public int Calls { get; private set; }
         public FleetVehicleFilter? Filter { get; private set; }
