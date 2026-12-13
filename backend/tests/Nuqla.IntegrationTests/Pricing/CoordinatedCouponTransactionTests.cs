@@ -27,6 +27,18 @@ public sealed class CoordinatedCouponTransactionTests
         {
             base.Customize(modelBuilder, context);
             PromotionConfiguration.Configure(modelBuilder, Schema);
+            // Proposed serial migration constraint: immutable quote, exact owner and gross.
+            // This test-only model does not alter the production migration chain.
+            modelBuilder.Entity<FareQuote>()
+                .HasAlternateKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits });
+            modelBuilder.Entity<QuotedCoupon>().HasOne<FareQuote>().WithMany()
+                .HasForeignKey(b => new { b.QuoteId, b.RiderId, b.GrossFareMinor })
+                .HasPrincipalKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits })
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<CouponRedemption>().HasOne<QuotedCoupon>().WithMany()
+                .HasForeignKey(r => new { r.QuoteId, r.RiderId, r.GrossFareMinor })
+                .HasPrincipalKey(b => new { b.QuoteId, b.RiderId, b.GrossFareMinor })
+                .OnDelete(DeleteBehavior.Restrict);
             foreach (var entity in modelBuilder.Model.GetEntityTypes())
                 if (entity.GetTableName() is not null) entity.SetSchema(Schema);
         }
@@ -121,6 +133,30 @@ public sealed class CoordinatedCouponTransactionTests
             await using (var db = Context())
                 ordinary = (await Services(db).Pricing.IssueVerifiedAsync(actor, route, TimeSpan.FromMinutes(5),
                     TimeSpan.FromMinutes(1), default)).Id;
+            // Database must reject malformed associations even if application checks
+            // are bypassed. Each attempt uses a fresh transaction and context.
+            foreach (var invalid in new[]
+            {
+                new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, Guid.NewGuid(), 490, 49, now.AddMinutes(5)),
+                new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, actor.Id, 491, 49, now.AddMinutes(5)),
+                new QuotedCoupon(campaign.Id, 1, "TEST", Guid.NewGuid(), actor.Id, 490, 49, now.AddMinutes(5))
+            })
+            {
+                await using var db = Context();
+                db.Add(invalid);
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
+                    Assert.IsType<PostgresException>(error.InnerException).SqlState);
+            }
+            await using (var db = Context())
+            {
+                // A valid quote without binding cannot have a coupon redemption.
+                db.Add(new CouponRedemption(campaign.Id, 1, ordinary, actor.Id, Guid.NewGuid(),
+                    490, 49, false, now));
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
+                    Assert.IsType<PostgresException>(error.InnerException).SqlState);
+            }
             await using (var db = Context())
             {
                 await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:missing-binding:" + ordinary, default);
