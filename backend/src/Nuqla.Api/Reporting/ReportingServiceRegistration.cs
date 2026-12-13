@@ -49,6 +49,8 @@ public static class ReportingServiceRegistration
 
     public static IServiceCollection AddReportingExports(this IServiceCollection services)
     {
+        if (services.Count(x => x.ServiceType == typeof(IPdfReportRenderer) && !x.IsKeyedService) > 1)
+            throw new InvalidOperationException("Only one qualified PDF renderer may be registered.");
         Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IReportScope),
             typeof(IReportExportAuthority), typeof(IIdempotentCommand), typeof(IReportRows),
             typeof(IReportArtifactLinks), typeof(IPrivateReportArtifacts),

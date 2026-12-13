@@ -14,6 +14,7 @@ using Nuqla.Domain.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Support;
@@ -49,6 +50,78 @@ public sealed class SupportHttpTests
             foreach (var entity in modelBuilder.Model.GetEntityTypes())
                 if (entity.GetTableName() is not null) entity.SetSchema(Schema);
         }
+    }
+
+    [Fact]
+    public void CompositionRejectsMissingDependenciesAndInvalidWorkerOptionsBeforeMutation()
+    {
+        var services = new ServiceCollection();
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportInformation());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportBroadcast());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPublicationDispatch());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportAttachments());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushConsumption());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPublicationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportAttachmentVerificationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddSupportPushWorker(new(0, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Empty(services);
+    }
+
+    [Fact]
+    public async Task ExplicitCompositionResolvesScopedServicesWithoutDefaultWorkersAndRejectsDuplicates()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Configuration["ConnectionStrings:Nuqla"] = "Host=localhost;Database=nuqla_test;Username=nuqla_test";
+        builder.AddNuqla();
+        var services = builder.Services;
+        services.AddSingleton<ISupportTripAuthority, NoTrips>();
+        services.AddSingleton<ISupportAssignmentAuthority, TestAssignment>();
+        services.AddSingleton(new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, "https://support.example.invalid/contact"));
+        services.AddSingleton<INoticeAudienceAuthority, TestAudience>();
+        services.AddSingleton<INoticePublicationAuthority, TestPublicationAuthority>();
+        services.AddSingleton<IPrivateAttachmentStorage, TestStorage>();
+        services.AddSingleton<ISupportPushProvider, TestPush>();
+        // Duplicate external authority must be rejected, not silently selected.
+        services.AddSingleton<ISupportTripAuthority, NoTrips>();
+        var before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Equal(before, services.Count);
+        services.RemoveAt(services.Count - 1);
+        services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
+        before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportCore());
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushConsumption());
+        Assert.Equal(before, services.Count);
+        Assert.DoesNotContain(services, s => s.ServiceType == typeof(IHostedService) &&
+            (s.ImplementationType == typeof(NoticePushWorker) || s.ImplementationType == typeof(NoticePublicationWorker) || s.ImplementationType == typeof(AttachmentVerificationWorker)));
+        services.AddSupportPublicationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)))
+            .AddSupportAttachmentVerificationWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)))
+            .AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+        before = services.Count;
+        Assert.Throws<InvalidOperationException>(() => services.AddSupportPushWorker(new(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1))));
+        Assert.Equal(before, services.Count);
+        await using var app = builder.Build(); // No StartAsync: no background work or database connection.
+        await using var first = app.Services.CreateAsyncScope();
+        await using var second = app.Services.CreateAsyncScope();
+        var sp = first.ServiceProvider;
+        Assert.Same(sp.GetRequiredService<INoticePushStore>(), sp.GetRequiredService<INoticePushQueue>());
+        Assert.Same(sp.GetRequiredService<INoticePublicationStore>(), sp.GetRequiredService<INoticePublicationQueue>());
+        Assert.Same(sp.GetRequiredService<IAttachmentVerificationRequests>(), sp.GetRequiredService<IAttachmentVerificationQueue>());
+        Assert.NotSame(sp.GetRequiredService<INoticePushStore>(), second.ServiceProvider.GetRequiredService<INoticePushStore>());
+        Assert.NotNull(sp.GetRequiredService<SupportTicketService>());
+        Assert.NotNull(sp.GetRequiredService<NoticeInboxService>());
+        Assert.NotNull(sp.GetRequiredService<SupportInformationService>());
+        Assert.NotNull(sp.GetRequiredService<NoticeBroadcastService>());
+        Assert.NotNull(sp.GetRequiredService<NoticePublicationDispatcher>());
+        Assert.NotNull(sp.GetRequiredService<AttachmentUploadService>());
+        Assert.NotNull(sp.GetRequiredService<AttachmentVerificationConsumer>());
+        Assert.NotNull(sp.GetRequiredService<NoticePushConsumer>());
+        var workers = app.Services.GetServices<IHostedService>().ToArray();
+        Assert.Single(workers.OfType<NoticePublicationWorker>());
+        Assert.Single(workers.OfType<AttachmentVerificationWorker>());
+        Assert.Single(workers.OfType<NoticePushWorker>());
     }
 
     [PostgresFact]

@@ -1,4 +1,6 @@
 using Nuqla.Application.Support;
+using Nuqla.Application.Common;
+using Microsoft.Extensions.Hosting;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Support;
 
@@ -11,6 +13,8 @@ public static class SupportServiceRegistration
 {
     public static IServiceCollection AddSupportCore(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(ISupportTripAuthority), typeof(ISupportAssignmentAuthority));
+        Absent(services, typeof(ISupportRepository), typeof(ISupportAttachmentAuthority), typeof(ISupportResourcePolicy), typeof(ISupportNoticeStore), typeof(SupportNoticePublisher), typeof(SupportTicketService), typeof(NoticeInboxService));
         services.AddScoped<ISupportRepository>(s => new SupportRepository(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<ISupportAttachmentAuthority>(s => new SupportAttachmentAuthority(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<ISupportResourcePolicy>(s => new SupportResourcePolicy(s.GetRequiredService<NuqlaDbContext>(),
@@ -25,6 +29,8 @@ public static class SupportServiceRegistration
 
     public static IServiceCollection AddSupportInformation(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(SupportInformationOptions));
+        Absent(services, typeof(ISupportSummaryReader), typeof(SupportInformationService));
         services.AddScoped<ISupportSummaryReader>(s => new SupportSummaryReader(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<SupportInformationService>();
         return services;
@@ -32,6 +38,8 @@ public static class SupportServiceRegistration
 
     public static IServiceCollection AddSupportBroadcast(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(INoticeAudienceAuthority));
+        Absent(services, typeof(INoticeBroadcastStore), typeof(NoticeBroadcastService));
         services.AddScoped<INoticeBroadcastStore>(s => new NoticeBroadcastStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<NoticeBroadcastService>();
         return services;
@@ -40,6 +48,8 @@ public static class SupportServiceRegistration
     // Explicit opt-in consumer; requires a real publication authority and host.
     public static IServiceCollection AddSupportPublicationDispatch(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(INoticeBroadcastStore), typeof(ISupportNoticeStore), typeof(INoticePublicationAuthority));
+        Absent(services, typeof(NoticePublicationStore), typeof(INoticePublicationStore), typeof(INoticePublicationQueue), typeof(NoticePublicationDispatcher));
         services.AddScoped<NoticePublicationStore>(s => new NoticePublicationStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<INoticePublicationStore>(s => s.GetRequiredService<NoticePublicationStore>());
         services.AddScoped<INoticePublicationQueue>(s => s.GetRequiredService<NoticePublicationStore>());
@@ -51,6 +61,9 @@ public static class SupportServiceRegistration
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        Require(services, typeof(TimeProvider), typeof(NoticePublicationDispatcher), typeof(INoticePublicationQueue));
+        Absent(services, typeof(NoticePublicationWorkerOptions));
+        AbsentWorker<NoticePublicationWorker>(services);
         services.AddSingleton(options);
         services.AddHostedService<NoticePublicationWorker>();
         return services;
@@ -58,6 +71,8 @@ public static class SupportServiceRegistration
 
     public static IServiceCollection AddSupportPushConsumption(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(ISupportPushProvider));
+        Absent(services, typeof(NoticePushStore), typeof(INoticePushStore), typeof(INoticePushQueue), typeof(NoticePushConsumer));
         services.AddScoped<NoticePushStore>(s => new NoticePushStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<INoticePushStore>(s => s.GetRequiredService<NoticePushStore>());
         services.AddScoped<INoticePushQueue>(s => s.GetRequiredService<NoticePushStore>());
@@ -69,6 +84,9 @@ public static class SupportServiceRegistration
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        Require(services, typeof(TimeProvider), typeof(NoticePushConsumer), typeof(INoticePushQueue));
+        Absent(services, typeof(NoticePushWorkerOptions));
+        AbsentWorker<NoticePushWorker>(services);
         services.AddSingleton(options);
         services.AddHostedService<NoticePushWorker>();
         return services;
@@ -76,6 +94,8 @@ public static class SupportServiceRegistration
 
     public static IServiceCollection AddSupportAttachments(this IServiceCollection services)
     {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(ISupportRepository), typeof(ISupportResourcePolicy), typeof(IPrivateAttachmentStorage));
+        Absent(services, typeof(IAttachmentUploadStore), typeof(AttachmentUploadService), typeof(AttachmentVerificationService), typeof(AttachmentVerificationRequests), typeof(IAttachmentVerificationRequests), typeof(IAttachmentVerificationQueue), typeof(AttachmentVerificationConsumer));
         services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<AttachmentUploadService>();
         services.AddScoped<AttachmentVerificationService>();
@@ -85,12 +105,36 @@ public static class SupportServiceRegistration
         services.AddScoped<AttachmentVerificationConsumer>();
         return services;
     }
+
     public static IServiceCollection AddSupportAttachmentVerificationWorker(this IServiceCollection services, AttachmentVerificationWorkerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        Require(services, typeof(TimeProvider), typeof(AttachmentVerificationConsumer), typeof(IAttachmentVerificationQueue));
+        Absent(services, typeof(AttachmentVerificationWorkerOptions));
+        AbsentWorker<AttachmentVerificationWorker>(services);
         services.AddSingleton(options);
         services.AddHostedService<AttachmentVerificationWorker>();
         return services;
+    }
+    private static void Require(IServiceCollection services, params Type[] types)
+    {
+        foreach (var type in types)
+            if (services.Count(x => x.ServiceType == type && !x.IsKeyedService) != 1)
+                throw new InvalidOperationException($"Exactly one explicit support dependency required: {type.Name}.");
+    }
+
+    private static void Absent(IServiceCollection services, params Type[] types)
+    {
+        foreach (var type in types)
+            if (services.Any(x => x.ServiceType == type && !x.IsKeyedService))
+                throw new InvalidOperationException($"Support service already registered: {type.Name}.");
+    }
+
+    private static void AbsentWorker<T>(IServiceCollection services) where T : IHostedService
+    {
+        if (services.Any(x => x.ServiceType == typeof(IHostedService) && !x.IsKeyedService &&
+            (x.ImplementationType == typeof(T) || x.ImplementationInstance is T)))
+            throw new InvalidOperationException($"Support worker already registered: {typeof(T).Name}.");
     }
 }

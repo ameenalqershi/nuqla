@@ -28,7 +28,7 @@ public sealed class CaptainLocationService(ICaptainLocationAuthority authority,
 
         var page = await authority.ListAsync(actor, after, limit + 1, ct);
         if (page.Count > limit + 1) throw Conflict();
-        var items = new List<CaptainLocation>();
+        var candidatesWithLocation = new List<(CaptainLocationScope Scope, LocationObservation Observation)>();
         var previous = after;
         var now = clock.GetUtcNow();
         foreach (var candidate in page)
@@ -54,6 +54,27 @@ public sealed class CaptainLocationService(ICaptainLocationAuthority authority,
             var current = await authority.ResolveAsync(actor, candidate.CaptainId, observation!.Point, ct);
             if (current != candidate) throw Conflict();
             if (!Fresh(observation, candidate)) continue;
+            candidatesWithLocation.Add((candidate, observation));
+        }
+
+        // Earlier rows can expire or lose scope during later authority calls.
+        // Recheck all retained rows, then apply freshness at one final instant.
+        // This is not a transactionally consistent multi-row snapshot.
+        var confirmed = new List<(CaptainLocationScope Scope, LocationObservation Observation)>();
+        foreach (var (candidate, observation) in candidatesWithLocation)
+        {
+            if (await authority.ResolveAsync(actor, candidate.CaptainId, observation.Point, ct) != candidate)
+                throw Conflict();
+            var latest = await tracking.GetLatestAsync(candidate.CaptainId, ct);
+            if (latest != observation) throw Conflict();
+            confirmed.Add((candidate, observation));
+        }
+
+        var items = new List<CaptainLocation>();
+        var disclosedAt = clock.GetUtcNow();
+        foreach (var (candidate, observation) in confirmed)
+        {
+            if (!Fresh(observation, candidate, disclosedAt)) continue;
             items.Add(new(candidate.CaptainId,
                 new LocationUpdate(new(observation.Point.Latitude, observation.Point.Longitude),
                     observation.RecordedAt, observation.AccuracyMeters, observation.Sequence,
@@ -66,9 +87,9 @@ public sealed class CaptainLocationService(ICaptainLocationAuthority authority,
         return new(items, page.Count > limit ? page[limit - 1].CaptainId.ToString("N") : null);
     }
 
-    private bool Fresh(LocationObservation? observation, CaptainLocationScope scope)
+    private bool Fresh(LocationObservation? observation, CaptainLocationScope scope, DateTimeOffset? at = null)
     {
-        var now = clock.GetUtcNow();
+        var now = at ?? clock.GetUtcNow();
         return observation is not null && observation.RecordedAt >= scope.TrackingSince &&
             observation.RecordedAt <= now &&
             policy.Evaluate(observation, now) == LocationDecision.Accepted;

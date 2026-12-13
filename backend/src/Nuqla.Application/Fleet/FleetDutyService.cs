@@ -55,14 +55,20 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
         RequireCaptain(actor);
         return MutateAsync(actor.Id, version, async (duty, now) =>
         {
+            // Revoking consent to a stored destination must not depend on
+            // continuing to satisfy the eligibility requirements for enabling it.
+            if (!request.Enabled)
+            {
+                duty.SetHomeward(version, null, now);
+                return;
+            }
             var current = await eligibility.GetAsync(actor.Id, ct);
             if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
                 vehicle.CaptainId != actor.Id || vehicle.Approval != VehicleApproval.Approved ||
                 duty.Snapshot.VehicleId != vehicle.Id)
                 throw AppFault.Forbidden();
-            duty.SetHomeward(version, request.Enabled
-                ? new HomeDestination(request.Destination.Latitude, request.Destination.Longitude, request.Until)
-                : null, now);
+            duty.SetHomeward(version,
+                new HomeDestination(request.Destination.Latitude, request.Destination.Longitude, request.Until), now);
         }, ct);
     }
 
@@ -83,6 +89,6 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
 
     private static void RequireCaptain(AuthenticatedActor actor)
     {
-        if (actor.Id == Guid.Empty || actor.Role != "captain") throw AppFault.Forbidden();
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role != "captain") throw AppFault.Forbidden();
     }
 }
