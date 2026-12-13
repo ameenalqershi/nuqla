@@ -45,6 +45,11 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
             throw AppFault.Forbidden();
         var previous = await repository.LatestAsync(id, ct) ?? throw AppFault.Missing();
         if (previous.Version != expectedVersion) throw AppFault.Version();
+        // The approval digest must describe the exact persisted effective instant.
+        // PostgreSQL stores microseconds; reject rather than silently backdate
+        // an approved tariff by truncating a sub-microsecond timestamp.
+        if (input.EffectiveFrom.UtcTicks % 10 != 0)
+            throw AppFault.Invalid("دقة تاريخ سريان التعرفة تتجاوز دقة التخزين");
         // An effective revision cannot be backdated or precede the prior revision.
         var now = clock.GetUtcNow();
         if (input.EffectiveFrom < now || input.EffectiveFrom < previous.EffectiveFrom)
