@@ -60,6 +60,11 @@ public sealed class SupportPersistenceTests
             Assert.Equal(TicketStatus.InProgress, loaded.Status);
             Assert.Equal("Second", loaded.Messages[1].Body);
             Assert.Equal(staff, loaded.AssignedStaffId);
+            Assert.Equal(ticket.Id, Assert.Single(await repo.ListTicketsAsync(owner, TicketRequesterRole.Rider, null, 10, default)).Id);
+            Assert.Empty(await repo.ListTicketsAsync(owner, TicketRequesterRole.Captain, null, 10, default));
+            Assert.Empty(await repo.ListTicketsAsync(Guid.NewGuid(), TicketRequesterRole.Rider, null, 10, default));
+            Assert.Equal(ticket.Id, Assert.Single(await repo.ListTicketsAsync(staff, null, null, 10, default)).Id);
+            Assert.Empty(await repo.ListTicketsAsync(staff, null, ticket.Id, 10, default));
             Assert.Empty(await repo.ListNoticesAsync(Guid.NewGuid(), null, 10, default));
             Assert.Null(await repo.GetNoticeAsync(Guid.NewGuid(), notice.Id, default));
             var own = Assert.IsType<RecipientNotice>(await repo.GetNoticeAsync(owner, notice.Id, default));

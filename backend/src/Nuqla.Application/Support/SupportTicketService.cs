@@ -34,6 +34,38 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         }, ct);
     }
 
+    public async Task<TicketPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
+    {
+        if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
+            (actor.Role == "control" && !actor.Permissions.Contains("eng-02.listTickets", StringComparer.Ordinal)))
+            throw AppFault.Forbidden();
+        if (limit is < 1 or > 100) throw AppFault.Invalid("حد الصفحة غير صالح");
+        Guid? after = null;
+        if (cursor is not null)
+        {
+            if (!Guid.TryParseExact(cursor, "N", out var parsed) || parsed == Guid.Empty)
+                throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+            after = parsed;
+        }
+        TicketRequesterRole? role = actor.Role switch
+        {
+            "rider" => TicketRequesterRole.Rider,
+            "captain" => TicketRequesterRole.Captain,
+            _ => null
+        };
+        var rows = await repository.ListTicketsAsync(actor.Id, role, after, limit + 1, ct);
+        var items = new List<Ticket>();
+        foreach (var ticket in rows.Take(limit))
+        {
+            // Do not expose a partial page if the repository or policy has denied scope.
+            if (role is { } r ? ticket.RequesterId != actor.Id || ticket.RequesterRole != r
+                : ticket.AssignedStaffId != actor.Id || !await policy.CanAccessTicketAsync(actor, ticket, "listTickets", ct))
+                throw AppFault.Forbidden();
+            items.Add(await MapAsync(actor, ticket, ct));
+        }
+        return new TicketPage(items, rows.Count > limit ? rows[limit - 1].Id.ToString("N") : null);
+    }
+
     public async Task<Ticket> GetAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
     {
         var ticket = await AuthorizedTicket(actor, id, "getTicket", false, ct);
