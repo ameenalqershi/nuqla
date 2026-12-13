@@ -148,6 +148,23 @@ public sealed class CaptainDutyTests
     }
 
     [Fact]
+    public void RestoreRejectsImpossibleStateAndPreservesVersion()
+    {
+        var duty = Online();
+        var snapshot = duty.Snapshot;
+        var restored = CaptainDuty.Restore(captain, snapshot);
+        Assert.Equal(snapshot, restored.Snapshot);
+        Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, snapshot with { Version = 0 }));
+        Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, snapshot with { VehicleId = null }));
+        Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, snapshot with { AssignedTrip = Guid.NewGuid() }));
+        Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, snapshot with { State = DutyState.Busy }));
+        Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, snapshot with { State = DutyState.Offline }));
+        restored.GoOffline(2);
+        Assert.Equal(3L, restored.Snapshot.Version);
+        Assert.Equal(snapshot, duty.Snapshot);
+    }
+
+    [Fact]
     public async Task ConcurrentAssignmentsOnSameAggregateAllowExactlyOne()
     {
         var duty = Online();

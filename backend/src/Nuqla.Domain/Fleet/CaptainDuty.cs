@@ -44,6 +44,25 @@ public sealed class CaptainDuty
         CaptainId = captainId;
     }
 
+    /// <summary>Reconstitute persisted state, rejecting impossible combinations.</summary>
+    public static CaptainDuty Restore(Guid captainId, DutySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var offline = snapshot.State == DutyState.Offline;
+        var busy = snapshot.State == DutyState.Busy;
+        var onBreak = snapshot.State == DutyState.Break;
+        if (!Enum.IsDefined(snapshot.State) || snapshot.Version < 1 ||
+            offline != (snapshot.VehicleId is null) || snapshot.VehicleId == Guid.Empty ||
+            offline != (snapshot.LastHeartbeat is null) ||
+            busy != (snapshot.AssignedTrip is not null) || snapshot.AssignedTrip == Guid.Empty ||
+            onBreak != (snapshot.BreakUntil is not null) ||
+            onBreak != (snapshot.ResumeMode is not null) ||
+            (snapshot.ResumeMode is { } mode && !Enum.IsDefined(mode)) ||
+            (snapshot.Homeward is not null && snapshot.State != DutyState.Online))
+            throw new ArgumentException("Invalid persisted duty state.", nameof(snapshot));
+        return new CaptainDuty(captainId) { state = snapshot };
+    }
+
     public void GoOnline(long expectedVersion, bool captainApproved, FleetVehicle vehicle, DateTimeOffset now)
     {
         lock (gate)
