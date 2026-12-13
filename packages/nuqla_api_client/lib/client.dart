@@ -191,11 +191,11 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/zones', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return ZonePage.fromJson(result!);
   }
-  Future<Zone> createZone({required Zone body, required String idempotencyKey}) async {
+  Future<Zone> createZone({required ZoneInput body, required String idempotencyKey}) async {
     final result = await _send('POST', '/api/v1/zones', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Zone.fromJson(result!);
   }
-  Future<Zone> updateZone({required Zone body, required String id, required String ifMatch}) async {
+  Future<Zone> updateZone({required ZoneInput body, required String id, required String ifMatch}) async {
     final result = await _send('PUT', '/api/v1/zones/${Uri.encodeComponent(id)}', authenticated: true, body: body.toJson(), headers: {"If-Match": ifMatch});
     return Zone.fromJson(result!);
   }
@@ -364,11 +364,11 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/promotions', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return PromotionPage.fromJson(result!);
   }
-  Future<Promotion> createPromotion({required Promotion body, required String idempotencyKey}) async {
+  Future<Promotion> createPromotion({required PromotionInput body, required String idempotencyKey}) async {
     final result = await _send('POST', '/api/v1/promotions', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Promotion.fromJson(result!);
   }
-  Future<Promotion> updatePromotion({required Promotion body, required String id, required String ifMatch}) async {
+  Future<Promotion> updatePromotion({required PromotionInput body, required String id, required String ifMatch}) async {
     final result = await _send('PUT', '/api/v1/promotions/${Uri.encodeComponent(id)}', authenticated: true, body: body.toJson(), headers: {"If-Match": ifMatch});
     return Promotion.fromJson(result!);
   }
@@ -451,9 +451,9 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/system/status', authenticated: true);
     return SystemStatus.fromJson(result!);
   }
-  Future<Dashboard> getCaptainPerformance({DateTime? from, DateTime? to}) async {
+  Future<CaptainPerformance> getCaptainPerformance({DateTime? from, DateTime? to}) async {
     final result = await _send('GET', '/api/v1/captains/me/performance', authenticated: true, query: {if (from != null) "from": from.toUtc().toIso8601String(), if (to != null) "to": to.toUtc().toIso8601String()});
-    return Dashboard.fromJson(result!);
+    return CaptainPerformance.fromJson(result!);
   }
   Future<TripStartCode> getTripStartCode({required String id}) async {
     final result = await _send('GET', '/api/v1/trips/${Uri.encodeComponent(id)}/start-code', authenticated: true);
@@ -466,6 +466,46 @@ final class NuqlaClient {
   Future<CaptainLocationPage> listCaptainLocations({String? cursor, int? limit}) async {
     final result = await _send('GET', '/api/v1/captains/locations', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return CaptainLocationPage.fromJson(result!);
+  }
+  Future<ReceivedRatingPage> listReceivedRatings({String? cursor, int? limit}) async {
+    final result = await _send('GET', '/api/v1/captains/me/ratings', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    return ReceivedRatingPage.fromJson(result!);
+  }
+  Future<ContactSession> createTripContact({required String id, required String idempotencyKey}) async {
+    final result = await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/contact', authenticated: true, headers: {"Idempotency-Key": idempotencyKey});
+    return ContactSession.fromJson(result!);
+  }
+  Future<FleetSnapshot> getFleetSnapshot() async {
+    final result = await _send('GET', '/api/v1/fleet/snapshot', authenticated: true);
+    return FleetSnapshot.fromJson(result!);
+  }
+  Future<FraudReview> getFraudReview({required String id}) async {
+    final result = await _send('GET', '/api/v1/fraud-reviews/${Uri.encodeComponent(id)}', authenticated: true);
+    return FraudReview.fromJson(result!);
+  }
+  Future<FraudReview> decideFraudReview({required Decision body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    final result = await _send('POST', '/api/v1/fraud-reviews/${Uri.encodeComponent(id)}/decision', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return FraudReview.fromJson(result!);
+  }
+  Future<ReconciliationPage> listReconciliations({String? cursor, int? limit}) async {
+    final result = await _send('GET', '/api/v1/reconciliations', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    return ReconciliationPage.fromJson(result!);
+  }
+  Future<Reconciliation> getReconciliation({required String id}) async {
+    final result = await _send('GET', '/api/v1/reconciliations/${Uri.encodeComponent(id)}', authenticated: true);
+    return Reconciliation.fromJson(result!);
+  }
+  Future<Reconciliation> decideReconciliation({required Decision body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    final result = await _send('POST', '/api/v1/reconciliations/${Uri.encodeComponent(id)}/decision', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Reconciliation.fromJson(result!);
+  }
+  Future<PaymentProviderStatusPage> listPaymentProviders({String? cursor, int? limit}) async {
+    final result = await _send('GET', '/api/v1/payment-providers', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    return PaymentProviderStatusPage.fromJson(result!);
+  }
+  Future<PaymentProviderStatus> getPaymentProvider({required String id}) async {
+    final result = await _send('GET', '/api/v1/payment-providers/${Uri.encodeComponent(id)}', authenticated: true);
+    return PaymentProviderStatus.fromJson(result!);
   }
   Future<Health> health() async {
     final result = await _send('GET', '/api/v1/health', authenticated: false);
