@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Nuqla.Api.Composition;
@@ -35,7 +36,6 @@ public sealed class ScopedZoneAdministrationHttpTests
         void Configure(DbContextOptionsBuilder o)
         {
             NuqlaDbContext.Configure(o,cs.ConnectionString);
-            o.ReplaceService<IModelCustomizer,GeographyReadHttpTests.GeographyReadModel>();
         }
         var options=new DbContextOptionsBuilder<NuqlaDbContext>();
         Configure(options);
@@ -43,8 +43,17 @@ public sealed class ScopedZoneAdministrationHttpTests
         var created=false;
         try
         {
-            created=await setup.Database.EnsureCreatedAsync();
-            Assert.True(created);
+            // The shared development baseline now contains the real serial
+            // migration chain. Exercise that chain rather than EnsureCreated.
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created=true;
+            await DatabaseMigrator.MigrateAsync(setup);
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.False(setup.Database.HasPendingModelChanges());
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            var applied=(await setup.Database.GetAppliedMigrationsAsync()).ToArray();
+            Assert.Contains("20261213042816_GeographyStorage",applied);
+            Assert.Contains("20261213054144_ReportingStorage",applied);
             await setup.Database.ExecuteSqlRawAsync("""
                 CREATE TABLE geography.test_zone_approvals(
                     id uuid PRIMARY KEY, digest text NOT NULL, requester uuid NOT NULL,
