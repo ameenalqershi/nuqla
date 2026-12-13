@@ -413,4 +413,51 @@ public sealed class PromotionPersistenceTests
         Assert.Single(await fresh.Set<QuotedCoupon>().ToListAsync());
         Assert.Equal(500, Assert.Single(await fresh.Set<CouponRedemption>().ToListAsync()).DiscountMinor);
     }
+    [PostgresFact]
+    public async Task ReferralProfileProvisioningCommitsWithSignupAndReplaysAcrossContexts()
+    {
+        var rider = new UserAccount(Guid.NewGuid(), "+967700000004", "rider", Now);
+        await using var store = await Store.CreateAsync();
+        var policy = new ReferralSharePolicy("https://example.invalid/invite/");
+        async Task<ReferralProfile> Signup(bool commit)
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Add(new UserAccount(rider.Id, rider.Phone, "rider", Now));
+            var participant = new ReferralProvisioningParticipant(new ReferralProfileStore(db),
+                new ReferralIdentitySource(db), policy);
+            var result = await participant.EnsureProfileAsync(rider.Id, default);
+            Assert.Equal(result, await participant.EnsureProfileAsync(rider.Id, default));
+            Assert.StartsWith(policy.BaseUri.AbsoluteUri, result.ShareUrl);
+            await db.SaveChangesAsync();
+            if (commit) await tx.CommitAsync(); else await tx.RollbackAsync();
+            return result;
+        }
+        await Signup(false);
+        await using (var db = store.Context())
+        {
+            Assert.Empty(await db.Set<ReferralProfile>().ToListAsync());
+            Assert.Empty(await db.Set<UserAccount>().ToListAsync());
+        }
+        var expected = await Signup(true);
+        async Task<ReferralProfile> Replay()
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var result = await new ReferralProvisioningParticipant(new ReferralProfileStore(db),
+                new ReferralIdentitySource(db), new ReferralSharePolicy("https://example.invalid/new/"))
+                .EnsureProfileAsync(rider.Id, default);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return result;
+        }
+        var results = await Task.WhenAll(Replay(), Replay());
+        Assert.All(results, x => Assert.Equal(expected, x));
+        await using var fresh = store.Context();
+        Assert.Equal(expected, Assert.Single(await fresh.Set<ReferralProfile>().ToListAsync()));
+        var reader = new ReferralReadService(new ReferralProfileStore(fresh));
+        Assert.Equal(expected.Code, (await reader.GetAsync(Actor(rider.Id), default)).Code);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+            reader.GetAsync(Actor(Guid.NewGuid()), default))).Status);
+    }
 }
