@@ -128,6 +128,7 @@
       "issue": 21,
       "agent": "adm01-reporting-agent-20261213-0738",
       "paths": [
+        "apps/control/test/original_runtime_test.dart",
         "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
         "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Reporting",
@@ -141,6 +142,8 @@
         "backend/tests/Nuqla.UnitTests/Reporting",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
+        "packages/nuqla_app/lib/src/app/app_dependencies.dart",
+        "packages/nuqla_app/lib/src/app/original_design_runtime.dart",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart"
       ],
