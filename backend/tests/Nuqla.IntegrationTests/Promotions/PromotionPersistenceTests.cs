@@ -134,7 +134,7 @@ public sealed class PromotionPersistenceTests
 
         var results = await Task.WhenAll(Redeem(store, q1, b1, Guid.NewGuid()),
             Redeem(store, q2, b2, Guid.NewGuid()));
-        Assert.Single(results.Where(x => x));
+        Assert.Single(results, x => x);
         await using var fresh = store.Context();
         var redemption = Assert.Single(await fresh.Set<CouponRedemption>().ToListAsync());
         Assert.Equal(500, redemption.DiscountMinor);
@@ -164,7 +164,7 @@ public sealed class PromotionPersistenceTests
         }
         var results = await Task.WhenAll(Redeem(store, q1, b1, Guid.NewGuid()),
             Redeem(store, q2, b2, Guid.NewGuid()));
-        Assert.Single(results.Where(x => x));
+        Assert.Single(results, x => x);
         await using var fresh = store.Context();
         Assert.True(Assert.Single(await fresh.Set<CouponRedemption>().ToListAsync()).ClaimsFirstTrip);
     }
