@@ -48,6 +48,27 @@ public static class SupportEndpoints
         }).ForOperation("readNotification");
     }
 
+    // Separate activation gate: storage provider and scan consumer must be qualified first.
+    public static void MapSupportAttachments(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/attachments/uploads", async (JsonElement body, HttpContext c,
+            AttachmentUploadService s, CancellationToken ct) =>
+            Results.Ok(await s.CreateAsync(Actor(c), RequestContracts.Decode<FileUploadRequest>(body), Key(c), ct)))
+            .ForOperation("createAttachmentUpload");
+        app.MapPost("/api/v1/attachments/uploads/{id:guid}/complete", async (Guid id, HttpContext c,
+            AttachmentUploadService s, CancellationToken ct) =>
+            Results.Ok(await s.CompleteAsync(Actor(c), id, Key(c), ct)))
+            .ForOperation("completeAttachmentUpload");
+        app.MapGet("/api/v1/attachments/uploads/{id:guid}", async (Guid id, HttpContext c,
+            AttachmentUploadService s, CancellationToken ct) =>
+            Results.Ok(await s.GetStateAsync(Actor(c), id, ct)))
+            .ForOperation("getAttachmentUploadState");
+        app.MapGet("/api/v1/attachments/{id:guid}/access", async (Guid id, HttpContext c,
+            AttachmentUploadService s, CancellationToken ct) =>
+            Results.Ok(await s.GetAccessAsync(Actor(c), id, ct)))
+            .ForOperation("getAttachmentAccess");
+    }
+
     private static AuthenticatedActor Actor(HttpContext c) => new(c.ActorId(),
         Guid.Parse(c.User.FindFirstValue("sid")!), c.User.FindFirstValue(ClaimTypes.Role)!,
         c.User.FindAll("permission").Select(x => x.Value).ToArray());
