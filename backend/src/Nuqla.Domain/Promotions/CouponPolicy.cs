@@ -38,6 +38,9 @@ public sealed class PromotionTerms
     public int? PerActorQuota { get; }
 }
 
+/// <summary>Trusted account snapshot, not a redemption reservation.</summary>
+public sealed record CouponAccountFacts(Guid ActorId, int CompletedTrips, int TotalRedemptions, int ActorRedemptions);
+
 /// <summary>Trusted server snapshot. Quota counts must be rechecked atomically when redeeming.</summary>
 public sealed record CouponContext(Guid ActorId, Guid QuoteId, Guid QuoteOwnerId,
     DateTimeOffset QuoteExpiresAt, long FareMinor, int CompletedTrips, int TotalRedemptions,
@@ -47,6 +50,25 @@ public sealed record CouponDecision(bool Eligible, long? DiscountMinor, string? 
 
 public static class CouponPolicy
 {
+    /// <summary>Nonbinding quote-less preview: never returns a discount amount.</summary>
+    public static CouponDecision EvaluateEligibility(PromotionTerms terms, string code, CouponAccountFacts facts,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(facts);
+        if (facts.ActorId == Guid.Empty || facts.CompletedTrips < 0 || facts.TotalRedemptions < 0 ||
+            facts.ActorRedemptions < 0 || facts.ActorRedemptions > facts.TotalRedemptions)
+            throw new ArgumentException("Invalid trusted coupon facts");
+        if (!string.Equals(terms.Code, code?.Trim(), StringComparison.Ordinal)) return Denied("coupon_not_found");
+        if (!terms.Enabled || now < terms.ValidFrom || now >= terms.ValidTo) return Denied("coupon_inactive");
+        if (terms.Eligibility == PromotionEligibility.FirstTrip && facts.CompletedTrips != 0)
+            return Denied("coupon_ineligible");
+        if ((terms.TotalQuota is int total && facts.TotalRedemptions >= total) ||
+            (terms.PerActorQuota is int perActor && facts.ActorRedemptions >= perActor))
+            return Denied("coupon_quota_exhausted");
+        return new CouponDecision(true, null, null);
+    }
+
     public static CouponDecision Evaluate(PromotionTerms terms, string code, CouponContext context,
         DateTimeOffset now, DiscountRounding rounding)
     {
@@ -59,17 +81,12 @@ public static class CouponPolicy
             throw new ArgumentException("Invalid trusted coupon context");
         if (context.ActorId != context.QuoteOwnerId) return Denied("resource_scope_denied");
         if (now >= context.QuoteExpiresAt) return Denied("quote_expired");
-        if (!string.Equals(terms.Code, code?.Trim(), StringComparison.Ordinal)) return Denied("coupon_not_found");
-        if (!terms.Enabled || now < terms.ValidFrom || now >= terms.ValidTo) return Denied("coupon_inactive");
-        if (terms.Eligibility == PromotionEligibility.FirstTrip && context.CompletedTrips != 0)
-            return Denied("coupon_ineligible");
+        var eligibility = EvaluateEligibility(terms, code, new CouponAccountFacts(context.ActorId,
+            context.CompletedTrips, context.TotalRedemptions, context.ActorRedemptions), now);
+        if (!eligibility.Eligible) return eligibility;
         if (context.AlreadyRedeemedForQuote) return Denied("coupon_already_redeemed");
-        if ((terms.TotalQuota is int total && context.TotalRedemptions >= total) ||
-            (terms.PerActorQuota is int perActor && context.ActorRedemptions >= perActor))
-            return Denied("coupon_quota_exhausted");
 
         // Int128 avoids overflowing even when the fare is long.MaxValue.
-        // Rounding is explicit; the caller must supply approved commercial policy.
         Int128 discount = terms.Kind == DiscountKind.Fixed ? terms.FixedMinor!.Value :
             ((Int128)context.FareMinor * terms.BasisPoints!.Value +
              (rounding == DiscountRounding.NearestTiesUp ? 5000 : 0)) / 10000;
