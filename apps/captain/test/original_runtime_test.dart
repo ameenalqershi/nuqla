@@ -44,7 +44,7 @@ Session session() => Session(
 http.Response jsonResponse(Object value) => http.Response(
   jsonEncode(value),
   200,
-  headers: {'content-type': 'application/json'},
+  headers: {'content-type': 'application/json; charset=utf-8'},
 );
 Future<void> tapKey(WidgetTester t, String id) async {
   await t.pumpAndSettle();
@@ -54,6 +54,8 @@ Future<void> tapKey(WidgetTester t, String id) async {
   await t.pumpAndSettle();
   await t.runAsync(() async {
     await t.tap(button);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
     await Future<void>.delayed(const Duration(milliseconds: 100));
   });
   await t.pumpAndSettle();
@@ -67,6 +69,19 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final requests = <http.Request>[];
       final vault = MemoryVault();
+      var preferences = const Preferences(
+        language: 'ar',
+        pushEnabled: true,
+        marketingEnabled: false,
+      );
+      var profile = const Profile(
+        id: actor,
+        fullName: 'اسم الكابتن',
+        phone: '+967777123456',
+        status: 'active',
+        version: 1,
+      );
+      var logoutCalls = 0;
       final deps = AppDependencies(
         role: 'captain',
         baseUri: Uri.parse('https://api.test'),
@@ -98,6 +113,34 @@ void main() {
                 'otpCode': '123456',
               });
               return jsonResponse(session().toJson());
+            case '/api/v1/me':
+              expect(
+                r.headers['Authorization'],
+                'Bearer access-token-verified',
+              );
+              if (r.method == 'PUT') {
+                expect(r.headers['If-Match'], '1');
+                expect(jsonDecode(r.body)['fullName'], 'اسم الكابتن المحدث');
+                profile = const Profile(
+                  id: actor,
+                  fullName: 'اسم الكابتن المحدث',
+                  phone: '+967777123456',
+                  status: 'active',
+                  version: 2,
+                );
+              }
+              return jsonResponse(profile.toJson());
+            case '/api/v1/me/preferences':
+              if (r.method == 'PUT') {
+                preferences = Preferences.fromJson(
+                  jsonDecode(r.body) as Map<String, dynamic>,
+                );
+                expect(preferences.marketingEnabled, isFalse);
+              }
+              return jsonResponse(preferences.toJson());
+            case '/api/v1/auth/logout':
+              logoutCalls++;
+              return http.Response('', 204);
             case '/api/v1/me/places':
               return jsonResponse({'items': []});
             default:
@@ -136,6 +179,45 @@ void main() {
       expect(deps.auth.session, isNotNull);
       expect(find.byKey(const ValueKey('screen-53')), findsOneWidget);
       expect(vault.value?.actorId, actor);
+      await tapKey(tester, 'captain-53-fig-32:2690');
+      await tapKey(tester, 'captain-15-fig-32:2710');
+      expect(find.byKey(const ValueKey('screen-45')), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('design-field-name')))
+            .controller!
+            .text,
+        'اسم الكابتن',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-name')),
+        'اسم الكابتن المحدث',
+      );
+      await tapKey(tester, 'captain-45-fig-32:2752');
+      expect(profile.fullName, 'اسم الكابتن المحدث');
+      await tapKey(tester, 'captain-15-fig-19:2154');
+      expect(find.byKey(const ValueKey('screen-20')), findsOneWidget);
+      await tapKey(tester, 'design-push');
+      expect(preferences.pushEnabled, isFalse);
+      expect(find.text('متوقفة'), findsOneWidget);
+      await tapKey(tester, 'design-language');
+      expect(preferences.language, 'en');
+      expect(preferences.pushEnabled, isFalse);
+      await tapKey(tester, 'design-logout');
+      expect(logoutCalls, 0);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(logoutCalls, 0);
+      await tapKey(tester, 'design-logout');
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(TextButton, 'تسجيل الخروج'));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(logoutCalls, 1);
+      expect(vault.value, isNull);
+      expect(find.byKey(const ValueKey('screen-44')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
