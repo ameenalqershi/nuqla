@@ -1,3 +1,13 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -167,21 +177,72 @@ public sealed class CoordinatedFareStorageTests
                 }
                 await tx.CommitAsync(default);
             }
+            // Use the opt-in HTTP composition on the actual migrated database.
+            // Only the external road/approval and product-policy inputs are controlled.
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+            builder.WebHost.UseTestServer();
+            builder.Configuration["ConnectionStrings:Nuqla"] = cs.ConnectionString;
+            builder.AddNuqla();
+            builder.Services.RemoveAll<TimeProvider>();
+            builder.Services.AddSingleton<TimeProvider>(clock);
+            builder.Services.RemoveAll<ILocationProvider>();
+            builder.Services.AddSingleton<ILocationProvider>(io);
+            builder.Services.AddSingleton<IRoadRouteProvider>(io);
+            builder.Services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<NuqlaDbContext>()));
+            builder.Services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<NuqlaDbContext>()));
+            builder.Services.AddSingleton<IFleetApprovalAuthority>(new MultiApproval(approved));
+            builder.Services.AddScoped<IFleetEligibilitySource, CatalogEligibilitySource>();
+            builder.Services.AddScoped<FleetDispatchService>();
+            builder.Services.AddScoped<IZoneRepository, ZoneRepository>();
+            builder.Services.AddScoped<ITrackingRepository, TrackingRepository>();
+            builder.Services.AddScoped<IZoneCatalogReadFence, PostgresZoneCatalogReadFence>();
+            builder.Services.AddScoped<IZoneEvidenceGuard, ZoneEvidenceGuard>();
+            builder.Services.AddScoped<IFareGeography, FareGeographyService>();
+            builder.Services.AddSingleton(new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50));
+            builder.Services.AddScoped<IFleetGeography, FleetGeographyService>();
+            var policy = new ControlledPolicy();
+            builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
+            builder.Services.AddVerifiedFareRequests(new FareRequestLimits(TimeSpan.FromMinutes(5),
+                TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, 10));
+            await using var app = builder.Build();
+            app.UseExceptionHandler();
+            app.UseRouting();
+            app.UseAuthentication();
+            app.UseRateLimiter();
+            app.UseAuthorization();
+            app.MapVerifiedFareRequests();
+            await app.StartAsync();
+            string token, captainToken;
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var sessions = scope.ServiceProvider.GetRequiredService<SessionService>();
+                token = sessions.Create(await db.Set<UserAccount>().SingleAsync(x => x.Id == rider.Id)).AccessToken;
+                var captainId = approved.Keys.First();
+                captainToken = sessions.Create(await db.Set<UserAccount>().SingleAsync(x => x.Id == captainId)).AccessToken;
+                await db.SaveChangesAsync();
+            }
+            using var client = app.GetTestClient();
+            async Task<HttpResponseMessage> Post(string path, FareRequest payload, string? bearer, string? key = null)
+            {
+                using var msg = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(payload) };
+                if (bearer is not null) msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+                if (key is not null) msg.Headers.Add("Idempotency-Key", key);
+                return await client.SendAsync(msg);
+            }
+            const string quotePath = "/api/v1/fare-quotes";
+            const string optionsPath = quotePath + "/options";
+            using (var anonymous = await Post(optionsPath, request, null))
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using (var wrongRole = await Post(optionsPath, request, captainToken))
+                Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
+            Assert.Equal(0, io.RouteCalls);
+            var wire = WireValidator.FromEmbeddedContract();
             async Task<FareOptions> Issue(FareRequest payload)
             {
-                await using var db = Context();
-                var catalog = new EfFleetCatalogStore(db);
-                var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
-                    new CatalogEligibilitySource(catalog, new MultiApproval(approved)), clock);
-                var zones = new ZoneRepository(db);
-                var resolver = new CoordinatedFareContextResolver(new FareGeographyService(io, zones, io), fleet,
-                    new FleetGeographyService(new TrackingRepository(db), zones, io,
-                        new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50), clock), clock);
-                var pricing = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock, zoneGuard: ZoneGuard(db), fleetGuard: new PricingFleetCommitGuard(db, fleet));
-                return await new FareOptionsService(pricing).IssueAsync(rider, payload, ct =>
-                    resolver.ResolveOptionsAsync(rider, payload, catalog, 2, false, 10,
-                        TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, ct),
-                    10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default);
+                using var response = await Post(optionsPath, payload, token);
+                response.EnsureSuccessStatusCode();
+                return wire.Decode<FareOptions>(await response.Content.ReadAsStringAsync());
             }
             var result = await Issue(request);
             Assert.Equal(2, result.Quotes.Count);
@@ -196,6 +257,28 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(2, stored.Count);
             Assert.Single(stored.Select(q => q.IssuedAt).Distinct());
             Assert.All(stored, q => Assert.Equal(zone.Id, q.RouteEvidence!.PickupZoneId));
+
+            var selected = request with { CategoryId = a.Id };
+            using (var noKey = await Post(quotePath, selected, token))
+                Assert.Equal(HttpStatusCode.BadRequest, noKey.StatusCode);
+            using (var coupon = await Post(quotePath, selected with { CouponCode = "TEST" }, token, Guid.NewGuid().ToString("N")))
+                Assert.Equal(HttpStatusCode.Conflict, coupon.StatusCode);
+            var key = Guid.NewGuid().ToString("N");
+            using var quoteResponse = await Post(quotePath, selected, token, key);
+            quoteResponse.EnsureSuccessStatusCode();
+            var quote = wire.Decode<WireQuote>(await quoteResponse.Content.ReadAsStringAsync());
+            Assert.Equal(490, quote.Amount.MinorUnits);
+            var calls = io.RouteCalls;
+            var policyCalls = policy.Calls;
+            using var replayResponse = await Post(quotePath, selected, token, key);
+            replayResponse.EnsureSuccessStatusCode();
+            Assert.Equal(quote, wire.Decode<WireQuote>(await replayResponse.Content.ReadAsStringAsync()));
+            Assert.Equal(calls, io.RouteCalls);
+            Assert.Equal(policyCalls, policy.Calls);
+            using var mismatch = await Post(quotePath, selected with { CategoryId = b.Id }, token, key);
+            Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
+            Assert.Equal(3, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
+            Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
         }
         finally
         {
@@ -204,6 +287,16 @@ public sealed class CoordinatedFareStorageTests
                 await using var cleanup = Context();
                 await cleanup.Database.EnsureDeletedAsync();
             }
+        }
+    }
+
+    private sealed class ControlledPolicy : IFareRequestPolicyAuthority
+    {
+        public int Calls { get; private set; }
+        public Task<FareRequestPolicy> ResolveAsync(AuthenticatedActor actor, FareRequest request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(new FareRequestPolicy(2, false));
         }
     }
 
