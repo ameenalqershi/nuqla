@@ -2,17 +2,6 @@
   "version": 1,
   "claims": [
     {
-      "issue": 1,
-      "agent": "coordination-review-20261213",
-      "paths": [
-        "AGENTS.md",
-        "docs/architecture/parallel-agent-coordination.md",
-        "tools/agent-claims.mjs",
-        "tools/test-agent-claims.mjs"
-      ],
-      "claimedAt": "2026-12-13T04:14:10.937Z"
-    },
-    {
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
