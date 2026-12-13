@@ -90,6 +90,23 @@ public sealed class ReportQueryServiceTests
         Assert.Equal(1, source.Calls);
     }
 
+    [Fact]
+    public async Task Trip_summary_rejects_missing_stale_or_mismatched_source_evidence()
+    {
+        var actor=Actor();
+        var filter=new ReportFilter(Now,Now.AddDays(1));
+        foreach (var source in new Trips[]
+        {
+            new(){Stale=true}, new(){OutsideSelection=true}, new(){WrongSession=true},
+            new(){MissingFinance=true}, new(){MissingSource=true}
+        })
+        {
+            var service=new TripReportService(source,new Scope());
+            var fault=await Assert.ThrowsAsync<AppFault>(()=>service.GetAsync(actor,filter,Ct));
+            Assert.Equal(503,fault.Status);
+        }
+    }
+
     private sealed class Scope : IReportScope
     {
         public bool Allowed { get; set; } = true;
@@ -122,15 +139,24 @@ public sealed class ReportQueryServiceTests
 
     private sealed class Trips : ITripReportSource
     {
+        public bool Stale {get;set;}
+        public bool OutsideSelection {get;set;}
+        public bool WrongSession {get;set;}
+        public bool MissingFinance {get;set;}
+        public bool MissingSource {get;set;}
         public Guid ActorId { get; private set; }
+        public Task<bool> IsTripSnapshotCurrentAsync(AuthenticatedActor actor,OperationalReportFence fence,CancellationToken ct) =>
+            Task.FromResult(!Stale && fence.ActorId==actor.Id && fence.SessionId==actor.SessionId);
         public int Calls { get; private set; }
-        public Task<TripReportData> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
+        public Task<TripReportData?> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
         {
             Calls++;
             ActorId = actor.Id;
-            return Task.FromResult(new TripReportData([
-                new(Guid.NewGuid(), Now, "completed", null, null, null, null, null, 10, 123, "SAR")
-            ], "SAR"));
+            if (MissingSource) return Task.FromResult<TripReportData?>(null);
+            return Task.FromResult<TripReportData?>(new TripReportData([
+                new(Guid.NewGuid(), OutsideSelection?selection.To:Now, "completed", null, null, null, null, null, 10, 123, "SAR")
+            ], "SAR", new("getTripReport",actor.Id,WrongSession?Guid.NewGuid():actor.SessionId,selection,
+                MissingFinance?[new("trips","t1")]:[new("trips","t1"),new("finance","f1")])));
         }
     }
 }

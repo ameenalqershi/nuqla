@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/src/geography/application/trip_tracking_controller.dart';
+import 'package:nuqla_app/src/authentication/application/auth_controller.dart';
+import 'package:nuqla_app/src/authentication/domain/session_repository.dart';
 
 const a = '12345678-1234-4234-8234-123456789ab1';
 const b = '12345678-1234-4234-8234-123456789ab2';
@@ -34,12 +36,13 @@ http.Response route(String id) => http.Response(jsonEncode({
 }), 200);
 
 TripTrackingController controllerFor(
-  Future<http.Response> Function(http.Request) handler,
-) => TripTrackingController(NuqlaClient(
+  Future<http.Response> Function(http.Request) handler, {
+  AuthController? auth,
+}) => TripTrackingController(NuqlaClient(
   baseUri: Uri.parse('https://api.test'),
   accessToken: () async => 'test-token',
   transport: MockClient(handler),
-));
+), auth: auth);
 
 bool isLocation(http.Request request) => request.url.path.endsWith('/location');
 
@@ -141,4 +144,89 @@ void main() {
     expect(controller.location, isNull);
     expect(controller.route, isNull);
   });
+
+  test('bound auth denies requests before login and clears on logout start', () async {
+    final repository = TestSessions();
+    final auth = AuthController(repository);
+    final logout = Completer<void>();
+    repository.pendingLogout = logout;
+    var calls = 0;
+    final controller = controllerFor((request) async {
+      calls++;
+      return isLocation(request) ? gps(1) : route(a);
+    }, auth: auth);
+    addTearDown(() async {
+      controller.dispose();
+      auth.dispose();
+      await repository.events.close();
+    });
+    await controller.load(a);
+    expect(calls, 0);
+    repository.events.add(testSession('first'));
+    await Future<void>.delayed(Duration.zero);
+    await controller.load(a);
+    expect(controller.location, isNotNull);
+    final signOut = auth.logout();
+    expect(controller.location, isNull);
+    expect(controller.tripId, isNull);
+    await controller.load(a);
+    expect(calls, 2);
+    logout.complete();
+    await signOut;
+    expect(controller.route, isNull);
+  });
+
+  test('same actor token rotation invalidates both in-flight results', () async {
+    final repository = TestSessions();
+    final auth = AuthController(repository);
+    final pending = <String, Completer<http.Response>>{};
+    final controller = controllerFor((request) =>
+      (pending[request.url.path] = Completer<http.Response>()).future,
+      auth: auth);
+    addTearDown(() async {
+      controller.dispose();
+      auth.dispose();
+      await repository.events.close();
+    });
+    repository.events.add(testSession('first'));
+    await Future<void>.delayed(Duration.zero);
+    final read = controller.load(a);
+    await Future<void>.delayed(Duration.zero);
+    repository.events.add(testSession('rotated'));
+    await Future<void>.delayed(Duration.zero);
+    pending['/api/v1/trips/$a/location']!.complete(gps(1));
+    pending['/api/v1/trips/$a/route']!.complete(route(a));
+    await read;
+    expect(controller.tripId, isNull);
+    expect(controller.location, isNull);
+    expect(controller.route, isNull);
+    expect(controller.busy, isFalse);
+  });
+}
+
+Session testSession(String token) => Session(
+  accessToken: token, refreshToken: 'refresh-$token',
+  expiresAt: DateTime.utc(2030), actorId: a, role: 'rider', permissions: [],
+);
+
+final class TestSessions implements SessionRepository {
+  final events = StreamController<Session?>.broadcast();
+  Completer<void>? pendingLogout;
+  @override
+  Stream<Session?> get changes => events.stream;
+  @override
+  Future<void> logout() async {
+    await pendingLogout?.future;
+    events.add(null);
+  }
+  @override
+  Future<Session?> restore() async => null;
+  @override
+  Future<String?> accessToken() async => null;
+  @override
+  Future<OtpChallenge> requestOtp(String phone) => throw UnimplementedError();
+  @override
+  Future<Session> verifyOtp(String challengeId, String code) => throw UnimplementedError();
+  @override
+  Future<Session> adminLogin(String email, String password, String otpCode) => throw UnimplementedError();
 }
