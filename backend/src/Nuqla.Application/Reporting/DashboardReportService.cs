@@ -18,11 +18,15 @@ public interface IDashboardReportSource
     Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct);
     Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor, long after, int take, CancellationToken ct);
     Task<bool> IsCurrentAsync(AuthenticatedActor actor, string operation, Guid? cityId, CancellationToken ct);
+    // Revalidate the exact immutable evidence from this read, including all module
+    // revisions, the current session, operation and complete resource scope.
+    // An unrelated newer snapshot must not validate this older snapshot.
+    Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor, ReportCompositeFence fence, CancellationToken ct);
 }
 
 public sealed record DashboardFacts(Guid CityId, string CityName, DateTimeOffset ObservedAt,
     int Trips, int PriorTrips, Money Revenue, Money PriorRevenue, int AvailableCaptains,
-    int PendingTrips, int OpenAlerts, int PendingCaptainReviews, IReadOnlyList<DailyEarnings> Daily);
+    int PendingTrips, int OpenAlerts, int PendingCaptainReviews, IReadOnlyList<DailyEarnings> Daily, ReportCompositeFence Fence);
 public sealed record AnalyticsFacts(Guid CityId, int Trips, int Completed, int Cancelled,
     int PriorTrips, int PriorCompleted, int PriorCancelled, int WaitSeconds, int PriorWaitSeconds,
     double SatisfactionRating, IReadOnlyList<Metric> Daily, DateTimeOffset? PeakFrom, DateTimeOffset? PeakTo);
@@ -40,7 +44,7 @@ public sealed record ForecastZoneFacts(Guid ZoneId, string Name, int AvailableCa
     DateTimeOffset PeakAt, IReadOnlyList<int> ComparableDemand);
 public sealed record ForecastFacts(Guid CityId, DateTimeOffset ObservedAt,
     IReadOnlyList<ForecastZoneFacts> Zones, IReadOnlyList<DailyEarnings> HistoricalDaily,
-    DateTimeOffset PeakFrom, DateTimeOffset PeakTo);
+    DateTimeOffset PeakFrom, DateTimeOffset PeakTo, ReportCompositeFence Fence);
 
 public sealed class DashboardReportService(IDashboardReportSource source, IReportScope scope,
     TimeProvider clock, ForecastPolicy? forecastPolicy = null)
@@ -54,12 +58,14 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         if (f.CityId == Guid.Empty || string.IsNullOrWhiteSpace(f.CityName) || f.ObservedAt > clock.GetUtcNow() ||
             new[] { f.Trips, f.PriorTrips, f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews }.Any(x => x < 0))
             throw Unavailable();
+        var fence = f.Fence?.Validate(actor, op, f.CityId) ?? throw Unavailable();
         ValidateMoney(f.Revenue); ValidateMoney(f.PriorRevenue);
         if (f.Revenue.Currency != f.PriorRevenue.Currency) throw Unavailable();
         ValidateDaily(f.Daily, f.Revenue.Currency);
         var tripsChange = Change(f.Trips, f.PriorTrips);
         var revenueChange = Change(f.Revenue.MinorUnits, f.PriorRevenue.MinorUnits);
         await Current(actor, op, f.CityId, ct);
+        if (!await source.IsSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
         return new(f.CityId, f.CityName, f.ObservedAt, f.Trips, tripsChange, f.Revenue,
             revenueChange, f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews, f.Daily);
     }
@@ -115,6 +121,8 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         if (f.CityId == Guid.Empty || (cityId.HasValue && cityId != f.CityId) || f.ObservedAt > now ||
             now - f.ObservedAt > policy.MaxSnapshotAge || f.PeakFrom < now || f.PeakTo <= f.PeakFrom ||
             f.Zones.Count == 0 || f.Zones.Select(z => z.ZoneId).Distinct().Count() != f.Zones.Count) throw Unavailable();
+        if (f.Zones.Count > 10000) throw Unavailable();
+        var fence = f.Fence?.Validate(actor, op, f.CityId, f.Zones.Select(z => z.ZoneId)) ?? throw Unavailable();
         ValidateDaily(f.HistoricalDaily, null);
         var current = new List<ZoneDemand>();
         var forecasts = new List<ForecastZone>();
@@ -136,6 +144,9 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
             forecasts.Add(new(z.ZoneId, z.Name, Demand(mean, z.AvailableCaptains, policy), z.PeakAt));
         }
         await Current(actor, op, f.CityId, ct);
+        if (!await source.IsSnapshotCurrentAsync(actor, fence, ct) ||
+            clock.GetUtcNow() - f.ObservedAt > policy.MaxSnapshotAge ||
+            f.PeakFrom < clock.GetUtcNow()) throw Unavailable();
         return new(f.CityId, current, (int)recommendation, now, forecasts, f.HistoricalDaily, f.PeakFrom, f.PeakTo);
     }
 

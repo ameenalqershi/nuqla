@@ -35,7 +35,7 @@ public sealed class FareQuoteCommandTests
         var evidence = new FareRouteEvidence(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
             15.3, 44.2, 15.4, 44.3, clock.Now);
         var facts = new VerifiedQuoteInput(new ResolvedFareContext(request.Pickup.Id, request.Destination.Id,
-            tariff.ZoneId, tariff.CategoryId, 4, 1500, 90, false, evidence), "Test category", 30, 60);
+            tariff.ZoneId, tariff.CategoryId, 4, 1500, 90, false, evidence, clock.Now.AddSeconds(30)), "Test category", 30, 60);
         await using (var db = Context())
         {
             await DatabaseMigrator.MigrateAsync(db);
@@ -73,6 +73,22 @@ public sealed class FareQuoteCommandTests
         await Assert.ThrowsAsync<AppFault>(() => Execute(request, retryKey, fail: true));
         var retry = await Execute(request, retryKey);
         Assert.NotEqual(responses[0].Id, retry.Id);
+        // Simulate elapsed time at the final zone fence while the trip route
+        // is still fresh. The failed command must not persist a replay record.
+        var original = clock.Now;
+        var expiredKey = Guid.NewGuid().ToString("N");
+        await using (var db = Context())
+        {
+            var work = new EfUnitOfWork(db);
+            var service = new PricingService(new PricingRepository(db), work, clock,
+                zoneGuard: new DelayedZoneGuard(() => clock.Now = original.AddSeconds(30)),
+                fleetGuard: new TestZoneCommitGuard());
+            var command = new FareQuoteCommand(service, new IdempotentCommand(db, work, clock));
+            var expired = await Assert.ThrowsAsync<AppFault>(() => command.ExecuteAsync(actor, expiredKey,
+                request, _ => Task.FromResult(facts), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default));
+            Assert.Equal(409, expired.Status);
+        }
+        clock.Now = original;
         await using var verify = Context();
         Assert.Equal(2, await verify.Set<StoredQuote>().CountAsync(x => x.RiderId == actor.Id));
         var persisted = await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(x => x.Id == responses[0].Id);
@@ -80,5 +96,13 @@ public sealed class FareQuoteCommandTests
         Assert.Equal(0, persisted.IssuedAt.UtcTicks % 10);
         Assert.Equal(0, persisted.RouteEvidence!.CalculatedAt.UtcTicks % 10);
         Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(x => x.ActorId == actor.Id && x.OperationId == "quoteFare"));
+    }
+    private sealed class DelayedZoneGuard(Action advance) : IPricingZoneCommitGuard
+    {
+        public Task RequireCurrentAsync(FareRouteEvidence evidence, CancellationToken ct)
+        {
+            advance();
+            return Task.CompletedTask;
+        }
     }
 }

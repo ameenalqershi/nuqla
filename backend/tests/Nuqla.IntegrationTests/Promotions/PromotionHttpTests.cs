@@ -17,9 +17,15 @@ using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Npgsql;
 using Nuqla.Api.Http;
+using Nuqla.Api.Composition;
+using Nuqla.Application.Identity;
+using Nuqla.Domain.Identity;
 using Nuqla.Api.Promotions;
 using Nuqla.Application.Common;
 using Nuqla.Application.Promotions;
+using Nuqla.Application.Pricing;
+using Nuqla.Domain.Pricing;
+using StoredFareQuote = Nuqla.Domain.Pricing.FareQuote;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Promotions;
 
@@ -345,6 +351,189 @@ public sealed class PromotionHttpTests
             Assert.Equal(10, row.Terms.TotalQuota);
             Assert.Equal(1, row.Terms.PerActorQuota);
             Assert.Single(await verify.IdempotencyRecords.AsNoTracking().ToListAsync());
+        }
+        finally
+        {
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
+                identifiers.QuoteIdentifier(IsolatedSchema) + " CASCADE", connection);
+            await cleanup.ExecuteNonQueryAsync();
+        }
+    }
+    // Only TRP authority is controlled. Session authentication, persisted pricing facts, scoped DI,
+    // promotion repositories, coupon counts and incentive assignments use real PostgreSQL.
+    private sealed class ReadAuthorities(Guid captainId)
+        : IRiderCouponTripFactsSource, IIncentiveTripSource
+    {
+        public Task<RiderCouponTripFacts> ReadAsync(Guid rider, CancellationToken ct) =>
+            Task.FromResult(new RiderCouponTripFacts(rider, 0, false));
+
+        public Task<IReadOnlyList<CompletedTripFact>> ReadCompletedAsync(Guid captain,
+            DateTimeOffset startsAt, DateTimeOffset expiresAt, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CompletedTripFact>>(captain == captainId
+                ? [new(Guid.NewGuid(), captain, Now)] : []);
+    }
+
+    // Test-only transport projection, not a second production adapter.
+    // The actual reader performs every ownership, expiry, consumption and tariff check.
+    private sealed class PricingProjection(CouponFareFactsReader reader) : ICouponQuoteFactsSource
+    {
+        public async Task<CouponQuoteFacts?> ReadOwnedAsync(Guid rider, Guid quote, CancellationToken ct)
+        {
+            var facts = await reader.ReadOwnedAsync(rider, quote, ct);
+            return facts is null ? null : new(facts.QuoteId, facts.RiderId,
+                facts.ExpiresAt, facts.GrossFareMinor, facts.Currency, false);
+        }
+    }
+
+    [PostgresFact]
+    public async Task RealSessionsAndScopedRepositoriesQualifyCouponAndIncentiveReads()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var riderId = Guid.NewGuid();
+        var captainId = Guid.NewGuid();
+        Guid quoteId, unverifiedId, consumedId;
+        var campaignId = Guid.NewGuid();
+        var otherCampaignId = Guid.NewGuid();
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:Nuqla"] = cs.ConnectionString;
+        builder.AddNuqla();
+        builder.Services.AddDbContext<NuqlaDbContext>(options =>
+            options.ReplaceService<IModelCustomizer, IsolatedModelCustomizer>());
+        builder.Services.AddSingleton<TimeProvider>(new Clock());
+        var authority = new ReadAuthorities(captainId);
+        builder.Services.AddScoped<IRiderCouponTripFactsSource>(_ => authority);
+        builder.Services.AddScoped<CouponFareFactsReader>();
+        builder.Services.AddScoped<ICouponQuoteFactsSource, PricingProjection>();
+        builder.Services.AddScoped<IIncentiveTripSource>(_ => authority);
+        builder.Services.AddCouponParticipants(DiscountRounding.Down);
+        builder.Services.AddIncentiveProgress();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseRateLimiter();
+        app.UseAuthorization();
+        app.MapCouponChecks();
+        app.MapIncentiveReads();
+
+        await using var connection = new NpgsqlConnection(cs.ConnectionString);
+        await connection.OpenAsync();
+        try
+        {
+            Session rider, otherRider, captain, otherCaptain;
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var sp = scope.ServiceProvider;
+                var db = sp.GetRequiredService<NuqlaDbContext>();
+                Assert.Null(sp.GetService<IIncentiveLedger>());
+                Assert.Null(sp.GetService<IncentiveSettlementParticipant>());
+                await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
+                await ddl.ExecuteNonQueryAsync();
+                Session Seed(Guid id, string role)
+                {
+                    var account = new UserAccount(id, IdentityTestHost.Phone(), role, Now);
+                    db.Add(account);
+                    return sp.GetRequiredService<SessionService>().Create(account);
+                }
+                rider = Seed(riderId, "rider");
+                otherRider = Seed(Guid.NewGuid(), "rider");
+                captain = Seed(captainId, "captain");
+                otherCaptain = Seed(Guid.NewGuid(), "captain");
+                var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                    1001, 0, 0, 0, 0, 10000, 1250, Now.AddMinutes(-1), true);
+                StoredFareQuote Quote(bool verified)
+                {
+                    var q = FareCalculator.Issue(riderId, Guid.NewGuid(), Guid.NewGuid(),
+                        tariff.ZoneId, tariff.CategoryId, 1, 1000, 60, false, tariff, Now, TimeSpan.FromMinutes(5));
+                    if (verified) q.BindRouteEvidence(new FareRouteEvidence(tariff.ZoneId, 1, 10000,
+                        tariff.ZoneId, 1, 10000, 1, 15.3, 44.2, 15.4, 44.3, Now));
+                    return q;
+                }
+                var price = Quote(true);
+                var unverified = Quote(false);
+                var consumed = Quote(true);
+                consumed.MarkConsumed(Guid.NewGuid(), Now);
+                quoteId = price.Id;
+                unverifiedId = unverified.Id;
+                consumedId = consumed.Id;
+                Assert.Equal(1001L, price.AmountMinorUnits);
+                db.AddRange(tariff, price, unverified, consumed);
+
+                db.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "ACTUALREAD", "Offer",
+                    Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
+                    PromotionEligibility.All, 5000, null, null, 10, 1)));
+                db.AddRange(
+                    new IncentiveCampaign(campaignId, "Assigned", Now.AddDays(-1), Now.AddDays(1), 2, 1000),
+                    new IncentiveCampaign(otherCampaignId, "Other", Now.AddDays(-1), Now.AddDays(1), 2, 2000),
+                    new IncentiveAssignment(campaignId, captainId, null),
+                    new IncentiveAssignment(otherCampaignId, otherCaptain.ActorId, null));
+                await db.SaveChangesAsync();
+            }
+
+            await app.StartAsync();
+            using var client = app.GetTestClient();
+            async Task<HttpResponseMessage> Send(HttpMethod method, string path, Session? session, object? body = null)
+            {
+                using var request = new HttpRequestMessage(method, path);
+                if (session is not null) request.Headers.Authorization = new("Bearer", session.AccessToken);
+                if (body is not null) request.Content = JsonContent.Create(body);
+                return await client.SendAsync(request);
+            }
+            const string couponPath = "/api/v1/coupons/check";
+            const string incentivePath = "/api/v1/incentives";
+            var input = new CouponCheck("ACTUALREAD", quoteId);
+            using var anonymous = await Send(HttpMethod.Post, couponPath, null, input);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var own = await Send(HttpMethod.Post, couponPath, rider, input);
+            own.EnsureSuccessStatusCode();
+            var result = (await own.Content.ReadFromJsonAsync<CouponResult>())!;
+            Assert.True(result.Eligible);
+            Assert.Equal(500, result.Discount!.MinorUnits);
+            using var foreign = await Send(HttpMethod.Post, couponPath, otherRider, input);
+            foreign.EnsureSuccessStatusCode();
+            var denied = (await foreign.Content.ReadFromJsonAsync<CouponResult>())!;
+            Assert.False(denied.Eligible);
+            Assert.Equal("quote_not_found", denied.ReasonCode);
+            foreach (var unavailableId in new[] { Guid.NewGuid(), unverifiedId, consumedId })
+            {
+                using var unavailable = await Send(HttpMethod.Post, couponPath, rider,
+                    input with { QuoteId = unavailableId });
+                unavailable.EnsureSuccessStatusCode();
+                Assert.Equal(denied, await unavailable.Content.ReadFromJsonAsync<CouponResult>());
+            }
+
+            using var wrongRole = await Send(HttpMethod.Post, couponPath, captain, input);
+            Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
+            using var progress = await Send(HttpMethod.Get, incentivePath, captain);
+            progress.EnsureSuccessStatusCode();
+            var row = Assert.Single((await progress.Content.ReadFromJsonAsync<IncentivePage>())!.Items);
+            Assert.Equal(campaignId, row.Id);
+            Assert.Equal(1, row.Progress);
+            Assert.Equal(1000, row.Reward.MinorUnits);
+            using var other = await Send(HttpMethod.Get, incentivePath, otherCaptain);
+            other.EnsureSuccessStatusCode();
+            var otherRow = Assert.Single((await other.Content.ReadFromJsonAsync<IncentivePage>())!.Items);
+            Assert.Equal(otherCampaignId, otherRow.Id);
+            Assert.Equal(0, otherRow.Progress);
+            using var riderDenied = await Send(HttpMethod.Get, incentivePath, rider);
+            Assert.Equal(HttpStatusCode.Forbidden, riderDenied.StatusCode);
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<SessionService>().LogoutAsync(rider.AccessToken, default);
+            }
+            using var revoked = await Send(HttpMethod.Post, couponPath, rider, input);
+            Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+            await using var fresh = app.Services.CreateAsyncScope();
+            var verify = fresh.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+            Assert.Empty(await verify.Set<QuotedCoupon>().ToListAsync());
+            Assert.Empty(await verify.Set<CouponRedemption>().ToListAsync());
+            Assert.Empty(await verify.Set<IncentiveSettlement>().ToListAsync());
         }
         finally
         {

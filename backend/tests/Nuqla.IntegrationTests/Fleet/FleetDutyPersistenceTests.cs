@@ -759,6 +759,145 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task CaptainCanClearHomewardAfterEligibilityRevocation()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var captain = Guid.NewGuid();
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "Plate", "White", 4, 2020);
+        vehicle.Review(1, true, category, true);
+        var approval = new TestApprovalAuthority(captain)
+        {
+            Approved = true, VerifiedVehicle = vehicle.Id, VerifiedDetailsVersion = 1
+        };
+        var clock = new TestClock { Now = Now };
+        var actor = new AuthenticatedActor(captain, Guid.NewGuid(), "captain", []);
+        var request = new HomewardMode(new GeoPoint(15.35, 44.2), Now.AddMinutes(10), true);
+        var ct = CancellationToken.None;
+        FleetDutyService Service(FleetContext db) => new(new EfFleetDutyStore(db),
+            new CatalogEligibilitySource(new EfFleetCatalogStore(db), approval), new TestWork(db), clock);
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.AddRange(category, vehicle);
+                await db.SaveChangesAsync(ct);
+                await Service(db).SetAvailabilityAsync(actor, new Availability("online"), 1, ct);
+            }
+            await using (var db = Open(connection))
+            {
+                var enabled = await Service(db).SetHomewardAsync(actor, request, 2, ct);
+                Assert.NotNull(enabled.Homeward);
+                Assert.Equal(3L, enabled.Version);
+            }
+            approval.Approved = false;
+            await using (var db = Open(connection))
+            {
+                var denied = await Assert.ThrowsAsync<AppFault>(() => Service(db).SetHomewardAsync(actor, request, 3, ct));
+                Assert.Equal(403, denied.Status);
+            }
+            await using (var db = Open(connection))
+            {
+                var stale = await Assert.ThrowsAsync<AppFault>(() => Service(db).SetHomewardAsync(actor, request with { Enabled = false }, 2, ct));
+                Assert.Equal(412, stale.Status);
+            }
+            await using (var db = Open(connection))
+            {
+                var cleared = await Service(db).SetHomewardAsync(actor, request with { Enabled = false }, 3, ct);
+                Assert.Null(cleared.Homeward);
+                Assert.Equal(4L, cleared.Version);
+            }
+            await using (var db = Open(connection))
+            {
+                var row = await db.Set<FleetDutyRecord>().SingleAsync(x => x.CaptainId == captain, ct);
+                Assert.Null(row.HomeLatitude);
+                Assert.Null(row.HomeLongitude);
+                Assert.Null(row.HomeUntil);
+                Assert.Equal(4L, row.Version);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    [PostgresFact]
+    public async Task ExpiredHomewardSweepClearsOnlyExpiredDestinationsAndIsRepeatable()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var clock = new TestClock { Now = Now.AddMinutes(5) };
+        var ct = CancellationToken.None;
+        var expired = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var renewed = Guid.NewGuid();
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                foreach (var id in expired.Append(renewed))
+                {
+                    var duty = new CaptainDuty(id);
+                    duty.GoOnline(1, true, new FleetVehicle(Guid.NewGuid(), id, Guid.NewGuid(), 4, VehicleApproval.Approved), Now);
+                    duty.SetHomeward(2, new HomeDestination(15, 44, Now.AddMinutes(id == renewed ? 10 : 5)), Now);
+                    db.Add(new FleetDutyRecord(duty));
+                }
+                await db.SaveChangesAsync(ct);
+            }
+            async Task<HomewardExpiryPage> Sweep(Guid? after, int limit)
+            {
+                await using var db = Open(connection);
+                return await new FleetHomewardExpiryBatch(new EfFleetDutyStore(db), new TestWork(db), clock)
+                    .RunAsync(after, limit, ct);
+            }
+            var first = await Sweep(null, 1);
+            Assert.Equal(1, first.Cleared);
+            Assert.NotNull(first.NextCursor);
+            var second = await Sweep(first.NextCursor, 1);
+            Assert.Equal(new HomewardExpiryPage(1, 1, null), second);
+            Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
+            await using (var db = Open(connection))
+            {
+                var rows = await db.Set<FleetDutyRecord>().AsNoTracking().ToListAsync(ct);
+                Assert.All(rows.Where(r => expired.Contains(r.CaptainId)), row =>
+                {
+                    Assert.Null(row.HomeLatitude);
+                    Assert.Null(row.HomeLongitude);
+                    Assert.Null(row.HomeUntil);
+                    Assert.Equal(DutyState.Online, row.State);
+                    Assert.Equal(4L, row.Version);
+                });
+                Assert.NotNull(Assert.Single(rows, r => r.CaptainId == renewed).HomeUntil);
+            }
+            clock.Now = Now.AddMinutes(10);
+            var concurrent = await Task.WhenAll(Sweep(null, 10), Sweep(null, 10));
+            Assert.Equal(1, concurrent.Sum(p => p.Cleared));
+            Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
@@ -801,9 +940,9 @@ public sealed class FleetDutyPersistenceTests
     {
         // Role rejection must occur before any database connection is opened.
         var service = new FleetDutyService(null!, null!, null!, TimeProvider.System);
-        foreach (var role in new[] { "rider", "control", "unknown" })
+        foreach (var role in new[] { "rider", "control", "unknown", "captain" })
         {
-            var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), role, []);
+            var actor = new AuthenticatedActor(Guid.NewGuid(), role == "captain" ? Guid.Empty : Guid.NewGuid(), role, []);
             var fault = await Assert.ThrowsAsync<AppFault>(() =>
                 service.SetAvailabilityAsync(actor, new Availability("online"), 1, CancellationToken.None));
             Assert.Equal(403, fault.Status);

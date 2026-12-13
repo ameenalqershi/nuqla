@@ -16,6 +16,7 @@ using Nuqla.Application.Identity;
 using Nuqla.Application.Reporting;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Reporting;
+using Nuqla.Infrastructure.Reporting;
 
 namespace Nuqla.IntegrationTests.Reporting;
 
@@ -160,6 +161,89 @@ public sealed class ReportingHttpTests
         void Login(string token) => client.DefaultRequestHeaders.Authorization = new("Bearer", token);
     }
 
+    [Fact]
+    public async Task Private_gateway_requires_authentication_owner_and_current_scope_and_never_serves_inline()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"nuqla-gateway-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var ports=new Ports();
+            var job=new ReportExport(Owner,new("trips",Now.AddDays(-1),Now),"csv");
+            job.Start();job.Complete(Now,Now.AddMinutes(5));ports.Add(job);
+            var storage=new PrivateFileReportArtifacts(root);
+            await storage.WriteAsync(job.ArtifactKey!,System.Text.Encoding.UTF8.GetBytes("private report"),default);
+            var clock=new MutableClock();
+            var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+            builder.WebHost.UseTestServer();
+            builder.Services.AddSingleton<IReportScope>(ports);
+            builder.Services.AddSingleton<IReportExportRepository>(ports);
+            builder.Services.AddSingleton<IPrivateReportArtifactReader>(storage);
+            builder.Services.AddSingleton<TimeProvider>(clock);
+            builder.Services.AddReportingDownloadLinks(new Uri("https://reports.example.invalid"));
+            builder.Services.AddScoped<ReportDownloadService>();
+            builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions,TestAuth>("test",_=>{});
+            builder.Services.AddAuthorization();
+            builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+            builder.Services.AddProblemDetails();
+            await using var app=builder.Build();
+            app.UseExceptionHandler();app.UseAuthentication();app.UseAuthorization();
+            app.MapReportingDownloadGateway();
+            await app.StartAsync();
+            using var client=app.GetTestClient();
+            var links=app.Services.GetRequiredService<IReportArtifactLinks>();
+            var locator=await links.CreateReadLinkAsync(job.ArtifactKey!,job.ExpiresAt!.Value,default);
+            Assert.Equal("https://reports.example.invalid/private/report-exports/"+job.Id,locator.AbsoluteUri);
+            Assert.DoesNotContain(Owner.ToString("N"),locator.AbsoluteUri);
+            Assert.Empty(locator.Query);
+            var path=locator.AbsolutePath;
+            Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+            Login("rider");Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            Login("no-permission");Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            Login("bad-session");Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+            Login("other");Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            Login("owner");
+            using(var response=await client.GetAsync(path))
+            {
+                Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+                Assert.Equal("private report",await response.Content.ReadAsStringAsync());
+                Assert.Equal("text/csv",response.Content.Headers.ContentType!.MediaType);
+                Assert.Equal("attachment",response.Content.Headers.ContentDisposition!.DispositionType);
+                Assert.Contains(job.Id.ToString("N"),response.Content.Headers.ContentDisposition.FileName!);
+                Assert.True(response.Headers.CacheControl!.NoStore);
+                Assert.True(response.Headers.CacheControl.Private);
+                Assert.Equal("nosniff",Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+                Assert.Equal("no-referrer",Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+            }
+            ports.Allowed=false;Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+            ports.Allowed=true;
+            clock.Value=job.ExpiresAt.Value;
+            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            clock.Value=Now;
+            await storage.DeleteAsync(job.ArtifactKey!,default);
+            Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(path)).StatusCode);
+            void Login(string token)=>client.DefaultRequestHeaders.Authorization=new("Bearer",token);
+        }
+        finally {Directory.Delete(root,true);}
+    }
+
+    [Theory]
+    [InlineData("http://example.invalid")]
+    [InlineData("https://user:password@example.invalid")]
+    [InlineData("https://example.invalid/path")]
+    [InlineData("https://example.invalid/?query=1")]
+    [InlineData("https://example.invalid/#fragment")]
+    public void Gateway_rejects_unsafe_configured_origins(string origin)
+    {
+        Assert.Throws<ArgumentException>(()=>new AuthenticatedReportLinks(new Uri(origin)));
+    }
+
+    private sealed class MutableClock : TimeProvider
+    {
+        public DateTimeOffset Value {get;set;}=Now;
+        public override DateTimeOffset GetUtcNow()=>Value;
+    }
+
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
     private sealed class TestAuth(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -188,18 +272,23 @@ public sealed class ReportingHttpTests
             new(Guid.NewGuid(),1,Now,"trip.changed",Guid.NewGuid(),1),
             new(Guid.NewGuid(),2,Now,"trip.changed",Guid.NewGuid(),2)];
         public Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor,CancellationToken ct) =>
-            Task.FromResult<DashboardFacts?>(Unavailable?null:new(City,"City",Now,10,8,new(80,"YER"),new(100,"YER"),2,3,1,1,[]));
+            Task.FromResult<DashboardFacts?>(Unavailable?null:new(City,"City",Now,10,8,new(80,"YER"),new(100,"YER"),2,3,1,1,[],Fence(actor,"getDashboard")));
         public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct) =>
             Task.FromResult<AnalyticsFacts?>(Unavailable?null:new(City,10,8,1,10,7,2,30,40,4.5,[],null,null));
         public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct) =>
             Task.FromResult<ReportSummary?>(Unavailable?null:new(selection.Kind,[new("count",3,"count")],[],selection.From,selection.To));
         public Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor,Guid? cityId,CancellationToken ct) =>
             Task.FromResult<ForecastFacts?>(Unavailable?null:new(City,Now,
-                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),[6,8,8])],[],Now.AddHours(1),Now.AddHours(2)));
+                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),[6,8,8])],[],Now.AddHours(1),Now.AddHours(2),Fence(actor,"getDemandForecast")));
         public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<LiveEvent>?>(Unavailable?null:events.Where(x=>x.Sequence>after).Take(take).ToArray());
         public Task<bool> IsCurrentAsync(AuthenticatedActor actor,string operation,Guid? cityId,CancellationToken ct) =>
             Task.FromResult(Allowed && (cityId is null || cityId==City));
+        public Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor,ReportCompositeFence fence,CancellationToken ct) =>
+            Task.FromResult(Allowed && fence.CityId==City && fence.ActorId==actor.Id && fence.SessionId==actor.SessionId);
+        private ReportCompositeFence Fence(AuthenticatedActor actor,string operation) => new(operation,actor.Id,actor.SessionId,City,null,
+            operation=="getDashboard" ? [new("trips",1),new("finance",2),new("fleet",3),new("alerts",4),new("captainReviews",5)]
+            : [new("fleet",3),new("history",6)]);
         public bool Allowed { get; set; } = true;
         public bool Unavailable { get; set; }
         public bool RevokeAfterRead { get; set; }
