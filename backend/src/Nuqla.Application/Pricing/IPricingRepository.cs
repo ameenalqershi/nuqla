@@ -10,6 +10,7 @@ public interface IPricingRepository
     Task<FareQuote?> FindQuoteAsync(Guid riderId, Guid quoteId, CancellationToken ct);
     // Requires an existing READ COMMITTED booking transaction and holds the pricing tariff lock until its end.
     Task<FareQuote?> LockOwnedQuoteForBookingAsync(Guid riderId, Guid quoteId, CancellationToken ct);
+    Task AcquireTariffLockAsync(CancellationToken ct);
     void AddTariff(FareTariff tariff);
     void AddQuote(FareQuote quote);
 }
