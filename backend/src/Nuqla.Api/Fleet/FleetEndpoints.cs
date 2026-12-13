@@ -58,6 +58,27 @@ public static class FleetEndpoints
             .ForOperation("listVehicles");
     }
 
+    // Sensitive review remains independently opt-in, requiring real CAP-01
+    // and ID-02 authorities in the caller's scoped composition.
+    public static IServiceCollection AddFleetVehicleReview(this IServiceCollection services)
+    {
+        services.AddScoped<FleetVehicleReviewParticipant>();
+        services.AddScoped<FleetVehicleReviewCommand>();
+        return services;
+    }
+
+    public static void MapFleetVehicleReview(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/vehicles/{id:guid}/decision", async (Guid id, JsonElement body,
+            HttpContext c, FleetVehicleReviewCommand command, CancellationToken ct) =>
+        {
+            var vehicle = await command.ExecuteAsync(Actor(c), id, c.Version(),
+                RequestContracts.Decode<Decision>(body), c.Request.Headers["Idempotency-Key"].ToString(), ct);
+            c.Response.Headers.ETag = $"\"{vehicle.Version}\"";
+            return Results.Ok(vehicle);
+        }).ForOperation("reviewVehicle");
+    }
+
     private static AuthenticatedActor Actor(HttpContext c)
     {
         var user = c.User;
