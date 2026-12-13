@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Geography;
@@ -13,9 +15,9 @@ using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Geography;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Pricing;
 using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
-using Nuqla.Infrastructure.Persistence.Configurations;
 using Npgsql;
 
 namespace Nuqla.IntegrationTests.Geography;
@@ -24,40 +26,22 @@ public sealed class GeographyPostgresTests
 {
     private static readonly WireValidator Wire = WireValidator.FromEmbeddedContract();
 
-    // The production model remains unchanged until the shared EF migration
-    // handoff. The test opts into the exact pending production mapping.
-    public sealed class GeographyModelCustomizer(ModelCustomizerDependencies dependencies)
-        : RelationalModelCustomizer(dependencies)
-    {
-        public override void Customize(ModelBuilder modelBuilder, DbContext context)
-        {
-            base.Customize(modelBuilder, context);
-            GeographyConfiguration.Apply(modelBuilder);
-        }
-    }
-
-    private static void Configure(DbContextOptionsBuilder options, string connection)
-    {
-        NuqlaDbContext.Configure(options, connection);
-        options.ReplaceService<IModelCustomizer, GeographyModelCustomizer>();
-    }
-
     [Fact]
-    public void Pending_model_generates_postgresql_tables_without_changing_production_snapshot()
+    public void Geography_migration_matches_production_model_and_follows_pricing()
     {
-        const string connection = "Host=localhost;Database=nuqla_test;Username=nuqla_test";
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
-        Configure(options, connection);
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
         using var db = new NuqlaDbContext(options.Options);
+        var migrations = db.Database.GetMigrations().ToArray();
+        var pricingIndex = Array.IndexOf(migrations, "20261213042126_PricingRouteEvidence");
+        Assert.True(pricingIndex >= 0);
+        Assert.Equal("20261213042816_GeographyStorage", migrations[pricingIndex + 1]);
+        Assert.False(db.Database.HasPendingModelChanges());
         var script = db.Database.GenerateCreateScript();
         Assert.Contains("geography.captain_locations", script);
         Assert.Contains("geography.service_zones", script);
         Assert.Contains("ck_captain_location_sequence", script);
         Assert.Contains("ck_service_zone_polygon", script);
-        var baseline = new DbContextOptionsBuilder<NuqlaDbContext>();
-        NuqlaDbContext.Configure(baseline, connection);
-        using var production = new NuqlaDbContext(baseline.Options);
-        Assert.False(production.Database.HasPendingModelChanges());
     }
 
     [PostgresFact]
@@ -72,20 +56,39 @@ public sealed class GeographyPostgresTests
         cs.Database = "nuqla_map_" + Guid.NewGuid().ToString("N") + "_test";
         var connection = cs.ConnectionString;
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
-        Configure(options, connection);
+        NuqlaDbContext.Configure(options, connection);
         await using var setup = new NuqlaDbContext(options.Options);
         var created = false;
         try
         {
-            created = await setup.Database.EnsureCreatedAsync();
-            Assert.True(created);
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            // Apply the precise donor baseline first, then upgrade it in place.
+            var migrator = setup.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261213042126_PricingRouteEvidence");
+            var existingAccount = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", DateTimeOffset.UtcNow);
+            var existingTariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                100, 200, 60, 0, 30, 10000, 1250, DateTimeOffset.UtcNow, true);
+            setup.Add(existingAccount);
+            setup.Add(existingTariff);
+            await setup.SaveChangesAsync();
+            await DatabaseMigrator.MigrateAsync(setup);
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            Assert.Equal(setup.Database.GetMigrations().ToArray(), (await setup.Database.GetAppliedMigrationsAsync()).ToArray());
+            await using (var upgraded = new NuqlaDbContext(options.Options))
+            {
+                Assert.NotNull(await upgraded.Set<UserAccount>().FindAsync(existingAccount.Id));
+                var tariff = await upgraded.Set<FareTariff>().FindAsync(existingTariff.Id, existingTariff.Version);
+                Assert.NotNull(tariff);
+                Assert.Equal(existingTariff.PerKilometer, tariff.PerKilometer);
+            }
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
             builder.Configuration["ConnectionStrings:Nuqla"] = connection;
             builder.AddNuqla();
-            builder.Services.AddDbContext<NuqlaDbContext>(o => Configure(o, connection));
             builder.Services.AddGeographyTracking(new LocationAcceptancePolicy(
-                TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(2), 100));
+                TimeSpan.FromMinutes(2), TimeSpan.Zero, 100));
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
