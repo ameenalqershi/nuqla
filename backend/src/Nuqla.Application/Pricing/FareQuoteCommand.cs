@@ -35,7 +35,7 @@ public sealed class FareQuoteCommand(PricingService pricing, IIdempotentCommand 
                 var input = await resolve(ct);
                 if (input.Fare.PickupId != request.Pickup.Id ||
                     input.Fare.DestinationId != request.Destination.Id ||
-                    input.Fare.CategoryId != category ||
+                    input.Fare.CategoryId != category || input.Fare.AvailabilityValidUntil is null ||
                     string.IsNullOrWhiteSpace(input.CategoryName) ||
                     input.PickupEtaMinSeconds <= 0 ||
                     input.PickupEtaMaxSeconds < input.PickupEtaMinSeconds)
