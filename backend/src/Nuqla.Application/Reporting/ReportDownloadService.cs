@@ -22,13 +22,13 @@ public sealed class ReportDownloadService(IReportExportRepository repository,
             throw AppFault.Forbidden();
         var export = await repository.FindOwnedAsync(actor.Id, id, ct);
         if (export is null || !export.CanDownload(actor.Id, clock.GetUtcNow())) throw AppFault.Missing();
-        if (!await scope.AllowsAsync(actor, export.Selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
         var content = await reader.OpenAsync(export.ArtifactKey!, ct);
         if (content is null) throw AppFault.Missing();
         try
         {
             if (!export.CanDownload(actor.Id, clock.GetUtcNow())) throw AppFault.Missing();
-            if (!await scope.AllowsAsync(actor, export.Selection, ct)) throw AppFault.Forbidden();
+            if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
             if (!export.CanDownload(actor.Id, clock.GetUtcNow())) throw AppFault.Missing();
             return new(content, export.Format == "csv" ? "text/csv; charset=utf-8" : "application/pdf",
                 $"report-{export.Id:N}.{export.Format}");

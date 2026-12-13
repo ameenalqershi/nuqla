@@ -94,7 +94,7 @@ public sealed class DashboardReportTests
         private readonly LiveEvent[] events = [
             new(Guid.NewGuid(),1,Now,"trip.changed",Guid.NewGuid(),1),
             new(Guid.NewGuid(),2,Now,"trip.changed",Guid.NewGuid(),2)];
-        public Task<bool> AllowsAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>Task.FromResult(true);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor,string operation,ReportSelection selection,CancellationToken ct)=>Task.FromResult(true);
         public Task<bool> IsCurrentAsync(AuthenticatedActor actor,string operation,Guid? cityId,CancellationToken ct)
         {
             // Revocation simulates permission loss after the read. Reset for initial check.

@@ -18,7 +18,7 @@ public sealed class TripReportService(ITripReportSource source, IReportScope sco
 {
     public async Task<TripReportSummary> GetAsync(AuthenticatedActor actor, ReportFilter filter, CancellationToken ct)
     {
-        if (actor.Id == Guid.Empty || actor.Role != "control" ||
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role != "control" ||
             !actor.Permissions.Contains("adm-01.getTripReport", StringComparer.Ordinal))
             throw AppFault.Forbidden();
         ReportSelection selection;
@@ -29,9 +29,10 @@ public sealed class TripReportService(ITripReportSource source, IReportScope sco
         }
         catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير غير صحيحة"); }
 
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, "getTripReport", selection, ct)) throw AppFault.Forbidden();
         var data = await source.ReadAsync(actor, selection, ct);
         var m = TripMetricCalculator.Calculate(selection, data.Facts, data.Currency);
+        if (!await scope.AllowsAsync(actor, "getTripReport", selection, ct)) throw AppFault.Forbidden();
         return new(m.Total, m.Completed, m.CompletedBasisPoints, m.Cancelled, m.CancelledBasisPoints,
             m.AveragePickupSeconds, new Money(m.AverageFareMinor, m.Currency), m.TopCityName);
     }

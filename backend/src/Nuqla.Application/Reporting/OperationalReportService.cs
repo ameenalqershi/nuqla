@@ -26,7 +26,7 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
         var selection = await SelectAsync(actor, "getRevenueReport", "revenue", filter, ct);
         var f = await source.RevenueAsync(actor, selection, ct) ?? throw Unavailable();
         var shares = OperationalMetrics.Revenue(f);
-        await RecheckAsync(actor, selection, ct);
+        await RecheckAsync(actor, "getRevenueReport", selection, ct);
         return new(new(f.GrossMinor, f.Currency), new(f.CommissionMinor, f.Currency),
             new(f.CaptainPayableMinor, f.Currency), shares.Electronic, shares.Cash, new(f.RefundMinor, f.Currency));
     }
@@ -36,7 +36,7 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
         var selection = await SelectAsync(actor, "getPaymentReport", "payments", filter, ct);
         var f = await source.PaymentsAsync(actor, selection, ct) ?? throw Unavailable();
         var rate = OperationalMetrics.Payments(f);
-        await RecheckAsync(actor, selection, ct);
+        await RecheckAsync(actor, "getPaymentReport", selection, ct);
         return new(rate, f.Pending, f.Failed, new(f.RefundMinor, f.Currency), f.ReconciliationMismatches);
     }
 
@@ -45,7 +45,7 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
         var selection = await SelectAsync(actor, "getCaptainReport", "captains", filter, ct);
         var f = await source.CaptainsAsync(actor, selection, ct) ?? throw Unavailable();
         var m = OperationalMetrics.Captains(f);
-        await RecheckAsync(actor, selection, ct);
+        await RecheckAsync(actor, "getCaptainReport", selection, ct);
         return new(f.Active, m.Acceptance, m.Cancellation, m.Rating, m.OnlineMinutes);
     }
 
@@ -54,7 +54,7 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
         var selection = await SelectAsync(actor, "getRiderReport", "riders", filter, ct);
         var f = await source.RidersAsync(actor, selection, ct) ?? throw Unavailable();
         var m = OperationalMetrics.Riders(f);
-        await RecheckAsync(actor, selection, ct);
+        await RecheckAsync(actor, "getRiderReport", selection, ct);
         return new(f.Active, f.New, m.Retention, m.AverageTrips, f.Complaints);
     }
 
@@ -71,13 +71,13 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
                 categoryId: filter.CategoryId, paymentMethodId: filter.PaymentMethodId, status: filter.Status);
         }
         catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير غير صحيحة"); }
-        await RecheckAsync(actor, selection, ct);
+        await RecheckAsync(actor, operation, selection, ct);
         return selection;
     }
 
-    private async Task RecheckAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
+    private async Task RecheckAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct)
     {
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, operation, selection, ct)) throw AppFault.Forbidden();
     }
 
     private static AppFault Unavailable() => new(503, "report_source_unavailable", "مصدر التقرير غير جاهز");
