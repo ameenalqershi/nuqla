@@ -27,8 +27,10 @@
       "agent": "map01-agent-20261213-0650",
       "paths": [
         "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
+        "backend/src/Nuqla.Application/Geography/CaptainLocationService.cs",
         "backend/src/Nuqla.Application/Geography/FareGeographyService.cs",
         "backend/src/Nuqla.Application/Geography/FleetGeographyService.cs",
+        "backend/src/Nuqla.Application/Geography/ICaptainLocationAuthority.cs",
         "backend/src/Nuqla.Application/Geography/ICityGeographyAuthority.cs",
         "backend/src/Nuqla.Application/Geography/IFareGeography.cs",
         "backend/src/Nuqla.Application/Geography/IFleetGeography.cs",
