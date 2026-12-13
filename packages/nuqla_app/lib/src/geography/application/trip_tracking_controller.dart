@@ -2,15 +2,37 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 
 import '../../shared/error_message.dart';
+import '../../authentication/application/auth_controller.dart';
 
-/// Explicit REST refreshes only. The host must clear this controller on
-/// logout, session rotation, reassignment, or leaving the authorized trip.
+/// Explicit REST refreshes only. Supply the same AuthController as the
+/// API session to clear on authentication transitions. The host must still
+/// clear on reassignment, leaving the authorized trip and app lifecycle changes.
+/// An unbound controller requires explicit session lifecycle clearing.
 /// No background polling, persistent GPS cache or synthetic route.
 /// The two REST responses are not an atomic server snapshot.
 final class TripTrackingController extends ChangeNotifier {
-  TripTrackingController(this.api);
+  TripTrackingController(this.api, {AuthController? auth}) : _auth = auth {
+    _session = _auth?.session;
+    _auth?.addListener(_sessionChanged);
+  }
 
   final NuqlaClient api;
+  final AuthController? _auth;
+  Session? _session;
+
+  void _sessionChanged() {
+    if (_disposed) return;
+    final session = _auth?.session;
+    // Busy transitions include logout in progress. Conservatively revoke
+    // cached data before completion; rotation may occur for the same actor.
+    if (!identical(session, _session) || _auth!.busy) {
+      _session = session;
+      clear();
+    }
+  }
+
+  bool get _sessionUsable => _auth == null ||
+      (_session != null && identical(_auth.session, _session) && !_auth.busy);
   String? _tripId;
   LocationUpdate? _location;
   TripRoute? _route;
@@ -27,6 +49,10 @@ final class TripTrackingController extends ChangeNotifier {
 
   Future<void> load(String tripId) async {
     if (_disposed) return;
+    if (!_sessionUsable) {
+      clear();
+      return;
+    }
     final id = tripId.trim();
     if (id.isEmpty) {
       clear();
@@ -84,10 +110,13 @@ final class TripTrackingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _current(int generation) => !_disposed && generation == _generation;
+  bool _current(int generation) =>
+      !_disposed && generation == _generation && _sessionUsable;
 
   @override
   void dispose() {
+    _auth?.removeListener(_sessionChanged);
+    _session = null;
     _disposed = true;
     _generation++;
     _tripId = null;
