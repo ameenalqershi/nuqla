@@ -362,6 +362,127 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task AutomaticResumeAndRevocationRequireCurrentEligibilityAndPreserveActiveTrip()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var clock = new TestClock { Now = Now };
+        var authority = new TestApprovalAuthority(captain) { Approved = true, VerifiedDetailsVersion = 1 };
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                var category = new FleetCategory(categoryId, "Economy", 4, true, null);
+                var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "1234", "White", 4, 2020);
+                vehicle.Review(1, true, category, true);
+                authority.VerifiedVehicle = vehicle.Id;
+                var duty = new CaptainDuty(captain);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                duty.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Automatic);
+                db.AddRange(category, vehicle, new FleetDutyRecord(duty));
+                await db.SaveChangesAsync(ct);
+            }
+            FleetDispatchService Service(FleetContext db)
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                return new(catalog, new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), clock);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            clock.Now = Now.AddMinutes(5);
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageAutoResumeAsync(captain, Limit, ct)); // stale presence
+                Assert.True(await service.StageAcceptedLocationAsync(captain, clock.Now, ct));
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = false;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.True(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageAutoResumeAsync(captain, Limit, ct));
+                Assert.False(await service.StageEligibilityRevocationAsync(captain, ct));
+                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 1, 5, Limit, ct);
+                Assert.Equal(6L, assigned.Version);
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = false;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageEligibilityRevocationAsync(captain, ct));
+                var stillBusy = (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(trip, stillBusy.AssignedTrip);
+                Assert.Equal(DutyState.Busy, stillBusy.State);
+                Assert.Equal(DutyState.Offline, (await service.StageCompletionAsync(captain, trip, 6, Limit, ct)).State);
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                var service = new FleetDutyService(new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), new TestWork(db), clock);
+                var actor = new AuthenticatedActor(captain, Guid.NewGuid(), "captain", []);
+                Assert.Equal(DutyState.Online, (await service.SetAvailabilityAsync(actor, new Availability("online"), 7, ct)).State);
+            }
+            authority.VerifiedDetailsVersion = 0;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.True(await Service(db).StageEligibilityRevocationAsync(captain, ct));
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageEligibilityRevocationAsync(captain, ct));
+                var snapshot = (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(9L, snapshot.Version);
+                Assert.Equal(DutyState.Offline, snapshot.State);
+                Assert.Null(snapshot.VehicleId);
+                Assert.Null(snapshot.LastHeartbeat);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
