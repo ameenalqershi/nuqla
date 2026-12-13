@@ -10,7 +10,7 @@ namespace Nuqla.Infrastructure.Promotions;
 /// <summary>Explicitly registered only after serial shared integration. Use the same scoped
 /// NuqlaDbContext as signup, trip facts and finance. No independent commit or payment.</summary>
 public sealed class EngagementRepository(DbContext db, IIncentiveTripSource trips) :
-    IReferralReader, IReferralAttributionRepository, IIncentiveReader, IIncentiveSettlementRepository
+    IIncentiveReader, IIncentiveSettlementRepository, IReferralReader, IReferralAttributionRepository
 {
     public const string LockKey = "promotions:engagement";
 
@@ -23,24 +23,13 @@ public sealed class EngagementRepository(DbContext db, IIncentiveTripSource trip
             $"SELECT pg_advisory_xact_lock(hashtextextended({LockKey}, 0))", ct);
     }
 
-    public Task<ReferralProfile?> ReadAsync(Guid riderId, CancellationToken ct) =>
-        db.Set<ReferralProfile>().AsNoTracking().SingleOrDefaultAsync(x => x.OwnerId == riderId, ct);
-
-    public Task<ReferralProfile?> FindByCodeAsync(string code, CancellationToken ct) =>
-        db.Set<ReferralProfile>().AsNoTracking().SingleOrDefaultAsync(x => x.Code == code, ct);
-
-    public async Task<ReferralAttribution?> FindAttributionAsync(Guid referredId, CancellationToken ct) =>
-        db.ChangeTracker.Entries<ReferralAttribution>().Where(e => e.State == EntityState.Added)
-            .Select(e => e.Entity).SingleOrDefault(x => x.ReferredId == referredId) ??
-        await db.Set<ReferralAttribution>().AsNoTracking().SingleOrDefaultAsync(x => x.ReferredId == referredId, ct);
-
-    public async Task StageAttributionAsync(ReferralAttribution attribution, CancellationToken ct)
-    {
-        await LockAsync(ct);
-        if (await FindAttributionAsync(attribution.ReferredId, ct) is not null)
-            throw new AppFault(409, "state_conflict", "الإحالة مسجلة مسبقًا");
-        db.Add(attribution);
-    }
+    private ReferralProfileStore Referrals => new(db);
+    public Task<ReferralProfile?> ReadAsync(Guid riderId, CancellationToken ct) => Referrals.ReadAsync(riderId, ct);
+    public Task<ReferralProfile?> FindByCodeAsync(string code, CancellationToken ct) => Referrals.FindByCodeAsync(code, ct);
+    public Task<ReferralAttribution?> FindAttributionAsync(Guid referredId, CancellationToken ct) =>
+        Referrals.FindAttributionAsync(referredId, ct);
+    public Task StageAttributionAsync(ReferralAttribution attribution, CancellationToken ct) =>
+        Referrals.StageAttributionAsync(attribution, ct);
 
     public async Task<IReadOnlyList<IncentiveSnapshot>> ListAsync(Guid captainId, Guid? after,
         int take, CancellationToken ct)

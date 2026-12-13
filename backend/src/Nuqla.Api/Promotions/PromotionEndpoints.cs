@@ -29,6 +29,28 @@ public static class PromotionEndpoints
         return services;
     }
 
+    /// <summary>Opt-in referral-only composition; caller must qualify schema, actual
+    /// signup integration and explicit share/attribution policy before activation.
+    /// No trip or financial dependencies are registered.</summary>
+    public static IServiceCollection AddReferralParticipants(this IServiceCollection services,
+        ReferralSharePolicy share, TimeSpan attributionWindow)
+    {
+        ArgumentNullException.ThrowIfNull(share);
+        if (attributionWindow <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(attributionWindow));
+        services.AddSingleton(share);
+        services.AddScoped(sp => new ReferralProfileStore(sp.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<IReferralProfileStore>(sp => sp.GetRequiredService<ReferralProfileStore>());
+        services.AddScoped<IReferralReader>(sp => sp.GetRequiredService<ReferralProfileStore>());
+        services.AddScoped<IReferralAttributionRepository>(sp => sp.GetRequiredService<ReferralProfileStore>());
+        services.AddScoped<IReferralIdentitySource>(sp => new ReferralIdentitySource(sp.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<ReferralProvisioningParticipant>();
+        services.AddScoped<ReferralReadService>();
+        services.AddScoped(sp => new ReferralSignupParticipant(
+            sp.GetRequiredService<IReferralAttributionRepository>(),
+            sp.GetRequiredService<IReferralIdentitySource>(), sp.GetRequiredService<TimeProvider>(), attributionWindow));
+        return services;
+    }
+
     public static void MapPromotionCatalog(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,

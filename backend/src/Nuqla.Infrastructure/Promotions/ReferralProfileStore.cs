@@ -3,12 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Promotions;
+using Nuqla.Domain.Promotions;
 
 namespace Nuqla.Infrastructure.Promotions;
 
 /// <summary>Independent from trip and finance providers; same scoped context as signup.
 /// Serialized using the engagement lock shared by referral attribution.</summary>
-public sealed class ReferralProfileStore(DbContext db) : IReferralProfileStore, IReferralReader
+public sealed class ReferralProfileStore(DbContext db) : IReferralProfileStore, IReferralReader, IReferralAttributionRepository
 {
     public async Task LockAsync(CancellationToken ct)
     {
@@ -46,5 +47,27 @@ public sealed class ReferralProfileStore(DbContext db) : IReferralProfileStore, 
         if (existing is not null || await CodeExistsAsync(profile.Code, ct))
             throw new AppFault(409, "state_conflict", "رمز الإحالة مسجل مسبقًا");
         db.Add(profile);
+    }
+    public async Task<ReferralProfile?> FindByCodeAsync(string code, CancellationToken ct)
+    {
+        await LockAsync(ct);
+        return Pending().SingleOrDefault(x => x.Code == code) ??
+            await db.Set<ReferralProfile>().AsNoTracking().SingleOrDefaultAsync(x => x.Code == code, ct);
+    }
+
+    public async Task<ReferralAttribution?> FindAttributionAsync(Guid referredId, CancellationToken ct)
+    {
+        await LockAsync(ct);
+        return db.ChangeTracker.Entries<ReferralAttribution>().Where(e => e.State == EntityState.Added)
+            .Select(e => e.Entity).SingleOrDefault(x => x.ReferredId == referredId) ??
+            await db.Set<ReferralAttribution>().AsNoTracking().SingleOrDefaultAsync(x => x.ReferredId == referredId, ct);
+    }
+
+    public async Task StageAttributionAsync(ReferralAttribution attribution, CancellationToken ct)
+    {
+        await LockAsync(ct);
+        if (await FindAttributionAsync(attribution.ReferredId, ct) is not null)
+            throw new AppFault(409, "state_conflict", "الإحالة مسجلة مسبقًا");
+        db.Add(attribution);
     }
 }
