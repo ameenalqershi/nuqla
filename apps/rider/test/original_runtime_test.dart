@@ -144,6 +144,23 @@ void main() {
               return jsonResponse({
                 'items': savedPlaces.map((p) => p.toJson()).toList(),
               });
+            case '/api/v1/me/places/$placeId':
+              if (r.method == 'PUT') {
+                expect(r.headers['If-Match'], '1');
+                expect(jsonDecode(r.body)['label'], 'مكان محدث');
+                savedPlaces[0] = SavedPlace(
+                  id: placeId,
+                  kind: 'other',
+                  label: 'مكان محدث',
+                  address: address,
+                  version: 2,
+                );
+                return jsonResponse(savedPlaces.single.toJson());
+              }
+              expect(r.method, 'DELETE');
+              expect(r.headers['If-Match'], '2');
+              savedPlaces.clear();
+              return http.Response('', 204);
             case '/api/v1/locations/search':
               expect(jsonDecode(r.body)['query'], 'صنعاء');
               return jsonResponse(AddressPage(items: [address]).toJson());
@@ -259,6 +276,36 @@ void main() {
       expect(savedPlaces, hasLength(1));
       expect(find.byKey(const ValueKey('screen-21')), findsOneWidget);
       expect(find.text('مكان الاختبار'), findsOneWidget);
+      await tapKey(tester, 'design-saved-0');
+      expect(find.byKey(const ValueKey('screen-16')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-place-label')),
+        'مكان محدث',
+      );
+      await tapKey(tester, 'rider-16-fig-19:2042');
+      expect(savedPlaces.single.version, 2);
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('مكان محدث'), findsOneWidget);
+      await tester.longPress(find.byKey(const ValueKey('design-saved-0')));
+      await tester.pumpAndSettle();
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await tester.longPress(find.byKey(const ValueKey('design-saved-0')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(TextButton, 'حذف'));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(savedPlaces, isEmpty);
+      expect(requests.where((r) => r.method == 'DELETE'), hasLength(1));
+      expect(find.byKey(const ValueKey('screen-47')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
