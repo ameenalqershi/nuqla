@@ -40,8 +40,26 @@ public static class SupportServiceRegistration
     // Explicit opt-in consumer; requires a real publication authority and host.
     public static IServiceCollection AddSupportPublicationDispatch(this IServiceCollection services)
     {
-        services.AddScoped<INoticePublicationStore>(s => new NoticePublicationStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<NoticePublicationStore>(s => new NoticePublicationStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<INoticePublicationStore>(s => s.GetRequiredService<NoticePublicationStore>());
+        services.AddScoped<INoticePublicationQueue>(s => s.GetRequiredService<NoticePublicationStore>());
         services.AddScoped<NoticePublicationDispatcher>();
+        return services;
+    }
+
+    public static IServiceCollection AddSupportPublicationWorker(this IServiceCollection services, NoticePublicationWorkerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHostedService<NoticePublicationWorker>();
+        return services;
+    }
+
+    public static IServiceCollection AddSupportPushConsumption(this IServiceCollection services)
+    {
+        services.AddScoped<INoticePushStore>(s => new NoticePushStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<NoticePushConsumer>();
         return services;
     }
 
@@ -50,6 +68,18 @@ public static class SupportServiceRegistration
         services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<AttachmentUploadService>();
         services.AddScoped<AttachmentVerificationService>();
+        services.AddScoped<AttachmentVerificationRequests>(s => new AttachmentVerificationRequests(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<IAttachmentVerificationRequests>(s => s.GetRequiredService<AttachmentVerificationRequests>());
+        services.AddScoped<IAttachmentVerificationQueue>(s => s.GetRequiredService<AttachmentVerificationRequests>());
+        services.AddScoped<AttachmentVerificationConsumer>();
+        return services;
+    }
+    public static IServiceCollection AddSupportAttachmentVerificationWorker(this IServiceCollection services, AttachmentVerificationWorkerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHostedService<AttachmentVerificationWorker>();
         return services;
     }
 }
