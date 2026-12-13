@@ -1,0 +1,5 @@
+# Development PostgreSQL
+Set NUQLA_POSTGRES_PASSWORD in your local environment (do not commit secrets), optionally NUQLA_POSTGRES_PORT. Run docker compose -f infra/docker/compose.yaml up -d.
+Set ConnectionStrings__Nuqla to the corresponding Npgsql connection string via local secret storage or environment injection. Run `dotnet run --project backend/src/Nuqla.Api -- --migrate` from the repository root before starting the API. Use separate deployment and runtime database roles in production; the runtime process never migrates automatically.
+GET /health/live and /api/v1/health are process liveness. GET /health/ready returns 503 when the PostgreSQL connection is missing, unavailable or migrations are pending. Readiness is not full product readiness. No credentials are embedded in application configuration.
+The compose service is development-only and binds the port to loopback. Never use the development role or database for production. The database volume persists across container restarts; do not remove it unless intentional.

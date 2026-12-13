@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Nuqla.Infrastructure.Persistence;
+
+public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : DbContext(options)
+{
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+
+    public static void Configure(DbContextOptionsBuilder options, string connectionString)
+        => options.UseNpgsql(connectionString, postgres => postgres.MigrationsHistoryTable("__ef_migrations", "foundation"));
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var outbox = modelBuilder.Entity<OutboxMessage>();
+        outbox.ToTable("outbox_messages", "foundation");
+        outbox.HasKey(x => x.Id);
+        outbox.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        outbox.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(160).IsRequired();
+        outbox.Property(x => x.Payload).HasColumnName("payload").HasColumnType("jsonb").IsRequired();
+        outbox.Property(x => x.OccurredAt).HasColumnName("occurred_at");
+        outbox.Property(x => x.PublishedAt).HasColumnName("published_at");
+        outbox.HasIndex(x => new { x.OccurredAt, x.Id }).HasFilter("published_at IS NULL");
+
+        var requests = modelBuilder.Entity<IdempotencyRecord>();
+        requests.ToTable("idempotency_records", "foundation", t =>
+        {
+            t.HasCheckConstraint("ck_idempotency_status", "status_code BETWEEN 200 AND 299");
+            t.HasCheckConstraint("ck_idempotency_expiration", "expires_at > created_at");
+            t.HasCheckConstraint("ck_idempotency_hash", "request_hash ~ '^[0-9a-f]{64}$'");
+            t.HasCheckConstraint("ck_idempotency_key", "length(request_key) BETWEEN 16 AND 128");
+        });
+        requests.HasKey(x => new { x.ActorId, x.OperationId, x.Key });
+        requests.Property(x => x.ActorId).HasColumnName("actor_id");
+        requests.Property(x => x.OperationId).HasColumnName("operation_id").HasMaxLength(128);
+        requests.Property(x => x.Key).HasColumnName("request_key").HasMaxLength(128);
+        requests.Property(x => x.RequestHash).HasColumnName("request_hash").HasMaxLength(64).IsRequired();
+        requests.Property(x => x.StatusCode).HasColumnName("status_code");
+        requests.Property(x => x.ResponseJson).HasColumnName("response_json").HasColumnType("jsonb").IsRequired();
+        requests.Property(x => x.CreatedAt).HasColumnName("created_at");
+        requests.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        requests.HasIndex(x => x.ExpiresAt);
+    }
+}
