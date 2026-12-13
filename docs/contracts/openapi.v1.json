@@ -1899,7 +1899,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfilePage"
+                  "$ref": "#/components/schemas/RiderAdminSummaryPage"
                 }
               }
             }
@@ -3629,7 +3629,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Captain"
+                  "$ref": "#/components/schemas/CaptainAdminSummary"
                 }
               }
             }
@@ -5756,7 +5756,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PricingRule"
+                "$ref": "#/components/schemas/PricingRuleInput"
               }
             }
           }
@@ -6397,7 +6397,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DispatchRule"
+                "$ref": "#/components/schemas/DispatchRuleInput"
               }
             }
           }
@@ -8285,7 +8285,10 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "Use immutable actor-bound quote; payment provider selection and fee verified server-side."
+        ]
       }
     },
     "/api/v1/wallet/transfers": {
@@ -8410,7 +8413,7 @@
           }
         },
         "x-domain-invariants": [
-          "Server validates quote and amount, actor ownership, atomic ledger and idempotency."
+          "Use immutable actor-bound quote; check expiry, recipient and funds; atomic ledger and idempotency."
         ]
       }
     },
@@ -12383,7 +12386,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Dashboard"
+                  "$ref": "#/components/schemas/OperationsDashboard"
                 }
               }
             }
@@ -14133,7 +14136,20 @@
             }
           }
         },
-        "x-control-permission": "saf-01.createTripContact"
+        "x-control-permission": "saf-01.createTripContact",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactTarget"
+              }
+            }
+          }
+        },
+        "x-domain-invariants": [
+          "Rider may only contact assigned captain; captain may only contact trip rider; control requires scoped permission."
+        ]
       }
     },
     "/api/v1/fleet/snapshot": {
@@ -15100,6 +15116,147 @@
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
                 }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updatePaymentProvider",
+        "tags": [
+          "PAY-02"
+        ],
+        "summary": "update Payment Provider",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "PAY-02",
+        "x-implementation-status": "planned",
+        "x-control-permission": "pay-02.updatePaymentProvider",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentProviderStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentProviderUpdate"
               }
             }
           }
@@ -19866,6 +20023,1560 @@
           }
         }
       }
+    },
+    "/api/v1/dashboard/analytics": {
+      "get": {
+        "operationId": "getAnalyticsSummary",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Analytics Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getAnalyticsSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dashboard/financial": {
+      "get": {
+        "operationId": "getFinancialDashboard",
+        "tags": [
+          "FIN-01"
+        ],
+        "summary": "get Financial Dashboard",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "FIN-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "fin-01.getFinancialDashboard",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cityId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/trips/summary": {
+      "post": {
+        "operationId": "getTripReport",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Trip Report",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getTripReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripReportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFilter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/revenue/summary": {
+      "post": {
+        "operationId": "getRevenueReport",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Revenue Report",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getRevenueReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueReportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFilter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/captains/summary": {
+      "post": {
+        "operationId": "getCaptainReport",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Captain Report",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getCaptainReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainReportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFilter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/riders/summary": {
+      "post": {
+        "operationId": "getRiderReport",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Rider Report",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getRiderReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderReportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFilter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/payments/summary": {
+      "post": {
+        "operationId": "getPaymentReport",
+        "tags": [
+          "ADM-01"
+        ],
+        "summary": "get Payment Report",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ADM-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "adm-01.getPaymentReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportFilter"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/captains/summary": {
+      "get": {
+        "operationId": "getFleetManagementSummary",
+        "tags": [
+          "CAP-01"
+        ],
+        "summary": "get Fleet Management Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "CAP-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "cap-01.getFleetManagementSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetManagementSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vehicles/summary": {
+      "get": {
+        "operationId": "getVehicleFleetSummary",
+        "tags": [
+          "CAP-01"
+        ],
+        "summary": "get Vehicle Fleet Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "CAP-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "cap-01.getVehicleFleetSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleFleetSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/incidents/summary": {
+      "get": {
+        "operationId": "getSafetySummary",
+        "tags": [
+          "SAF-01"
+        ],
+        "summary": "get Safety Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "SAF-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "saf-01.getSafetySummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafetySummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/summary": {
+      "get": {
+        "operationId": "getSupportSummary",
+        "tags": [
+          "ENG-02"
+        ],
+        "summary": "get Support Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "ENG-02",
+        "x-implementation-status": "planned",
+        "x-control-permission": "eng-02.getSupportSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/summary": {
+      "get": {
+        "operationId": "getPaymentOperationsSummary",
+        "tags": [
+          "PAY-02"
+        ],
+        "summary": "get Payment Operations Summary",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "PAY-02",
+        "x-implementation-status": "planned",
+        "x-control-permission": "pay-02.getPaymentOperationsSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOperationsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/locations/context": {
+      "post": {
+        "operationId": "getMapContext",
+        "tags": [
+          "MAP-01"
+        ],
+        "summary": "get Map Context",
+        "x-roles": [
+          "rider",
+          "captain",
+          "control"
+        ],
+        "x-work-item": "MAP-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "map-01.getMapContext",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeoPoint"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/contact": {
+      "get": {
+        "operationId": "getSupportContact",
+        "tags": [
+          "ENG-02"
+        ],
+        "summary": "get Support Contact",
+        "x-roles": [
+          "rider",
+          "captain"
+        ],
+        "x-work-item": "ENG-02",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportContact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20178,7 +21889,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "username": {
+          "email": {
             "type": "string"
           },
           "password": {
@@ -20186,13 +21897,10 @@
           },
           "otpCode": {
             "type": "string"
-          },
-          "email": {
-            "type": "string"
           }
         },
         "required": [
-          "username",
+          "email",
           "password"
         ]
       },
@@ -20551,6 +22259,9 @@
           },
           "file": {
             "$ref": "#/components/schemas/Attachment"
+          },
+          "reuploadInstructions": {
+            "type": "string"
           }
         },
         "required": [
@@ -20696,6 +22407,13 @@
           "homewardUntil": {
             "type": "string",
             "format": "date-time"
+          },
+          "resumeMode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "automatic"
+            ]
           }
         },
         "required": [
@@ -20770,6 +22488,14 @@
             "format": "int32",
             "minimum": 1,
             "maximum": 100000
+          },
+          "demand": {
+            "type": "string",
+            "enum": [
+              "low",
+              "balanced",
+              "high"
+            ]
           }
         },
         "required": [
@@ -21095,6 +22821,9 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "eventKind": {
+            "type": "string"
           }
         },
         "required": [
@@ -21219,6 +22948,14 @@
           },
           "cancellationReasonCode": {
             "type": "string"
+          },
+          "pickupDistanceMeters": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "remainingDistanceMeters": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -21485,6 +23222,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tripReference": {
+            "type": "string"
+          },
+          "assignedStaffName": {
+            "type": "string"
           }
         },
         "required": [
@@ -21514,13 +23257,18 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "id",
           "available",
           "held",
-          "version"
+          "version",
+          "updatedAt"
         ]
       },
       "LedgerEntry": {
@@ -21551,6 +23299,12 @@
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "referenceNumber": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": [
@@ -21566,21 +23320,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "amount": {
-            "$ref": "#/components/schemas/Money"
-          },
-          "paymentMethodId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "quoteId": {
             "type": "string",
             "format": "uuid"
           }
         },
         "required": [
-          "amount",
-          "paymentMethodId",
           "quoteId"
         ]
       },
@@ -21588,24 +23333,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "recipientPhone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
-          },
-          "amount": {
-            "$ref": "#/components/schemas/Money"
-          },
-          "notes": {
-            "type": "string"
-          },
           "quoteId": {
             "type": "string",
             "format": "uuid"
           }
         },
         "required": [
-          "recipientPhone",
-          "amount",
           "quoteId"
         ]
       },
@@ -21831,6 +23564,12 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "referenceNumber": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
           }
         },
         "required": [
@@ -21838,7 +23577,9 @@
           "paymentId",
           "amount",
           "status",
-          "version"
+          "version",
+          "referenceNumber",
+          "reasonCode"
         ]
       },
       "DailyEarnings": {
@@ -22053,13 +23794,17 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "referenceNumber": {
+            "type": "string"
           }
         },
         "required": [
           "id",
           "amount",
           "status",
-          "version"
+          "version",
+          "referenceNumber"
         ]
       },
       "Settlement": {
@@ -22184,6 +23929,20 @@
           },
           "maximumDiscount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "discountKind": {
+            "type": "string",
+            "enum": [
+              "percentage",
+              "fixed"
+            ]
+          },
+          "eligibility": {
+            "type": "string",
+            "enum": [
+              "all",
+              "firstTrip"
+            ]
           }
         },
         "required": [
@@ -22191,7 +23950,9 @@
           "title",
           "validFrom",
           "validTo",
-          "enabled"
+          "enabled",
+          "discountKind",
+          "eligibility"
         ]
       },
       "Promotion": {
@@ -22232,6 +23993,20 @@
           },
           "maximumDiscount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "discountKind": {
+            "type": "string",
+            "enum": [
+              "percentage",
+              "fixed"
+            ]
+          },
+          "eligibility": {
+            "type": "string",
+            "enum": [
+              "all",
+              "firstTrip"
+            ]
           }
         },
         "required": [
@@ -22241,7 +24016,9 @@
           "validFrom",
           "validTo",
           "enabled",
-          "version"
+          "version",
+          "discountKind",
+          "eligibility"
         ]
       },
       "CouponCheck": {
@@ -22320,6 +24097,9 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tier": {
+            "type": "string"
           }
         },
         "required": [
@@ -22355,6 +24135,13 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceKind": {
+            "type": "string"
           }
         },
         "required": [
@@ -22531,6 +24318,15 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "requesterDisplayName": {
+            "type": "string"
+          },
+          "assignedStaffName": {
+            "type": "string"
+          },
+          "tripReference": {
+            "type": "string"
           }
         },
         "required": [
@@ -22599,15 +24395,6 @@
           "name": {
             "type": "string"
           },
-          "username": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "email": {
             "type": "string"
           },
@@ -22622,8 +24409,9 @@
         },
         "required": [
           "name",
-          "username",
-          "permissions"
+          "email",
+          "roleId",
+          "cityId"
         ]
       },
       "Approval": {
@@ -22908,6 +24696,9 @@
           },
           "correlationId": {
             "type": "string"
+          },
+          "actorDisplayName": {
+            "type": "string"
           }
         },
         "required": [
@@ -22916,7 +24707,8 @@
           "action",
           "resourceType",
           "occurredAt",
-          "correlationId"
+          "correlationId",
+          "actorDisplayName"
         ]
       },
       "SystemStatus": {
@@ -23164,6 +24956,9 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "enabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23172,6 +24967,7 @@
           "status",
           "mode",
           "successBasisPoints",
+          "enabled",
           "version"
         ]
       },
@@ -24394,6 +26190,9 @@
           "rating": {
             "type": "number",
             "format": "double"
+          },
+          "referenceNumber": {
+            "type": "string"
           }
         },
         "required": [
@@ -24401,7 +26200,8 @@
           "wallet",
           "tripCount",
           "cancelledTripCount",
-          "openTicketCount"
+          "openTicketCount",
+          "referenceNumber"
         ]
       },
       "CityPage": {
@@ -25159,6 +26959,9 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": [
@@ -25317,13 +27120,27 @@
           "generatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "forecastZones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForecastZone"
+            }
+          },
+          "historicalDaily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyEarnings"
+            }
           }
         },
         "required": [
           "cityId",
           "zones",
           "recommendedCaptainCount",
-          "generatedAt"
+          "generatedAt",
+          "forecastZones",
+          "historicalDaily"
         ]
       },
       "ServiceStatus": {
@@ -25395,6 +27212,851 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TripStatusEvent"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "OperationsDashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cityName": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "todayTrips": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "tripChangeBasisPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "todayRevenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "revenueChangeBasisPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "availableCaptains": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pendingTrips": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "openAlerts": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pendingCaptainReviews": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyEarnings"
+            }
+          }
+        },
+        "required": [
+          "cityId",
+          "cityName",
+          "generatedAt",
+          "todayTrips",
+          "tripChangeBasisPoints",
+          "todayRevenue",
+          "revenueChangeBasisPoints",
+          "availableCaptains",
+          "pendingTrips",
+          "openAlerts",
+          "pendingCaptainReviews",
+          "daily"
+        ]
+      },
+      "AnalyticsSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "completionBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "completionChangeBasisPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageWaitSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "waitChangeSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancellationBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "cancellationChangeBasisPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "satisfactionRating": {
+            "type": "number",
+            "format": "double"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            }
+          },
+          "peakFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "peakTo": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "completionBasisPoints",
+          "completionChangeBasisPoints",
+          "averageWaitSeconds",
+          "waitChangeSeconds",
+          "cancellationBasisPoints",
+          "cancellationChangeBasisPoints",
+          "satisfactionRating",
+          "daily"
+        ]
+      },
+      "FinancialDashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cash": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "electronic": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "cashBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "electronicBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyEarnings"
+            }
+          },
+          "pendingSettlement": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "paidSettlement": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "reconciliationMismatchCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedPayments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pendingRefunds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "revenue",
+          "commission",
+          "cash",
+          "electronic",
+          "cashBasisPoints",
+          "electronicBasisPoints",
+          "daily",
+          "pendingSettlement",
+          "paidSettlement",
+          "reconciliationMismatchCount",
+          "failedPayments",
+          "pendingRefunds"
+        ]
+      },
+      "TripReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "totalTrips": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "completedTrips": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "completedBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "cancelledTrips": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cancelledBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "averagePickupSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "averageFare": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "topCityName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "totalTrips",
+          "completedTrips",
+          "completedBasisPoints",
+          "cancelledTrips",
+          "cancelledBasisPoints",
+          "averagePickupSeconds",
+          "averageFare"
+        ]
+      },
+      "RevenueReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grossRevenue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "captainPayable": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "electronicBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "cashBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "refunds": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "grossRevenue",
+          "commission",
+          "captainPayable",
+          "electronicBasisPoints",
+          "cashBasisPoints",
+          "refunds"
+        ]
+      },
+      "CaptainReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activeCaptains": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageAcceptanceBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "averageCancellationBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "averageRating": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageOnlineMinutes": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "activeCaptains",
+          "averageAcceptanceBasisPoints",
+          "averageCancellationBasisPoints",
+          "averageRating",
+          "averageOnlineMinutes"
+        ]
+      },
+      "RiderReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activeRiders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newRiders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "retentionBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "averageTrips": {
+            "type": "number",
+            "format": "double"
+          },
+          "complaints": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "activeRiders",
+          "newRiders",
+          "retentionBasisPoints",
+          "averageTrips",
+          "complaints"
+        ]
+      },
+      "PaymentReportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "successBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "pendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failedCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "refunds": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "reconciliationMismatchCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "successBasisPoints",
+          "pendingCount",
+          "failedCount",
+          "refunds",
+          "reconciliationMismatchCount"
+        ]
+      },
+      "FleetManagementSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "availableCaptains": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pendingCaptains": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "suspendedCaptains": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "averageRating": {
+            "type": "number",
+            "format": "double"
+          },
+          "expiredDocumentVehicles": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "availableCaptains",
+          "pendingCaptains",
+          "suspendedCaptains",
+          "averageRating",
+          "expiredDocumentVehicles"
+        ]
+      },
+      "VehicleCategoryCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "vehicleCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "categoryId",
+          "categoryName",
+          "vehicleCount"
+        ]
+      },
+      "VehicleFleetSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleCategoryCount"
+            }
+          },
+          "expiredDocumentVehicles": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "categories",
+          "expiredDocumentVehicles"
+        ]
+      },
+      "SafetySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "activeSos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "routeDeviationAlerts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suspectedFraud": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "activeSos",
+          "routeDeviationAlerts",
+          "suspectedFraud"
+        ]
+      },
+      "SupportSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "closedThisWeek": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "closedThisWeek"
+        ]
+      },
+      "ProviderPaymentSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "providerName": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerName",
+          "amount",
+          "status"
+        ]
+      },
+      "PaymentOperationsSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderPaymentSummary"
+            }
+          },
+          "failedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refundCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "providers",
+          "failedCount",
+          "refundCount"
+        ]
+      },
+      "ForecastZone": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "demand": {
+            "type": "string",
+            "enum": [
+              "low",
+              "balanced",
+              "high"
+            ]
+          },
+          "peakAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "zoneId",
+          "zoneName",
+          "demand",
+          "peakAt"
+        ]
+      },
+      "CaptainAdminSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "captain": {
+            "$ref": "#/components/schemas/Captain"
+          },
+          "acceptanceBasisPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payable": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "captain",
+          "acceptanceBasisPoints",
+          "payable"
+        ]
+      },
+      "ReportFilter": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentMethodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "ContactTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "party": {
+            "type": "string",
+            "enum": [
+              "rider",
+              "captain"
+            ]
+          }
+        },
+        "required": [
+          "party"
+        ]
+      },
+      "MapContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cityName": {
+            "type": "string"
+          },
+          "streetName": {
+            "type": "string"
+          },
+          "districtName": {
+            "type": "string"
+          },
+          "point": {
+            "$ref": "#/components/schemas/GeoPoint"
+          }
+        },
+        "required": [
+          "cityId",
+          "cityName",
+          "point"
+        ]
+      },
+      "SupportContact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": []
+      },
+      "PaymentProviderUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "mode"
+        ]
+      },
+      "PricingRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "baseFare": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "perKm": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "perMinute": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "minimumFare": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "waitingPerMinute": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "peakMultiplierBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "commissionBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "baseFare",
+          "perKm",
+          "perMinute",
+          "minimumFare",
+          "waitingPerMinute",
+          "peakMultiplierBasisPoints",
+          "commissionBasisPoints",
+          "effectiveFrom",
+          "enabled"
+        ]
+      },
+      "DispatchRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "radiusMeters": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offerTimeoutSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "etaWeightBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "distanceWeightBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "ratingWeightBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "fairnessWeightBasisPoints": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "radiusMeters",
+          "offerTimeoutSeconds",
+          "maxAttempts",
+          "etaWeightBasisPoints",
+          "distanceWeightBasisPoints",
+          "ratingWeightBasisPoints",
+          "fairnessWeightBasisPoints"
+        ]
+      },
+      "RiderAdminSummaryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiderAdminSummary"
             }
           },
           "nextCursor": {
