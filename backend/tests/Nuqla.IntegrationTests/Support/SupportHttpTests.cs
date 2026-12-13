@@ -170,10 +170,12 @@ public sealed class SupportHttpTests
         builder.Services.AddSingleton<INoticePublicationAuthority>(dispatchScope);
         var storage = new TestStorage();
         var push = new TestPush();
+        var reportScope = new TestReportingScope();
+        builder.Services.AddSingleton<ISupportReportingScope>(reportScope);
         builder.Services.AddSingleton<ISupportPushProvider>(push);
         builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
         builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
-        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption().AddSupportReportingProjection();
         await using var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -454,6 +456,40 @@ public sealed class SupportHttpTests
             Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
             Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == preview.Id)).PublishedAt);
 
+            // The reporting reader is an internal port, not a new HTTP route.
+            // Use the actual session service and the same migrated support rows.
+            using var reportClient = app.GetTestClient();
+            var reportSession = await SeedSession(app, reportClient, "control",
+                "adm-01.getDashboard", "adm-01.getRiderReport");
+            await using var reporting = app.Services.CreateAsyncScope();
+            var sessionService = reporting.ServiceProvider.GetRequiredService<SessionService>();
+            var reportActor = Assert.IsType<AuthenticatedActor>(
+                await sessionService.AuthenticateAsync(reportSession.AccessToken, default));
+            var city = Guid.NewGuid();
+            reportScope.ActorId = reportActor.Id;
+            reportScope.CityId = city;
+            reportScope.Ids = [storedTicket.Id];
+            var reports = reporting.ServiceProvider.GetRequiredService<ISupportReportingReader>();
+            var dashboard = new SupportReportRequest("getDashboard", city);
+            var complaints = new SupportReportRequest("getRiderReport", city, Now.AddDays(-1), clock.GetUtcNow());
+            var openFacts = Assert.IsType<SupportReportFacts>(await reports.ReadAsync(reportActor, dashboard, default));
+            Assert.Equal("openSupportTickets", openFacts.Metric);
+            Assert.Equal(0, openFacts.Count); // the real ticket was closed through HTTP
+            var complaintFacts = Assert.IsType<SupportReportFacts>(await reports.ReadAsync(reportActor, complaints, default));
+            Assert.Equal("riderComplaintTickets", complaintFacts.Metric);
+            Assert.Equal(1, complaintFacts.Count);
+            Assert.True(await reports.IsCurrentAsync(reportActor, complaints, complaintFacts, default));
+            Assert.Null(await reports.ReadAsync(reportActor, complaints with { CityId = Guid.NewGuid() }, default));
+            var requester = Assert.IsType<AuthenticatedActor>(
+                await sessionService.AuthenticateAsync(riderSession.AccessToken, default));
+            Assert.Null(await reports.ReadAsync(requester, complaints, default));
+            reportScope.Revision = "changed";
+            Assert.False(await reports.IsCurrentAsync(reportActor, complaints, complaintFacts, default));
+            await using (var logout = app.Services.CreateAsyncScope())
+                await logout.ServiceProvider.GetRequiredService<SessionService>().LogoutAsync(reportSession.AccessToken, default);
+            Assert.Null(await reports.ReadAsync(reportActor, complaints, default));
+            Assert.False(await reports.IsCurrentAsync(reportActor, dashboard, openFacts, default));
+
         }
         finally
         {
@@ -553,5 +589,17 @@ public sealed class SupportHttpTests
             LastRequest = (eventId, recipientId, noticeId);
             return Task.FromResult(Outcome);
         }
+    }
+    // Explicit test-only complete cohort; never registered by production.
+    private sealed class TestReportingScope : ISupportReportingScope
+    {
+        public Guid ActorId { get; set; }
+        public Guid CityId { get; set; }
+        public IReadOnlyCollection<Guid> Ids { get; set; } = [];
+        public string Revision { get; set; } = "test-v1";
+        public Task<SupportReportTicketScope?> ResolveAsync(AuthenticatedActor actor, SupportReportRequest request,
+            DateTimeOffset observedAt, CancellationToken ct) =>
+            Task.FromResult<SupportReportTicketScope?>(actor.Id == ActorId && request.CityId == CityId
+                ? new(Revision, Ids, true) : null);
     }
 }
