@@ -51,7 +51,7 @@ public sealed class PricingPromotionPreviewTests
         await DatabaseMigrator.MigrateAsync(priceDb);
         priceDb.Add(tariff);
         await priceDb.SaveChangesAsync();
-        var pricing = new PricingService(new PricingRepository(priceDb), new EfUnitOfWork(priceDb), clock, new TestNoCouponBookingGuard(), new TestZoneCommitGuard());
+        var pricing = new PricingService(new PricingRepository(priceDb), new EfUnitOfWork(priceDb), clock, new TestNoCouponBookingGuard(), new TestZoneCommitGuard(), new TestZoneCommitGuard());
         var quote = await pricing.IssueVerifiedAsync(actor, route, TimeSpan.FromMinutes(5),
             TimeSpan.FromMinutes(1), default);
         await using var promoDb = new PromotionContext(promoOptions);

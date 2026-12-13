@@ -5,13 +5,17 @@ using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Geography;
+using Nuqla.Application.Fleet;
 using Nuqla.Application.Pricing;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Geography;
+using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Identity;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Geography;
+using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Nuqla.Infrastructure.Pricing;
 using Nuqla.Infrastructure.Promotions;
@@ -49,6 +53,14 @@ public sealed class CoordinatedCouponTransactionTests
         }
     }
 
+    private sealed class Approval(Guid captain, Guid vehicle) : IFleetApprovalAuthority
+    {
+        public Task<bool> CaptainApprovedAsync(Guid captainId, CancellationToken ct) =>
+            Task.FromResult(captainId == captain);
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid captainId, Guid vehicleId, long detailsVersion, CancellationToken ct) =>
+            Task.FromResult(captainId == captain && vehicleId == vehicle && detailsVersion == 1);
+    }
+
     private sealed class TripFacts : IRiderCouponTripFactsSource
     {
         public Task<RiderCouponTripFacts> ReadAsync(Guid riderId, CancellationToken ct) =>
@@ -77,7 +89,13 @@ public sealed class CoordinatedCouponTransactionTests
         var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
         var clock = new TestClock { Now = now };
         var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
-        var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+        var category = new FleetCategory(Guid.NewGuid(), "Test category", 4, true, null);
+        var captain = Guid.NewGuid();
+        var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "Test", "White", 4, 2020);
+        vehicle.Review(1, true, category, true);
+        var duty = new CaptainDuty(captain);
+        duty.GoOnline(1, true, vehicle.Eligibility(category, true), now);
+        var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), category.Id, 1,
             100, 200, 60, 0, 30, 15000, 1250, now, true);
         var route = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
             4, 1500, 90, false, new(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
@@ -97,7 +115,9 @@ public sealed class CoordinatedCouponTransactionTests
             IPricingZoneCommitGuard guard = proposedConstraints ? new TestZoneCommitGuard() :
                 new PricingZoneCommitGuard(db, new ZoneEvidenceGuard(new ZoneRepository(db),
                     new PostgresZoneCatalogReadFence(db)));
-            var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons), guard);
+            IPricingFleetCommitGuard fleetGuard = proposedConstraints ? new TestZoneCommitGuard() :
+                new PricingFleetCommitGuard(db, new EfFleetCatalogStore(db));
+            var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons), guard, fleetGuard);
             return (pricing, new(pricing, coupons));
         }
         CoordinatedCouponFareParticipant Participant(NuqlaDbContext db) => Services(db).Participant;
@@ -126,6 +146,9 @@ public sealed class CoordinatedCouponTransactionTests
                 if (!proposedConstraints)
                 {
                     await using var zones = await new EfUnitOfWork(seed).BeginAsync(ZoneCatalogTransaction.LockKey, default);
+                    seed.AddRange(category, vehicle, new FleetDutyRecord(duty),
+                        new UserAccount(captain, IdentityTestHost.Phone(), "captain", now),
+                        new UserAccount(actor.Id, IdentityTestHost.Phone(), "rider", now));
                     new ZoneRepository(seed).Add(new ServiceZone(tariff.ZoneId, Guid.NewGuid(), "Coupon zone",
                         [new(15,44),new(15,45),new(16,45),new(16,44)], true, 10000));
                     await zones.CommitAsync(default);
@@ -151,6 +174,11 @@ public sealed class CoordinatedCouponTransactionTests
                         competing.Database.ExecuteSqlRawAsync("LOCK TABLE geography.service_zones IN ROW EXCLUSIVE MODE NOWAIT"));
                     Assert.Equal(PostgresErrorCodes.LockNotAvailable, blocked.SqlState);
                     await writer.RollbackAsync();
+                    await using var categoryWriter = await competing.Database.BeginTransactionAsync();
+                    var categoryBlocked = await Assert.ThrowsAsync<PostgresException>(() =>
+                        competing.Database.ExecuteSqlRawAsync("LOCK TABLE fleet.vehicle_categories IN ROW EXCLUSIVE MODE NOWAIT"));
+                    Assert.Equal(PostgresErrorCodes.LockNotAvailable, categoryBlocked.SqlState);
+                    await categoryWriter.RollbackAsync();
                 }
                 await db.SaveChangesAsync();
                 if (commit) await tx.CommitAsync(default);
@@ -244,8 +272,19 @@ public sealed class CoordinatedCouponTransactionTests
                 try
                 {
                     var booking = Guid.NewGuid();
-                    var (quote, redemption) = await Participant(db).StageBookingAsync(actor, id, booking,
-                        route, 1, TimeSpan.FromMinutes(1), default);
+                    var (quote, redemption) = proposedConstraints
+                        ? await Participant(db).StageBookingAsync(actor, id, booking, route, 1, TimeSpan.FromMinutes(1), default)
+                        : await Services(db).Pricing.StageVerifiedAssignmentAsync(actor, id, booking, route, 1,
+                            TimeSpan.FromMinutes(1), true, async (q, ct) =>
+                            {
+                                var catalog = new EfFleetCatalogStore(db);
+                                var dispatch = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+                                    new CatalogEligibilitySource(catalog, new Approval(captain, vehicle.Id)), clock);
+                                await dispatch.StageAssignmentAsync(captain, booking, q.CategoryId, 1,
+                                    new FleetAssignmentEvidence(vehicle.Id, q.RouteEvidence!.CategoryVersion,
+                                        duty.Snapshot.Version), TimeSpan.FromMinutes(1), ct);
+                            }, default);
+                    Assert.NotNull(redemption);
                     Assert.Equal(booking, quote.ConsumedBookingId);
                     Assert.Equal(booking, redemption.BookingId);
                     Assert.Equal(49L, redemption.DiscountMinor);
@@ -260,6 +299,8 @@ public sealed class CoordinatedCouponTransactionTests
             {
                 Assert.Empty(await verify.Set<CouponRedemption>().ToListAsync());
                 Assert.All(await verify.Set<FareQuote>().ToListAsync(), q => Assert.Null(q.ConsumedBookingId));
+                if (!proposedConstraints)
+                    Assert.Equal(DutyState.Online, (await new EfFleetDutyStore(verify).ReadAsync(captain, default)).Snapshot.State);
             }
             var outcomes = await Task.WhenAll(Consume(first, true), Consume(second, true));
             Assert.Single(outcomes, success => success);
@@ -270,6 +311,12 @@ public sealed class CoordinatedCouponTransactionTests
             Assert.Equal(used.QuoteId, consumed.Id);
             Assert.Equal(used.BookingId, consumed.ConsumedBookingId);
             Assert.Equal(2, await final.Set<QuotedCoupon>().CountAsync());
+            if (!proposedConstraints)
+            {
+                var assigned = (await new EfFleetDutyStore(final).ReadAsync(captain, default)).Snapshot;
+                Assert.Equal(DutyState.Busy, assigned.State);
+                Assert.Equal(used.BookingId, assigned.AssignedTrip);
+            }
             Assert.False(await Consume(consumed.Id, true));
             if (!proposedConstraints)
             {
