@@ -89,6 +89,7 @@ public sealed class FleetGeographyTests
         public int Reads { get; private set; }
         public Task<LocationObservation?> GetLatestAsync(Guid id, CancellationToken ct)
         { Reads++; return Task.FromResult(id == captainId ? Row : null); }
+        public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) => Task.CompletedTask;
         public Task StoreLatestAsync(Guid id, LocationObservation row, CancellationToken ct) => throw new NotSupportedException();
     }
     private sealed class Zones(params ServiceZone[] zones) : IZoneRepository
