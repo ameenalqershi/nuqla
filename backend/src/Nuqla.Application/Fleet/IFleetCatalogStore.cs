@@ -9,6 +9,7 @@ public interface IFleetCatalogStore
     Task<FleetCategory?> ReadCategoryAsync(Guid id, CancellationToken ct) => CategoryAsync(id, ct);
     Task<RegisteredVehicle?> ReadVehicleForCaptainAsync(Guid captainId, CancellationToken ct) => VehicleForCaptainAsync(captainId, ct);
     Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct);
+    Task<RegisteredVehicle?> ReadVehicleByIdAsync(Guid vehicleId, CancellationToken ct) => VehicleByIdAsync(vehicleId, ct);
     Task<RegisteredVehicle?> VehicleByIdAsync(Guid vehicleId, CancellationToken ct) =>
         throw new NotSupportedException("Vehicle review storage is not configured.");
     Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct);
