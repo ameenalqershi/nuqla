@@ -1,4 +1,5 @@
 // Generated from docs/contracts/openapi.v1.json. Do not hand-edit.
+import 'wire_validator.dart';
 final class Problem {
   const Problem({required this.typeValue, required this.title, required this.status, this.detail, this.instance, required this.code, required this.traceId});
   final String typeValue;
@@ -8,7 +9,9 @@ final class Problem {
   final String? instance;
   final String code;
   final String traceId;
-  factory Problem.fromJson(Map<String, dynamic> json) => Problem(
+  factory Problem.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Problem", json);
+    return Problem(
     typeValue: json["type"] as String,
     title: json["title"] as String,
     status: json["status"] as int,
@@ -17,7 +20,9 @@ final class Problem {
     code: json["code"] as String,
     traceId: json["traceId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "type": typeValue,
     "title": title,
     "status": status,
@@ -26,48 +31,72 @@ final class Problem {
     "code": code,
     "traceId": traceId,
   };
+    WireValidator.requireValid("Problem", json);
+    return json;
+  }
 }
 
 final class PageRequest {
   const PageRequest({this.cursor, required this.limit});
   final String? cursor;
   final int limit;
-  factory PageRequest.fromJson(Map<String, dynamic> json) => PageRequest(
+  factory PageRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PageRequest", json);
+    return PageRequest(
     cursor: json["cursor"] == null ? null : json["cursor"] as String,
     limit: json["limit"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     if (cursor != null) "cursor": cursor!,
     "limit": limit,
   };
+    WireValidator.requireValid("PageRequest", json);
+    return json;
+  }
 }
 
 final class Money {
   const Money({required this.minorUnits, required this.currency});
   final int minorUnits;
   final String currency;
-  factory Money.fromJson(Map<String, dynamic> json) => Money(
+  factory Money.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Money", json);
+    return Money(
     minorUnits: json["minorUnits"] as int,
     currency: json["currency"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "minorUnits": minorUnits,
     "currency": currency,
   };
+    WireValidator.requireValid("Money", json);
+    return json;
+  }
 }
 
 final class GeoPoint {
   const GeoPoint({required this.latitude, required this.longitude});
   final double latitude;
   final double longitude;
-  factory GeoPoint.fromJson(Map<String, dynamic> json) => GeoPoint(
+  factory GeoPoint.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("GeoPoint", json);
+    return GeoPoint(
     latitude: (json["latitude"] as num).toDouble(),
     longitude: (json["longitude"] as num).toDouble(),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "latitude": latitude,
     "longitude": longitude,
   };
+    WireValidator.requireValid("GeoPoint", json);
+    return json;
+  }
 }
 
 final class LocationUpdate {
@@ -78,7 +107,9 @@ final class LocationUpdate {
   final double? headingDegrees;
   final double? speedMetersPerSecond;
   final int sequence;
-  factory LocationUpdate.fromJson(Map<String, dynamic> json) => LocationUpdate(
+  factory LocationUpdate.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("LocationUpdate", json);
+    return LocationUpdate(
     point: GeoPoint.fromJson(json["point"] as Map<String, dynamic>),
     recordedAt: DateTime.parse(json["recordedAt"] as String),
     accuracyMeters: (json["accuracyMeters"] as num).toDouble(),
@@ -86,7 +117,9 @@ final class LocationUpdate {
     speedMetersPerSecond: json["speedMetersPerSecond"] == null ? null : (json["speedMetersPerSecond"] as num).toDouble(),
     sequence: json["sequence"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "point": point.toJson(),
     "recordedAt": recordedAt.toUtc().toIso8601String(),
     "accuracyMeters": accuracyMeters,
@@ -94,6 +127,9 @@ final class LocationUpdate {
     if (speedMetersPerSecond != null) "speedMetersPerSecond": speedMetersPerSecond!,
     "sequence": sequence,
   };
+    WireValidator.requireValid("LocationUpdate", json);
+    return json;
+  }
 }
 
 final class Address {
@@ -102,32 +138,46 @@ final class Address {
   final String label;
   final String formattedAddress;
   final GeoPoint point;
-  factory Address.fromJson(Map<String, dynamic> json) => Address(
+  factory Address.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Address", json);
+    return Address(
     id: json["id"] as String,
     label: json["label"] as String,
     formattedAddress: json["formattedAddress"] as String,
     point: GeoPoint.fromJson(json["point"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "label": label,
     "formattedAddress": formattedAddress,
     "point": point.toJson(),
   };
+    WireValidator.requireValid("Address", json);
+    return json;
+  }
 }
 
 final class PlaceQuery {
   const PlaceQuery({required this.query, this.near});
   final String query;
   final GeoPoint? near;
-  factory PlaceQuery.fromJson(Map<String, dynamic> json) => PlaceQuery(
+  factory PlaceQuery.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PlaceQuery", json);
+    return PlaceQuery(
     query: json["query"] as String,
     near: json["near"] == null ? null : GeoPoint.fromJson(json["near"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "query": query,
     if (near != null) "near": near!.toJson(),
   };
+    WireValidator.requireValid("PlaceQuery", json);
+    return json;
+  }
 }
 
 final class SavePlace {
@@ -135,16 +185,23 @@ final class SavePlace {
   final String label;
   final String kind;
   final Address address;
-  factory SavePlace.fromJson(Map<String, dynamic> json) => SavePlace(
+  factory SavePlace.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SavePlace", json);
+    return SavePlace(
     label: json["label"] as String,
     kind: json["kind"] as String,
     address: Address.fromJson(json["address"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "label": label,
     "kind": kind,
     "address": address.toJson(),
   };
+    WireValidator.requireValid("SavePlace", json);
+    return json;
+  }
 }
 
 final class SavedPlace {
@@ -154,34 +211,51 @@ final class SavedPlace {
   final String label;
   final Address address;
   final int version;
-  factory SavedPlace.fromJson(Map<String, dynamic> json) => SavedPlace(
+  factory SavedPlace.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SavedPlace", json);
+    return SavedPlace(
     id: json["id"] as String,
     kind: json["kind"] as String,
     label: json["label"] as String,
     address: Address.fromJson(json["address"] as Map<String, dynamic>),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "kind": kind,
     "label": label,
     "address": address.toJson(),
     "version": version,
   };
+    WireValidator.requireValid("SavedPlace", json);
+    return json;
+  }
 }
 
 final class OtpRequest {
-  const OtpRequest({required this.phone, required this.purpose});
+  const OtpRequest({required this.phone, required this.purpose, required this.role});
   final String phone;
   final String purpose;
-  factory OtpRequest.fromJson(Map<String, dynamic> json) => OtpRequest(
+  final String role;
+  factory OtpRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("OtpRequest", json);
+    return OtpRequest(
     phone: json["phone"] as String,
     purpose: json["purpose"] as String,
+    role: json["role"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "phone": phone,
     "purpose": purpose,
+    "role": role,
   };
+    WireValidator.requireValid("OtpRequest", json);
+    return json;
+  }
 }
 
 final class OtpChallenge {
@@ -189,30 +263,44 @@ final class OtpChallenge {
   final String challengeId;
   final DateTime expiresAt;
   final DateTime resendAfter;
-  factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
+  factory OtpChallenge.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("OtpChallenge", json);
+    return OtpChallenge(
     challengeId: json["challengeId"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
     resendAfter: DateTime.parse(json["resendAfter"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "challengeId": challengeId,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
     "resendAfter": resendAfter.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("OtpChallenge", json);
+    return json;
+  }
 }
 
 final class OtpVerify {
   const OtpVerify({required this.challengeId, required this.code});
   final String challengeId;
   final String code;
-  factory OtpVerify.fromJson(Map<String, dynamic> json) => OtpVerify(
+  factory OtpVerify.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("OtpVerify", json);
+    return OtpVerify(
     challengeId: json["challengeId"] as String,
     code: json["code"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "challengeId": challengeId,
     "code": code,
   };
+    WireValidator.requireValid("OtpVerify", json);
+    return json;
+  }
 }
 
 final class AdminLogin {
@@ -220,27 +308,41 @@ final class AdminLogin {
   final String username;
   final String password;
   final String? otpCode;
-  factory AdminLogin.fromJson(Map<String, dynamic> json) => AdminLogin(
+  factory AdminLogin.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("AdminLogin", json);
+    return AdminLogin(
     username: json["username"] as String,
     password: json["password"] as String,
     otpCode: json["otpCode"] == null ? null : json["otpCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "username": username,
     "password": password,
     if (otpCode != null) "otpCode": otpCode!,
   };
+    WireValidator.requireValid("AdminLogin", json);
+    return json;
+  }
 }
 
 final class RefreshRequest {
   const RefreshRequest({required this.refreshToken});
   final String refreshToken;
-  factory RefreshRequest.fromJson(Map<String, dynamic> json) => RefreshRequest(
+  factory RefreshRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("RefreshRequest", json);
+    return RefreshRequest(
     refreshToken: json["refreshToken"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "refreshToken": refreshToken,
   };
+    WireValidator.requireValid("RefreshRequest", json);
+    return json;
+  }
 }
 
 final class Session {
@@ -251,7 +353,9 @@ final class Session {
   final String actorId;
   final String role;
   final List<String> permissions;
-  factory Session.fromJson(Map<String, dynamic> json) => Session(
+  factory Session.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Session", json);
+    return Session(
     accessToken: json["accessToken"] as String,
     refreshToken: json["refreshToken"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
@@ -259,7 +363,9 @@ final class Session {
     role: json["role"] as String,
     permissions: (json["permissions"] as List<dynamic>).map((e) => e as String).toList(growable: false),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "accessToken": accessToken,
     "refreshToken": refreshToken,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
@@ -267,6 +373,9 @@ final class Session {
     "role": role,
     "permissions": permissions.map((e) => e).toList(growable: false),
   };
+    WireValidator.requireValid("Session", json);
+    return json;
+  }
 }
 
 final class Profile {
@@ -278,7 +387,9 @@ final class Profile {
   final String? emergencyPhone;
   final String status;
   final int version;
-  factory Profile.fromJson(Map<String, dynamic> json) => Profile(
+  factory Profile.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Profile", json);
+    return Profile(
     id: json["id"] as String,
     fullName: json["fullName"] as String,
     phone: json["phone"] as String,
@@ -287,7 +398,9 @@ final class Profile {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "fullName": fullName,
     "phone": phone,
@@ -296,6 +409,9 @@ final class Profile {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Profile", json);
+    return json;
+  }
 }
 
 final class UpdateProfile {
@@ -303,16 +419,23 @@ final class UpdateProfile {
   final String fullName;
   final String? email;
   final String? emergencyPhone;
-  factory UpdateProfile.fromJson(Map<String, dynamic> json) => UpdateProfile(
+  factory UpdateProfile.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("UpdateProfile", json);
+    return UpdateProfile(
     fullName: json["fullName"] as String,
     email: json["email"] == null ? null : json["email"] as String,
     emergencyPhone: json["emergencyPhone"] == null ? null : json["emergencyPhone"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "fullName": fullName,
     if (email != null) "email": email!,
     if (emergencyPhone != null) "emergencyPhone": emergencyPhone!,
   };
+    WireValidator.requireValid("UpdateProfile", json);
+    return json;
+  }
 }
 
 final class Preferences {
@@ -320,30 +443,44 @@ final class Preferences {
   final String language;
   final bool pushEnabled;
   final bool marketingEnabled;
-  factory Preferences.fromJson(Map<String, dynamic> json) => Preferences(
+  factory Preferences.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Preferences", json);
+    return Preferences(
     language: json["language"] as String,
     pushEnabled: json["pushEnabled"] as bool,
     marketingEnabled: json["marketingEnabled"] as bool,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "language": language,
     "pushEnabled": pushEnabled,
     "marketingEnabled": marketingEnabled,
   };
+    WireValidator.requireValid("Preferences", json);
+    return json;
+  }
 }
 
 final class Reason {
   const Reason({required this.reasonCode, this.notes});
   final String reasonCode;
   final String? notes;
-  factory Reason.fromJson(Map<String, dynamic> json) => Reason(
+  factory Reason.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Reason", json);
+    return Reason(
     reasonCode: json["reasonCode"] as String,
     notes: json["notes"] == null ? null : json["notes"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "reasonCode": reasonCode,
     if (notes != null) "notes": notes!,
   };
+    WireValidator.requireValid("Reason", json);
+    return json;
+  }
 }
 
 final class DeletionReceipt {
@@ -351,16 +488,23 @@ final class DeletionReceipt {
   final String requestId;
   final String status;
   final DateTime requestedAt;
-  factory DeletionReceipt.fromJson(Map<String, dynamic> json) => DeletionReceipt(
+  factory DeletionReceipt.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DeletionReceipt", json);
+    return DeletionReceipt(
     requestId: json["requestId"] as String,
     status: json["status"] as String,
     requestedAt: DateTime.parse(json["requestedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "requestId": requestId,
     "status": status,
     "requestedAt": requestedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("DeletionReceipt", json);
+    return json;
+  }
 }
 
 final class Vehicle {
@@ -375,7 +519,9 @@ final class Vehicle {
   final int seats;
   final String status;
   final int version;
-  factory Vehicle.fromJson(Map<String, dynamic> json) => Vehicle(
+  factory Vehicle.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Vehicle", json);
+    return Vehicle(
     id: json["id"] as String,
     captainId: json["captainId"] as String,
     categoryId: json["categoryId"] as String,
@@ -387,7 +533,9 @@ final class Vehicle {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "captainId": captainId,
     "categoryId": categoryId,
@@ -399,6 +547,9 @@ final class Vehicle {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Vehicle", json);
+    return json;
+  }
 }
 
 final class VehicleInput {
@@ -409,7 +560,9 @@ final class VehicleInput {
   final String plate;
   final String color;
   final int seats;
-  factory VehicleInput.fromJson(Map<String, dynamic> json) => VehicleInput(
+  factory VehicleInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("VehicleInput", json);
+    return VehicleInput(
     categoryId: json["categoryId"] as String,
     make: json["make"] as String,
     model: json["model"] as String,
@@ -417,7 +570,9 @@ final class VehicleInput {
     color: json["color"] as String,
     seats: json["seats"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "categoryId": categoryId,
     "make": make,
     "model": model,
@@ -425,6 +580,9 @@ final class VehicleInput {
     "color": color,
     "seats": seats,
   };
+    WireValidator.requireValid("VehicleInput", json);
+    return json;
+  }
 }
 
 final class VehicleCategory {
@@ -434,20 +592,27 @@ final class VehicleCategory {
   final int seats;
   final bool enabled;
   final int version;
-  factory VehicleCategory.fromJson(Map<String, dynamic> json) => VehicleCategory(
+  factory VehicleCategory.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("VehicleCategory", json);
+    return VehicleCategory(
     id: json["id"] as String,
     name: json["name"] as String,
     seats: json["seats"] as int,
     enabled: json["enabled"] as bool,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "name": name,
     "seats": seats,
     "enabled": enabled,
     "version": version,
   };
+    WireValidator.requireValid("VehicleCategory", json);
+    return json;
+  }
 }
 
 final class Document {
@@ -457,20 +622,27 @@ final class Document {
   final String status;
   final DateTime? expiresAt;
   final String? rejectionReason;
-  factory Document.fromJson(Map<String, dynamic> json) => Document(
+  factory Document.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Document", json);
+    return Document(
     id: json["id"] as String,
     kind: json["kind"] as String,
     status: json["status"] as String,
     expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
     rejectionReason: json["rejectionReason"] == null ? null : json["rejectionReason"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "kind": kind,
     "status": status,
     if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
     if (rejectionReason != null) "rejectionReason": rejectionReason!,
   };
+    WireValidator.requireValid("Document", json);
+    return json;
+  }
 }
 
 final class UploadTicket {
@@ -478,16 +650,23 @@ final class UploadTicket {
   final String uploadId;
   final String uploadUrl;
   final DateTime expiresAt;
-  factory UploadTicket.fromJson(Map<String, dynamic> json) => UploadTicket(
+  factory UploadTicket.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("UploadTicket", json);
+    return UploadTicket(
     uploadId: json["uploadId"] as String,
     uploadUrl: json["uploadUrl"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "uploadId": uploadId,
     "uploadUrl": uploadUrl,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("UploadTicket", json);
+    return json;
+  }
 }
 
 final class DocumentInput {
@@ -495,16 +674,23 @@ final class DocumentInput {
   final String kind;
   final String uploadId;
   final DateTime? expiresAt;
-  factory DocumentInput.fromJson(Map<String, dynamic> json) => DocumentInput(
+  factory DocumentInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DocumentInput", json);
+    return DocumentInput(
     kind: json["kind"] as String,
     uploadId: json["uploadId"] as String,
     expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "kind": kind,
     "uploadId": uploadId,
     if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("DocumentInput", json);
+    return json;
+  }
 }
 
 final class Captain {
@@ -517,7 +703,9 @@ final class Captain {
   final Vehicle? vehicle;
   final double? rating;
   final int version;
-  factory Captain.fromJson(Map<String, dynamic> json) => Captain(
+  factory Captain.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Captain", json);
+    return Captain(
     id: json["id"] as String,
     fullName: json["fullName"] as String,
     phone: json["phone"] as String,
@@ -527,7 +715,9 @@ final class Captain {
     rating: json["rating"] == null ? null : (json["rating"] as num).toDouble(),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "fullName": fullName,
     "phone": phone,
@@ -537,6 +727,9 @@ final class Captain {
     if (rating != null) "rating": rating!,
     "version": version,
   };
+    WireValidator.requireValid("Captain", json);
+    return json;
+  }
 }
 
 final class Availability {
@@ -544,16 +737,23 @@ final class Availability {
   final String state;
   final GeoPoint? homeDestination;
   final DateTime? breakUntil;
-  factory Availability.fromJson(Map<String, dynamic> json) => Availability(
+  factory Availability.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Availability", json);
+    return Availability(
     state: json["state"] as String,
     homeDestination: json["homeDestination"] == null ? null : GeoPoint.fromJson(json["homeDestination"] as Map<String, dynamic>),
     breakUntil: json["breakUntil"] == null ? null : DateTime.parse(json["breakUntil"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "state": state,
     if (homeDestination != null) "homeDestination": homeDestination!.toJson(),
     if (breakUntil != null) "breakUntil": breakUntil!.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Availability", json);
+    return json;
+  }
 }
 
 final class ZoneInput {
@@ -561,16 +761,23 @@ final class ZoneInput {
   final String name;
   final List<GeoPoint> polygon;
   final bool enabled;
-  factory ZoneInput.fromJson(Map<String, dynamic> json) => ZoneInput(
+  factory ZoneInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ZoneInput", json);
+    return ZoneInput(
     name: json["name"] as String,
     polygon: (json["polygon"] as List<dynamic>).map((e) => GeoPoint.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     enabled: json["enabled"] as bool,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "name": name,
     "polygon": polygon.map((e) => e.toJson()).toList(growable: false),
     "enabled": enabled,
   };
+    WireValidator.requireValid("ZoneInput", json);
+    return json;
+  }
 }
 
 final class Zone {
@@ -580,20 +787,27 @@ final class Zone {
   final List<GeoPoint> polygon;
   final bool enabled;
   final int version;
-  factory Zone.fromJson(Map<String, dynamic> json) => Zone(
+  factory Zone.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Zone", json);
+    return Zone(
     id: json["id"] as String,
     name: json["name"] as String,
     polygon: (json["polygon"] as List<dynamic>).map((e) => GeoPoint.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     enabled: json["enabled"] as bool,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "name": name,
     "polygon": polygon.map((e) => e.toJson()).toList(growable: false),
     "enabled": enabled,
     "version": version,
   };
+    WireValidator.requireValid("Zone", json);
+    return json;
+  }
 }
 
 final class FareRequest {
@@ -602,18 +816,25 @@ final class FareRequest {
   final Address destination;
   final String? categoryId;
   final String? couponCode;
-  factory FareRequest.fromJson(Map<String, dynamic> json) => FareRequest(
+  factory FareRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("FareRequest", json);
+    return FareRequest(
     pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
     destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
     categoryId: json["categoryId"] == null ? null : json["categoryId"] as String,
     couponCode: json["couponCode"] == null ? null : json["couponCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "pickup": pickup.toJson(),
     "destination": destination.toJson(),
     if (categoryId != null) "categoryId": categoryId!,
     if (couponCode != null) "couponCode": couponCode!,
   };
+    WireValidator.requireValid("FareRequest", json);
+    return json;
+  }
 }
 
 final class FareQuote {
@@ -630,7 +851,9 @@ final class FareQuote {
   final bool available;
   final DateTime expiresAt;
   final int tariffVersion;
-  factory FareQuote.fromJson(Map<String, dynamic> json) => FareQuote(
+  factory FareQuote.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("FareQuote", json);
+    return FareQuote(
     id: json["id"] as String,
     categoryId: json["categoryId"] as String,
     categoryName: json["categoryName"] as String,
@@ -644,7 +867,9 @@ final class FareQuote {
     expiresAt: DateTime.parse(json["expiresAt"] as String),
     tariffVersion: json["tariffVersion"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "categoryId": categoryId,
     "categoryName": categoryName,
@@ -658,6 +883,9 @@ final class FareQuote {
     "expiresAt": expiresAt.toUtc().toIso8601String(),
     "tariffVersion": tariffVersion,
   };
+    WireValidator.requireValid("FareQuote", json);
+    return json;
+  }
 }
 
 final class PricingRule {
@@ -672,7 +900,9 @@ final class PricingRule {
   final int commissionBasisPoints;
   final bool enabled;
   final int version;
-  factory PricingRule.fromJson(Map<String, dynamic> json) => PricingRule(
+  factory PricingRule.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PricingRule", json);
+    return PricingRule(
     id: json["id"] as String,
     zoneId: json["zoneId"] as String,
     categoryId: json["categoryId"] as String,
@@ -684,7 +914,9 @@ final class PricingRule {
     enabled: json["enabled"] as bool,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "zoneId": zoneId,
     "categoryId": categoryId,
@@ -696,6 +928,9 @@ final class PricingRule {
     "enabled": enabled,
     "version": version,
   };
+    WireValidator.requireValid("PricingRule", json);
+    return json;
+  }
 }
 
 final class DispatchRule {
@@ -705,20 +940,27 @@ final class DispatchRule {
   final int offerTimeoutSeconds;
   final int maxAttempts;
   final int version;
-  factory DispatchRule.fromJson(Map<String, dynamic> json) => DispatchRule(
+  factory DispatchRule.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DispatchRule", json);
+    return DispatchRule(
     id: json["id"] as String,
     radiusMeters: json["radiusMeters"] as int,
     offerTimeoutSeconds: json["offerTimeoutSeconds"] as int,
     maxAttempts: json["maxAttempts"] as int,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "radiusMeters": radiusMeters,
     "offerTimeoutSeconds": offerTimeoutSeconds,
     "maxAttempts": maxAttempts,
     "version": version,
   };
+    WireValidator.requireValid("DispatchRule", json);
+    return json;
+  }
 }
 
 final class BookingRequest {
@@ -728,20 +970,27 @@ final class BookingRequest {
   final Address pickup;
   final Address destination;
   final String? couponCode;
-  factory BookingRequest.fromJson(Map<String, dynamic> json) => BookingRequest(
+  factory BookingRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("BookingRequest", json);
+    return BookingRequest(
     quoteId: json["quoteId"] as String,
     paymentMethodId: json["paymentMethodId"] as String,
     pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
     destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
     couponCode: json["couponCode"] == null ? null : json["couponCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "quoteId": quoteId,
     "paymentMethodId": paymentMethodId,
     "pickup": pickup.toJson(),
     "destination": destination.toJson(),
     if (couponCode != null) "couponCode": couponCode!,
   };
+    WireValidator.requireValid("BookingRequest", json);
+    return json;
+  }
 }
 
 final class TripParty {
@@ -749,16 +998,23 @@ final class TripParty {
   final String id;
   final String displayName;
   final double? rating;
-  factory TripParty.fromJson(Map<String, dynamic> json) => TripParty(
+  factory TripParty.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripParty", json);
+    return TripParty(
     id: json["id"] as String,
     displayName: json["displayName"] as String,
     rating: json["rating"] == null ? null : (json["rating"] as num).toDouble(),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "displayName": displayName,
     if (rating != null) "rating": rating!,
   };
+    WireValidator.requireValid("TripParty", json);
+    return json;
+  }
 }
 
 final class TripVehicle {
@@ -769,7 +1025,9 @@ final class TripVehicle {
   final String plate;
   final String categoryName;
   final int seats;
-  factory TripVehicle.fromJson(Map<String, dynamic> json) => TripVehicle(
+  factory TripVehicle.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripVehicle", json);
+    return TripVehicle(
     make: json["make"] as String,
     model: json["model"] as String,
     color: json["color"] as String,
@@ -777,7 +1035,9 @@ final class TripVehicle {
     categoryName: json["categoryName"] as String,
     seats: json["seats"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "make": make,
     "model": model,
     "color": color,
@@ -785,20 +1045,30 @@ final class TripVehicle {
     "categoryName": categoryName,
     "seats": seats,
   };
+    WireValidator.requireValid("TripVehicle", json);
+    return json;
+  }
 }
 
 final class TripStatusEvent {
   const TripStatusEvent({required this.status, required this.occurredAt});
   final String status;
   final DateTime occurredAt;
-  factory TripStatusEvent.fromJson(Map<String, dynamic> json) => TripStatusEvent(
+  factory TripStatusEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripStatusEvent", json);
+    return TripStatusEvent(
     status: json["status"] as String,
     occurredAt: DateTime.parse(json["occurredAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "status": status,
     "occurredAt": occurredAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("TripStatusEvent", json);
+    return json;
+  }
 }
 
 final class Trip {
@@ -824,7 +1094,9 @@ final class Trip {
   final String paymentStatus;
   final int version;
   final DateTime updatedAt;
-  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
+  factory Trip.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Trip", json);
+    return Trip(
     id: json["id"] as String,
     referenceNumber: json["referenceNumber"] as String,
     riderId: json["riderId"] as String,
@@ -847,7 +1119,9 @@ final class Trip {
     version: json["version"] as int,
     updatedAt: DateTime.parse(json["updatedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "referenceNumber": referenceNumber,
     "riderId": riderId,
@@ -870,6 +1144,9 @@ final class Trip {
     "version": version,
     "updatedAt": updatedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Trip", json);
+    return json;
+  }
 }
 
 final class TripAction {
@@ -878,18 +1155,25 @@ final class TripAction {
   final String? reasonCode;
   final String? startCode;
   final String? captainId;
-  factory TripAction.fromJson(Map<String, dynamic> json) => TripAction(
+  factory TripAction.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripAction", json);
+    return TripAction(
     action: json["action"] as String,
     reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
     startCode: json["startCode"] == null ? null : json["startCode"] as String,
     captainId: json["captainId"] == null ? null : json["captainId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "action": action,
     if (reasonCode != null) "reasonCode": reasonCode!,
     if (startCode != null) "startCode": startCode!,
     if (captainId != null) "captainId": captainId!,
   };
+    WireValidator.requireValid("TripAction", json);
+    return json;
+  }
 }
 
 final class TripOffer {
@@ -904,7 +1188,9 @@ final class TripOffer {
   final Money estimatedEarnings;
   final DateTime expiresAt;
   final int version;
-  factory TripOffer.fromJson(Map<String, dynamic> json) => TripOffer(
+  factory TripOffer.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripOffer", json);
+    return TripOffer(
     id: json["id"] as String,
     tripId: json["tripId"] as String,
     pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
@@ -916,7 +1202,9 @@ final class TripOffer {
     expiresAt: DateTime.parse(json["expiresAt"] as String),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "tripId": tripId,
     "pickup": pickup.toJson(),
@@ -928,20 +1216,30 @@ final class TripOffer {
     "expiresAt": expiresAt.toUtc().toIso8601String(),
     "version": version,
   };
+    WireValidator.requireValid("TripOffer", json);
+    return json;
+  }
 }
 
 final class TripRating {
   const TripRating({required this.score, this.comment});
   final int score;
   final String? comment;
-  factory TripRating.fromJson(Map<String, dynamic> json) => TripRating(
+  factory TripRating.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripRating", json);
+    return TripRating(
     score: json["score"] as int,
     comment: json["comment"] == null ? null : json["comment"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "score": score,
     if (comment != null) "comment": comment!,
   };
+    WireValidator.requireValid("TripRating", json);
+    return json;
+  }
 }
 
 final class TripReceipt {
@@ -955,7 +1253,9 @@ final class TripReceipt {
   final Money paid;
   final PaymentMethod paymentMethod;
   final DateTime issuedAt;
-  factory TripReceipt.fromJson(Map<String, dynamic> json) => TripReceipt(
+  factory TripReceipt.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripReceipt", json);
+    return TripReceipt(
     tripId: json["tripId"] as String,
     receiptNumber: json["receiptNumber"] as String,
     fare: Money.fromJson(json["fare"] as Map<String, dynamic>),
@@ -966,7 +1266,9 @@ final class TripReceipt {
     paymentMethod: PaymentMethod.fromJson(json["paymentMethod"] as Map<String, dynamic>),
     issuedAt: DateTime.parse(json["issuedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "tripId": tripId,
     "receiptNumber": receiptNumber,
     "fare": fare.toJson(),
@@ -977,20 +1279,30 @@ final class TripReceipt {
     "paymentMethod": paymentMethod.toJson(),
     "issuedAt": issuedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("TripReceipt", json);
+    return json;
+  }
 }
 
 final class ShareLink {
   const ShareLink({required this.url, required this.expiresAt});
   final String url;
   final DateTime expiresAt;
-  factory ShareLink.fromJson(Map<String, dynamic> json) => ShareLink(
+  factory ShareLink.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ShareLink", json);
+    return ShareLink(
     url: json["url"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "url": url,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("ShareLink", json);
+    return json;
+  }
 }
 
 final class IncidentInput {
@@ -999,18 +1311,25 @@ final class IncidentInput {
   final String category;
   final String description;
   final GeoPoint? location;
-  factory IncidentInput.fromJson(Map<String, dynamic> json) => IncidentInput(
+  factory IncidentInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("IncidentInput", json);
+    return IncidentInput(
     tripId: json["tripId"] == null ? null : json["tripId"] as String,
     category: json["category"] as String,
     description: json["description"] as String,
     location: json["location"] == null ? null : GeoPoint.fromJson(json["location"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     if (tripId != null) "tripId": tripId!,
     "category": category,
     "description": description,
     if (location != null) "location": location!.toJson(),
   };
+    WireValidator.requireValid("IncidentInput", json);
+    return json;
+  }
 }
 
 final class Incident {
@@ -1021,7 +1340,9 @@ final class Incident {
   final String category;
   final DateTime createdAt;
   final int version;
-  factory Incident.fromJson(Map<String, dynamic> json) => Incident(
+  factory Incident.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Incident", json);
+    return Incident(
     id: json["id"] as String,
     tripId: json["tripId"] == null ? null : json["tripId"] as String,
     status: json["status"] as String,
@@ -1029,7 +1350,9 @@ final class Incident {
     createdAt: DateTime.parse(json["createdAt"] as String),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     if (tripId != null) "tripId": tripId!,
     "status": status,
@@ -1037,6 +1360,9 @@ final class Incident {
     "createdAt": createdAt.toUtc().toIso8601String(),
     "version": version,
   };
+    WireValidator.requireValid("Incident", json);
+    return json;
+  }
 }
 
 final class Wallet {
@@ -1045,18 +1371,25 @@ final class Wallet {
   final Money available;
   final Money held;
   final int version;
-  factory Wallet.fromJson(Map<String, dynamic> json) => Wallet(
+  factory Wallet.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Wallet", json);
+    return Wallet(
     id: json["id"] as String,
     available: Money.fromJson(json["available"] as Map<String, dynamic>),
     held: Money.fromJson(json["held"] as Map<String, dynamic>),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "available": available.toJson(),
     "held": held.toJson(),
     "version": version,
   };
+    WireValidator.requireValid("Wallet", json);
+    return json;
+  }
 }
 
 final class LedgerEntry {
@@ -1067,7 +1400,9 @@ final class LedgerEntry {
   final String kind;
   final String referenceId;
   final DateTime occurredAt;
-  factory LedgerEntry.fromJson(Map<String, dynamic> json) => LedgerEntry(
+  factory LedgerEntry.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("LedgerEntry", json);
+    return LedgerEntry(
     id: json["id"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     direction: json["direction"] as String,
@@ -1075,7 +1410,9 @@ final class LedgerEntry {
     referenceId: json["referenceId"] as String,
     occurredAt: DateTime.parse(json["occurredAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "amount": amount.toJson(),
     "direction": direction,
@@ -1083,34 +1420,51 @@ final class LedgerEntry {
     "referenceId": referenceId,
     "occurredAt": occurredAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("LedgerEntry", json);
+    return json;
+  }
 }
 
 final class TopUpRequest {
   const TopUpRequest({required this.amount, required this.paymentMethodId});
   final Money amount;
   final String paymentMethodId;
-  factory TopUpRequest.fromJson(Map<String, dynamic> json) => TopUpRequest(
+  factory TopUpRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TopUpRequest", json);
+    return TopUpRequest(
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     paymentMethodId: json["paymentMethodId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "amount": amount.toJson(),
     "paymentMethodId": paymentMethodId,
   };
+    WireValidator.requireValid("TopUpRequest", json);
+    return json;
+  }
 }
 
 final class TransferRequest {
   const TransferRequest({required this.recipientPhone, required this.amount});
   final String recipientPhone;
   final Money amount;
-  factory TransferRequest.fromJson(Map<String, dynamic> json) => TransferRequest(
+  factory TransferRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TransferRequest", json);
+    return TransferRequest(
     recipientPhone: json["recipientPhone"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "recipientPhone": recipientPhone,
     "amount": amount.toJson(),
   };
+    WireValidator.requireValid("TransferRequest", json);
+    return json;
+  }
 }
 
 final class TransferReceipt {
@@ -1119,18 +1473,25 @@ final class TransferReceipt {
   final Money amount;
   final String status;
   final DateTime createdAt;
-  factory TransferReceipt.fromJson(Map<String, dynamic> json) => TransferReceipt(
+  factory TransferReceipt.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TransferReceipt", json);
+    return TransferReceipt(
     id: json["id"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     status: json["status"] as String,
     createdAt: DateTime.parse(json["createdAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "amount": amount.toJson(),
     "status": status,
     "createdAt": createdAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("TransferReceipt", json);
+    return json;
+  }
 }
 
 final class PaymentMethod {
@@ -1139,18 +1500,25 @@ final class PaymentMethod {
   final String kind;
   final String label;
   final bool enabled;
-  factory PaymentMethod.fromJson(Map<String, dynamic> json) => PaymentMethod(
+  factory PaymentMethod.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentMethod", json);
+    return PaymentMethod(
     id: json["id"] as String,
     kind: json["kind"] as String,
     label: json["label"] as String,
     enabled: json["enabled"] as bool,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "kind": kind,
     "label": label,
     "enabled": enabled,
   };
+    WireValidator.requireValid("PaymentMethod", json);
+    return json;
+  }
 }
 
 final class PaymentIntent {
@@ -1163,7 +1531,9 @@ final class PaymentIntent {
   final String? failureCode;
   final DateTime updatedAt;
   final int version;
-  factory PaymentIntent.fromJson(Map<String, dynamic> json) => PaymentIntent(
+  factory PaymentIntent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentIntent", json);
+    return PaymentIntent(
     id: json["id"] as String,
     reference: json["reference"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
@@ -1173,7 +1543,9 @@ final class PaymentIntent {
     updatedAt: DateTime.parse(json["updatedAt"] as String),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "reference": reference,
     "amount": amount.toJson(),
@@ -1183,6 +1555,9 @@ final class PaymentIntent {
     "updatedAt": updatedAt.toUtc().toIso8601String(),
     "version": version,
   };
+    WireValidator.requireValid("PaymentIntent", json);
+    return json;
+  }
 }
 
 final class PaymentRequest {
@@ -1190,30 +1565,44 @@ final class PaymentRequest {
   final String tripId;
   final String paymentMethodId;
   final Money amount;
-  factory PaymentRequest.fromJson(Map<String, dynamic> json) => PaymentRequest(
+  factory PaymentRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentRequest", json);
+    return PaymentRequest(
     tripId: json["tripId"] as String,
     paymentMethodId: json["paymentMethodId"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "tripId": tripId,
     "paymentMethodId": paymentMethodId,
     "amount": amount.toJson(),
   };
+    WireValidator.requireValid("PaymentRequest", json);
+    return json;
+  }
 }
 
 final class TipRequest {
   const TipRequest({required this.tripId, required this.amount});
   final String tripId;
   final Money amount;
-  factory TipRequest.fromJson(Map<String, dynamic> json) => TipRequest(
+  factory TipRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TipRequest", json);
+    return TipRequest(
     tripId: json["tripId"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "tripId": tripId,
     "amount": amount.toJson(),
   };
+    WireValidator.requireValid("TipRequest", json);
+    return json;
+  }
 }
 
 final class RefundRequest {
@@ -1221,16 +1610,23 @@ final class RefundRequest {
   final String paymentId;
   final Money amount;
   final String reasonCode;
-  factory RefundRequest.fromJson(Map<String, dynamic> json) => RefundRequest(
+  factory RefundRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("RefundRequest", json);
+    return RefundRequest(
     paymentId: json["paymentId"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     reasonCode: json["reasonCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "paymentId": paymentId,
     "amount": amount.toJson(),
     "reasonCode": reasonCode,
   };
+    WireValidator.requireValid("RefundRequest", json);
+    return json;
+  }
 }
 
 final class Refund {
@@ -1240,20 +1636,27 @@ final class Refund {
   final Money amount;
   final String status;
   final int version;
-  factory Refund.fromJson(Map<String, dynamic> json) => Refund(
+  factory Refund.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Refund", json);
+    return Refund(
     id: json["id"] as String,
     paymentId: json["paymentId"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "paymentId": paymentId,
     "amount": amount.toJson(),
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Refund", json);
+    return json;
+  }
 }
 
 final class DailyEarnings {
@@ -1262,18 +1665,25 @@ final class DailyEarnings {
   final Money amount;
   final int trips;
   final int onlineMinutes;
-  factory DailyEarnings.fromJson(Map<String, dynamic> json) => DailyEarnings(
+  factory DailyEarnings.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DailyEarnings", json);
+    return DailyEarnings(
     day: json["day"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     trips: json["trips"] as int,
     onlineMinutes: json["onlineMinutes"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "day": day,
     "amount": amount.toJson(),
     "trips": trips,
     "onlineMinutes": onlineMinutes,
   };
+    WireValidator.requireValid("DailyEarnings", json);
+    return json;
+  }
 }
 
 final class Earnings {
@@ -1288,7 +1698,9 @@ final class Earnings {
   final List<DailyEarnings> daily;
   final DateTime from;
   final DateTime to;
-  factory Earnings.fromJson(Map<String, dynamic> json) => Earnings(
+  factory Earnings.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Earnings", json);
+    return Earnings(
     gross: Money.fromJson(json["gross"] as Map<String, dynamic>),
     commission: Money.fromJson(json["commission"] as Map<String, dynamic>),
     net: Money.fromJson(json["net"] as Map<String, dynamic>),
@@ -1300,7 +1712,9 @@ final class Earnings {
     from: DateTime.parse(json["from"] as String),
     to: DateTime.parse(json["to"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "gross": gross.toJson(),
     "commission": commission.toJson(),
     "net": net.toJson(),
@@ -1312,6 +1726,9 @@ final class Earnings {
     "from": from.toUtc().toIso8601String(),
     "to": to.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Earnings", json);
+    return json;
+  }
 }
 
 final class CaptainPerformance {
@@ -1325,7 +1742,9 @@ final class CaptainPerformance {
   final List<Metric> daily;
   final DateTime from;
   final DateTime to;
-  factory CaptainPerformance.fromJson(Map<String, dynamic> json) => CaptainPerformance(
+  factory CaptainPerformance.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CaptainPerformance", json);
+    return CaptainPerformance(
     rating: (json["rating"] as num).toDouble(),
     acceptanceBasisPoints: json["acceptanceBasisPoints"] as int,
     cancellationBasisPoints: json["cancellationBasisPoints"] as int,
@@ -1336,7 +1755,9 @@ final class CaptainPerformance {
     from: DateTime.parse(json["from"] as String),
     to: DateTime.parse(json["to"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "rating": rating,
     "acceptanceBasisPoints": acceptanceBasisPoints,
     "cancellationBasisPoints": cancellationBasisPoints,
@@ -1347,6 +1768,9 @@ final class CaptainPerformance {
     "from": from.toUtc().toIso8601String(),
     "to": to.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("CaptainPerformance", json);
+    return json;
+  }
 }
 
 final class ReceivedRating {
@@ -1356,34 +1780,48 @@ final class ReceivedRating {
   final int score;
   final String? comment;
   final DateTime createdAt;
-  factory ReceivedRating.fromJson(Map<String, dynamic> json) => ReceivedRating(
+  factory ReceivedRating.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReceivedRating", json);
+    return ReceivedRating(
     id: json["id"] as String,
     tripId: json["tripId"] as String,
     score: json["score"] as int,
     comment: json["comment"] == null ? null : json["comment"] as String,
     createdAt: DateTime.parse(json["createdAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "tripId": tripId,
     "score": score,
     if (comment != null) "comment": comment!,
     "createdAt": createdAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("ReceivedRating", json);
+    return json;
+  }
 }
 
 final class WithdrawalRequest {
   const WithdrawalRequest({required this.amount, required this.payoutMethodId});
   final Money amount;
   final String payoutMethodId;
-  factory WithdrawalRequest.fromJson(Map<String, dynamic> json) => WithdrawalRequest(
+  factory WithdrawalRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("WithdrawalRequest", json);
+    return WithdrawalRequest(
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     payoutMethodId: json["payoutMethodId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "amount": amount.toJson(),
     "payoutMethodId": payoutMethodId,
   };
+    WireValidator.requireValid("WithdrawalRequest", json);
+    return json;
+  }
 }
 
 final class Withdrawal {
@@ -1393,20 +1831,27 @@ final class Withdrawal {
   final String status;
   final String? reasonCode;
   final int version;
-  factory Withdrawal.fromJson(Map<String, dynamic> json) => Withdrawal(
+  factory Withdrawal.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Withdrawal", json);
+    return Withdrawal(
     id: json["id"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     status: json["status"] as String,
     reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "amount": amount.toJson(),
     "status": status,
     if (reasonCode != null) "reasonCode": reasonCode!,
     "version": version,
   };
+    WireValidator.requireValid("Withdrawal", json);
+    return json;
+  }
 }
 
 final class Settlement {
@@ -1418,7 +1863,9 @@ final class Settlement {
   final Money net;
   final String status;
   final int version;
-  factory Settlement.fromJson(Map<String, dynamic> json) => Settlement(
+  factory Settlement.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Settlement", json);
+    return Settlement(
     id: json["id"] as String,
     captainId: json["captainId"] as String,
     gross: Money.fromJson(json["gross"] as Map<String, dynamic>),
@@ -1427,7 +1874,9 @@ final class Settlement {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "captainId": captainId,
     "gross": gross.toJson(),
@@ -1436,6 +1885,9 @@ final class Settlement {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Settlement", json);
+    return json;
+  }
 }
 
 final class Expense {
@@ -1445,20 +1897,27 @@ final class Expense {
   final String category;
   final DateTime incurredAt;
   final String? notes;
-  factory Expense.fromJson(Map<String, dynamic> json) => Expense(
+  factory Expense.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Expense", json);
+    return Expense(
     id: json["id"] as String,
     amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
     category: json["category"] as String,
     incurredAt: DateTime.parse(json["incurredAt"] as String),
     notes: json["notes"] == null ? null : json["notes"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "amount": amount.toJson(),
     "category": category,
     "incurredAt": incurredAt.toUtc().toIso8601String(),
     if (notes != null) "notes": notes!,
   };
+    WireValidator.requireValid("Expense", json);
+    return json;
+  }
 }
 
 final class PromotionInput {
@@ -1470,7 +1929,9 @@ final class PromotionInput {
   final DateTime validFrom;
   final DateTime validTo;
   final bool enabled;
-  factory PromotionInput.fromJson(Map<String, dynamic> json) => PromotionInput(
+  factory PromotionInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PromotionInput", json);
+    return PromotionInput(
     code: json["code"] as String,
     title: json["title"] as String,
     discountBasisPoints: json["discountBasisPoints"] == null ? null : json["discountBasisPoints"] as int,
@@ -1479,7 +1940,9 @@ final class PromotionInput {
     validTo: DateTime.parse(json["validTo"] as String),
     enabled: json["enabled"] as bool,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "code": code,
     "title": title,
     if (discountBasisPoints != null) "discountBasisPoints": discountBasisPoints!,
@@ -1488,6 +1951,9 @@ final class PromotionInput {
     "validTo": validTo.toUtc().toIso8601String(),
     "enabled": enabled,
   };
+    WireValidator.requireValid("PromotionInput", json);
+    return json;
+  }
 }
 
 final class Promotion {
@@ -1501,7 +1967,9 @@ final class Promotion {
   final DateTime validTo;
   final bool enabled;
   final int version;
-  factory Promotion.fromJson(Map<String, dynamic> json) => Promotion(
+  factory Promotion.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Promotion", json);
+    return Promotion(
     id: json["id"] as String,
     code: json["code"] as String,
     title: json["title"] as String,
@@ -1512,7 +1980,9 @@ final class Promotion {
     enabled: json["enabled"] as bool,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "code": code,
     "title": title,
@@ -1523,20 +1993,30 @@ final class Promotion {
     "enabled": enabled,
     "version": version,
   };
+    WireValidator.requireValid("Promotion", json);
+    return json;
+  }
 }
 
 final class CouponCheck {
   const CouponCheck({required this.code, this.quoteId});
   final String code;
   final String? quoteId;
-  factory CouponCheck.fromJson(Map<String, dynamic> json) => CouponCheck(
+  factory CouponCheck.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CouponCheck", json);
+    return CouponCheck(
     code: json["code"] as String,
     quoteId: json["quoteId"] == null ? null : json["quoteId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "code": code,
     if (quoteId != null) "quoteId": quoteId!,
   };
+    WireValidator.requireValid("CouponCheck", json);
+    return json;
+  }
 }
 
 final class CouponResult {
@@ -1544,30 +2024,44 @@ final class CouponResult {
   final bool eligible;
   final Money? discount;
   final String? reasonCode;
-  factory CouponResult.fromJson(Map<String, dynamic> json) => CouponResult(
+  factory CouponResult.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CouponResult", json);
+    return CouponResult(
     eligible: json["eligible"] as bool,
     discount: json["discount"] == null ? null : Money.fromJson(json["discount"] as Map<String, dynamic>),
     reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "eligible": eligible,
     if (discount != null) "discount": discount!.toJson(),
     if (reasonCode != null) "reasonCode": reasonCode!,
   };
+    WireValidator.requireValid("CouponResult", json);
+    return json;
+  }
 }
 
 final class Referral {
   const Referral({required this.code, required this.shareUrl});
   final String code;
   final String shareUrl;
-  factory Referral.fromJson(Map<String, dynamic> json) => Referral(
+  factory Referral.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Referral", json);
+    return Referral(
     code: json["code"] as String,
     shareUrl: json["shareUrl"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "code": code,
     "shareUrl": shareUrl,
   };
+    WireValidator.requireValid("Referral", json);
+    return json;
+  }
 }
 
 final class Incentive {
@@ -1578,7 +2072,9 @@ final class Incentive {
   final int progress;
   final int target;
   final DateTime expiresAt;
-  factory Incentive.fromJson(Map<String, dynamic> json) => Incentive(
+  factory Incentive.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Incentive", json);
+    return Incentive(
     id: json["id"] as String,
     title: json["title"] as String,
     reward: Money.fromJson(json["reward"] as Map<String, dynamic>),
@@ -1586,7 +2082,9 @@ final class Incentive {
     target: json["target"] as int,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "title": title,
     "reward": reward.toJson(),
@@ -1594,6 +2092,9 @@ final class Incentive {
     "target": target,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Incentive", json);
+    return json;
+  }
 }
 
 final class Notice {
@@ -1604,7 +2105,9 @@ final class Notice {
   final String kind;
   final DateTime? readAt;
   final DateTime createdAt;
-  factory Notice.fromJson(Map<String, dynamic> json) => Notice(
+  factory Notice.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Notice", json);
+    return Notice(
     id: json["id"] as String,
     title: json["title"] as String,
     body: json["body"] as String,
@@ -1612,7 +2115,9 @@ final class Notice {
     readAt: json["readAt"] == null ? null : DateTime.parse(json["readAt"] as String),
     createdAt: DateTime.parse(json["createdAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "title": title,
     "body": body,
@@ -1620,6 +2125,9 @@ final class Notice {
     if (readAt != null) "readAt": readAt!.toUtc().toIso8601String(),
     "createdAt": createdAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Notice", json);
+    return json;
+  }
 }
 
 final class NoticeInput {
@@ -1627,16 +2135,23 @@ final class NoticeInput {
   final String title;
   final String body;
   final String audience;
-  factory NoticeInput.fromJson(Map<String, dynamic> json) => NoticeInput(
+  factory NoticeInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("NoticeInput", json);
+    return NoticeInput(
     title: json["title"] as String,
     body: json["body"] as String,
     audience: json["audience"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "title": title,
     "body": body,
     "audience": audience,
   };
+    WireValidator.requireValid("NoticeInput", json);
+    return json;
+  }
 }
 
 final class TicketInput {
@@ -1645,18 +2160,25 @@ final class TicketInput {
   final String category;
   final String message;
   final String? tripId;
-  factory TicketInput.fromJson(Map<String, dynamic> json) => TicketInput(
+  factory TicketInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TicketInput", json);
+    return TicketInput(
     subject: json["subject"] as String,
     category: json["category"] as String,
     message: json["message"] as String,
     tripId: json["tripId"] == null ? null : json["tripId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "subject": subject,
     "category": category,
     "message": message,
     if (tripId != null) "tripId": tripId!,
   };
+    WireValidator.requireValid("TicketInput", json);
+    return json;
+  }
 }
 
 final class TicketMessage {
@@ -1665,29 +2187,43 @@ final class TicketMessage {
   final String senderId;
   final String body;
   final DateTime createdAt;
-  factory TicketMessage.fromJson(Map<String, dynamic> json) => TicketMessage(
+  factory TicketMessage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TicketMessage", json);
+    return TicketMessage(
     id: json["id"] as String,
     senderId: json["senderId"] as String,
     body: json["body"] as String,
     createdAt: DateTime.parse(json["createdAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "senderId": senderId,
     "body": body,
     "createdAt": createdAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("TicketMessage", json);
+    return json;
+  }
 }
 
 final class MessageInput {
   const MessageInput({required this.body});
   final String body;
-  factory MessageInput.fromJson(Map<String, dynamic> json) => MessageInput(
+  factory MessageInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("MessageInput", json);
+    return MessageInput(
     body: json["body"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "body": body,
   };
+    WireValidator.requireValid("MessageInput", json);
+    return json;
+  }
 }
 
 final class Ticket {
@@ -1698,7 +2234,9 @@ final class Ticket {
   final String category;
   final List<TicketMessage> messages;
   final int version;
-  factory Ticket.fromJson(Map<String, dynamic> json) => Ticket(
+  factory Ticket.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Ticket", json);
+    return Ticket(
     id: json["id"] as String,
     subject: json["subject"] as String,
     status: json["status"] as String,
@@ -1706,7 +2244,9 @@ final class Ticket {
     messages: (json["messages"] as List<dynamic>).map((e) => TicketMessage.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "subject": subject,
     "status": status,
@@ -1714,6 +2254,9 @@ final class Ticket {
     "messages": messages.map((e) => e.toJson()).toList(growable: false),
     "version": version,
   };
+    WireValidator.requireValid("Ticket", json);
+    return json;
+  }
 }
 
 final class Staff {
@@ -1724,7 +2267,9 @@ final class Staff {
   final List<String> permissions;
   final bool active;
   final int version;
-  factory Staff.fromJson(Map<String, dynamic> json) => Staff(
+  factory Staff.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Staff", json);
+    return Staff(
     id: json["id"] as String,
     name: json["name"] as String,
     username: json["username"] as String,
@@ -1732,7 +2277,9 @@ final class Staff {
     active: json["active"] as bool,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "name": name,
     "username": username,
@@ -1740,6 +2287,9 @@ final class Staff {
     "active": active,
     "version": version,
   };
+    WireValidator.requireValid("Staff", json);
+    return json;
+  }
 }
 
 final class StaffInput {
@@ -1747,16 +2297,23 @@ final class StaffInput {
   final String name;
   final String username;
   final List<String> permissions;
-  factory StaffInput.fromJson(Map<String, dynamic> json) => StaffInput(
+  factory StaffInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("StaffInput", json);
+    return StaffInput(
     name: json["name"] as String,
     username: json["username"] as String,
     permissions: (json["permissions"] as List<dynamic>).map((e) => e as String).toList(growable: false),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "name": name,
     "username": username,
     "permissions": permissions.map((e) => e).toList(growable: false),
   };
+    WireValidator.requireValid("StaffInput", json);
+    return json;
+  }
 }
 
 final class Approval {
@@ -1767,7 +2324,9 @@ final class Approval {
   final String requesterId;
   final String status;
   final int version;
-  factory Approval.fromJson(Map<String, dynamic> json) => Approval(
+  factory Approval.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Approval", json);
+    return Approval(
     id: json["id"] as String,
     actionType: json["actionType"] as String,
     resourceId: json["resourceId"] as String,
@@ -1775,7 +2334,9 @@ final class Approval {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "actionType": actionType,
     "resourceId": resourceId,
@@ -1783,20 +2344,30 @@ final class Approval {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Approval", json);
+    return json;
+  }
 }
 
 final class Decision {
   const Decision({required this.decision, this.reasonCode});
   final String decision;
   final String? reasonCode;
-  factory Decision.fromJson(Map<String, dynamic> json) => Decision(
+  factory Decision.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Decision", json);
+    return Decision(
     decision: json["decision"] as String,
     reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "decision": decision,
     if (reasonCode != null) "reasonCode": reasonCode!,
   };
+    WireValidator.requireValid("Decision", json);
+    return json;
+  }
 }
 
 final class Metric {
@@ -1804,30 +2375,44 @@ final class Metric {
   final String key;
   final double value;
   final String unit;
-  factory Metric.fromJson(Map<String, dynamic> json) => Metric(
+  factory Metric.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Metric", json);
+    return Metric(
     key: json["key"] as String,
     value: (json["value"] as num).toDouble(),
     unit: json["unit"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "key": key,
     "value": value,
     "unit": unit,
   };
+    WireValidator.requireValid("Metric", json);
+    return json;
+  }
 }
 
 final class Dashboard {
   const Dashboard({required this.metrics, required this.generatedAt});
   final List<Metric> metrics;
   final DateTime generatedAt;
-  factory Dashboard.fromJson(Map<String, dynamic> json) => Dashboard(
+  factory Dashboard.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Dashboard", json);
+    return Dashboard(
     metrics: (json["metrics"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     generatedAt: DateTime.parse(json["generatedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "metrics": metrics.map((e) => e.toJson()).toList(growable: false),
     "generatedAt": generatedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("Dashboard", json);
+    return json;
+  }
 }
 
 final class ReportRequest {
@@ -1837,20 +2422,27 @@ final class ReportRequest {
   final DateTime to;
   final String? zoneId;
   final String? status;
-  factory ReportRequest.fromJson(Map<String, dynamic> json) => ReportRequest(
+  factory ReportRequest.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReportRequest", json);
+    return ReportRequest(
     kind: json["kind"] as String,
     from: DateTime.parse(json["from"] as String),
     to: DateTime.parse(json["to"] as String),
     zoneId: json["zoneId"] == null ? null : json["zoneId"] as String,
     status: json["status"] == null ? null : json["status"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "kind": kind,
     "from": from.toUtc().toIso8601String(),
     "to": to.toUtc().toIso8601String(),
     if (zoneId != null) "zoneId": zoneId!,
     if (status != null) "status": status!,
   };
+    WireValidator.requireValid("ReportRequest", json);
+    return json;
+  }
 }
 
 final class ReportRow {
@@ -1858,16 +2450,23 @@ final class ReportRow {
   final String id;
   final String label;
   final List<Metric> metrics;
-  factory ReportRow.fromJson(Map<String, dynamic> json) => ReportRow(
+  factory ReportRow.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReportRow", json);
+    return ReportRow(
     id: json["id"] as String,
     label: json["label"] as String,
     metrics: (json["metrics"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "label": label,
     "metrics": metrics.map((e) => e.toJson()).toList(growable: false),
   };
+    WireValidator.requireValid("ReportRow", json);
+    return json;
+  }
 }
 
 final class ExportJob {
@@ -1876,18 +2475,25 @@ final class ExportJob {
   final String status;
   final String? downloadUrl;
   final DateTime? expiresAt;
-  factory ExportJob.fromJson(Map<String, dynamic> json) => ExportJob(
+  factory ExportJob.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ExportJob", json);
+    return ExportJob(
     id: json["id"] as String,
     status: json["status"] as String,
     downloadUrl: json["downloadUrl"] == null ? null : json["downloadUrl"] as String,
     expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "status": status,
     if (downloadUrl != null) "downloadUrl": downloadUrl!,
     if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("ExportJob", json);
+    return json;
+  }
 }
 
 final class Setting {
@@ -1895,27 +2501,41 @@ final class Setting {
   final String key;
   final String value;
   final int version;
-  factory Setting.fromJson(Map<String, dynamic> json) => Setting(
+  factory Setting.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Setting", json);
+    return Setting(
     key: json["key"] as String,
     value: json["value"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "key": key,
     "value": value,
     "version": version,
   };
+    WireValidator.requireValid("Setting", json);
+    return json;
+  }
 }
 
 final class SettingInput {
   const SettingInput({required this.value});
   final String value;
-  factory SettingInput.fromJson(Map<String, dynamic> json) => SettingInput(
+  factory SettingInput.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SettingInput", json);
+    return SettingInput(
     value: json["value"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "value": value,
   };
+    WireValidator.requireValid("SettingInput", json);
+    return json;
+  }
 }
 
 final class AuditEvent {
@@ -1927,7 +2547,9 @@ final class AuditEvent {
   final String? resourceId;
   final DateTime occurredAt;
   final String correlationId;
-  factory AuditEvent.fromJson(Map<String, dynamic> json) => AuditEvent(
+  factory AuditEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("AuditEvent", json);
+    return AuditEvent(
     id: json["id"] as String,
     actorId: json["actorId"] as String,
     action: json["action"] as String,
@@ -1936,7 +2558,9 @@ final class AuditEvent {
     occurredAt: DateTime.parse(json["occurredAt"] as String),
     correlationId: json["correlationId"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "actorId": actorId,
     "action": action,
@@ -1945,20 +2569,30 @@ final class AuditEvent {
     "occurredAt": occurredAt.toUtc().toIso8601String(),
     "correlationId": correlationId,
   };
+    WireValidator.requireValid("AuditEvent", json);
+    return json;
+  }
 }
 
 final class SystemStatus {
   const SystemStatus({required this.status, required this.checkedAt});
   final String status;
   final DateTime checkedAt;
-  factory SystemStatus.fromJson(Map<String, dynamic> json) => SystemStatus(
+  factory SystemStatus.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SystemStatus", json);
+    return SystemStatus(
     status: json["status"] as String,
     checkedAt: DateTime.parse(json["checkedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "status": status,
     "checkedAt": checkedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("SystemStatus", json);
+    return json;
+  }
 }
 
 final class ZoneDemand {
@@ -1968,20 +2602,27 @@ final class ZoneDemand {
   final String demand;
   final int availableCaptains;
   final int pendingTrips;
-  factory ZoneDemand.fromJson(Map<String, dynamic> json) => ZoneDemand(
+  factory ZoneDemand.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ZoneDemand", json);
+    return ZoneDemand(
     zoneId: json["zoneId"] as String,
     zoneName: json["zoneName"] as String,
     demand: json["demand"] as String,
     availableCaptains: json["availableCaptains"] as int,
     pendingTrips: json["pendingTrips"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "zoneId": zoneId,
     "zoneName": zoneName,
     "demand": demand,
     "availableCaptains": availableCaptains,
     "pendingTrips": pendingTrips,
   };
+    WireValidator.requireValid("ZoneDemand", json);
+    return json;
+  }
 }
 
 final class FleetSnapshot {
@@ -1991,20 +2632,27 @@ final class FleetSnapshot {
   final int offline;
   final List<ZoneDemand> zones;
   final DateTime observedAt;
-  factory FleetSnapshot.fromJson(Map<String, dynamic> json) => FleetSnapshot(
+  factory FleetSnapshot.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("FleetSnapshot", json);
+    return FleetSnapshot(
     available: json["available"] as int,
     busy: json["busy"] as int,
     offline: json["offline"] as int,
     zones: (json["zones"] as List<dynamic>).map((e) => ZoneDemand.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     observedAt: DateTime.parse(json["observedAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "available": available,
     "busy": busy,
     "offline": offline,
     "zones": zones.map((e) => e.toJson()).toList(growable: false),
     "observedAt": observedAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("FleetSnapshot", json);
+    return json;
+  }
 }
 
 final class FraudReview {
@@ -2018,7 +2666,9 @@ final class FraudReview {
   final String evidenceSummary;
   final String status;
   final int version;
-  factory FraudReview.fromJson(Map<String, dynamic> json) => FraudReview(
+  factory FraudReview.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("FraudReview", json);
+    return FraudReview(
     id: json["id"] as String,
     reference: json["reference"] as String,
     alertType: json["alertType"] as String,
@@ -2029,7 +2679,9 @@ final class FraudReview {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "reference": reference,
     "alertType": alertType,
@@ -2040,6 +2692,9 @@ final class FraudReview {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("FraudReview", json);
+    return json;
+  }
 }
 
 final class Reconciliation {
@@ -2052,7 +2707,9 @@ final class Reconciliation {
   final Money providerAmount;
   final String status;
   final int version;
-  factory Reconciliation.fromJson(Map<String, dynamic> json) => Reconciliation(
+  factory Reconciliation.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Reconciliation", json);
+    return Reconciliation(
     id: json["id"] as String,
     providerName: json["providerName"] as String,
     internalReference: json["internalReference"] as String,
@@ -2062,7 +2719,9 @@ final class Reconciliation {
     status: json["status"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "providerName": providerName,
     "internalReference": internalReference,
@@ -2072,6 +2731,9 @@ final class Reconciliation {
     "status": status,
     "version": version,
   };
+    WireValidator.requireValid("Reconciliation", json);
+    return json;
+  }
 }
 
 final class PaymentProviderStatus {
@@ -2083,7 +2745,9 @@ final class PaymentProviderStatus {
   final DateTime? lastReconciledAt;
   final int successBasisPoints;
   final int version;
-  factory PaymentProviderStatus.fromJson(Map<String, dynamic> json) => PaymentProviderStatus(
+  factory PaymentProviderStatus.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentProviderStatus", json);
+    return PaymentProviderStatus(
     id: json["id"] as String,
     name: json["name"] as String,
     status: json["status"] as String,
@@ -2092,7 +2756,9 @@ final class PaymentProviderStatus {
     successBasisPoints: json["successBasisPoints"] as int,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "id": id,
     "name": name,
     "status": status,
@@ -2101,20 +2767,30 @@ final class PaymentProviderStatus {
     "successBasisPoints": successBasisPoints,
     "version": version,
   };
+    WireValidator.requireValid("PaymentProviderStatus", json);
+    return json;
+  }
 }
 
 final class ContactSession {
   const ContactSession({required this.contactUri, required this.expiresAt});
   final String contactUri;
   final DateTime expiresAt;
-  factory ContactSession.fromJson(Map<String, dynamic> json) => ContactSession(
+  factory ContactSession.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ContactSession", json);
+    return ContactSession(
     contactUri: json["contactUri"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "contactUri": contactUri,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("ContactSession", json);
+    return json;
+  }
 }
 
 final class LiveEvent {
@@ -2125,7 +2801,9 @@ final class LiveEvent {
   final String typeValue;
   final String resourceId;
   final int version;
-  factory LiveEvent.fromJson(Map<String, dynamic> json) => LiveEvent(
+  factory LiveEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("LiveEvent", json);
+    return LiveEvent(
     eventId: json["eventId"] as String,
     sequence: json["sequence"] as int,
     occurredAt: DateTime.parse(json["occurredAt"] as String),
@@ -2133,7 +2811,9 @@ final class LiveEvent {
     resourceId: json["resourceId"] as String,
     version: json["version"] as int,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "eventId": eventId,
     "sequence": sequence,
     "occurredAt": occurredAt.toUtc().toIso8601String(),
@@ -2141,31 +2821,48 @@ final class LiveEvent {
     "resourceId": resourceId,
     "version": version,
   };
+    WireValidator.requireValid("LiveEvent", json);
+    return json;
+  }
 }
 
 final class TripStartCode {
   const TripStartCode({required this.code, required this.expiresAt});
   final String code;
   final DateTime expiresAt;
-  factory TripStartCode.fromJson(Map<String, dynamic> json) => TripStartCode(
+  factory TripStartCode.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripStartCode", json);
+    return TripStartCode(
     code: json["code"] as String,
     expiresAt: DateTime.parse(json["expiresAt"] as String),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "code": code,
     "expiresAt": expiresAt.toUtc().toIso8601String(),
   };
+    WireValidator.requireValid("TripStartCode", json);
+    return json;
+  }
 }
 
 final class FareOptions {
   const FareOptions({required this.quotes});
   final List<FareQuote> quotes;
-  factory FareOptions.fromJson(Map<String, dynamic> json) => FareOptions(
+  factory FareOptions.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("FareOptions", json);
+    return FareOptions(
     quotes: (json["quotes"] as List<dynamic>).map((e) => FareQuote.fromJson(e as Map<String, dynamic>)).toList(growable: false),
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "quotes": quotes.map((e) => e.toJson()).toList(growable: false),
   };
+    WireValidator.requireValid("FareOptions", json);
+    return json;
+  }
 }
 
 final class CaptainLocation {
@@ -2173,502 +2870,949 @@ final class CaptainLocation {
   final String captainId;
   final LocationUpdate location;
   final String availability;
-  factory CaptainLocation.fromJson(Map<String, dynamic> json) => CaptainLocation(
+  factory CaptainLocation.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CaptainLocation", json);
+    return CaptainLocation(
     captainId: json["captainId"] as String,
     location: LocationUpdate.fromJson(json["location"] as Map<String, dynamic>),
     availability: json["availability"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "captainId": captainId,
     "location": location.toJson(),
     "availability": availability,
   };
+    WireValidator.requireValid("CaptainLocation", json);
+    return json;
+  }
+}
+
+final class StreamEventHeader {
+  const StreamEventHeader({required this.eventId, required this.streamId, required this.sequence, required this.occurredAt, required this.resourceVersion});
+  final String eventId;
+  final String streamId;
+  final int sequence;
+  final DateTime occurredAt;
+  final int resourceVersion;
+  factory StreamEventHeader.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("StreamEventHeader", json);
+    return StreamEventHeader(
+    eventId: json["eventId"] as String,
+    streamId: json["streamId"] as String,
+    sequence: json["sequence"] as int,
+    occurredAt: DateTime.parse(json["occurredAt"] as String),
+    resourceVersion: json["resourceVersion"] as int,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "eventId": eventId,
+    "streamId": streamId,
+    "sequence": sequence,
+    "occurredAt": occurredAt.toUtc().toIso8601String(),
+    "resourceVersion": resourceVersion,
+  };
+    WireValidator.requireValid("StreamEventHeader", json);
+    return json;
+  }
+}
+
+final class TripChangedEvent {
+  const TripChangedEvent({required this.header, required this.tripId, required this.status});
+  final StreamEventHeader header;
+  final String tripId;
+  final String status;
+  factory TripChangedEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripChangedEvent", json);
+    return TripChangedEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    tripId: json["tripId"] as String,
+    status: json["status"] as String,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "tripId": tripId,
+    "status": status,
+  };
+    WireValidator.requireValid("TripChangedEvent", json);
+    return json;
+  }
+}
+
+final class OfferChangedEvent {
+  const OfferChangedEvent({required this.header, required this.offerId, required this.status, required this.expiresAt});
+  final StreamEventHeader header;
+  final String offerId;
+  final String status;
+  final DateTime expiresAt;
+  factory OfferChangedEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("OfferChangedEvent", json);
+    return OfferChangedEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    offerId: json["offerId"] as String,
+    status: json["status"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "offerId": offerId,
+    "status": status,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+  };
+    WireValidator.requireValid("OfferChangedEvent", json);
+    return json;
+  }
+}
+
+final class TripLocationEvent {
+  const TripLocationEvent({required this.header, required this.tripId, required this.location});
+  final StreamEventHeader header;
+  final String tripId;
+  final LocationUpdate location;
+  factory TripLocationEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripLocationEvent", json);
+    return TripLocationEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    tripId: json["tripId"] as String,
+    location: LocationUpdate.fromJson(json["location"] as Map<String, dynamic>),
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "tripId": tripId,
+    "location": location.toJson(),
+  };
+    WireValidator.requireValid("TripLocationEvent", json);
+    return json;
+  }
+}
+
+final class PaymentChangedEvent {
+  const PaymentChangedEvent({required this.header, required this.paymentId, required this.status});
+  final StreamEventHeader header;
+  final String paymentId;
+  final String status;
+  factory PaymentChangedEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentChangedEvent", json);
+    return PaymentChangedEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    paymentId: json["paymentId"] as String,
+    status: json["status"] as String,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "paymentId": paymentId,
+    "status": status,
+  };
+    WireValidator.requireValid("PaymentChangedEvent", json);
+    return json;
+  }
+}
+
+final class WalletChangedEvent {
+  const WalletChangedEvent({required this.header, required this.walletId});
+  final StreamEventHeader header;
+  final String walletId;
+  factory WalletChangedEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("WalletChangedEvent", json);
+    return WalletChangedEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    walletId: json["walletId"] as String,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "walletId": walletId,
+  };
+    WireValidator.requireValid("WalletChangedEvent", json);
+    return json;
+  }
+}
+
+final class NoticeCreatedEvent {
+  const NoticeCreatedEvent({required this.header, required this.noticeId});
+  final StreamEventHeader header;
+  final String noticeId;
+  factory NoticeCreatedEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("NoticeCreatedEvent", json);
+    return NoticeCreatedEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    noticeId: json["noticeId"] as String,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "noticeId": noticeId,
+  };
+    WireValidator.requireValid("NoticeCreatedEvent", json);
+    return json;
+  }
+}
+
+final class CaptainAvailabilityEvent {
+  const CaptainAvailabilityEvent({required this.header, required this.captainId, required this.availability});
+  final StreamEventHeader header;
+  final String captainId;
+  final String availability;
+  factory CaptainAvailabilityEvent.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CaptainAvailabilityEvent", json);
+    return CaptainAvailabilityEvent(
+    header: StreamEventHeader.fromJson(json["header"] as Map<String, dynamic>),
+    captainId: json["captainId"] as String,
+    availability: json["availability"] as String,
+  );
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
+    "header": header.toJson(),
+    "captainId": captainId,
+    "availability": availability,
+  };
+    WireValidator.requireValid("CaptainAvailabilityEvent", json);
+    return json;
+  }
 }
 
 final class Health {
   const Health({required this.status});
   final String status;
-  factory Health.fromJson(Map<String, dynamic> json) => Health(
+  factory Health.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("Health", json);
+    return Health(
     status: json["status"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "status": status,
   };
+    WireValidator.requireValid("Health", json);
+    return json;
+  }
 }
 
 final class StaffPage {
   const StaffPage({required this.items, this.nextCursor});
   final List<Staff> items;
   final String? nextCursor;
-  factory StaffPage.fromJson(Map<String, dynamic> json) => StaffPage(
+  factory StaffPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("StaffPage", json);
+    return StaffPage(
     items: (json["items"] as List<dynamic>).map((e) => Staff.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("StaffPage", json);
+    return json;
+  }
 }
 
 final class ApprovalPage {
   const ApprovalPage({required this.items, this.nextCursor});
   final List<Approval> items;
   final String? nextCursor;
-  factory ApprovalPage.fromJson(Map<String, dynamic> json) => ApprovalPage(
+  factory ApprovalPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ApprovalPage", json);
+    return ApprovalPage(
     items: (json["items"] as List<dynamic>).map((e) => Approval.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ApprovalPage", json);
+    return json;
+  }
 }
 
 final class ProfilePage {
   const ProfilePage({required this.items, this.nextCursor});
   final List<Profile> items;
   final String? nextCursor;
-  factory ProfilePage.fromJson(Map<String, dynamic> json) => ProfilePage(
+  factory ProfilePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ProfilePage", json);
+    return ProfilePage(
     items: (json["items"] as List<dynamic>).map((e) => Profile.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ProfilePage", json);
+    return json;
+  }
 }
 
 final class SavedPlacePage {
   const SavedPlacePage({required this.items, this.nextCursor});
   final List<SavedPlace> items;
   final String? nextCursor;
-  factory SavedPlacePage.fromJson(Map<String, dynamic> json) => SavedPlacePage(
+  factory SavedPlacePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SavedPlacePage", json);
+    return SavedPlacePage(
     items: (json["items"] as List<dynamic>).map((e) => SavedPlace.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("SavedPlacePage", json);
+    return json;
+  }
 }
 
 final class AddressPage {
   const AddressPage({required this.items, this.nextCursor});
   final List<Address> items;
   final String? nextCursor;
-  factory AddressPage.fromJson(Map<String, dynamic> json) => AddressPage(
+  factory AddressPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("AddressPage", json);
+    return AddressPage(
     items: (json["items"] as List<dynamic>).map((e) => Address.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("AddressPage", json);
+    return json;
+  }
 }
 
 final class DocumentPage {
   const DocumentPage({required this.items, this.nextCursor});
   final List<Document> items;
   final String? nextCursor;
-  factory DocumentPage.fromJson(Map<String, dynamic> json) => DocumentPage(
+  factory DocumentPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DocumentPage", json);
+    return DocumentPage(
     items: (json["items"] as List<dynamic>).map((e) => Document.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("DocumentPage", json);
+    return json;
+  }
 }
 
 final class CaptainPage {
   const CaptainPage({required this.items, this.nextCursor});
   final List<Captain> items;
   final String? nextCursor;
-  factory CaptainPage.fromJson(Map<String, dynamic> json) => CaptainPage(
+  factory CaptainPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CaptainPage", json);
+    return CaptainPage(
     items: (json["items"] as List<dynamic>).map((e) => Captain.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("CaptainPage", json);
+    return json;
+  }
 }
 
 final class VehiclePage {
   const VehiclePage({required this.items, this.nextCursor});
   final List<Vehicle> items;
   final String? nextCursor;
-  factory VehiclePage.fromJson(Map<String, dynamic> json) => VehiclePage(
+  factory VehiclePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("VehiclePage", json);
+    return VehiclePage(
     items: (json["items"] as List<dynamic>).map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("VehiclePage", json);
+    return json;
+  }
 }
 
 final class VehicleCategoryPage {
   const VehicleCategoryPage({required this.items, this.nextCursor});
   final List<VehicleCategory> items;
   final String? nextCursor;
-  factory VehicleCategoryPage.fromJson(Map<String, dynamic> json) => VehicleCategoryPage(
+  factory VehicleCategoryPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("VehicleCategoryPage", json);
+    return VehicleCategoryPage(
     items: (json["items"] as List<dynamic>).map((e) => VehicleCategory.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("VehicleCategoryPage", json);
+    return json;
+  }
 }
 
 final class ZonePage {
   const ZonePage({required this.items, this.nextCursor});
   final List<Zone> items;
   final String? nextCursor;
-  factory ZonePage.fromJson(Map<String, dynamic> json) => ZonePage(
+  factory ZonePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ZonePage", json);
+    return ZonePage(
     items: (json["items"] as List<dynamic>).map((e) => Zone.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ZonePage", json);
+    return json;
+  }
 }
 
 final class PricingRulePage {
   const PricingRulePage({required this.items, this.nextCursor});
   final List<PricingRule> items;
   final String? nextCursor;
-  factory PricingRulePage.fromJson(Map<String, dynamic> json) => PricingRulePage(
+  factory PricingRulePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PricingRulePage", json);
+    return PricingRulePage(
     items: (json["items"] as List<dynamic>).map((e) => PricingRule.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("PricingRulePage", json);
+    return json;
+  }
 }
 
 final class TripOfferPage {
   const TripOfferPage({required this.items, this.nextCursor});
   final List<TripOffer> items;
   final String? nextCursor;
-  factory TripOfferPage.fromJson(Map<String, dynamic> json) => TripOfferPage(
+  factory TripOfferPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripOfferPage", json);
+    return TripOfferPage(
     items: (json["items"] as List<dynamic>).map((e) => TripOffer.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("TripOfferPage", json);
+    return json;
+  }
 }
 
 final class DispatchRulePage {
   const DispatchRulePage({required this.items, this.nextCursor});
   final List<DispatchRule> items;
   final String? nextCursor;
-  factory DispatchRulePage.fromJson(Map<String, dynamic> json) => DispatchRulePage(
+  factory DispatchRulePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("DispatchRulePage", json);
+    return DispatchRulePage(
     items: (json["items"] as List<dynamic>).map((e) => DispatchRule.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("DispatchRulePage", json);
+    return json;
+  }
 }
 
 final class TripPage {
   const TripPage({required this.items, this.nextCursor});
   final List<Trip> items;
   final String? nextCursor;
-  factory TripPage.fromJson(Map<String, dynamic> json) => TripPage(
+  factory TripPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TripPage", json);
+    return TripPage(
     items: (json["items"] as List<dynamic>).map((e) => Trip.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("TripPage", json);
+    return json;
+  }
 }
 
 final class IncidentPage {
   const IncidentPage({required this.items, this.nextCursor});
   final List<Incident> items;
   final String? nextCursor;
-  factory IncidentPage.fromJson(Map<String, dynamic> json) => IncidentPage(
+  factory IncidentPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("IncidentPage", json);
+    return IncidentPage(
     items: (json["items"] as List<dynamic>).map((e) => Incident.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("IncidentPage", json);
+    return json;
+  }
 }
 
 final class LedgerEntryPage {
   const LedgerEntryPage({required this.items, this.nextCursor});
   final List<LedgerEntry> items;
   final String? nextCursor;
-  factory LedgerEntryPage.fromJson(Map<String, dynamic> json) => LedgerEntryPage(
+  factory LedgerEntryPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("LedgerEntryPage", json);
+    return LedgerEntryPage(
     items: (json["items"] as List<dynamic>).map((e) => LedgerEntry.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("LedgerEntryPage", json);
+    return json;
+  }
 }
 
 final class PaymentMethodPage {
   const PaymentMethodPage({required this.items, this.nextCursor});
   final List<PaymentMethod> items;
   final String? nextCursor;
-  factory PaymentMethodPage.fromJson(Map<String, dynamic> json) => PaymentMethodPage(
+  factory PaymentMethodPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentMethodPage", json);
+    return PaymentMethodPage(
     items: (json["items"] as List<dynamic>).map((e) => PaymentMethod.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("PaymentMethodPage", json);
+    return json;
+  }
 }
 
 final class PaymentIntentPage {
   const PaymentIntentPage({required this.items, this.nextCursor});
   final List<PaymentIntent> items;
   final String? nextCursor;
-  factory PaymentIntentPage.fromJson(Map<String, dynamic> json) => PaymentIntentPage(
+  factory PaymentIntentPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentIntentPage", json);
+    return PaymentIntentPage(
     items: (json["items"] as List<dynamic>).map((e) => PaymentIntent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("PaymentIntentPage", json);
+    return json;
+  }
 }
 
 final class RefundPage {
   const RefundPage({required this.items, this.nextCursor});
   final List<Refund> items;
   final String? nextCursor;
-  factory RefundPage.fromJson(Map<String, dynamic> json) => RefundPage(
+  factory RefundPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("RefundPage", json);
+    return RefundPage(
     items: (json["items"] as List<dynamic>).map((e) => Refund.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("RefundPage", json);
+    return json;
+  }
 }
 
 final class WithdrawalPage {
   const WithdrawalPage({required this.items, this.nextCursor});
   final List<Withdrawal> items;
   final String? nextCursor;
-  factory WithdrawalPage.fromJson(Map<String, dynamic> json) => WithdrawalPage(
+  factory WithdrawalPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("WithdrawalPage", json);
+    return WithdrawalPage(
     items: (json["items"] as List<dynamic>).map((e) => Withdrawal.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("WithdrawalPage", json);
+    return json;
+  }
 }
 
 final class SettlementPage {
   const SettlementPage({required this.items, this.nextCursor});
   final List<Settlement> items;
   final String? nextCursor;
-  factory SettlementPage.fromJson(Map<String, dynamic> json) => SettlementPage(
+  factory SettlementPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SettlementPage", json);
+    return SettlementPage(
     items: (json["items"] as List<dynamic>).map((e) => Settlement.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("SettlementPage", json);
+    return json;
+  }
 }
 
 final class ExpensePage {
   const ExpensePage({required this.items, this.nextCursor});
   final List<Expense> items;
   final String? nextCursor;
-  factory ExpensePage.fromJson(Map<String, dynamic> json) => ExpensePage(
+  factory ExpensePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ExpensePage", json);
+    return ExpensePage(
     items: (json["items"] as List<dynamic>).map((e) => Expense.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ExpensePage", json);
+    return json;
+  }
 }
 
 final class PromotionPage {
   const PromotionPage({required this.items, this.nextCursor});
   final List<Promotion> items;
   final String? nextCursor;
-  factory PromotionPage.fromJson(Map<String, dynamic> json) => PromotionPage(
+  factory PromotionPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PromotionPage", json);
+    return PromotionPage(
     items: (json["items"] as List<dynamic>).map((e) => Promotion.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("PromotionPage", json);
+    return json;
+  }
 }
 
 final class IncentivePage {
   const IncentivePage({required this.items, this.nextCursor});
   final List<Incentive> items;
   final String? nextCursor;
-  factory IncentivePage.fromJson(Map<String, dynamic> json) => IncentivePage(
+  factory IncentivePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("IncentivePage", json);
+    return IncentivePage(
     items: (json["items"] as List<dynamic>).map((e) => Incentive.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("IncentivePage", json);
+    return json;
+  }
 }
 
 final class NoticePage {
   const NoticePage({required this.items, this.nextCursor});
   final List<Notice> items;
   final String? nextCursor;
-  factory NoticePage.fromJson(Map<String, dynamic> json) => NoticePage(
+  factory NoticePage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("NoticePage", json);
+    return NoticePage(
     items: (json["items"] as List<dynamic>).map((e) => Notice.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("NoticePage", json);
+    return json;
+  }
 }
 
 final class TicketPage {
   const TicketPage({required this.items, this.nextCursor});
   final List<Ticket> items;
   final String? nextCursor;
-  factory TicketPage.fromJson(Map<String, dynamic> json) => TicketPage(
+  factory TicketPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("TicketPage", json);
+    return TicketPage(
     items: (json["items"] as List<dynamic>).map((e) => Ticket.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("TicketPage", json);
+    return json;
+  }
 }
 
 final class ReportRowPage {
   const ReportRowPage({required this.items, this.nextCursor});
   final List<ReportRow> items;
   final String? nextCursor;
-  factory ReportRowPage.fromJson(Map<String, dynamic> json) => ReportRowPage(
+  factory ReportRowPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReportRowPage", json);
+    return ReportRowPage(
     items: (json["items"] as List<dynamic>).map((e) => ReportRow.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ReportRowPage", json);
+    return json;
+  }
 }
 
 final class LiveEventPage {
   const LiveEventPage({required this.items, this.nextCursor});
   final List<LiveEvent> items;
   final String? nextCursor;
-  factory LiveEventPage.fromJson(Map<String, dynamic> json) => LiveEventPage(
+  factory LiveEventPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("LiveEventPage", json);
+    return LiveEventPage(
     items: (json["items"] as List<dynamic>).map((e) => LiveEvent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("LiveEventPage", json);
+    return json;
+  }
 }
 
 final class SettingPage {
   const SettingPage({required this.items, this.nextCursor});
   final List<Setting> items;
   final String? nextCursor;
-  factory SettingPage.fromJson(Map<String, dynamic> json) => SettingPage(
+  factory SettingPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("SettingPage", json);
+    return SettingPage(
     items: (json["items"] as List<dynamic>).map((e) => Setting.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("SettingPage", json);
+    return json;
+  }
 }
 
 final class AuditEventPage {
   const AuditEventPage({required this.items, this.nextCursor});
   final List<AuditEvent> items;
   final String? nextCursor;
-  factory AuditEventPage.fromJson(Map<String, dynamic> json) => AuditEventPage(
+  factory AuditEventPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("AuditEventPage", json);
+    return AuditEventPage(
     items: (json["items"] as List<dynamic>).map((e) => AuditEvent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("AuditEventPage", json);
+    return json;
+  }
 }
 
 final class CaptainLocationPage {
   const CaptainLocationPage({required this.items, this.nextCursor});
   final List<CaptainLocation> items;
   final String? nextCursor;
-  factory CaptainLocationPage.fromJson(Map<String, dynamic> json) => CaptainLocationPage(
+  factory CaptainLocationPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("CaptainLocationPage", json);
+    return CaptainLocationPage(
     items: (json["items"] as List<dynamic>).map((e) => CaptainLocation.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("CaptainLocationPage", json);
+    return json;
+  }
 }
 
 final class ReceivedRatingPage {
   const ReceivedRatingPage({required this.items, this.nextCursor});
   final List<ReceivedRating> items;
   final String? nextCursor;
-  factory ReceivedRatingPage.fromJson(Map<String, dynamic> json) => ReceivedRatingPage(
+  factory ReceivedRatingPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReceivedRatingPage", json);
+    return ReceivedRatingPage(
     items: (json["items"] as List<dynamic>).map((e) => ReceivedRating.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ReceivedRatingPage", json);
+    return json;
+  }
 }
 
 final class ReconciliationPage {
   const ReconciliationPage({required this.items, this.nextCursor});
   final List<Reconciliation> items;
   final String? nextCursor;
-  factory ReconciliationPage.fromJson(Map<String, dynamic> json) => ReconciliationPage(
+  factory ReconciliationPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("ReconciliationPage", json);
+    return ReconciliationPage(
     items: (json["items"] as List<dynamic>).map((e) => Reconciliation.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("ReconciliationPage", json);
+    return json;
+  }
 }
 
 final class PaymentProviderStatusPage {
   const PaymentProviderStatusPage({required this.items, this.nextCursor});
   final List<PaymentProviderStatus> items;
   final String? nextCursor;
-  factory PaymentProviderStatusPage.fromJson(Map<String, dynamic> json) => PaymentProviderStatusPage(
+  factory PaymentProviderStatusPage.fromJson(Map<String, dynamic> json) {
+    WireValidator.requireValid("PaymentProviderStatusPage", json);
+    return PaymentProviderStatusPage(
     items: (json["items"] as List<dynamic>).map((e) => PaymentProviderStatus.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
   );
-  Map<String, dynamic> toJson() => {
+  }
+  Map<String, dynamic> toJson() {
+    final json = <String,dynamic>{
     "items": items.map((e) => e.toJson()).toList(growable: false),
     if (nextCursor != null) "nextCursor": nextCursor!,
   };
+    WireValidator.requireValid("PaymentProviderStatusPage", json);
+    return json;
+  }
 }
 
