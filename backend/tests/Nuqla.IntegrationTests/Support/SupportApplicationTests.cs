@@ -177,8 +177,77 @@ public sealed class SupportApplicationTests
         Assert.Equal(ticket.Id, Assert.Single((await Tickets.ListAsync(actor, null, 25, default)).Items).Id);
     }
 
-    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore
+    private AttachmentUploadService Uploads => new(_ports, _ports, _ports, _ports, _ports, new FixedClock());
+    private static FileUploadRequest UploadRequest(string purpose = "ticket") =>
+        new("receipt.pdf", "application/pdf", 100, new string('a', 64), purpose);
+
+    [Fact]
+    public async Task UploadOwnerOnlyAndVerificationRequiredForDownload()
     {
+        var owner = Actor(_owner);
+        var created = await Uploads.CreateAsync(owner, UploadRequest(), "upload-create-key-001", default);
+        Assert.Equal("PUT", created.Method);
+        Assert.Equal("pending", (await Uploads.GetStateAsync(owner, created.UploadId, default)).Status);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Uploads.GetStateAsync(Actor(Guid.NewGuid()), created.UploadId, default))).Status);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Uploads.GetAccessAsync(owner, created.UploadId, default))).Status);
+        var completed = await Uploads.CompleteAsync(owner, created.UploadId, "upload-complete-key-001", default);
+        Assert.Equal("verifying", completed.Status);
+        await Uploads.CompleteAsync(owner, created.UploadId, "upload-complete-key-002", default);
+        Assert.Equal(created.UploadId, Assert.Single(_ports.VerificationRequests));
+        var verifier = new AttachmentVerificationService(_ports, _ports, _ports);
+        await verifier.VerifyAsync(created.UploadId, default);
+        var ready = await Uploads.GetStateAsync(owner, created.UploadId, default);
+        Assert.Equal("ready", ready.Status);
+        Assert.Equal(created.UploadId, ready.AttachmentId);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Uploads.GetAccessAsync(Actor(Guid.NewGuid()), created.UploadId, default))).Status);
+        Assert.Equal(Now.AddMinutes(2), (await Uploads.GetAccessAsync(owner, created.UploadId, default)).ExpiresAt);
+        Assert.Equal("immutable-v1", _ports.LastReadVersion);
+    }
+
+    [Fact]
+    public async Task UnsafeStorageResponseAndUnownedPurposeAreDenied()
+    {
+        var owner = Actor(_owner);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => Uploads.CreateAsync(owner, UploadRequest("identity"), "upload-purpose-key-001", default))).Status);
+        _ports.UnsafeStorage = true;
+        Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() => Uploads.CreateAsync(owner, UploadRequest(), "upload-unsafe-key-001", default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Uploads.CreateAsync(Actor(Guid.NewGuid(), "control"), UploadRequest(), "upload-control-key-001", default))).Status);
+    }
+
+    [Fact]
+    public async Task VerificationFailureNeverGrantsDownload()
+    {
+        var owner = Actor(_owner);
+        var upload = await Uploads.CreateAsync(owner, UploadRequest(), "upload-reject-key-001", default);
+        await Uploads.CompleteAsync(owner, upload.UploadId, "upload-reject-complete-001", default);
+        _ports.ScanClean = false;
+        await new AttachmentVerificationService(_ports, _ports, _ports).VerifyAsync(upload.UploadId, default);
+        var state = await Uploads.GetStateAsync(owner, upload.UploadId, default);
+        Assert.Equal("rejected", state.Status);
+        Assert.Null(state.AttachmentId);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Uploads.GetAccessAsync(owner, upload.UploadId, default))).Status);
+    }
+
+    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage
+    {
+        public List<SupportAttachment> UploadRows { get; } = [];
+        public List<Guid> VerificationRequests { get; } = [];
+        public bool UnsafeStorage { get; set; }
+        public bool ScanClean { get; set; } = true;
+        public string? LastReadVersion { get; private set; }
+        public Task<SupportAttachment?> FindAsync(Guid id, bool forUpdate, CancellationToken ct) =>
+            Task.FromResult(UploadRows.SingleOrDefault(a => a.Id == id));
+        public void Add(SupportAttachment attachment) => UploadRows.Add(attachment);
+        public void StageVerification(SupportAttachment attachment, DateTimeOffset now) => VerificationRequests.Add(attachment.Id);
+        public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(
+            a.Id, UnsafeStorage ? "http://storage.invalid/upload" : "https://storage.invalid/upload", a.ExpiresAt, "PUT", a.ContentType, []));
+        public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
+        {
+            LastReadVersion = objectVersion;
+            return Task.FromResult(new AttachmentAccess("https://storage.invalid/read", expiresAt));
+        }
+        public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(new AttachmentVerificationEvidence("immutable-v1", 100, "application/pdf", new string('a', 64), ScanClean));
         public List<SupportTicket> Tickets { get; } = [];
         public List<RecipientNotice> Notices { get; } = [];
         public bool ControlScope { get; set; }

@@ -210,6 +210,64 @@ public sealed class SupportPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task UploadFinalizationAndVerificationRequestAreAtomic()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>().UseNpgsql(builder.ConnectionString).Options;
+        var owner = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var upload = new SupportAttachment(owner, "receipt.pdf", "application/pdf", 100, new string('a', 64), now);
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await CreateSchemaAsync(setup, builder.ConnectionString);
+            setup.Add(upload);
+            await setup.SaveChangesAsync();
+            await using (var db = new SupportTestContext(options))
+            {
+                var store = new AttachmentUploadStore(db);
+                var row = Assert.IsType<SupportAttachment>(await store.FindAsync(upload.Id, true, default));
+                row.BeginVerification(owner, now);
+                Assert.Throws<InvalidOperationException>(() => store.StageVerification(row, now));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                store.StageVerification(row, now);
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+            }
+            await using (var db = new SupportTestContext(options))
+            {
+                var store = new AttachmentUploadStore(db);
+                Assert.Equal(AttachmentUploadStatus.Pending, (await store.FindAsync(upload.Id, false, default))!.Status);
+                Assert.Empty(await db.Set<OutboxMessage>().ToListAsync());
+                await using var tx = await db.Database.BeginTransactionAsync();
+                var row = (await store.FindAsync(upload.Id, true, default))!;
+                row.BeginVerification(owner, now);
+                store.StageVerification(row, now);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            await using var verify = new SupportTestContext(options);
+            Assert.Equal(AttachmentUploadStatus.Verifying, (await new AttachmentUploadStore(verify).FindAsync(upload.Id, false, default))!.Status);
+            var message = Assert.Single(await verify.Set<OutboxMessage>().ToListAsync());
+            Assert.Equal("support.attachment.verify.requested", message.EventType);
+            Assert.Contains(upload.Id.ToString(), message.Payload);
+            Assert.DoesNotContain(upload.FileName, message.Payload);
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
     // Generated DDL contains regex quantifiers such as {64}. Execute directly via
     // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
     private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)
