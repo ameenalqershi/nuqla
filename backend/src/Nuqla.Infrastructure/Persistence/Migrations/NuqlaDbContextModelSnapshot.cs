@@ -532,6 +532,64 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TariffId", "TariffVersion")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsOne("Nuqla.Domain.Pricing.FareRouteEvidence", "RouteEvidence", b1 =>
+                        {
+                            b1.Property<Guid>("FareQuoteId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset>("CalculatedAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<long>("CategoryVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("DestinationLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("DestinationLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("DestinationMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("DestinationZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("DestinationZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("PickupLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("PickupLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("PickupMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("PickupZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("PickupZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.HasKey("FareQuoteId");
+
+                            b1.ToTable("fare_quote_route_evidence", "pricing", t =>
+                                {
+                                    t.HasCheckConstraint("ck_route_evidence_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180");
+
+                                    t.HasCheckConstraint("ck_route_evidence_policy", "\"PickupZoneId\" = \"DestinationZoneId\" AND \"PickupZoneVersion\" = \"DestinationZoneVersion\" AND \"PickupMultiplier\" = 10000 AND \"DestinationMultiplier\" = 10000");
+
+                                    t.HasCheckConstraint("ck_route_evidence_versions", "\"PickupZoneVersion\" > 0 AND \"DestinationZoneVersion\" > 0 AND \"CategoryVersion\" > 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("FareQuoteId");
+                        });
+
+                    b.Navigation("RouteEvidence");
                 });
 #pragma warning restore 612, 618
         }
