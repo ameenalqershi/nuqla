@@ -44,9 +44,9 @@ public sealed class PricingCouponCompositionTests
         IServiceCollection services = new ServiceCollection();
         services.AddScoped<IRiderCouponTripFactsSource, Trips>();
         services.AddCouponBindingStore();
-        var existing = Assert.Single(services.Where(d => d.ServiceType == typeof(ICouponQuoteBindingStore)));
+        var existing = Assert.Single(services, d => d.ServiceType == typeof(ICouponQuoteBindingStore));
         services.AddPricingCouponIntegration(DiscountRounding.Down);
-        Assert.Same(existing, Assert.Single(services.Where(d => d.ServiceType == typeof(ICouponQuoteBindingStore))));
+        Assert.Same(existing, Assert.Single(services, d => d.ServiceType == typeof(ICouponQuoteBindingStore)));
         IServiceCollection ambiguous = new ServiceCollection();
         ambiguous.AddScoped<IRiderCouponTripFactsSource, Trips>();
         ambiguous.Add(existing);
