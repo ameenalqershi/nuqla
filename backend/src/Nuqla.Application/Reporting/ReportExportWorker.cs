@@ -104,7 +104,7 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
     private async Task<AuthenticatedActor?> ResolveAllowedAsync(ReportExport export, CancellationToken ct)
     {
         var actor = await authority.ResolveAsync(export.OwnerId, ct);
-        return actor is not null && actor.Id == export.OwnerId && actor.Role == "control" &&
+        return actor is not null && actor.Id == export.OwnerId && actor.SessionId != Guid.Empty && actor.Role == "control" &&
             actor.Permissions.Contains("adm-01.createExport", StringComparer.Ordinal) &&
             await scope.AllowsAsync(actor, export.Selection, ct) ? actor : null;
     }

@@ -37,6 +37,8 @@ public sealed class ReportingHttpTests
         builder.Services.AddSingleton<IReportRows>(ports);
         builder.Services.AddSingleton<ITripReportSource>(ports);
         builder.Services.AddSingleton<IOperationalReportSource>(ports);
+        builder.Services.AddSingleton<IDashboardReportSource>(ports);
+        builder.Services.AddSingleton(new ForecastPolicy(3,2,5000,10000,TimeSpan.FromMinutes(5)));
         builder.Services.AddSingleton<IReportScope>(ports);
         builder.Services.AddSingleton<IReportExportRepository>(ports);
         builder.Services.AddSingleton<IReportArtifactLinks>(ports);
@@ -45,6 +47,7 @@ public sealed class ReportingHttpTests
         builder.Services.AddScoped<ReportQueryService>();
         builder.Services.AddScoped<TripReportService>();
         builder.Services.AddScoped<OperationalReportService>();
+        builder.Services.AddScoped<DashboardReportService>();
         builder.Services.AddScoped<ReportExportService>();
         builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => {});
         builder.Services.AddAuthorization();
@@ -56,6 +59,7 @@ public sealed class ReportingHttpTests
         app.UseAuthorization();
         app.MapReportingQueries();
         app.MapOperationalReports();
+        app.MapReportingDashboard();
         app.MapReportingExports();
         await app.StartAsync();
         using var client = app.GetTestClient();
@@ -116,6 +120,43 @@ public sealed class ReportingHttpTests
         ports.Allowed = true;
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(exports + "/" + job.Id)).StatusCode);
         Assert.Equal(0, ports.LinkCalls);
+        const string dashboard = "/api/v1/dashboard";
+        const string analytics = "/api/v1/dashboard/analytics";
+        const string forecast = "/api/v1/demand-forecast";
+        const string events = "/api/v1/events";
+        const string summary = "/api/v1/reports/summary";
+        Login("no-permission");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(dashboard)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(events)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(forecast)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(analytics)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(summary,body)).StatusCode);
+        Login("owner");
+        var d = Assert.IsType<OperationsDashboard>(await client.GetFromJsonAsync<OperationsDashboard>(dashboard));
+        Assert.Equal(2500,d.TripChangeBasisPoints);
+        Assert.Equal(ports.City,d.CityId);
+        var a = Assert.IsType<AnalyticsSummary>(await client.GetFromJsonAsync<AnalyticsSummary>(analytics+"?cityId="+ports.City));
+        Assert.Equal(8000,a.CompletionBasisPoints);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(analytics+"?from=2026-12-12T00:00:00Z")).StatusCode);
+        var f = Assert.IsType<DemandForecast>(await client.GetFromJsonAsync<DemandForecast>(forecast+"?cityId="+ports.City));
+        Assert.Equal(4,f.RecommendedCaptainCount);
+        var page = Assert.IsType<LiveEventPage>(await client.GetFromJsonAsync<LiveEventPage>(events+"?limit=1"));
+        Assert.Equal(1,Assert.Single(page.Items).Sequence);
+        Assert.NotNull(page.NextCursor);
+        Login("other");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(events+"?limit=1&cursor="+Uri.EscapeDataString(page.NextCursor!))).StatusCode);
+        Login("owner");
+        var next = Assert.IsType<LiveEventPage>(await client.GetFromJsonAsync<LiveEventPage>(events+"?limit=1&cursor="+Uri.EscapeDataString(page.NextCursor!)));
+        Assert.Equal(2,Assert.Single(next.Items).Sequence);
+        Assert.Null(next.NextCursor);
+        var report = Assert.IsType<ReportSummary>(await (await client.PostAsJsonAsync(summary,body)).Content.ReadFromJsonAsync<ReportSummary>());
+        Assert.Equal("trips",report.Kind);
+        Assert.Equal(body.From,report.From);
+        ports.Unavailable = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.GetAsync(forecast)).StatusCode);
+        ports.Unavailable = false;
+        ports.Allowed = false;
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(dashboard)).StatusCode);
         void Login(string token) => client.DefaultRequestHeaders.Authorization = new("Bearer", token);
     }
 
@@ -132,15 +173,33 @@ public sealed class ReportingHttpTests
                 new("sid", token == "Bearer bad-session" ? "invalid" : Session.ToString()) };
             if (token != "Bearer no-permission")
                 claims.AddRange(new[] {"adm-01.queryReport","adm-01.getTripReport","adm-01.createExport","adm-01.getExport",
-                    "adm-01.getRevenueReport","adm-01.getPaymentReport","adm-01.getCaptainReport","adm-01.getRiderReport"}
+                    "adm-01.getRevenueReport","adm-01.getPaymentReport","adm-01.getCaptainReport","adm-01.getRiderReport",
+                    "adm-01.getDashboard","adm-01.getAnalyticsSummary","adm-01.getDemandForecast","adm-01.listEvents","adm-01.getReportSummary"}
                     .Select(p => new Claim("permission",p)));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
                 new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
         }
     }
-    private sealed class Ports : IReportRows, ITripReportSource, IOperationalReportSource, IReportScope, IReportExportRepository,
+    private sealed class Ports : IReportRows, ITripReportSource, IOperationalReportSource, IDashboardReportSource, IReportScope, IReportExportRepository,
         IReportArtifactLinks, IIdempotentCommand
     {
+        public Guid City { get; } = Guid.NewGuid();
+        private readonly LiveEvent[] events = [
+            new(Guid.NewGuid(),1,Now,"trip.changed",Guid.NewGuid(),1),
+            new(Guid.NewGuid(),2,Now,"trip.changed",Guid.NewGuid(),2)];
+        public Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor,CancellationToken ct) =>
+            Task.FromResult<DashboardFacts?>(Unavailable?null:new(City,"City",Now,10,8,new(80,"YER"),new(100,"YER"),2,3,1,1,[]));
+        public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct) =>
+            Task.FromResult<AnalyticsFacts?>(Unavailable?null:new(City,10,8,1,10,7,2,30,40,4.5,[],null,null));
+        public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct) =>
+            Task.FromResult<ReportSummary?>(Unavailable?null:new(selection.Kind,[new("count",3,"count")],[],selection.From,selection.To));
+        public Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor,Guid? cityId,CancellationToken ct) =>
+            Task.FromResult<ForecastFacts?>(Unavailable?null:new(City,Now,
+                [new(Guid.NewGuid(),"Zone",3,4,Now.AddHours(1),[6,8,8])],[],Now.AddHours(1),Now.AddHours(2)));
+        public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<LiveEvent>?>(Unavailable?null:events.Where(x=>x.Sequence>after).Take(take).ToArray());
+        public Task<bool> IsCurrentAsync(AuthenticatedActor actor,string operation,Guid? cityId,CancellationToken ct) =>
+            Task.FromResult(Allowed && (cityId is null || cityId==City));
         public bool Allowed { get; set; } = true;
         public bool Unavailable { get; set; }
         public bool RevokeAfterRead { get; set; }
