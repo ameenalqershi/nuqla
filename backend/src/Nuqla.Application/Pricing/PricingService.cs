@@ -95,9 +95,17 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         var quotes = new List<DomainQuote>(contexts.Count);
         foreach (var context in contexts)
             quotes.Add(await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct, now));
-        if (quotes.Any(q => q.ExpiresAt <= clock.GetUtcNow()) ||
-            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(clock.GetUtcNow(), maximumRouteAge)))
+        var finalTime = clock.GetUtcNow();
+        if (quotes.Any(q => q.ExpiresAt <= finalTime) ||
+            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge)))
             throw new AppFault(409, "state_conflict", "انتهت صلاحية بيانات التقدير");
+        foreach (var quote in quotes)
+        {
+            var effective = await repository.EffectiveAsync(quote.ZoneId, quote.CategoryId, finalTime, ct);
+            if (effective is null || !effective.Enabled ||
+                effective.Id != quote.TariffId || effective.Version != quote.TariffVersion)
+                throw new AppFault(409, "state_conflict", "تغيرت التعرفة أثناء التقدير");
+        }
         await tx.CommitAsync(ct);
         return quotes;
     }
