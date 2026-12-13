@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
@@ -110,6 +112,109 @@ public sealed class CoordinatedFareStorageTests
         Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(x => x.ActorId == rider.Id && x.OperationId == "quoteFare"));
     }
 
+    [PostgresFact]
+    public async Task MultiCategoryOptionsUseOneTripRouteAndActualFleetCatalog()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        cs.Database = "nuqla_prc_options_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, cs.ConnectionString);
+        NuqlaDbContext Context() => new(options.Options);
+        var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+        var clock = new TestClock { Now = now };
+        var rider = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var zone = new ServiceZone(Guid.NewGuid(), Guid.NewGuid(), "Qualification zone",
+            [new(-48, -126), new(-48, -125), new(-47, -125), new(-47, -126)], true, 10000);
+        var point = new GeoCoordinate(-47.31, -125.21);
+        var io = new ControlledProvider(now, point);
+        var request = new FareRequest(io.Pickup, io.Destination);
+        var a = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var b = new FleetCategory(Guid.NewGuid(), "Large", 6, true, null);
+        var empty = new FleetCategory(Guid.NewGuid(), "Unavailable", 4, true, null);
+        var approved = new Dictionary<Guid, Guid>();
+        var created = false;
+        try
+        {
+            await using (var db = Context())
+            {
+                await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                created = true;
+                await DatabaseMigrator.MigrateAsync(db);
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey, default);
+                db.AddRange(a, b, empty);
+                db.Add(new UserAccount(rider.Id, IdentityTestHost.Phone(), "rider", now));
+                new ZoneRepository(db).Add(zone);
+                foreach (var category in new[] { a, b })
+                {
+                    var captain = Guid.NewGuid();
+                    var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category,
+                        "Make", "Model", "Test", "White", category.Seats, 2020);
+                    vehicle.Review(1, true, category, true);
+                    var duty = new CaptainDuty(captain);
+                    duty.GoOnline(1, true, vehicle.Eligibility(category, true), now);
+                    approved.Add(captain, vehicle.Id);
+                    db.AddRange(vehicle, new FleetDutyRecord(duty),
+                        new UserAccount(captain, IdentityTestHost.Phone(), "captain", now),
+                        new FareTariff(Guid.NewGuid(), zone.Id, category.Id, 1,
+                            category == a ? 100 : 200, category == a ? 200 : 300, 60,
+                            0, 30, 15000, 1250, now, true));
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(captain)}, 0))");
+                    await new TrackingRepository(db).StoreLatestAsync(captain, new(point, now, 5, 1), default);
+                }
+                await tx.CommitAsync(default);
+            }
+            async Task<FareOptions> Issue(FareRequest payload)
+            {
+                await using var db = Context();
+                var catalog = new EfFleetCatalogStore(db);
+                var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+                    new MultiApproval(approved), clock);
+                var zones = new ZoneRepository(db);
+                var resolver = new CoordinatedFareContextResolver(new FareGeographyService(io, zones, io), fleet,
+                    new FleetGeographyService(new TrackingRepository(db), zones, io,
+                        new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50), clock), clock);
+                var pricing = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock);
+                return await new FareOptionsService(pricing).IssueAsync(rider, payload, ct =>
+                    resolver.ResolveOptionsAsync(rider, payload, catalog, 2, false, 10,
+                        TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, ct),
+                    10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default);
+            }
+            var result = await Issue(request);
+            Assert.Equal(2, result.Quotes.Count);
+            Assert.Equal(490, result.Quotes.Single(q => q.CategoryId == a.Id).Amount.MinorUnits);
+            Assert.Equal(740, result.Quotes.Single(q => q.CategoryId == b.Id).Amount.MinorUnits);
+            Assert.All(result.Quotes, q => Assert.Equal(45, q.PickupEtaMinSeconds));
+            Assert.Equal(1, io.TripRouteCalls);
+            Assert.Equal(3, io.RouteCalls); // one trip route plus one pickup route per available category
+            Assert.Empty((await Issue(request with { CategoryId = empty.Id })).Quotes);
+            await using var verify = Context();
+            var stored = await verify.Set<StoredQuote>().AsNoTracking().Where(q => q.RiderId == rider.Id).ToListAsync();
+            Assert.Equal(2, stored.Count);
+            Assert.Single(stored.Select(q => q.IssuedAt).Distinct());
+            Assert.All(stored, q => Assert.Equal(zone.Id, q.RouteEvidence!.PickupZoneId));
+        }
+        finally
+        {
+            if (created)
+            {
+                await using var cleanup = Context();
+                await cleanup.Database.EnsureDeletedAsync();
+            }
+        }
+    }
+
+    private sealed class MultiApproval(IReadOnlyDictionary<Guid, Guid> approved) : IFleetApprovalAuthority
+    {
+        public Task<bool> CaptainApprovedAsync(Guid captainId, CancellationToken ct) =>
+            Task.FromResult(approved.ContainsKey(captainId));
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid captainId, Guid vehicleId, long detailsVersion, CancellationToken ct) =>
+            Task.FromResult(approved.TryGetValue(captainId, out var vehicle) && vehicle == vehicleId && detailsVersion == 1);
+    }
+
     private sealed class Approval(Guid captain, Guid vehicle, bool approved) : IFleetApprovalAuthority
     {
         public Task<bool> CaptainApprovedAsync(Guid captainId, CancellationToken ct) =>
@@ -120,7 +225,8 @@ public sealed class CoordinatedFareStorageTests
 
     private sealed class ControlledProvider(DateTimeOffset now, GeoCoordinate captain) : ILocationProvider, IRoadRouteProvider
     {
-        private int routeCalls;
+        private int routeCalls, tripRouteCalls;
+        public int TripRouteCalls => tripRouteCalls;
         public int RouteCalls => routeCalls;
         public Address Pickup { get; } = new(Guid.NewGuid(), "pickup", "test pickup", new(-47.3, -125.2));
         public Address Destination { get; } = new(Guid.NewGuid(), "destination", "test destination", new(-47.4, -125.3));
@@ -131,6 +237,7 @@ public sealed class CoordinatedFareStorageTests
         public Task<RoadRouteMetrics> ComputeAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct)
         {
             Interlocked.Increment(ref routeCalls);
+            if (origin != captain) Interlocked.Increment(ref tripRouteCalls);
             return Task.FromResult(origin == captain ? new RoadRouteMetrics(700, 45, now) : new RoadRouteMetrics(1500, 90, now));
         }
     }
