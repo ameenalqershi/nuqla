@@ -172,7 +172,6 @@ public static class TrackingEndpoints
         {
             c.Response.Headers.CacheControl = "no-store";
             var route = await service.GetRouteAsync(Actor(c), id, ct);
-            c.Response.Headers.ETag = string.Concat((char)34, route.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), (char)34);
             return Results.Ok(route);
         }).ForOperation("getTripRoute").RequireRateLimiting("maps");
     }
