@@ -42,6 +42,7 @@
         "backend/src/Nuqla.Infrastructure/Geography/ZoneRepository.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
+        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/tests/Nuqla.IntegrationTests/Geography",
         "backend/tests/Nuqla.UnitTests/Geography",
         "docs/contracts/implemented-operations.json",
