@@ -63,7 +63,25 @@ public sealed class ReportExportSchedulerTests
         Assert.Throws<ArgumentException>(() => (Schedule with { IdleDelay = TimeSpan.Zero }).Validate());
     }
 
-    private static ServiceProvider Build(State state)
+    [Fact]
+    public async Task Optional_pdf_renderer_alternates_first_choice_and_keeps_csv_available()
+    {
+        var state = new State();
+        await using var services = Build(state, pdf: true);
+        using var scheduler = Create(services);
+        Assert.False(await scheduler.RunIterationAsync(default));
+        Assert.False(await scheduler.RunIterationAsync(default));
+        Assert.Equal(new[]{"pdf","csv","csv","pdf"},state.Formats);
+        Assert.Equal(2,state.Disposed);
+    }
+
+    private sealed class NoRender : IPdfReportRenderer
+    {
+        public Task<ReadOnlyMemory<byte>> RenderAsync(ReportSelection selection, IReadOnlyList<ReportRow> rows,
+            int maxBytes, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private static ServiceProvider Build(State state, bool pdf = false)
     {
         var services = new ServiceCollection();
         services.AddSingleton(state);
@@ -74,6 +92,7 @@ public sealed class ReportExportSchedulerTests
         services.AddSingleton<IPrivateReportArtifacts, NoWork>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ReportExportWorker>();
+        if (pdf) services.AddSingleton<IPdfReportRenderer,NoRender>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
     private static ReportExportScheduler Create(IServiceProvider p) =>
@@ -82,6 +101,7 @@ public sealed class ReportExportSchedulerTests
 
     private sealed class State
     {
+        public List<string> Formats { get; } = [];
         public int Created;
         public int Disposed;
         public bool Fail;
@@ -96,7 +116,8 @@ public sealed class ReportExportSchedulerTests
         public Queue(State state) { this.state = state; Interlocked.Increment(ref state.Created); }
         public async Task<IReportExportWork?> ClaimNextAsync(string format, CancellationToken ct)
         {
-            Assert.Equal("csv", format);
+            Assert.Contains(format,new[]{"csv","pdf"});
+            state.Formats.Add(format);
             if (state.Fail)
             {
                 if (state.BlockAfterFailure) state.Fail = false;
