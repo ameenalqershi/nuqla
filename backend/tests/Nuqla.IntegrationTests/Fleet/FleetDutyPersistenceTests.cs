@@ -489,6 +489,108 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task AutomaticBreakSweepPaginatesAndConcurrentWorkersResumeEachCaptainOnlyOnce()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var clock = new TestClock { Now = Now.AddMinutes(5) };
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var captains = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).OrderBy(x => x).ToArray();
+        var vehicles = new Dictionary<Guid, FleetVehicle>();
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.Add(category);
+                for (var i = 0; i < captains.Length; i++)
+                {
+                    var id = captains[i];
+                    var vehicle = new RegisteredVehicle(Guid.NewGuid(), id, category, "Make", "Model", $"plate{i}", "White", 4, 2020);
+                    vehicle.Review(1, true, category, true);
+                    var eligible = vehicle.Eligibility(category, true);
+                    vehicles.Add(id, eligible);
+                    var duty = new CaptainDuty(id);
+                    duty.GoOnline(1, true, eligible, Now);
+                    duty.StartBreak(2, Now, Now.AddMinutes(i == 4 ? 10 : 5), i == 3 ? BreakResume.Manual : BreakResume.Automatic);
+                    duty.Heartbeat(3, clock.Now);
+                    db.AddRange(vehicle, new FleetDutyRecord(duty));
+                }
+                await db.SaveChangesAsync(ct);
+            }
+            FleetAutoResumeBatch Batch(FleetContext db)
+            {
+                var store = new EfFleetDutyStore(db);
+                var dispatch = new FleetDispatchService(new EfFleetCatalogStore(db), store,
+                    new SweepEligibility(vehicles, captains[0]), clock);
+                return new(store, dispatch, new TestWork(db), clock);
+            }
+            await using (var db = Open(connection))
+            {
+                var first = await Batch(db).RunAsync(null, 1, Limit, ct);
+                Assert.Equal(new AutoResumePage(1, 0, captains[0]), first);
+                var second = await Batch(db).RunAsync(first.NextCursor, 1, Limit, ct);
+                Assert.Equal(new AutoResumePage(1, 1, captains[1]), second);
+                var third = await Batch(db).RunAsync(second.NextCursor, 1, Limit, ct);
+                Assert.Equal(new AutoResumePage(1, 1, null), third);
+                Assert.Equal(new AutoResumePage(1, 0, null), await Batch(db).RunAsync(null, 10, Limit, ct));
+            }
+            // Reset only the two eligible captains into another due break. Two
+            // real independent contexts may discover the same candidates, but
+            // the lock and in-transaction recheck allow exactly two resumes.
+            await using (var db = Open(connection))
+            {
+                var store = new EfFleetDutyStore(db);
+                await using var tx = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                foreach (var id in captains.Skip(1).Take(2))
+                {
+                    var duty = await store.LoadAsync(id, ct);
+                    duty.StartBreak(5, clock.Now, clock.Now.AddSeconds(1), BreakResume.Automatic);
+                    await store.StageAsync(duty, 5, ct);
+                }
+                await tx.CommitAsync(ct);
+            }
+            clock.Now = clock.Now.AddSeconds(1);
+            await using (var left = Open(connection))
+            await using (var right = Open(connection))
+            {
+                var results = await Task.WhenAll(Batch(left).RunAsync(null, 10, Limit, ct), Batch(right).RunAsync(null, 10, Limit, ct));
+                Assert.Equal(2, results.Sum(x => x.Resumed));
+            }
+            await using (var db = Open(connection))
+            {
+                var store = new EfFleetDutyStore(db);
+                for (var i = 0; i < captains.Length; i++)
+                {
+                    var snapshot = (await store.ReadAsync(captains[i], ct)).Snapshot;
+                    var resumed = i is 1 or 2;
+                    Assert.Equal(resumed ? DutyState.Online : DutyState.Break, snapshot.State);
+                    Assert.Equal(resumed ? 7L : 4L, snapshot.Version);
+                }
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    private sealed class SweepEligibility(IReadOnlyDictionary<Guid, FleetVehicle> vehicles, Guid denied) : IFleetEligibilitySource
+    {
+        public Task<FleetEligibility?> GetAsync(Guid captainId, CancellationToken ct) =>
+            Task.FromResult<FleetEligibility?>(vehicles.TryGetValue(captainId, out var vehicle)
+                ? new FleetEligibility(captainId != denied, vehicle) : null);
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
