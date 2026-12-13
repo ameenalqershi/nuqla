@@ -71,8 +71,11 @@
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Api/Support",
         "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SupportConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Support",
         "backend/tests/Nuqla.IntegrationTests/Support",
         "backend/tests/Nuqla.UnitTests/Support"
       ],
