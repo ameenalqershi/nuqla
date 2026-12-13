@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Nuqla.Api.Http;
+using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Promotions;
 using Nuqla.Contracts.V1;
@@ -19,7 +20,7 @@ public static class PromotionEndpoints
         app.MapPost("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
             JsonElement body, CancellationToken ct) =>
             Versioned(c, await s.CreateAsync(Actor(c), RequestContracts.Decode<PromotionInput>(body),
-                c.Request.Headers["Idempotency-Key"].ToString(), ct))).ForOperation("createPromotion");
+                Key(c), ct))).ForOperation("createPromotion");
         app.MapPut("/api/v1/promotions/{id:guid}", async (HttpContext c, PromotionCatalogService s,
             Guid id, JsonElement body, CancellationToken ct) =>
             Versioned(c, await s.UpdateAsync(Actor(c), id, RequestContracts.Decode<PromotionInput>(body),
@@ -44,6 +45,15 @@ public static class PromotionEndpoints
     private static AuthenticatedActor Actor(HttpContext c) => new(c.ActorId(),
         Guid.Parse(c.User.FindFirstValue("sid")!), c.User.FindFirstValue(ClaimTypes.Role)!,
         c.User.FindAll("permission").Select(x => x.Value).ToArray());
+
+    private static string Key(HttpContext c)
+    {
+        var values = c.Request.Headers["Idempotency-Key"];
+        var key = values.ToString();
+        if (values.Count != 1 || key.Length is < 16 or > 128 || string.IsNullOrWhiteSpace(key))
+            throw AppFault.Invalid("مفتاح منع تكرار الطلب غير صحيح");
+        return key;
+    }
 
     private static IResult Versioned(HttpContext c, Promotion promotion)
     {
