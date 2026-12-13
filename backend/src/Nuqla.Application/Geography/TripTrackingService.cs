@@ -14,6 +14,7 @@ public sealed class TripTrackingService(ITripTrackingAuthority authority, ITrack
         var scope = await RequireAsync(actor, tripId, operation, ct);
         var observation = await FreshAsync(scope, ct);
         await RecheckAsync(actor, scope, operation, ct);
+        if (await FreshAsync(scope, ct) != observation) throw Conflict();
         return new(new(observation.Point.Latitude, observation.Point.Longitude), observation.RecordedAt,
             observation.AccuracyMeters, observation.Sequence, observation.HeadingDegrees, observation.SpeedMetersPerSecond);
     }
@@ -25,13 +26,29 @@ public sealed class TripTrackingService(ITripTrackingAuthority authority, ITrack
         const string operation = "getTripRoute";
         var scope = await RequireAsync(actor, tripId, operation, ct);
         var observation = await FreshAsync(scope, ct);
+        var started = clock.GetUtcNow();
         var geometry = await routes.ComputeGeometryAsync(observation.Point, scope.RemainingTarget, ct);
-        if (geometry.Points.Count < 2 || geometry.DistanceMeters <= 0 || geometry.DurationSeconds <= 0)
-            throw new AppFault(503, "maps_unavailable", "خدمة تحديد المسار غير متاحة");
+        RequireGeometry(geometry, started);
         var latest = await FreshAsync(scope, ct);
         if (latest != observation) throw Conflict();
         await RecheckAsync(actor, scope, operation, ct);
+        if (await FreshAsync(scope, ct) != observation) throw Conflict();
+        RequireGeometry(geometry, started);
         return new(scope.TripId, geometry, geometry.DistanceMeters, geometry.DurationSeconds, scope.Version);
+    }
+
+    private void RequireGeometry(RouteGeometry geometry, DateTimeOffset started)
+    {
+        var now = clock.GetUtcNow();
+        if (geometry is null || geometry.Points is null || geometry.Points.Count is < 2 or > 10000 ||
+            geometry.DistanceMeters <= 0 || geometry.DurationSeconds <= 0 ||
+            geometry.CalculatedAt < started || geometry.CalculatedAt > now ||
+            now - geometry.CalculatedAt > policy.MaximumAge ||
+            geometry.Points.Any(p => p is null || !double.IsFinite(p.Latitude) ||
+                !double.IsFinite(p.Longitude) || p.Latitude is < -90 or > 90 ||
+                p.Longitude is < -180 or > 180) ||
+            geometry.Points.All(p => p == geometry.Points[0]))
+            throw new AppFault(503, "maps_unavailable", "خدمة تحديد المسار غير متاحة");
     }
 
     private async Task<TripTrackingScope> RequireAsync(AuthenticatedActor actor, Guid tripId,
