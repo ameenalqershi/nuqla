@@ -116,8 +116,10 @@
         "backend/tests/Nuqla.IntegrationTests/Support",
         "backend/tests/Nuqla.UnitTests/Support",
         "packages/nuqla_app/lib/src/notifications/application/notice_inbox_controller.dart",
+        "packages/nuqla_app/lib/src/support/application/support_ticket_commands.dart",
         "packages/nuqla_app/lib/src/support/application/support_ticket_reader.dart",
         "packages/nuqla_app/test/notice_inbox_controller_test.dart",
+        "packages/nuqla_app/test/support_ticket_commands_test.dart",
         "packages/nuqla_app/test/support_ticket_reader_test.dart"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
