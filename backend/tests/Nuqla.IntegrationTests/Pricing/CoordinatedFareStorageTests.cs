@@ -172,7 +172,7 @@ public sealed class CoordinatedFareStorageTests
                 await using var db = Context();
                 var catalog = new EfFleetCatalogStore(db);
                 var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
-                    new MultiApproval(approved), clock);
+                    new CatalogEligibilitySource(catalog, new MultiApproval(approved)), clock);
                 var zones = new ZoneRepository(db);
                 var resolver = new CoordinatedFareContextResolver(new FareGeographyService(io, zones, io), fleet,
                     new FleetGeographyService(new TrackingRepository(db), zones, io,

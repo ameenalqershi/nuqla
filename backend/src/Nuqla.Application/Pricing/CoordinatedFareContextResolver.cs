@@ -30,8 +30,10 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
             throw Conflict("تقدير القسيمة غير متاح قبل اعتماد سياسة الخصم");
         var category = await fleet.ResolveCategoryAsync(categoryId, passengers, ct);
         var route = await geography.ResolveAsync(request.Pickup, request.Destination, ct);
-        return await ResolveMeasuredAsync(category, route, passengers, peakApplies, maximumRouteAge,
+        var measured = await ResolveMeasuredAsync(category, route, passengers, peakApplies, maximumRouteAge,
             presenceLimit, scanLimit, ct) ?? throw Conflict("لم يتم التحقق من توفر مركبة في نطاق البحث");
+        return Finalize(measured, clock.GetUtcNow(), maximumRouteAge, presenceLimit)
+            ?? throw Conflict("انتهت صلاحية تقدير وقت الوصول");
     }
 
     /// <summary>Bounded category discovery from the actual fleet catalog, with a single
@@ -62,24 +64,49 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
         }
         if (categories.Count == 0) return [];
         var route = await geography.ResolveAsync(request.Pickup, request.Destination, ct);
-        var results = new List<VerifiedQuoteInput>();
+        var measured = new List<MeasuredOption>();
         foreach (var category in categories)
         {
             var result = await ResolveMeasuredAsync(category, route, passengers, peakApplies,
                 maximumRouteAge, presenceLimit, scanLimit, ct);
             if (result is not null)
-                results.Add(new(result.Fare, result.CategoryName, result.PickupEtaMinSeconds, result.PickupEtaMaxSeconds));
+                measured.Add(result);
         }
         // A later category lookup must not leave an earlier option stale.
         foreach (var category in categories)
             if (await fleet.ResolveCategoryAsync(category.Id, passengers, ct) != category)
                 throw Conflict("تغيرت الفئة أثناء التقدير");
-        if (results.Any(r => !r.Fare.Evidence!.IsFresh(clock.GetUtcNow(), maximumRouteAge)))
+        var finalTime = clock.GetUtcNow();
+        if (measured.Any(r => !r.Fare.Evidence!.IsFresh(finalTime, maximumRouteAge)))
             throw Conflict("انتهت صلاحية قياس المسار");
+        // Earlier ETA observations may expire while later categories are scanned.
+        // Recalculate bounds from only the still-fresh observations at one instant.
+        var results = new List<VerifiedQuoteInput>();
+        foreach (var option in measured)
+        {
+            var result = Finalize(option, finalTime, maximumRouteAge, presenceLimit);
+            if (result is not null)
+                results.Add(new(result.Fare, result.CategoryName, result.PickupEtaMinSeconds, result.PickupEtaMaxSeconds));
+        }
         return results;
     }
 
-    private async Task<CoordinatedFareContext?> ResolveMeasuredAsync(FleetCategoryCapacity category,
+    private sealed record MeasuredOption(ResolvedFareContext Fare, string CategoryName,
+        IReadOnlyList<PickupEstimate> Estimates);
+
+    private static CoordinatedFareContext? Finalize(MeasuredOption option, DateTimeOffset now,
+        TimeSpan maximumRouteAge, TimeSpan presenceLimit)
+    {
+        if (!option.Fare.Evidence!.IsFresh(now, maximumRouteAge))
+            throw Conflict("انتهت صلاحية قياس المسار");
+        var eligibleEtas = option.Estimates.Where(e => e.CalculatedAt <= now &&
+            now - e.CalculatedAt <= maximumRouteAge && e.LocationRecordedAt <= now &&
+            now - e.LocationRecordedAt <= presenceLimit).Select(e => e.DurationSeconds).ToArray();
+        return eligibleEtas.Length == 0 ? null : new(option.Fare, option.CategoryName,
+            eligibleEtas.Min(), eligibleEtas.Max());
+    }
+
+    private async Task<MeasuredOption?> ResolveMeasuredAsync(FleetCategoryCapacity category,
         ResolvedFareGeography route, int passengers, bool peakApplies, TimeSpan maximumRouteAge,
         TimeSpan presenceLimit, int scanLimit, CancellationToken ct)
     {
@@ -109,13 +136,10 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
         var now = clock.GetUtcNow();
         if (confirmedCategory != category || !evidence.IsFresh(now, maximumRouteAge))
             throw Conflict("تغيرت الفئة أو انتهت صلاحية قياس المسار");
-        var eligibleEtas = estimates.Where(e => e.CalculatedAt <= now &&
-            now - e.CalculatedAt <= maximumRouteAge && e.LocationRecordedAt <= now &&
-            now - e.LocationRecordedAt <= presenceLimit).Select(e => e.DurationSeconds).ToArray();
-        if (eligibleEtas.Length == 0) return null;
+        if (estimates.Count == 0) return null;
         return new(new ResolvedFareContext(route.Pickup.Id, route.Destination.Id, route.PickupZoneId,
             category.Id, category.Seats, route.DistanceMeters, route.DurationSeconds, peakApplies, evidence),
-            category.Name, eligibleEtas.Min(), eligibleEtas.Max());
+            category.Name, estimates);
     }
 
     private static AppFault Conflict(string message) => new(409, "state_conflict", message);
