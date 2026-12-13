@@ -102,7 +102,9 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SupportConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Support",
         "backend/tests/Nuqla.IntegrationTests/Support",
-        "backend/tests/Nuqla.UnitTests/Support"
+        "backend/tests/Nuqla.UnitTests/Support",
+        "packages/nuqla_app/lib/src/notifications/application/notice_inbox_controller.dart",
+        "packages/nuqla_app/test/notice_inbox_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
     },
