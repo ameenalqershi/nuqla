@@ -79,12 +79,12 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
             ct.ThrowIfCancellationRequested();
             if (!await scope.AllowsAsync(actor, "createExport", export.Selection, ct))
                 return await FailAsync(work, ct);
-            var page = await rows.ReadAsync(actor, export.Selection, after, PageSize, ct);
-            if (page.Count > PageSize) return await FailAsync(work, ct);
+            var page = await rows.ReadAsync(actor, "createExport", export.Selection, after, PageSize, ct);
+            if (page is null || page.Count > PageSize) return await FailAsync(work, ct);
             foreach (var row in page)
             {
                 ct.ThrowIfCancellationRequested();
-                if (row.Id == Guid.Empty || (after.HasValue && row.Id.CompareTo(after.Value) <= 0) ||
+                if (row is null || row.Id == Guid.Empty || (after.HasValue && row.Id.CompareTo(after.Value) <= 0) ||
                     row.Label is null || row.Label.Length > MaxCellChars || row.Metrics is null)
                     return await FailAsync(work, ct);
                 after = row.Id;
@@ -96,7 +96,7 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
                 foreach (var metric in row.Metrics)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (metric.Key is null || metric.Unit is null ||
+                    if (metric is null || metric.Key is null || metric.Unit is null ||
                         metric.Key.Length > MaxCellChars || metric.Unit.Length > MaxCellChars ||
                         !double.IsFinite(metric.Value)) return await FailAsync(work, ct);
                     inputBytes += 32 + Encoding.UTF8.GetByteCount(metric.Key) + Encoding.UTF8.GetByteCount(metric.Unit);

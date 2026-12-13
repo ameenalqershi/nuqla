@@ -8,10 +8,13 @@ using Nuqla.Domain.Reporting;
 namespace Nuqla.Application.Reporting;
 
 /// <summary>Reads authorized report rows in ascending ID order with an exclusive keyset boundary.
-/// Implementations must enforce selection and actor scope in the source query, not after paging.</summary>
+/// Implementations must enforce selection, the exact ADM operation permission,
+/// live session and resource scope in the source query, not after paging.
+/// queryReport and createExport have independent grants: never infer one from the
+/// other or accept a source-wide reporting permission. Other operations are invalid.</summary>
 public interface IReportRows
 {
-    Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
+    Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection,
         Guid? after, int take, CancellationToken ct);
 }
 
@@ -44,15 +47,32 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
             after = key;
         }
 
-        var page = await rows.ReadAsync(actor, selection, after, limit + 1, ct);
-        if (page.Count > limit + 1) throw new InvalidOperationException("Report source exceeded requested page size.");
+        var page = await rows.ReadAsync(actor, "queryReport", selection, after, limit + 1, ct);
+        if (page is null || page.Count > limit + 1) throw new InvalidOperationException("Report source exceeded requested page size.");
         var previous = after;
+        long bytes = 0;
+        var metrics = 0;
         foreach (var row in page)
         {
-            if (row.Id == Guid.Empty || (previous is { } p && row.Id.CompareTo(p) <= 0))
+            if (row is null || row.Id == Guid.Empty || (previous is { } p && row.Id.CompareTo(p) <= 0))
                 throw new InvalidOperationException("Report source returned an invalid keyset order.");
-            if (row.Metrics.Any(m => !double.IsFinite(m.Value)))
-                throw new InvalidOperationException("Report source returned a nonfinite metric.");
+            if (row.Label is null || row.Label.Length > ReportExportWorker.MaxCellChars ||
+                row.Metrics is null || row.Metrics.Count > ReportExportWorker.MaxMetrics - metrics)
+                throw new InvalidOperationException("Report source exceeded row limits.");
+            metrics += row.Metrics.Count;
+            bytes += 36 + System.Text.Encoding.UTF8.GetByteCount(row.Label);
+            foreach (var metric in row.Metrics)
+            {
+                if (metric is null || metric.Key is null || metric.Unit is null ||
+                    metric.Key.Length > ReportExportWorker.MaxCellChars || metric.Unit.Length > ReportExportWorker.MaxCellChars ||
+                    !double.IsFinite(metric.Value))
+                    throw new InvalidOperationException("Report source returned an invalid metric.");
+                bytes += 32 + System.Text.Encoding.UTF8.GetByteCount(metric.Key) + System.Text.Encoding.UTF8.GetByteCount(metric.Unit);
+                if (bytes > ReportExportWorker.MaxBytes)
+                    throw new InvalidOperationException("Report source exceeded page budget.");
+            }
+            if (bytes > ReportExportWorker.MaxBytes)
+                throw new InvalidOperationException("Report source exceeded page budget.");
             previous = row.Id;
         }
 
