@@ -6,6 +6,7 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Promotions;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Promotions;
 
@@ -72,6 +73,37 @@ public static class PromotionEndpoints
             sp.GetRequiredService<NuqlaDbContext>(), sp.GetRequiredService<IIncentiveTripSource>()));
         services.TryAddScoped<IIncentiveSettlementRepository>(sp => sp.GetRequiredService<EngagementRepository>());
         services.TryAddScoped<IncentiveSettlementParticipant>();
+        return services;
+    }
+
+    /// <summary>Only the persisted binding lookup for an ordered pricing booking guard.
+    /// The caller still owns the transaction and must enforce redemption when a binding exists.</summary>
+    public static IServiceCollection AddCouponBindingStore(this IServiceCollection services)
+    {
+        services.TryAddScoped<ICouponQuoteBindingStore>(sp =>
+            new CouponQuoteBindingStore(sp.GetRequiredService<NuqlaDbContext>()));
+        return services;
+    }
+
+    /// <summary>Opt-in coupon participants. Requires real trip and quote authorities supplied
+    /// by the host, and explicitly approved rounding. No financial policy, endpoint activation
+    /// or independent transaction is introduced by this composition.</summary>
+    public static IServiceCollection AddCouponParticipants(this IServiceCollection services,
+        DiscountRounding rounding)
+    {
+        if (!Enum.IsDefined(rounding)) throw new ArgumentOutOfRangeException(nameof(rounding));
+        services.AddCouponBindingStore();
+        services.TryAddScoped<PromotionRepository>(sp => new(
+            sp.GetRequiredService<NuqlaDbContext>(),
+            sp.GetRequiredService<IRiderCouponTripFactsSource>(),
+            sp.GetRequiredService<ICouponQuoteFactsSource>()));
+        services.TryAddScoped<ICouponCheckReader>(sp => sp.GetRequiredService<PromotionRepository>());
+        services.TryAddScoped<ICouponBookingRepository>(sp => sp.GetRequiredService<PromotionRepository>());
+        services.TryAddScoped<CouponCheckService>(sp => new(
+            sp.GetRequiredService<ICouponCheckReader>(), sp.GetRequiredService<TimeProvider>(), rounding));
+        services.TryAddScoped<CouponBookingService>(sp => new(
+            sp.GetRequiredService<ICouponBookingRepository>(), sp.GetRequiredService<TimeProvider>(), rounding));
+        services.TryAddScoped<PersistedCouponBookingParticipant>();
         return services;
     }
 
