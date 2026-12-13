@@ -48,6 +48,15 @@ public static class SupportEndpoints
         }).ForOperation("readNotification");
     }
 
+    // Explicit support contact and reporting-calendar configuration required.
+    public static void MapSupportInformation(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/tickets/summary", async (HttpContext c, SupportInformationService s, CancellationToken ct) =>
+            Results.Ok(await s.SummaryAsync(Actor(c), ct))).ForOperation("getSupportSummary");
+        app.MapGet("/api/v1/support/contact", (HttpContext c, SupportInformationService s) =>
+            Results.Ok(s.Contact(Actor(c)))).ForOperation("getSupportContact");
+    }
+
     // Broadcast requires scoped audience authority and a qualified dispatch consumer.
     public static void MapSupportBroadcast(this IEndpointRouteBuilder app)
     {

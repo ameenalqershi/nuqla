@@ -29,10 +29,10 @@ public sealed class NoticeDraft
         Audience = audience;
         RecipientCount = canonical.Length;
         RecipientFingerprint = Fingerprint(canonical);
-        CreatedAt = now.ToUniversalTime();
+        CreatedAt = FloorToMicrosecond(now);
         ExpiresAt = CreatedAt.AddMinutes(10);
         CityId = cityId;
-        ScheduledAt = scheduledAt?.ToUniversalTime();
+        ScheduledAt = scheduledAt is { } schedule ? CeilingToMicrosecond(schedule) : null;
     }
 
     public Guid Id { get; private set; }
@@ -57,7 +57,7 @@ public sealed class NoticeDraft
             canonical.Length != RecipientCount || RecipientCount == 0 ||
             !string.Equals(Fingerprint(canonical), RecipientFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("state_conflict");
-        ConfirmedAt = now.ToUniversalTime();
+        ConfirmedAt = FloorToMicrosecond(now);
     }
 
     public bool MatchesRecipients(IReadOnlyCollection<Guid> recipients) =>
@@ -69,6 +69,17 @@ public sealed class NoticeDraft
             recipients.Distinct().Count() != recipients.Count)
             throw new ArgumentException("Invalid or oversized audience.");
         return recipients.OrderBy(id => id).ToArray();
+    }
+
+    // PostgreSQL timestamptz persists microseconds, while .NET ticks are 100 ns.
+    // Round not-before times UP so persistence cannot make a publication eligible early.
+    private static DateTimeOffset FloorToMicrosecond(DateTimeOffset value) =>
+        new(value.UtcTicks - value.UtcTicks % 10, TimeSpan.Zero);
+
+    private static DateTimeOffset CeilingToMicrosecond(DateTimeOffset value)
+    {
+        var floor = FloorToMicrosecond(value);
+        return floor == value ? floor : floor.AddTicks(10);
     }
 
     private static string Fingerprint(IEnumerable<Guid> canonical) =>

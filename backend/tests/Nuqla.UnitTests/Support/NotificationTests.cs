@@ -72,4 +72,17 @@ public sealed class NotificationTests
             scheduledAt: Now.AddMinutes(1));
         Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, ids, Now.AddMinutes(2)));
     }
+    [Fact]
+    public void PreviewTimesMatchDatabasePrecisionWithoutEarlyPublication()
+    {
+        var ids = new[] { Guid.NewGuid() };
+        var created = Now.AddTicks(9);
+        var scheduled = Now.AddMinutes(1).AddTicks(1);
+        var draft = new NoticeDraft(_owner, "Title", "Body", "staff", ids, created, scheduledAt: scheduled);
+        Assert.Equal(Now, draft.CreatedAt);
+        Assert.Equal(scheduled.AddTicks(9), draft.ScheduledAt);
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, ids, draft.ExpiresAt));
+        draft.Confirm(_owner, ids, Now.AddSeconds(1).AddTicks(3));
+        Assert.Equal(Now.AddSeconds(1), draft.ConfirmedAt);
+    }
 }
