@@ -17,7 +17,8 @@ public interface IReportScope
     Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct);
 }
 
-/// <summary>Signs only private artifacts, with a validity no longer than expiresAt.</summary>
+/// <summary>Creates a private artifact locator, with access no longer than expiresAt.
+/// A locator must not bypass current owner, session and resource authorization.</summary>
 public interface IReportArtifactLinks
 {
     Task<Uri> CreateReadLinkAsync(string artifactKey, DateTimeOffset expiresAt, CancellationToken ct);

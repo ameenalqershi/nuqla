@@ -38,6 +38,15 @@ public static class ReportingServiceRegistration
         return services;
     }
 
+    // The configured origin is trusted configuration, never the request Host.
+    // MapReportingDownloadGateway must also be explicitly qualified and enabled.
+    public static IServiceCollection AddReportingDownloadLinks(this IServiceCollection services, Uri publicOrigin)
+    {
+        Absent(services, typeof(IReportArtifactLinks), typeof(AuthenticatedReportLinks));
+        services.AddSingleton<IReportArtifactLinks>(new AuthenticatedReportLinks(publicOrigin));
+        return services;
+    }
+
     public static IServiceCollection AddReportingExports(this IServiceCollection services)
     {
         Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IReportScope),
