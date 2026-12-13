@@ -1,0 +1,356 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Npgsql;
+using Nuqla.Api.Http;
+using Nuqla.Api.Promotions;
+using Nuqla.Application.Common;
+using Nuqla.Application.Promotions;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Promotions;
+
+namespace Nuqla.IntegrationTests.Promotions;
+
+// Real HTTP pipeline and production handlers/authorization/DTOs; controlled application ports.
+// Not an assertion that the production Program or database migration has been activated.
+public sealed class PromotionHttpTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Rider = Guid.NewGuid();
+    private static readonly Guid Captain = Guid.NewGuid();
+    private static readonly Guid Staff = Guid.NewGuid();
+    private static readonly Guid Session = Guid.NewGuid();
+    private static readonly Guid Quote = Guid.NewGuid();
+    private static readonly Guid Campaign = Guid.NewGuid();
+    private static PromotionInput Input => new("CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
+        true, "percentage", "all", 5000);
+    private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
+
+    // Test-only identities, never registered by production composition.
+    private sealed class TestAuth(IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var token = Request.Headers.Authorization.ToString();
+            var (id, role, permissions) = token switch
+            {
+                "Bearer rider" => (Rider, "rider", Array.Empty<string>()),
+                "Bearer bad-session" => (Rider, "rider", Array.Empty<string>()),
+                "Bearer captain" => (Captain, "captain", Array.Empty<string>()),
+                "Bearer staff-read" => (Staff, "control", new[] { "eng-01.listPromotions" }),
+                "Bearer staff-write" => (Staff, "control", new[] { "eng-01.listPromotions", "eng-01.createPromotion", "eng-01.updatePromotion" }),
+                _ => (Guid.Empty, "", Array.Empty<string>())
+            };
+            if (id == Guid.Empty) return Task.FromResult(AuthenticateResult.NoResult());
+            var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id.ToString()),
+                new(ClaimTypes.Role, role), new("sid", token == "Bearer bad-session" ? "invalid" : Session.ToString()) };
+            claims.AddRange(permissions.Select(p => new Claim("permission", p)));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
+                new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
+        }
+        protected override Task HandleChallengeAsync(AuthenticationProperties properties) =>
+            ApiProblems.WriteAsync(Context, 401, "authentication_required", "Authentication required");
+        protected override Task HandleForbiddenAsync(AuthenticationProperties properties) =>
+            ApiProblems.WriteAsync(Context, 403, "forbidden", "Forbidden");
+    }
+
+    private sealed class Ports : IPromotionCatalogRepository, ICouponCheckReader, IReferralReader,
+        IIncentiveReader, IUnitOfWork, IIdempotentCommand
+    {
+        public List<VersionedPromotion> Rows { get; } = [];
+        public int CommandCalls { get; private set; }
+        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => visibleAt is null ||
+                (x.Enabled && x.ValidFrom <= visibleAt && x.ValidTo > visibleAt))
+                .Where(x => after is null || x.Id.CompareTo(after.Value) > 0).OrderBy(x => x.Id).Take(take).ToArray());
+        public Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(Rows.SingleOrDefault(x => x.Id == id));
+        public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct) =>
+            Task.FromResult(Rows.Any(x => x.Code == code && x.Id != exceptId));
+        public void Add(VersionedPromotion promotion) => Rows.Add(promotion);
+        public Task<CouponCheckSnapshot?> ReadAsync(Guid riderId, string code, Guid? quoteId, CancellationToken ct)
+        {
+            var p = Rows.SingleOrDefault(x => x.Code == code);
+            return Task.FromResult(p is null ? null : new CouponCheckSnapshot(p.Terms,
+                new CouponAccountFacts(riderId, 0, 0, 0),
+                quoteId == Quote && riderId == Rider ? new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1000, "YER", false) : null, false));
+        }
+        public Task<ReferralProfile?> ReadAsync(Guid riderId, CancellationToken ct) =>
+            Task.FromResult(riderId == Rider ? new ReferralProfile(Rider, "REF", "https://example.invalid/r") : null);
+        public Task<IReadOnlyList<IncentiveSnapshot>> ListAsync(Guid captainId, Guid? after, int take, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<IncentiveSnapshot>>(captainId == Captain ?
+                [new(Captain, new IncentiveCampaign(Campaign, "Campaign", Now.AddDays(-1), Now.AddDays(1), 2, 1000),
+                    [new(Guid.NewGuid(), Captain, Now)], null)] : []);
+        public Task<IWorkTransaction> BeginAsync(string lockKey, CancellationToken ct) =>
+            Task.FromResult<IWorkTransaction>(new Transaction());
+        public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
+        private sealed class Transaction : IWorkTransaction
+        {
+            public Task CommitAsync(CancellationToken ct) => Task.CompletedTask;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+        public async Task<T> ExecuteAsync<T>(Guid actor, string operation, string key, object payload,
+            string resourceLock, Func<Task<T>> execute, CancellationToken ct)
+        {
+            CommandCalls++;
+            Assert.Equal(Staff, actor);
+            Assert.Equal("createPromotion", operation);
+            Assert.Equal(PromotionCatalogService.CatalogLock, resourceLock);
+            return await execute();
+        }
+    }
+    private sealed class Host : IAsyncDisposable
+    {
+        private readonly WebApplication app;
+        public Ports Data { get; }
+        public HttpClient Client { get; }
+        private Host(WebApplication app, Ports data) { this.app = app; Data = data; Client = app.GetTestClient(); }
+        public static async Task<Host> StartAsync()
+        {
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+            builder.WebHost.UseTestServer();
+            var ports = new Ports();
+            builder.Services.AddSingleton<IPromotionCatalogRepository>(ports);
+            builder.Services.AddSingleton<ICouponCheckReader>(ports);
+            builder.Services.AddSingleton<IReferralReader>(ports);
+            builder.Services.AddSingleton<IIncentiveReader>(ports);
+            builder.Services.AddSingleton<IUnitOfWork>(ports);
+            builder.Services.AddSingleton<IIdempotentCommand>(ports);
+            builder.Services.AddSingleton<TimeProvider>(new Clock());
+            builder.Services.AddSingleton(new PromotionQuotaPolicy(10, 1));
+            builder.Services.AddSingleton(new CouponCheckService(ports, new Clock(), DiscountRounding.Down));
+            builder.Services.AddScoped<PromotionCatalogService>();
+            builder.Services.AddScoped<ReferralReadService>();
+            builder.Services.AddScoped<IncentiveReadService>();
+            builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
+            builder.Services.AddAuthorization();
+            builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+            builder.Services.AddProblemDetails();
+            var app = builder.Build();
+            app.UseExceptionHandler();
+            app.UseAuthentication();
+            app.UseAuthorization();
+            app.MapPromotionCatalog(); app.MapCouponChecks(); app.MapReferralReads(); app.MapIncentiveReads();
+            await app.StartAsync();
+            return new Host(app, ports);
+        }
+        public void Login(string? token) => Client.DefaultRequestHeaders.Authorization =
+            token is null ? null : new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        public async Task<HttpResponseMessage> Write(HttpMethod method, string path, PromotionInput body,
+            string? key = null, string? version = null)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+            if (key is not null) request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+            if (version is not null) request.Headers.TryAddWithoutValidation("If-Match", version);
+            return await Client.SendAsync(request);
+        }
+        public async ValueTask DisposeAsync() { Client.Dispose(); await app.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task CatalogHttpPermissionsHeadersAndVersionMatchContract()
+    {
+        await using var host = await Host.StartAsync();
+        const string path = "/api/v1/promotions";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync(path)).StatusCode);
+        host.Login("bad-session");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.GetAsync(path)).StatusCode);
+        host.Login("rider");
+        Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Write(HttpMethod.Post, path, Input, "valid-test-key-0001")).StatusCode);
+        host.Login("staff-read");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Write(HttpMethod.Post, path, Input, "valid-test-key-0001")).StatusCode);
+        host.Login("staff-write");
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Write(HttpMethod.Post, path, Input)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Write(HttpMethod.Post, path, Input, "short")).StatusCode);
+        Assert.Equal(0, host.Data.CommandCalls);
+        var response = await host.Write(HttpMethod.Post, path, Input, "valid-test-key-0001");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("\"1\"", response.Headers.ETag?.Tag);
+        var created = (await response.Content.ReadFromJsonAsync<Promotion>())!;
+        var resource = path + "/" + created.Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Write(HttpMethod.Put, resource, Input)).StatusCode);
+        var update = await host.Write(HttpMethod.Put, resource, Input with { Enabled = false }, version: "\"1\"");
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.Equal("\"2\"", update.Headers.ETag?.Tag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await host.Write(HttpMethod.Put, resource, Input, version: "\"1\"")).StatusCode);
+        host.Login("rider");
+        Assert.Empty((await host.Client.GetFromJsonAsync<PromotionPage>(path))!.Items);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync(path + "?limit=101")).StatusCode);
+        host.Login("staff-read");
+        Assert.Single((await host.Client.GetFromJsonAsync<PromotionPage>(path))!.Items);
+    }
+
+    [Fact]
+    public async Task CouponHttpRejectsClientPriceAndForeignQuoteAndWrongRole()
+    {
+        await using var host = await Host.StartAsync();
+        host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "CODE", "Offer",
+            Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, null, null)));
+        const string path = "/api/v1/coupons/check";
+        host.Login("captain");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.PostAsJsonAsync(path, new CouponCheck("CODE", Quote))).StatusCode);
+        host.Login("rider");
+        var preview = await host.Client.PostAsJsonAsync(path, new CouponCheck("CODE", Quote));
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.Equal(500, (await preview.Content.ReadFromJsonAsync<CouponResult>())!.Discount!.MinorUnits);
+        var missing = await host.Client.PostAsJsonAsync(path, new CouponCheck("CODE", Guid.NewGuid()));
+        Assert.Equal("quote_not_found", (await missing.Content.ReadFromJsonAsync<CouponResult>())!.ReasonCode);
+        using var injected = new StringContent("{\"code\":\"CODE\",\"fareMinor\":1}", Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.PostAsync(path, injected)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReferralAndIncentiveHttpAreRoleScoped()
+    {
+        await using var host = await Host.StartAsync();
+        host.Login("rider");
+        var referral = await host.Client.GetFromJsonAsync<Referral>("/api/v1/referral");
+        Assert.Equal("REF", referral!.Code);
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.GetAsync("/api/v1/incentives")).StatusCode);
+        host.Login("captain");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.GetAsync("/api/v1/referral")).StatusCode);
+        var campaign = Assert.Single((await host.Client.GetFromJsonAsync<IncentivePage>("/api/v1/incentives"))!.Items);
+        Assert.Equal(Campaign, campaign.Id);
+        Assert.Equal(1, campaign.Progress);
+        Assert.Equal(2, campaign.Target);
+        Assert.Equal(1000, campaign.Reward.MinorUnits);
+        Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync("/api/v1/incentives?cursor=bad")).StatusCode);
+    }
+    private static readonly string IsolatedSchema = "promo_http_test_" + Guid.NewGuid().ToString("N");
+
+    // Same sealed NuqlaDbContext and real foundation transaction/idempotency implementations,
+    // but test-only model customizer relocates every table into a disposable schema.
+    // No shared migration or production model change.
+    public sealed class IsolatedModelCustomizer(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            PromotionConfiguration.Configure(modelBuilder, IsolatedSchema);
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+                if (entity.GetTableName() is not null) entity.SetSchema(IsolatedSchema);
+        }
+    }
+
+    [Fact]
+    public void IsolatedHttpDatabaseModelDoesNotUseProductionSchemas()
+    {
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
+        options.ReplaceService<IModelCustomizer, IsolatedModelCustomizer>();
+        using var db = new NuqlaDbContext(options.Options);
+        Assert.All(db.Model.GetEntityTypes().Where(x => x.GetTableName() is not null),
+            x => Assert.Equal(IsolatedSchema, x.GetSchema()));
+        var sql = db.Database.GenerateCreateScript();
+        Assert.Contains("idempotency_records", sql);
+        Assert.Contains("ck_idempotency_hash", sql);
+        Assert.Contains("ck_promotion_discount", sql);
+    }
+
+    [PostgresFact]
+    public async Task RealHttpCatalogAndIdempotencyCommitTogetherAndRejectReplayMismatch()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddDbContext<NuqlaDbContext>(options =>
+        {
+            NuqlaDbContext.Configure(options, cs.ConnectionString);
+            options.ReplaceService<IModelCustomizer, IsolatedModelCustomizer>();
+        });
+        builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        builder.Services.AddScoped<IIdempotentCommand, IdempotentCommand>();
+        builder.Services.AddSingleton<TimeProvider>(new Clock());
+        builder.Services.AddPromotionCatalog(new PromotionQuotaPolicy(10, 1));
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
+        builder.Services.AddAuthorization();
+        builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+        builder.Services.AddProblemDetails();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapPromotionCatalog();
+
+        // Use native Npgsql for generated DDL; EF ExecuteSqlRaw interprets regex braces as format placeholders.
+        await using var connection = new NpgsqlConnection(cs.ConnectionString);
+        await connection.OpenAsync();
+        try
+        {
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
+                await ddl.ExecuteNonQueryAsync();
+            }
+            await app.StartAsync();
+            using var client = app.GetTestClient();
+            client.DefaultRequestHeaders.Authorization = new("Bearer", "staff-write");
+            const string path = "/api/v1/promotions";
+            const string key = "postgres-replay-key-0001";
+
+            async Task<HttpResponseMessage> Send(HttpMethod method, string uri, PromotionInput payload,
+                string? idempotency = null, string? version = null)
+            {
+                using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(payload) };
+                if (idempotency is not null) request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotency);
+                if (version is not null) request.Headers.TryAddWithoutValidation("If-Match", version);
+                return await client.SendAsync(request);
+            }
+
+            var responses = await Task.WhenAll(Send(HttpMethod.Post, path, Input, key),
+                Send(HttpMethod.Post, path, Input, key));
+            Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            var a = (await responses[0].Content.ReadFromJsonAsync<Promotion>())!;
+            var b = (await responses[1].Content.ReadFromJsonAsync<Promotion>())!;
+            Assert.Equal(a, b);
+            Assert.Equal("\"1\"", responses[0].Headers.ETag?.Tag);
+            using var mismatch = await Send(HttpMethod.Post, path, Input with { Title = "changed" }, key);
+            Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
+            using var duplicate = await Send(HttpMethod.Post, path, Input, "different-replay-key-001");
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            var resource = path + "/" + a.Id;
+            using var update = await Send(HttpMethod.Put, resource, Input with { Enabled = false }, version: "\"1\"");
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+            Assert.Equal("\"2\"", update.Headers.ETag?.Tag);
+            using var stale = await Send(HttpMethod.Put, resource, Input, version: "\"1\"");
+            Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+
+            await using var fresh = app.Services.CreateAsyncScope();
+            var verify = fresh.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+            var row = Assert.Single(await verify.Set<VersionedPromotion>().AsNoTracking().ToListAsync());
+            Assert.False(row.Enabled);
+            Assert.Equal(2, row.Version);
+            Assert.Equal(10, row.Terms.TotalQuota);
+            Assert.Equal(1, row.Terms.PerActorQuota);
+            Assert.Single(await verify.IdempotencyRecords.AsNoTracking().ToListAsync());
+        }
+        finally
+        {
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
+                identifiers.QuoteIdentifier(IsolatedSchema) + " CASCADE", connection);
+            await cleanup.ExecuteNonQueryAsync();
+        }
+    }
+}
