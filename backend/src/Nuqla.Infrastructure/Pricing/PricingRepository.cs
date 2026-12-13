@@ -31,6 +31,18 @@ public sealed class PricingRepository(NuqlaDbContext db) : IPricingRepository
     public Task<FareQuote?> FindQuoteAsync(Guid riderId, Guid quoteId, CancellationToken ct) =>
         db.Set<FareQuote>().AsNoTracking().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
 
+    public async Task<FareQuote?> LockOwnedQuoteForBookingAsync(Guid riderId, Guid quoteId, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Quote consumption requires the caller's booking transaction.");
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({PricingService.TariffLock}, 0))", ct);
+        var quote = await db.Set<FareQuote>().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
+        if (quote is not null && db.Entry(quote).State == EntityState.Unchanged)
+            await db.Entry(quote).ReloadAsync(ct);
+        return quote;
+    }
+
     public void AddTariff(FareTariff tariff) => db.Add(tariff);
     public void AddQuote(FareQuote quote) => db.Add(quote);
 }

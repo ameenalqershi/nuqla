@@ -30,6 +30,7 @@ public sealed class FareQuoteConfiguration : IEntityTypeConfiguration<FareQuote>
             t.HasCheckConstraint("ck_quote_amount", "\"AmountMinorUnits\" >= 0 AND \"CommissionMinorUnits\" BETWEEN 0 AND \"AmountMinorUnits\"");
             t.HasCheckConstraint("ck_quote_measurements", "\"Seats\" > 0 AND \"DistanceMeters\" >= 0 AND \"DurationSeconds\" >= 0");
             t.HasCheckConstraint("ck_quote_expiration", "\"ExpiresAt\" > \"IssuedAt\"");
+            t.HasCheckConstraint("ck_quote_consumption", "(\"ConsumedBookingId\" IS NULL AND \"ConsumedAt\" IS NULL) OR (\"ConsumedBookingId\" IS NOT NULL AND \"ConsumedAt\" IS NOT NULL AND \"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\")");
         });
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
@@ -38,5 +39,7 @@ public sealed class FareQuoteConfiguration : IEntityTypeConfiguration<FareQuote>
         b.HasOne<FareTariff>().WithMany().HasForeignKey(x => new { x.TariffId, x.TariffVersion }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.RiderId, x.Id });
         b.HasIndex(x => x.ExpiresAt);
+        b.Property(x => x.ConsumedBookingId).IsConcurrencyToken();
+        b.HasIndex(x => x.ConsumedBookingId).IsUnique().HasFilter("\"ConsumedBookingId\" IS NOT NULL");
     }
 }

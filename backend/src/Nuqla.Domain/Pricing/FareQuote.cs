@@ -32,12 +32,24 @@ public sealed class FareQuote
     public long CaptainShareMinorUnits => AmountMinorUnits - CommissionMinorUnits;
     public DateTimeOffset IssuedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
+    public Guid? ConsumedBookingId { get; private set; }
+    public DateTimeOffset? ConsumedAt { get; private set; }
+
+    // Called only after revalidation in the same transaction as the booking.
+    public void MarkConsumed(Guid bookingId, DateTimeOffset now)
+    {
+        if (bookingId == Guid.Empty) throw new ArgumentException("Booking identifier is required.", nameof(bookingId));
+        if (ConsumedBookingId.HasValue || now < IssuedAt || now >= ExpiresAt)
+            throw new InvalidOperationException("The quote cannot be consumed.");
+        ConsumedBookingId = bookingId;
+        ConsumedAt = now.ToUniversalTime();
+    }
 
     /// <summary>Validates ownership and current authoritative booking context, not a client price.</summary>
     public bool CanBook(Guid riderId, Guid pickupId, Guid destinationId, Guid zoneId,
         Guid categoryId, int requestedSeats, int availableSeats, FareTariff currentTariff,
         DateTimeOffset now) =>
-        riderId == RiderId && pickupId == PickupId && destinationId == DestinationId &&
+        !ConsumedBookingId.HasValue && riderId == RiderId && pickupId == PickupId && destinationId == DestinationId &&
         zoneId == ZoneId && categoryId == CategoryId &&
         requestedSeats > 0 && requestedSeats <= Seats && requestedSeats <= availableSeats &&
         currentTariff.Id == TariffId && currentTariff.Version == TariffVersion &&

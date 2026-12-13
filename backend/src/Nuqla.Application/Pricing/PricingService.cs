@@ -85,6 +85,26 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return await repository.FindQuoteAsync(actor.Id, id, ct) ?? throw AppFault.Missing();
     }
 
+    /// <summary>
+    /// Booking module integration boundary. The caller must own a database transaction and commit
+    /// the real booking and quote consumption together; this method never creates a trip or commits.
+    /// Context must be re-resolved by authoritative route/zone/fleet services, not copied from the request.
+    /// </summary>
+    public async Task<DomainQuote> ConsumeForBookingAsync(AuthenticatedActor actor, Guid quoteId,
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, CancellationToken ct)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
+        var quote = await repository.LockOwnedQuoteForBookingAsync(actor.Id, quoteId, ct) ?? throw AppFault.Missing();
+        var now = clock.GetUtcNow();
+        var tariff = await repository.EffectiveAsync(current.ZoneId, current.CategoryId, now, ct);
+        if (tariff is null || !quote.CanBook(actor.Id, current.PickupId, current.DestinationId,
+                current.ZoneId, current.CategoryId, requestedSeats, current.Seats, tariff, now))
+            throw new AppFault(409, "state_conflict", "عرض السعر لم يعد صالحًا؛ اطلب عرضًا جديدًا");
+        quote.MarkConsumed(bookingId, now);
+        return quote;
+    }
+
     private static void RequireControl(AuthenticatedActor actor, string permission)
     {
         if (actor.Id == Guid.Empty || actor.Role != "control" || !actor.Permissions.Contains(permission, StringComparer.Ordinal))

@@ -104,6 +104,22 @@ public sealed class FareCalculatorTests
     }
 
     [Fact]
+    public void ConsumedQuoteCannotBeBookedAgainAndCannotBeConsumedAtExpiry()
+    {
+        var tariff = Tariff();
+        var q = Quote(tariff);
+        Assert.Throws<ArgumentException>(() => q.MarkConsumed(Guid.Empty, Now));
+        Assert.Throws<InvalidOperationException>(() => q.MarkConsumed(Guid.NewGuid(), q.ExpiresAt));
+        Assert.Null(q.ConsumedBookingId);
+        var bookingId = Guid.NewGuid();
+        q.MarkConsumed(bookingId, Now);
+        Assert.Equal(bookingId, q.ConsumedBookingId);
+        Assert.Equal(Now, q.ConsumedAt);
+        Assert.False(q.CanBook(Rider, Pickup, Destination, Zone, Category, 1, 4, tariff, Now));
+        Assert.Throws<InvalidOperationException>(() => q.MarkConsumed(Guid.NewGuid(), Now));
+    }
+
+    [Fact]
     public void RejectsDisabledFutureOrWrongTariffAndInvalidInputs()
     {
         Assert.Throws<InvalidOperationException>(() => Quote(Tariff(enabled: false)));

@@ -291,6 +291,13 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<long>("CommissionMinorUnits")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConsumedBookingId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("DestinationId")
                         .HasColumnType("uuid");
 
@@ -326,6 +333,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConsumedBookingId")
+                        .IsUnique()
+                        .HasFilter("\"ConsumedBookingId\" IS NOT NULL");
+
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("RiderId", "Id");
@@ -335,6 +346,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("fare_quotes", "pricing", t =>
                         {
                             t.HasCheckConstraint("ck_quote_amount", "\"AmountMinorUnits\" >= 0 AND \"CommissionMinorUnits\" BETWEEN 0 AND \"AmountMinorUnits\"");
+
+                            t.HasCheckConstraint("ck_quote_consumption", "(\"ConsumedBookingId\" IS NULL AND \"ConsumedAt\" IS NULL) OR (\"ConsumedBookingId\" IS NOT NULL AND \"ConsumedAt\" IS NOT NULL AND \"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\")");
 
                             t.HasCheckConstraint("ck_quote_expiration", "\"ExpiresAt\" > \"IssuedAt\"");
 
