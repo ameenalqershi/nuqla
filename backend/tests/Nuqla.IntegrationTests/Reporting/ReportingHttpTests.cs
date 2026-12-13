@@ -358,8 +358,9 @@ public sealed class ReportingHttpTests
         public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
         public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection,
             Guid? after, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<ReportRow>>([]);
-        public Task<TripReportData> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
-            Task.FromResult(new TripReportData([], "YER"));
+        public Task<TripReportData?> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<TripReportData?>(new TripReportData([], "YER",OperationalFence(actor,"getTripReport",selection,"finance","trips")));
+        public Task<bool> IsTripSnapshotCurrentAsync(AuthenticatedActor actor,OperationalReportFence fence,CancellationToken ct)=>IsOperationalSnapshotCurrentAsync(actor,fence,ct);
         public void Add(ReportExport export) => jobs.Add(export);
         public Task<ReportExport?> FindOwnedAsync(Guid ownerId, Guid id, CancellationToken ct) =>
             Task.FromResult(jobs.SingleOrDefault(x => x.Id == id && x.OwnerId == ownerId));
