@@ -21,6 +21,7 @@ using Nuqla.Api.Composition;
 using Nuqla.Application.Identity;
 using Nuqla.Domain.Identity;
 using Nuqla.Api.Promotions;
+using Nuqla.Api.Pricing;
 using Nuqla.Application.Common;
 using Nuqla.Application.Promotions;
 using Nuqla.Application.Pricing;
@@ -374,18 +375,6 @@ public sealed class PromotionHttpTests
                 ? [new(Guid.NewGuid(), captain, Now)] : []);
     }
 
-    // Test-only transport projection, not a second production adapter.
-    // The actual reader performs every ownership, expiry, consumption and tariff check.
-    private sealed class PricingProjection(CouponFareFactsReader reader) : ICouponQuoteFactsSource
-    {
-        public async Task<CouponQuoteFacts?> ReadOwnedAsync(Guid rider, Guid quote, CancellationToken ct)
-        {
-            var facts = await reader.ReadOwnedAsync(rider, quote, ct);
-            return facts is null ? null : new(facts.QuoteId, facts.RiderId,
-                facts.ExpiresAt, facts.GrossFareMinor, facts.Currency, false);
-        }
-    }
-
     [PostgresFact]
     public async Task RealSessionsAndScopedRepositoriesQualifyCouponAndIncentiveReads()
     {
@@ -408,10 +397,8 @@ public sealed class PromotionHttpTests
         builder.Services.AddSingleton<TimeProvider>(new Clock());
         var authority = new ReadAuthorities(captainId);
         builder.Services.AddScoped<IRiderCouponTripFactsSource>(_ => authority);
-        builder.Services.AddScoped<CouponFareFactsReader>();
-        builder.Services.AddScoped<ICouponQuoteFactsSource, PricingProjection>();
         builder.Services.AddScoped<IIncentiveTripSource>(_ => authority);
-        builder.Services.AddCouponParticipants(DiscountRounding.Down);
+        builder.Services.AddPricingCouponIntegration(DiscountRounding.Down);
         builder.Services.AddIncentiveProgress();
         await using var app = builder.Build();
         app.UseExceptionHandler();
@@ -431,6 +418,10 @@ public sealed class PromotionHttpTests
             {
                 var sp = scope.ServiceProvider;
                 var db = sp.GetRequiredService<NuqlaDbContext>();
+                Assert.IsType<CouponQuoteFactsAdapter>(sp.GetRequiredService<ICouponQuoteFactsSource>());
+                Assert.IsType<PromotionBookingCouponGuard>(sp.GetRequiredService<IPricingBookingCouponGuard>());
+                Assert.NotNull(sp.GetRequiredService<CoordinatedCouponFareParticipant>());
+                Assert.Same(sp.GetRequiredService<ICouponCheckReader>(), sp.GetRequiredService<ICouponBookingRepository>());
                 Assert.Null(sp.GetService<IIncentiveLedger>());
                 Assert.Null(sp.GetService<IncentiveSettlementParticipant>());
                 await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
@@ -521,6 +512,28 @@ public sealed class PromotionHttpTests
             var otherRow = Assert.Single((await other.Content.ReadFromJsonAsync<IncentivePage>())!.Items);
             Assert.Equal(otherCampaignId, otherRow.Id);
             Assert.Equal(0, otherRow.Progress);
+            // Resolve real participants from the same request scope and exercise the caller's
+            // transaction. No HTTP read may create a binding; an explicit participant may stage
+            // it, but rollback must discard it. No production booking route is activated.
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var sp = scope.ServiceProvider;
+                var db = sp.GetRequiredService<NuqlaDbContext>();
+                var actor = await sp.GetRequiredService<SessionService>().AuthenticateAsync(rider.AccessToken, default);
+                Assert.NotNull(actor);
+                await using var tx = await sp.GetRequiredService<IUnitOfWork>().BeginAsync(PricingService.TariffLock, default);
+                var price = await db.Set<StoredFareQuote>().SingleAsync(x => x.Id == quoteId);
+                var binding = await sp.GetRequiredService<PersistedCouponBookingParticipant>().BindForIssueAsync(
+                    actor, new TrustedCouponQuote(price.Id, price.RiderId, price.AmountMinorUnits,
+                        price.Currency, price.ExpiresAt), input.Code, default);
+                Assert.Equal(500, binding.DiscountMinor);
+                await db.SaveChangesAsync();
+                var guard = sp.GetRequiredService<IPricingBookingCouponGuard>();
+                var error = await Assert.ThrowsAsync<AppFault>(() =>
+                    guard.StageAsync(actor, price, Guid.NewGuid(), false, default));
+                Assert.Equal(409, error.Status);
+                // Disposal without commit rolls the staged binding back.
+            }
             using var riderDenied = await Send(HttpMethod.Get, incentivePath, rider);
             Assert.Equal(HttpStatusCode.Forbidden, riderDenied.StatusCode);
             await using (var scope = app.Services.CreateAsyncScope())
