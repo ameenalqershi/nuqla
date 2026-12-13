@@ -4,6 +4,7 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Promotions;
+using Nuqla.Domain.Identity;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Nuqla.Infrastructure.Promotions;
 
@@ -30,7 +31,16 @@ public sealed class PromotionPersistenceTests
     }
     private sealed class TestContext(DbContextOptions<TestContext> options) : DbContext(options)
     {
-        protected override void OnModelCreating(ModelBuilder model) => PromotionConfiguration.Configure(model, Schema);
+        protected override void OnModelCreating(ModelBuilder model)
+        {
+            PromotionConfiguration.Configure(model, Schema);
+            model.ApplyConfiguration(new UserAccountConfiguration());
+            model.Entity<UserAccount>().ToTable("accounts", Schema);
+            var credits = model.Entity<TestLedgerCredit>();
+            credits.ToTable("test_ledger_credits", Schema);
+            credits.HasKey(x => x.Id);
+            credits.HasIndex(x => new { x.CampaignId, x.CaptainId }).IsUnique();
+        }
     }
     private sealed class Store : IAsyncDisposable
     {
@@ -42,7 +52,7 @@ public sealed class PromotionPersistenceTests
             options = new DbContextOptionsBuilder<TestContext>().UseNpgsql(connection).Options;
         }
         public TestContext Context() => new(options);
-        public static async Task<Store> CreateAsync(params VersionedPromotion[] rows)
+        public static async Task<Store> CreateAsync(params object[] rows)
         {
             var configured = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
             Assert.False(string.IsNullOrWhiteSpace(configured));
@@ -112,6 +122,8 @@ public sealed class PromotionPersistenceTests
         var script = db.Database.GenerateCreateScript();
         Assert.Contains("ck_promotion_discount", script);
         Assert.Contains("ck_redemption_amount", script);
+        Assert.Contains("ck_referral_distinct_accounts", script);
+        Assert.Contains("ck_incentive_settlement_amount", script);
         Assert.Contains("CREATE UNIQUE INDEX", script);
         Assert.Contains("WHERE \"ClaimsFirstTrip\"", script);
         var production = new DbContextOptionsBuilder<Nuqla.Infrastructure.Persistence.NuqlaDbContext>()
@@ -243,5 +255,98 @@ public sealed class PromotionPersistenceTests
         await using var fresh = store.Context();
         var service = new CouponCheckService(Repo(fresh, quote), new Clock(), DiscountRounding.Down);
         Assert.False((await service.CheckAsync(Actor(rider), new("CODE", quote.QuoteId), default)).Eligible);
+    }
+    private sealed record TestLedgerCredit(Guid Id, Guid CampaignId, Guid CaptainId, long Amount);
+    private sealed class TestLedger(TestContext db) : IIncentiveLedger
+    {
+        public Task<Guid> StageCreditAsync(Guid campaignId, Guid captainId, long amountMinor, string currency, CancellationToken ct)
+        {
+            Assert.NotNull(db.Database.CurrentTransaction);
+            Assert.Equal("YER", currency);
+            var id = Guid.NewGuid();
+            db.Add(new TestLedgerCredit(id, campaignId, captainId, amountMinor));
+            return Task.FromResult(id);
+        }
+    }
+    private sealed class CompletedTrips(params CompletedTripFact[] facts) : IIncentiveTripSource
+    {
+        public Task<IReadOnlyList<CompletedTripFact>> ReadCompletedAsync(Guid captainId, DateTimeOffset startsAt,
+            DateTimeOffset expiresAt, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CompletedTripFact>>(facts.Where(x => x.CaptainId == captainId).ToArray());
+    }
+
+    [PostgresFact]
+    public async Task ReferralSignupRollbackAndRetryAreAtomicAndOneInviterWins()
+    {
+        var inviter = new UserAccount(Guid.NewGuid(), "+967700000001", "rider", Now.AddDays(-2));
+        var other = new UserAccount(Guid.NewGuid(), "+967700000002", "rider", Now.AddDays(-1));
+        var rider = new UserAccount(Guid.NewGuid(), "+967700000003", "rider", Now);
+        await using var store = await Store.CreateAsync(inviter, other,
+            new ReferralProfile(inviter.Id, "ONE", "https://example.invalid/one"),
+            new ReferralProfile(other.Id, "TWO", "https://example.invalid/two"));
+        async Task Signup(bool commit)
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Add(new UserAccount(rider.Id, rider.Phone, "rider", Now));
+            var repo = new EngagementRepository(db, new CompletedTrips());
+            var service = new ReferralSignupParticipant(repo, new ReferralIdentitySource(db),
+                new Clock(), TimeSpan.FromMinutes(5));
+            var a = await service.AttributeAsync(rider.Id, "ONE", default);
+            Assert.Equal(inviter.Id, a.ReferrerId);
+            Assert.Equal(a, await service.AttributeAsync(rider.Id, "ONE", default));
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                service.AttributeAsync(rider.Id, "TWO", default))).Status);
+            await db.SaveChangesAsync();
+            if (commit) await tx.CommitAsync(); else await tx.RollbackAsync();
+        }
+        await Signup(false);
+        await using (var db = store.Context())
+        {
+            Assert.Empty(await db.Set<ReferralAttribution>().ToListAsync());
+            Assert.False(await db.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+        }
+        await Signup(true);
+        await using var fresh = store.Context();
+        Assert.Equal(inviter.Id, (await fresh.Set<ReferralAttribution>().SingleAsync()).ReferrerId);
+        Assert.True(await fresh.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+        var profile = await new EngagementRepository(fresh, new CompletedTrips()).ReadAsync(inviter.Id, default);
+        Assert.Equal("ONE", profile!.Code);
+    }
+
+    [PostgresFact]
+    public async Task IncentiveCreditAndReceiptRollbackTogetherAndConcurrentRetriesSettleOnce()
+    {
+        var captain = Guid.NewGuid();
+        var campaign = new IncentiveCampaign(Guid.NewGuid(), "Campaign", Now.AddDays(-1), Now.AddDays(1), 2, 1000);
+        var trips = new CompletedTrips(new(Guid.NewGuid(), captain, Now.AddMinutes(-1)), new(Guid.NewGuid(), captain, Now));
+        await using var store = await Store.CreateAsync(campaign, new IncentiveAssignment(campaign.Id, captain, null));
+        async Task<IncentiveSettlement> Settle(bool commit)
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var service = new IncentiveSettlementParticipant(new EngagementRepository(db, trips), new TestLedger(db), new Clock());
+            var result = await service.SettleAsync(campaign.Id, captain, default);
+            Assert.Equal(result, await service.SettleAsync(campaign.Id, captain, default));
+            await db.SaveChangesAsync();
+            if (commit) await tx.CommitAsync(); else await tx.RollbackAsync();
+            return result;
+        }
+        await Settle(false);
+        await using (var db = store.Context())
+        {
+            Assert.Empty(await db.Set<IncentiveSettlement>().ToListAsync());
+            Assert.Empty(await db.Set<TestLedgerCredit>().ToListAsync());
+        }
+        var outcomes = await Task.WhenAll(Settle(true), Settle(true));
+        Assert.Equal(outcomes[0], outcomes[1]);
+        await using var fresh = store.Context();
+        var settlement = await fresh.Set<IncentiveSettlement>().SingleAsync();
+        var credit = await fresh.Set<TestLedgerCredit>().SingleAsync();
+        Assert.Equal(credit.Id, settlement.LedgerEntryId);
+        Assert.Equal(1000, credit.Amount);
+        var repo = new EngagementRepository(fresh, trips);
+        Assert.Empty(await repo.ListAsync(Guid.NewGuid(), null, 10, default));
+        Assert.Equal(campaign.Id, Assert.Single(await repo.ListAsync(captain, null, 10, default)).Campaign.Id);
     }
 }

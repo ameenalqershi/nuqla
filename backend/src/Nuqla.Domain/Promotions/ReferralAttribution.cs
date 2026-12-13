@@ -4,8 +4,8 @@ namespace Nuqla.Domain.Promotions;
 /// A reward, if configured, is a separate financial operation.</summary>
 public sealed record ReferralAttribution
 {
-    private ReferralAttribution(Guid referrer, Guid referred, DateTimeOffset attributedAt)
-    { ReferrerId = referrer; ReferredId = referred; AttributedAt = attributedAt.ToUniversalTime(); }
+    private ReferralAttribution(Guid referrerId, Guid referredId, DateTimeOffset attributedAt)
+    { ReferrerId = referrerId; ReferredId = referredId; AttributedAt = attributedAt.ToUniversalTime(); }
 
     public Guid ReferrerId { get; }
     public Guid ReferredId { get; }
