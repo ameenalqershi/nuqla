@@ -15,7 +15,7 @@ public sealed class SupportApplicationTests
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 3, 0, 0, TimeSpan.Zero);
     private AuthenticatedActor Actor(Guid id, string role = "rider", params string[] permissions)
         => new(id, Guid.NewGuid(), role, permissions);
-    private SupportTicketService Tickets => new(_ports, _ports, _ports, new FixedClock(), new SupportNoticePublisher(_ports));
+    private SupportTicketService Tickets => new(_ports, _ports, _ports, new FixedClock(), new SupportNoticePublisher(_ports), _ports);
     private NoticeInboxService Notices => new(_ports, _ports, new FixedClock());
     private Task<Ticket> Create() => Tickets.CreateAsync(Actor(_owner),
         new TicketInput("Help", "trip", "Need help"), "create-ticket-key-001", default);
@@ -289,6 +289,33 @@ public sealed class SupportApplicationTests
         Assert.Throws<InvalidOperationException>(() => new SupportInformationService(_ports, options with { Uri = "javascript:alert(1)" }, new FixedClock()).Contact(actor));
     }
 
+    [Fact]
+    public async Task AdministrativeUpdateRequiresAssignmentScopeVersionAndSeparateMessagePermission()
+    {
+        var ticket = await Create();
+        var staffId = Guid.NewGuid();
+        var staff = Actor(staffId, "control", "eng-02.updateTicket");
+        var request = new TicketUpdate("inProgress", staffId);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Tickets.UpdateAsync(staff, ticket.Id, request, 1, default))).Status);
+        _ports.ControlScope = true;
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Tickets.UpdateAsync(staff, ticket.Id, request, 1, default))).Status);
+        _ports.AssignmentScope = true;
+        var assigned = await Tickets.UpdateAsync(staff, ticket.Id, request, 1, default);
+        Assert.Equal(2, assigned.Version);
+        Assert.Equal(staffId, assigned.AssignedStaffId);
+        Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Tickets.UpdateAsync(staff, ticket.Id, request, 1, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Tickets.UpdateAsync(staff, ticket.Id,
+            new TicketUpdate("inProgress", Message: "Reply"), 2, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Tickets.UpdateAsync(staff, ticket.Id,
+            new TicketUpdate("closed", Message: "Resolved"), 2, default))).Status);
+        var authorized = Actor(staffId, "control", "eng-02.updateTicket", "eng-02.addTicketMessage", "eng-02.closeTicket");
+        var closed = await Tickets.UpdateAsync(authorized, ticket.Id, new TicketUpdate("closed", Message: "Resolved"), 2, default);
+        Assert.Equal("closed", closed.Status);
+        Assert.Equal(3, closed.Version);
+        Assert.Equal("Resolved", closed.Messages[^1].Body);
+        Assert.Single(_ports.Notices);
+    }
+
     private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage, INoticeBroadcastStore, INoticeAudienceAuthority, ISupportSummaryReader
     {
         public int? SummaryCount { get; set; }
@@ -349,13 +376,15 @@ public sealed class SupportApplicationTests
                     .Where(n => after is null || n.Id.CompareTo(after.Value) > 0).Take(take).ToArray());
         public Task<bool> CanAccessTicketAsync(AuthenticatedActor actor, SupportTicket ticket,
             string operation, CancellationToken ct) => Task.FromResult(ControlScope);
+        public bool AssignmentScope { get; set; }
+        public Task<bool> CanChangeAssignmentAsync(AuthenticatedActor actor, SupportTicket ticket, Guid? targetStaffId, CancellationToken ct) => Task.FromResult(AssignmentScope);
         public Task<bool> CanLinkTripAsync(AuthenticatedActor actor, Guid tripId, CancellationToken ct) =>
             Task.FromResult(false);
         public Task<IReadOnlyList<Attachment>> AuthorizeAttachmentsAsync(AuthenticatedActor actor,
             IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<Attachment>>([]);
         public Task LinkAttachmentsAsync(AuthenticatedActor actor, Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<Attachment>> ReadTicketAttachmentsAsync(AuthenticatedActor actor,
-            SupportTicket ticket, IReadOnlyList<Guid> ids, CancellationToken ct) =>
+            SupportTicket ticket, IReadOnlyList<Guid> ids, string operation, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Attachment>>([]);
         public Task<T> ExecuteAsync<T>(Guid actor, string operation, string key, object payload,
             string resourceLock, Func<Task<T>> execute, CancellationToken ct) => execute();

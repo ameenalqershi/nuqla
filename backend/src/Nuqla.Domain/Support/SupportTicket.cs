@@ -87,6 +87,37 @@ public sealed class SupportTicket
         Version++;
     }
 
+    /// <summary>One versioned administrative change. Authority for the transition,
+    /// assignment and closure must be checked before calling this method.</summary>
+    public void Update(Guid staffActorId, bool authorizedControlScope, TicketStatus status,
+        Guid? assignedStaffId, string? message, DateTimeOffset now, long expectedVersion,
+        IEnumerable<Guid>? attachmentIds = null)
+    {
+        EnsureControl(staffActorId, authorizedControlScope);
+        EnsureMutable(expectedVersion, now);
+        if (!Enum.IsDefined(status) || assignedStaffId == Guid.Empty ||
+            (status == TicketStatus.Open && assignedStaffId is not null) ||
+            (status == TicketStatus.InProgress && assignedStaffId is null) ||
+            (status == TicketStatus.Closed && assignedStaffId != AssignedStaffId))
+            throw new ArgumentException("Invalid ticket transition.");
+        var ids = attachmentIds?.Take(21).ToArray() ?? [];
+        if (message is null && ids.Length != 0) throw new ArgumentException("Attachments require a message.");
+        var reply = message is null ? null : CreateMessage(staffActorId, message, now, ids);
+        // PUT has no dedicated reason property; closure requires an explicit message
+        // as the reason. The separate close operation remains available.
+        var reason = status == TicketStatus.Closed ? RequireText(message ?? "", 2000) : null;
+        if (Status == status && AssignedStaffId == assignedStaffId && reply is null) return;
+        Status = status;
+        AssignedStaffId = assignedStaffId;
+        if (reply is not null) _messages.Add(reply);
+        if (status == TicketStatus.Closed)
+        {
+            ClosedAt = now.ToUniversalTime();
+            ClosureReason = reason;
+        }
+        Version++;
+    }
+
     private void EnsureControl(Guid actorId, bool authorizedControlScope)
     {
         if (actorId == Guid.Empty || !authorizedControlScope)
