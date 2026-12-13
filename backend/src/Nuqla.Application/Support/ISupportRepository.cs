@@ -24,6 +24,7 @@ public interface ISupportResourcePolicy
     Task<bool> CanLinkTripAsync(AuthenticatedActor actor, Guid tripId, CancellationToken ct);
     Task<IReadOnlyList<Attachment>> AuthorizeAttachmentsAsync(AuthenticatedActor actor,
         IReadOnlyList<Guid> ids, CancellationToken ct);
+    Task LinkAttachmentsAsync(AuthenticatedActor actor, Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct);
     Task<IReadOnlyList<Attachment>> ReadTicketAttachmentsAsync(AuthenticatedActor actor,
         SupportTicket ticket, IReadOnlyList<Guid> ids, CancellationToken ct);
 }

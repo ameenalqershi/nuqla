@@ -168,6 +168,7 @@ public sealed class SupportApplicationTests
             Task.FromResult(false);
         public Task<IReadOnlyList<Attachment>> AuthorizeAttachmentsAsync(AuthenticatedActor actor,
             IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<Attachment>>([]);
+        public Task LinkAttachmentsAsync(AuthenticatedActor actor, Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<Attachment>> ReadTicketAttachmentsAsync(AuthenticatedActor actor,
             SupportTicket ticket, IReadOnlyList<Guid> ids, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Attachment>>([]);

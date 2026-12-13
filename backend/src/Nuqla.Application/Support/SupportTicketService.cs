@@ -28,6 +28,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 actor.Role == "rider" ? TicketRequesterRole.Rider : TicketRequesterRole.Captain,
                 request.Subject, request.Category, request.Message, clock.GetUtcNow(),
                 request.TripId, verified.Select(x => x.Id)));
+            await policy.LinkAttachmentsAsync(actor, ticket.Id, verified.Select(a => a.Id).ToArray(), ct);
             repository.AddTicket(ticket);
             return Map(ticket, [MapMessage(ticket.Messages[0], verified)]);
         }, ct);
@@ -55,6 +56,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                     clock.GetUtcNow(), ticket.Version, verified.Select(x => x.Id));
                 return true;
             });
+            await policy.LinkAttachmentsAsync(actor, ticket.Id, verified.Select(a => a.Id).ToArray(), ct);
             if (actor.Role == "control")
                 await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, clock.GetUtcNow(), ct);
             return MapMessage(ticket.Messages[^1], verified);
