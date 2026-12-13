@@ -36,6 +36,7 @@ public sealed class ReportingHttpTests
         var ports = new Ports();
         builder.Services.AddSingleton<IReportRows>(ports);
         builder.Services.AddSingleton<ITripReportSource>(ports);
+        builder.Services.AddSingleton<IOperationalReportSource>(ports);
         builder.Services.AddSingleton<IReportScope>(ports);
         builder.Services.AddSingleton<IReportExportRepository>(ports);
         builder.Services.AddSingleton<IReportArtifactLinks>(ports);
@@ -43,6 +44,7 @@ public sealed class ReportingHttpTests
         builder.Services.AddSingleton<TimeProvider>(new Clock());
         builder.Services.AddScoped<ReportQueryService>();
         builder.Services.AddScoped<TripReportService>();
+        builder.Services.AddScoped<OperationalReportService>();
         builder.Services.AddScoped<ReportExportService>();
         builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => {});
         builder.Services.AddAuthorization();
@@ -53,6 +55,7 @@ public sealed class ReportingHttpTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapReportingQueries();
+        app.MapOperationalReports();
         app.MapReportingExports();
         await app.StartAsync();
         using var client = app.GetTestClient();
@@ -72,6 +75,31 @@ public sealed class ReportingHttpTests
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(query, body)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/reports/trips/summary",
             new ReportFilter(Now, Now.AddDays(1)))).StatusCode);
+        var filter = new ReportFilter(Now, Now.AddDays(1), CityId: Guid.NewGuid());
+        const string revenue = "/api/v1/reports/revenue/summary";
+        const string payments = "/api/v1/reports/payments/summary";
+        const string captains = "/api/v1/reports/captains/summary";
+        const string riders = "/api/v1/reports/riders/summary";
+        var money = Assert.IsType<RevenueReportSummary>(await (await client.PostAsJsonAsync(revenue, filter)).Content.ReadFromJsonAsync<RevenueReportSummary>());
+        Assert.Equal(new Money(300,"YER"), money.GrossRevenue);
+        Assert.Equal(6667, money.ElectronicBasisPoints);
+        Assert.Equal(filter.CityId, ports.LastSelection!.CityId);
+        var pay = Assert.IsType<PaymentReportSummary>(await (await client.PostAsJsonAsync(payments, filter)).Content.ReadFromJsonAsync<PaymentReportSummary>());
+        Assert.Equal(6000, pay.SuccessBasisPoints);
+        var cap = Assert.IsType<CaptainReportSummary>(await (await client.PostAsJsonAsync(captains, filter)).Content.ReadFromJsonAsync<CaptainReportSummary>());
+        Assert.Equal(7500, cap.AverageAcceptanceBasisPoints);
+        var rider = Assert.IsType<RiderReportSummary>(await (await client.PostAsJsonAsync(riders, filter)).Content.ReadFromJsonAsync<RiderReportSummary>());
+        Assert.Equal(5000, rider.RetentionBasisPoints);
+        Login("no-permission");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(revenue, filter)).StatusCode);
+        Login("owner");
+        ports.Unavailable = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync(revenue, filter)).StatusCode);
+        ports.Unavailable = false;
+        ports.RevokeAfterRead = true;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(revenue, filter)).StatusCode);
+        ports.RevokeAfterRead = false;
+        ports.Allowed = true;
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(exports, body)).StatusCode);
         using var create = new HttpRequestMessage(HttpMethod.Post, exports) { Content = JsonContent.Create(body) };
         create.Headers.Add("Idempotency-Key", "valid-test-key-0001");
@@ -103,16 +131,32 @@ public sealed class ReportingHttpTests
                 new(ClaimTypes.Role, token == "Bearer rider" ? "rider" : "control"),
                 new("sid", token == "Bearer bad-session" ? "invalid" : Session.ToString()) };
             if (token != "Bearer no-permission")
-                claims.AddRange(new[] {"adm-01.queryReport","adm-01.getTripReport","adm-01.createExport","adm-01.getExport"}
+                claims.AddRange(new[] {"adm-01.queryReport","adm-01.getTripReport","adm-01.createExport","adm-01.getExport",
+                    "adm-01.getRevenueReport","adm-01.getPaymentReport","adm-01.getCaptainReport","adm-01.getRiderReport"}
                     .Select(p => new Claim("permission",p)));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
                 new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
         }
     }
-    private sealed class Ports : IReportRows, ITripReportSource, IReportScope, IReportExportRepository,
+    private sealed class Ports : IReportRows, ITripReportSource, IOperationalReportSource, IReportScope, IReportExportRepository,
         IReportArtifactLinks, IIdempotentCommand
     {
         public bool Allowed { get; set; } = true;
+        public bool Unavailable { get; set; }
+        public bool RevokeAfterRead { get; set; }
+        public ReportSelection? LastSelection { get; private set; }
+        public Task<RevenueFacts?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
+        {
+            LastSelection = selection;
+            if (RevokeAfterRead) Allowed = false;
+            return Task.FromResult<RevenueFacts?>(Unavailable ? null : new("YER",300,60,240,0,100,200));
+        }
+        public Task<PaymentFacts?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<PaymentFacts?>(new("YER",10,6,2,2,0,0));
+        public Task<CaptainFacts?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<CaptainFacts?>(new(2,15000,2,0,2,8,2,120,2));
+        public Task<RiderFacts?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<RiderFacts?>(new(3,1,4,2,6,0));
         public int Commands { get; private set; }
         public int LinkCalls { get; private set; }
         private readonly List<ReportExport> jobs = [];

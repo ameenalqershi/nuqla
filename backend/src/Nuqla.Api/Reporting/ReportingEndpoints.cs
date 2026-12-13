@@ -24,6 +24,26 @@ public static class ReportingEndpoints
             .ForOperation("getTripReport");
     }
 
+    public static void MapOperationalReports(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/reports/revenue/summary", async (JsonElement body, HttpContext c,
+            OperationalReportService service, CancellationToken ct) =>
+            Results.Ok(await service.RevenueAsync(Actor(c), RequestContracts.Decode<ReportFilter>(body), ct)))
+            .ForOperation("getRevenueReport");
+        app.MapPost("/api/v1/reports/payments/summary", async (JsonElement body, HttpContext c,
+            OperationalReportService service, CancellationToken ct) =>
+            Results.Ok(await service.PaymentsAsync(Actor(c), RequestContracts.Decode<ReportFilter>(body), ct)))
+            .ForOperation("getPaymentReport");
+        app.MapPost("/api/v1/reports/captains/summary", async (JsonElement body, HttpContext c,
+            OperationalReportService service, CancellationToken ct) =>
+            Results.Ok(await service.CaptainsAsync(Actor(c), RequestContracts.Decode<ReportFilter>(body), ct)))
+            .ForOperation("getCaptainReport");
+        app.MapPost("/api/v1/reports/riders/summary", async (JsonElement body, HttpContext c,
+            OperationalReportService service, CancellationToken ct) =>
+            Results.Ok(await service.RidersAsync(Actor(c), RequestContracts.Decode<ReportFilter>(body), ct)))
+            .ForOperation("getRiderReport");
+    }
+
     public static void MapReportingExports(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/reports/exports", async (JsonElement body, HttpContext c,
