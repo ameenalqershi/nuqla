@@ -1,0 +1,132 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Nuqla.Api.Http;
+using Nuqla.Api.Reporting;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Reporting;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Reporting;
+
+namespace Nuqla.IntegrationTests.Reporting;
+
+// Real HTTP pipeline with the production handlers; authority/source ports are controlled,
+// not evidence of production activation or real ID-02/TRP integration.
+public sealed class ReportingHttpTests
+{
+    private static readonly Guid Owner = Guid.NewGuid();
+    private static readonly Guid Other = Guid.NewGuid();
+    private static readonly Guid Session = Guid.NewGuid();
+    private static readonly DateTimeOffset Now = new(2026,12,13,4,0,0,TimeSpan.Zero);
+
+    [Fact]
+    public async Task Contract_routes_enforce_roles_permissions_session_filters_and_ownership()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        var ports = new Ports();
+        builder.Services.AddSingleton<IReportRows>(ports);
+        builder.Services.AddSingleton<ITripReportSource>(ports);
+        builder.Services.AddSingleton<IReportScope>(ports);
+        builder.Services.AddSingleton<IReportExportRepository>(ports);
+        builder.Services.AddSingleton<IReportArtifactLinks>(ports);
+        builder.Services.AddSingleton<IIdempotentCommand>(ports);
+        builder.Services.AddSingleton<TimeProvider>(new Clock());
+        builder.Services.AddScoped<ReportQueryService>();
+        builder.Services.AddScoped<TripReportService>();
+        builder.Services.AddScoped<ReportExportService>();
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => {});
+        builder.Services.AddAuthorization();
+        builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+        builder.Services.AddProblemDetails();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapReportingQueries();
+        app.MapReportingExports();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        var body = new ReportRequest("trips", Now, Now.AddDays(1), ExportFormat: "csv");
+        const string query = "/api/v1/reports/query";
+        const string exports = "/api/v1/reports/exports";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(query, body)).StatusCode);
+        Login("rider");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(query, body)).StatusCode);
+        Login("no-permission");
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(query, body)).StatusCode);
+        Login("bad-session");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(query, body)).StatusCode);
+        Login("owner");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(query + "?limit=101", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(query, body with { Kind = "invalid" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(query, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/v1/reports/trips/summary",
+            new ReportFilter(Now, Now.AddDays(1)))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(exports, body)).StatusCode);
+        using var create = new HttpRequestMessage(HttpMethod.Post, exports) { Content = JsonContent.Create(body) };
+        create.Headers.Add("Idempotency-Key", "valid-test-key-0001");
+        using var created = await client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var job = Assert.IsType<ExportJob>(await created.Content.ReadFromJsonAsync<ExportJob>());
+        Assert.Equal("queued", job.Status);
+        Assert.Equal(1, ports.Commands);
+        Login("other");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(exports + "/" + job.Id)).StatusCode);
+        Login("owner");
+        ports.Allowed = false;
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(exports + "/" + job.Id)).StatusCode);
+        ports.Allowed = true;
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(exports + "/" + job.Id)).StatusCode);
+        Assert.Equal(0, ports.LinkCalls);
+        void Login(string token) => client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+    }
+
+    private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
+    private sealed class TestAuth(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var token = Request.Headers.Authorization.ToString();
+            if (token.Length == 0) return Task.FromResult(AuthenticateResult.NoResult());
+            var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, (token == "Bearer other" ? Other : Owner).ToString()),
+                new(ClaimTypes.Role, token == "Bearer rider" ? "rider" : "control"),
+                new("sid", token == "Bearer bad-session" ? "invalid" : Session.ToString()) };
+            if (token != "Bearer no-permission")
+                claims.AddRange(new[] {"adm-01.queryReport","adm-01.getTripReport","adm-01.createExport","adm-01.getExport"}
+                    .Select(p => new Claim("permission",p)));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
+                new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
+        }
+    }
+    private sealed class Ports : IReportRows, ITripReportSource, IReportScope, IReportExportRepository,
+        IReportArtifactLinks, IIdempotentCommand
+    {
+        public bool Allowed { get; set; } = true;
+        public int Commands { get; private set; }
+        public int LinkCalls { get; private set; }
+        private readonly List<ReportExport> jobs = [];
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
+            Guid? after, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<ReportRow>>([]);
+        public Task<TripReportData> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult(new TripReportData([], "YER"));
+        public void Add(ReportExport export) => jobs.Add(export);
+        public Task<ReportExport?> FindOwnedAsync(Guid ownerId, Guid id, CancellationToken ct) =>
+            Task.FromResult(jobs.SingleOrDefault(x => x.Id == id && x.OwnerId == ownerId));
+        public Task<Uri> CreateReadLinkAsync(string artifactKey, DateTimeOffset expiresAt, CancellationToken ct)
+        { LinkCalls++; return Task.FromResult(new Uri("https://private.example.test/report")); }
+        public Task<T> ExecuteAsync<T>(Guid actor, string operation, string key, object payload,
+            string resourceLock, Func<Task<T>> execute, CancellationToken ct) { Commands++; return execute(); }
+    }
+}
