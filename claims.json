@@ -91,6 +91,16 @@
         "backend/tests/Nuqla.UnitTests/Support"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
+    },
+    {
+      "issue": 21,
+      "agent": "adm01-reporting-agent-20261213-0738",
+      "paths": [
+        "backend/src/Nuqla.Application/Reporting",
+        "backend/src/Nuqla.Domain/Reporting",
+        "backend/tests/Nuqla.UnitTests/Reporting"
+      ],
+      "claimedAt": "2026-12-13T04:39:54.411Z"
     }
   ]
 }
