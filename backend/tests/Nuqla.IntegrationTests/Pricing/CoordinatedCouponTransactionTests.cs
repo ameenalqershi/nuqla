@@ -59,17 +59,19 @@ public sealed class CoordinatedCouponTransactionTests
         var campaign = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "TEST", "Test",
             now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
             PromotionEligibility.All, 1000, null, null, 1, null));
-        CoordinatedCouponFareParticipant Participant(NuqlaDbContext db)
+        (PricingService Pricing, CoordinatedCouponFareParticipant Participant) Services(NuqlaDbContext db)
         {
             var work = new EfUnitOfWork(db);
             var repo = new PricingRepository(db);
-            var pricing = new PricingService(repo, work, clock);
             var promotions = new PromotionRepository(db, new TripFacts(),
                 new CouponQuoteFactsAdapter(new CouponFareFactsReader(repo, clock)));
-            return new(pricing, new PersistedCouponBookingParticipant(
-                new CouponBookingService(promotions, clock, DiscountRounding.NearestTiesUp),
-                new CouponQuoteBindingStore(db)));
+            var bindings = new CouponQuoteBindingStore(db);
+            var coupons = new PersistedCouponBookingParticipant(
+                new CouponBookingService(promotions, clock, DiscountRounding.NearestTiesUp), bindings);
+            var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons));
+            return (pricing, new(pricing, coupons));
         }
+        CoordinatedCouponFareParticipant Participant(NuqlaDbContext db) => Services(db).Participant;
         await using var connection = new NpgsqlConnection(raw);
         await connection.OpenAsync();
         try
@@ -105,6 +107,36 @@ public sealed class CoordinatedCouponTransactionTests
             }
             var first = await Issue(true);
             var second = await Issue(true); // preview binding does not reserve quota
+            await using (var db = Context())
+            {
+                await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:bypass:" + first, default);
+                var services = Services(db);
+                var bypass = await Assert.ThrowsAsync<AppFault>(() => services.Pricing.ConsumeVerifiedForBookingAsync(
+                    actor, first, Guid.NewGuid(), route, 1, TimeSpan.FromMinutes(1), default));
+                Assert.Equal(409, bypass.Status);
+                // A failed plain attempt must not stage quote consumption or redemption.
+                await tx.CommitAsync(default);
+            }
+            Guid ordinary;
+            await using (var db = Context())
+                ordinary = (await Services(db).Pricing.IssueVerifiedAsync(actor, route, TimeSpan.FromMinutes(5),
+                    TimeSpan.FromMinutes(1), default)).Id;
+            await using (var db = Context())
+            {
+                await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:missing-binding:" + ordinary, default);
+                var missing = await Assert.ThrowsAsync<AppFault>(() => Participant(db).StageBookingAsync(actor, ordinary,
+                    Guid.NewGuid(), route, 1, TimeSpan.FromMinutes(1), default));
+                Assert.Equal(409, missing.Status);
+                await tx.CommitAsync(default);
+            }
+            await using (var db = Context())
+            {
+                await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:plain:" + ordinary, default);
+                var quote = await Services(db).Pricing.ConsumeVerifiedForBookingAsync(actor, ordinary, Guid.NewGuid(),
+                    route, 1, TimeSpan.FromMinutes(1), default);
+                Assert.NotNull(quote.ConsumedBookingId);
+                // Roll back so the quota assertion below remains independent.
+            }
 
             async Task<bool> Consume(Guid id, bool commit)
             {

@@ -19,14 +19,12 @@ public sealed class CoordinatedCouponFareParticipant(PricingService pricing,
         return (quote, binding);
     }
 
-    public async Task<(FareQuote Quote, CouponRedemption Redemption)> StageBookingAsync(AuthenticatedActor actor,
+    public async Task<(FareQuote Quote, CouponConsumptionReceipt Redemption)> StageBookingAsync(AuthenticatedActor actor,
         Guid quoteId, Guid bookingId, ResolvedFareContext current, int passengers, TimeSpan maximumRouteAge,
         CancellationToken ct)
     {
-        var quote = await pricing.ConsumeVerifiedForBookingAsync(actor, quoteId, bookingId, current,
+        return await pricing.ConsumeVerifiedWithCouponAsync(actor, quoteId, bookingId, current,
             passengers, maximumRouteAge, ct);
-        var redemption = await coupons.RedeemForBookingAsync(actor, Facts(quote), bookingId, ct);
-        return (quote, redemption);
     }
 
     private static TrustedCouponQuote Facts(FareQuote quote) =>
