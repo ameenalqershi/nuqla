@@ -14,9 +14,8 @@ public sealed class CoordinatedCouponFareParticipant(PricingService pricing,
     public async Task<(FareQuote Quote, QuotedCoupon Binding)> StageIssueAsync(AuthenticatedActor actor,
         ResolvedFareContext context, string code, TimeSpan lifetime, TimeSpan maximumRouteAge, CancellationToken ct)
     {
-        var quote = await pricing.StageVerifiedIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
-        var binding = await coupons.BindForIssueAsync(actor, Facts(quote), code, ct);
-        return (quote, binding);
+        return await pricing.StageVerifiedIssueWithCouponAsync(actor, context, lifetime, maximumRouteAge,
+            quote => coupons.BindForIssueAsync(actor, Facts(quote), code, ct), ct);
     }
 
     public async Task<(FareQuote Quote, CouponConsumptionReceipt Redemption)> StageBookingAsync(AuthenticatedActor actor,

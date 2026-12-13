@@ -4,11 +4,14 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
+using Nuqla.Application.Geography;
 using Nuqla.Application.Pricing;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Geography;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Nuqla.Infrastructure.Pricing;
 using Nuqla.Infrastructure.Promotions;
@@ -91,7 +94,10 @@ public sealed class CoordinatedCouponTransactionTests
             var bindings = new CouponQuoteBindingStore(db);
             var coupons = new PersistedCouponBookingParticipant(
                 new CouponBookingService(promotions, clock, DiscountRounding.NearestTiesUp), bindings);
-            var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons));
+            IPricingZoneCommitGuard guard = proposedConstraints ? new TestZoneCommitGuard() :
+                new PricingZoneCommitGuard(db, new ZoneEvidenceGuard(new ZoneRepository(db),
+                    new PostgresZoneCatalogReadFence(db)));
+            var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons), guard);
             return (pricing, new(pricing, coupons));
         }
         CoordinatedCouponFareParticipant Participant(NuqlaDbContext db) => Services(db).Participant;
@@ -117,6 +123,13 @@ public sealed class CoordinatedCouponTransactionTests
                     Assert.Empty(await seed.Database.GetPendingMigrationsAsync());
                     Assert.False(seed.Database.HasPendingModelChanges());
                 }
+                if (!proposedConstraints)
+                {
+                    await using var zones = await new EfUnitOfWork(seed).BeginAsync(ZoneCatalogTransaction.LockKey, default);
+                    new ZoneRepository(seed).Add(new ServiceZone(tariff.ZoneId, Guid.NewGuid(), "Coupon zone",
+                        [new(15,44),new(15,45),new(16,45),new(16,44)], true, 10000));
+                    await zones.CommitAsync(default);
+                }
                 seed.AddRange(tariff, campaign);
                 await seed.SaveChangesAsync();
             }
@@ -133,6 +146,22 @@ public sealed class CoordinatedCouponTransactionTests
                 await db.SaveChangesAsync();
                 if (commit) await tx.CommitAsync(default);
                 return quote.Id;
+            }
+            if (!proposedConstraints)
+            {
+                await using (var db = Context())
+                {
+                    await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:bad-zone", default);
+                    var wrong = route with { Evidence = new FareRouteEvidence(tariff.ZoneId, 2, 10000,
+                        tariff.ZoneId, 2, 10000, 1, 15.3, 44.2, 15.4, 44.3, now) };
+                    var fault = await Assert.ThrowsAsync<AppFault>(() => Participant(db).StageIssueAsync(actor,
+                        wrong, "TEST", TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default));
+                    Assert.Equal(409, fault.Status);
+                    // Roll back staged quote and binding together.
+                }
+                await using var verify = Context();
+                Assert.Empty(await verify.Set<FareQuote>().ToListAsync());
+                Assert.Empty(await verify.Set<QuotedCoupon>().ToListAsync());
             }
             await Issue(false);
             await using (var verify = Context())
