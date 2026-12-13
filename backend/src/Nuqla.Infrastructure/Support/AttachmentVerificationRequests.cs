@@ -5,9 +5,18 @@ using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Support;
 
-public sealed class AttachmentVerificationRequests(DbContext db) : IAttachmentVerificationRequests
+public sealed class AttachmentVerificationRequests(DbContext db) : IAttachmentVerificationRequests, IAttachmentVerificationQueue
 {
     private const string EventType = "support.attachment.verify.requested";
+
+    public async Task<IReadOnlyList<Guid>> ReadPendingAsync(Guid? after, int take, CancellationToken ct)
+    {
+        if (take is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(take));
+        return await db.Set<OutboxMessage>().AsNoTracking()
+            .Where(m => m.EventType == EventType && m.PublishedAt == null &&
+                (after == null || m.Id.CompareTo(after.Value) > 0))
+            .OrderBy(m => m.Id).Select(m => m.Id).Take(take).ToListAsync(ct);
+    }
 
     public async Task<AttachmentVerificationRequest?> ReadAsync(Guid eventId, CancellationToken ct)
     {

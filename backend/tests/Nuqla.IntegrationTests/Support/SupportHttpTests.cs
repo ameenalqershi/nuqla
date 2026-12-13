@@ -134,9 +134,21 @@ public sealed class SupportHttpTests
                 await using var scope = app.Services.CreateAsyncScope();
                 return await scope.ServiceProvider.GetRequiredService<AttachmentVerificationConsumer>().ConsumeAsync(eventId, default);
             }
+            async Task<IReadOnlyList<Guid>> PendingVerification(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<IAttachmentVerificationQueue>().ReadPendingAsync(after, 10, default);
+            }
+            using var attachmentWorker = new AttachmentVerificationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new AttachmentVerificationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<AttachmentVerificationWorker>.Instance);
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
+            Assert.Empty(await PendingVerification(verificationEvent));
             Assert.Equal(AttachmentConsumptionResult.Missing, await Consume(Guid.NewGuid()));
             storage.FailScan = true;
             await Assert.ThrowsAsync<InvalidOperationException>(() => Consume(verificationEvent));
+            Assert.Equal(1, await attachmentWorker.RunBatchAsync(default));
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
             Assert.Equal("verifying", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
             Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
             await using (var failedScope = app.Services.CreateAsyncScope())
@@ -149,6 +161,8 @@ public sealed class SupportHttpTests
             Assert.Contains(AttachmentConsumptionResult.Processed, scanResults);
             Assert.Contains(AttachmentConsumptionResult.AlreadyProcessed, scanResults);
             Assert.Equal(AttachmentConsumptionResult.AlreadyProcessed, await Consume(verificationEvent));
+            Assert.Empty(await PendingVerification());
+            Assert.Equal(0, await attachmentWorker.RunBatchAsync(default));
             var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
             Assert.Equal("ready", ready.Status);
             Assert.Equal(upload.UploadId, ready.AttachmentId);
