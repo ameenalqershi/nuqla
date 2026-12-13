@@ -72,11 +72,16 @@ public sealed class FleetCatalogHttpTests
             var vehicleScope = new ScopedFleetVehicleReaderTests.ScopeSource();
             builder.Services.AddSingleton<IFleetVehicleReadAuthority>(vehicleScope);
             builder.Services.AddScopedFleetVehicleReader();
+            var decisionAuthority = new HttpDecisionAuthority();
+            builder.Services.AddSingleton<IFleetVehicleDecisionAuthority>(decisionAuthority);
+            builder.Services.AddSingleton<IFleetApprovalAuthority>(decisionAuthority);
+            builder.Services.AddFleetVehicleReview();
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();
             app.UseRateLimiter(); app.UseAuthorization();
             app.MapFleetCatalog();
             app.MapScopedFleetVehicleReader();
+            app.MapFleetVehicleReview();
             await app.StartAsync();
             var captain = await Seed(app, "captain");
             var other = await Seed(app, "captain");
@@ -84,6 +89,7 @@ public sealed class FleetCatalogHttpTests
             var control = await Seed(app, "control", "cap-02.listCategories");
             var restricted = await Seed(app, "control");
             var fleetReader = await Seed(app, "control", "cap-02.listVehicles");
+            var reviewer = await Seed(app, "control", "cap-02.reviewVehicle");
             using var client = app.GetTestClient();
             const string categories = "/api/v1/vehicle-categories";
             const string vehicle = "/api/v1/captains/me/vehicle";
@@ -145,6 +151,35 @@ public sealed class FleetCatalogHttpTests
             vehicleScope.Current = null;
             using var revoked = await Send(client, HttpMethod.Get, path, fleetReader.AccessToken);
             Assert.Equal(HttpStatusCode.Conflict, revoked.StatusCode);
+            var reviewPath = $"/api/v1/vehicles/{updated.Id}/decision";
+            var key = Guid.NewGuid().ToString("N");
+            var decision = new Decision("approve", "verified");
+            decisionAuthority.VehicleId = updated.Id;
+            decisionAuthority.CaptainId = captain.ActorId;
+            decisionAuthority.ReviewerId = reviewer.ActorId;
+            using var reviewDenied = await Send(client, HttpMethod.Post, reviewPath, fleetReader.AccessToken, decision, "3", key);
+            Assert.Equal(HttpStatusCode.Forbidden, reviewDenied.StatusCode);
+            using var scopeDenied = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
+            Assert.Equal(HttpStatusCode.Forbidden, scopeDenied.StatusCode);
+            decisionAuthority.Access = true;
+            using var missingKey = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3");
+            Assert.Equal(HttpStatusCode.BadRequest, missingKey.StatusCode);
+            using var evidenceDenied = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
+            Assert.Equal(HttpStatusCode.Conflict, evidenceDenied.StatusCode);
+            decisionAuthority.Verified = true;
+            decisionAuthority.Approved = true;
+            using var accepted = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
+            var approved = await Read<Vehicle>(accepted);
+            Assert.Equal("approved", approved.Status);
+            Assert.Equal(4L, approved.Version);
+            using var replay = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
+            Assert.Equal(approved, await Read<Vehicle>(replay));
+            Assert.Equal(1, decisionAuthority.Consumed);
+            using var changed = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, new Decision("reject", "changed"), "3", key);
+            Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+            decisionAuthority.Access = false;
+            using var blockedReplay = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
+            Assert.Equal(HttpStatusCode.Forbidden, blockedReplay.StatusCode);
             await using var verify = new NuqlaDbContext(options.Options);
             Assert.Equal("5555", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == captain.ActorId)).Plate);
             Assert.Equal("1234", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == other.ActorId)).Plate);
@@ -153,6 +188,29 @@ public sealed class FleetCatalogHttpTests
         {
             if (created) await setup.Database.EnsureDeletedAsync();
         }
+    }
+
+    private sealed class HttpDecisionAuthority : IFleetVehicleDecisionAuthority, IFleetApprovalAuthority
+    {
+        public Guid VehicleId { get; set; }
+        public Guid CaptainId { get; set; }
+        public Guid ReviewerId { get; set; }
+        public bool Access { get; set; }
+        public bool Verified { get; set; }
+        public bool Approved { get; set; }
+        public int Consumed { get; private set; }
+        public Task<bool> CanAccessAsync(AuthenticatedActor actor, Guid id, CancellationToken ct) =>
+            Task.FromResult(Access && actor.Id == ReviewerId && id == VehicleId);
+        public Task<bool> AuthorizeAndStageAuditAsync(AuthenticatedActor actor, FleetVehicleReviewFacts facts, CancellationToken ct)
+        {
+            var allowed = Access && Approved && actor.Id == ReviewerId && facts.VehicleId == VehicleId &&
+                facts.CaptainId == CaptainId && facts.VehicleVersion == 3 && facts.DetailsVersion == 3 && facts.Approve;
+            if (allowed) Consumed++;
+            return Task.FromResult(allowed);
+        }
+        public Task<bool> CaptainApprovedAsync(Guid id, CancellationToken ct) => Task.FromResult(id == CaptainId);
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid captain, Guid vehicle, long version, CancellationToken ct) =>
+            Task.FromResult(Verified && captain == CaptainId && vehicle == VehicleId && version == 3);
     }
 
     private static async Task<Session> Seed(WebApplication app, string role, params string[] permissions)
@@ -168,12 +226,13 @@ public sealed class FleetCatalogHttpTests
     }
 
     private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method,
-        string path, string? token, object? body = null, string? version = null)
+        string path, string? token, object? body = null, string? version = null, string? key = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (body is not null) request.Content = JsonContent.Create(body);
         if (version is not null) request.Headers.TryAddWithoutValidation("If-Match", version);
+        if (key is not null) request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
         return await client.SendAsync(request);
     }
 
