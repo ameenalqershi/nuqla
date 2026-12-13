@@ -1,0 +1,258 @@
+[
+  {
+    "id": "ARC-01",
+    "list": 0,
+    "ar": "المعمارية وحدود الوحدات",
+    "en": "Architecture and module boundaries",
+    "screens": "",
+    "acceptance": "Document ADRs, dependency rules, modular monolith, PostgreSQL boundaries, Redis, outbox, SignalR, environment configuration; architecture tests forbid reverse references."
+  },
+  {
+    "id": "FND-01",
+    "list": 1,
+    "ar": "تهيئة المستودع والبناء المستمر",
+    "en": "Monorepo and CI foundation",
+    "screens": "",
+    "acceptance": "Build .NET 10 solution and three Flutter targets; immutable CI evidence, secrets excluded, format/analyze/build/test gates."
+  },
+  {
+    "id": "CON-01",
+    "list": 1,
+    "ar": "عقود API وربط جميع الشاشات",
+    "en": "Contract-first API and screen traceability",
+    "screens": "",
+    "acceptance": "Version OpenAPI, typed request/response DTOs, validation, role policies, ProblemDetails, cursor pagination, idempotency and concurrency; verify all 188 screens against operations; generate Dart client and compatibility tests."
+  },
+  {
+    "id": "ID-01",
+    "list": 2,
+    "ar": "المصادقة والجلسات والتحقق",
+    "en": "Authentication, OTP and sessions",
+    "screens": "R11,12,49 C23,44 A38",
+    "acceptance": "OTP expiry, resend/rate limits, replay prevention, refresh rotation, logout/revocation; staff MFA and role scopes; test abuse and lockout."
+  },
+  {
+    "id": "ID-02",
+    "list": 2,
+    "ar": "الصلاحيات الدقيقة والإجراءات الحساسة",
+    "en": "Fine-grained RBAC and sensitive approvals",
+    "screens": "A23,35,44,48,50,55,66",
+    "acceptance": "Policy checks per resource and actor, least privilege, two-person approval, audit, session revocation; deny unauthorized/IDOR."
+  },
+  {
+    "id": "CUS-01",
+    "list": 3,
+    "ar": "حساب العميل والخصوصية",
+    "en": "Rider account, privacy and settings",
+    "screens": "R08,10,13,52 A09,10,39",
+    "acceptance": "Profile validation, account deletion request with retention rules, suspension, preferences, privacy and actor ownership."
+  },
+  {
+    "id": "CUS-02",
+    "list": 3,
+    "ar": "الأماكن المحفوظة والبحث",
+    "en": "Saved places and location search",
+    "screens": "R03,14,15,16,20,21,29,30,47,51",
+    "acceptance": "Coordinates validation, address search/reverse geocode, home/work/other, permission and no-result states."
+  },
+  {
+    "id": "CAP-01",
+    "list": 4,
+    "ar": "تسجيل الكابتن والوثائق",
+    "en": "Captain onboarding and document review",
+    "screens": "C16,23,24,25,34,36,37,45 A06,07,08,57,65,68",
+    "acceptance": "Private uploads, file validation, document expiry, review state machine, rejection reason, audit; no dispatch before approval."
+  },
+  {
+    "id": "CAP-02",
+    "list": 4,
+    "ar": "المركبات وحالة الكابتن",
+    "en": "Fleet and captain availability",
+    "screens": "C01,15,20,21,22,29,43,47 A11,59,67",
+    "acceptance": "Vehicle class and capacity, online/offline/break, stale presence, approved vehicle, home destination; race tests."
+  },
+  {
+    "id": "MAP-01",
+    "list": 5,
+    "ar": "الموقع والخرائط ومناطق الخدمة",
+    "en": "Geospatial tracking and service zones",
+    "screens": "R02,20,30 C03,10,29 A02,12,37",
+    "acceptance": "Provider abstraction, geofencing, location freshness, privacy, authorized realtime updates and fallback; no live map vendor assumed."
+  },
+  {
+    "id": "PRC-01",
+    "list": 5,
+    "ar": "التسعير والتقدير والعمولات",
+    "en": "Fare quotes, pricing and commissions",
+    "screens": "R04,05,06,42 A13,30,58",
+    "acceptance": "Server-authoritative currency/minor units, quote expiry, tariff version, zone/class and capacity; deterministic rounding and stale quote tests."
+  },
+  {
+    "id": "DSP-01",
+    "list": 5,
+    "ar": "توزيع الطلبات ومطابقة الكباتن",
+    "en": "Dispatch, offers and assignment",
+    "screens": "R32,42 C02,38,52 A05,14,31",
+    "acceptance": "Offer TTL, eligibility, acceptance race, idempotent assignment, rejection, retry and manual reassignment audit."
+  },
+  {
+    "id": "TRP-01",
+    "list": 6,
+    "ar": "حجز الرحلة وحالات التنفيذ",
+    "en": "Booking and trip lifecycle",
+    "screens": "R09,32,33,34,35,36 C02,03,04,05,06,07,42 A03,04,40,62",
+    "acceptance": "State machine, actor permissions, pickup/dropoff, start code verification, completion, optimistic concurrency, reconnect reconciliation."
+  },
+  {
+    "id": "TRP-02",
+    "list": 6,
+    "ar": "الإلغاء وعدم الحضور والتقييم",
+    "en": "Cancellation, no-show and ratings",
+    "screens": "R25,26,37,38,48,50,56 C12,28,30,31,50",
+    "acceptance": "Cancellation reasons and policy, no-show proof, final fare, rating uniqueness, receipts, historical access and conflict tests."
+  },
+  {
+    "id": "SAF-01",
+    "list": 6,
+    "ar": "السلامة والمشاركة والطوارئ",
+    "en": "Trip safety and incident response",
+    "screens": "R41,57 C18,27 A20,21,63",
+    "acceptance": "Expiring revocable share links, SOS escalation, incident access restrictions, immutable evidence, no false delivery claims."
+  },
+  {
+    "id": "PAY-01",
+    "list": 7,
+    "ar": "دفتر المحفظة والشحن والتحويل",
+    "en": "Wallet ledger, top-ups and transfers",
+    "screens": "R07,17,18,39,53,55,60 C09,48 A28",
+    "acceptance": "Double-entry append-only ledger, available/held balances, integer minor units, atomic transfers, duplicate prevention and reconciliation."
+  },
+  {
+    "id": "PAY-02",
+    "list": 7,
+    "ar": "الدفع والإكرامية والاسترداد",
+    "en": "Payment intents, tips and refunds",
+    "screens": "R22,23,24,25,43,44,45,56 A16,17,34,42,56,74",
+    "acceptance": "Provider abstraction, signed webhook replay checks, pending/succeeded/failed, no client-confirmed settlement, partial refund and charge limits."
+  },
+  {
+    "id": "FIN-01",
+    "list": 7,
+    "ar": "الأرباح والسحب والتسويات",
+    "en": "Earnings, withdrawals and settlements",
+    "screens": "C08,14,26,32,33,39,40,41,49,51 A15,33,43,46,70,73",
+    "acceptance": "Ledger-derived earnings, withdrawals, approval, payout status, fees, reconciliation and financial audit; concurrent balance tests."
+  },
+  {
+    "id": "ENG-01",
+    "list": 8,
+    "ar": "العروض والقسائم والإحالات والحوافز",
+    "en": "Promotions, referrals and incentives",
+    "screens": "R19,27,28,40 C13 A18,32",
+    "acceptance": "Eligibility, expiry, redemption quota, abuse prevention, referral attribution and incentive settlement."
+  },
+  {
+    "id": "ENG-02",
+    "list": 8,
+    "ar": "الإشعارات والدعم والتذاكر",
+    "en": "Notifications and support tickets",
+    "screens": "R41,54,58,59 C17,19,35,46 A19,41,60,61,64",
+    "acceptance": "Localized notifications, delivery status, read markers, preferences, ticket ownership, messages and escalation."
+  },
+  {
+    "id": "ADM-01",
+    "list": 9,
+    "ar": "لوحة العمليات والتقارير والتحليلات",
+    "en": "Operations dashboard and reporting",
+    "screens": "A01,22,27,29,36,45,46,52,53,54,67,69,71,72,73",
+    "acceptance": "Authorized filters, stable pagination, aggregation definitions, asynchronous export, expiry and explicit forecast assumptions."
+  },
+  {
+    "id": "ADM-02",
+    "list": 9,
+    "ar": "إعدادات النظام والتدقيق والأمان",
+    "en": "System configuration, audit and security operations",
+    "screens": "A20,21,24,25,26,39,42,47,48,49,50,51,55,63,66,75",
+    "acceptance": "Versioned settings, ETag/If-Match, append-only audit, sensitive action approvals, redaction and health monitoring."
+  },
+  {
+    "id": "RID-01",
+    "list": 10,
+    "ar": "تطبيق العميل — الهوية والملف والبحث",
+    "en": "Rider app: onboarding, profile and search",
+    "screens": "R01,02,03,08,10,11,12,13,14,15,16,20,21,29,30,31,47,49,51,52",
+    "acceptance": "Bind generated contracts, real routes/forms, Arabic RTL, loading/error/empty states and integration tests."
+  },
+  {
+    "id": "RID-02",
+    "list": 10,
+    "ar": "تطبيق العميل — الحجز والدفع والدعم",
+    "en": "Rider app: booking, wallet and support",
+    "screens": "R04,05,06,07,09,17,18,19,22,23,24,25,26,27,28,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,48,50,53,54,55,56,57,58,59,60",
+    "acceptance": "Wire all trip, payment, history, safety and support states to API/realtime; offline reconciliation; end-to-end tests."
+  },
+  {
+    "id": "DRV-01",
+    "list": 11,
+    "ar": "تطبيق الكابتن — التسجيل والتشغيل",
+    "en": "Captain app: onboarding and live operations",
+    "screens": "C01,02,03,04,05,06,07,10,15,16,20,21,22,23,24,25,29,31,34,36,37,38,42,43,44,45,47,52,53",
+    "acceptance": "Bind identity, document upload, availability, offers, trip lifecycle, location permissions and reconnect; route and end-to-end tests."
+  },
+  {
+    "id": "DRV-02",
+    "list": 11,
+    "ar": "تطبيق الكابتن — المالية والدعم",
+    "en": "Captain app: earnings, wallet and support",
+    "screens": "C08,09,11,12,13,14,17,18,19,26,27,28,30,32,33,35,39,40,41,46,48,49,50,51",
+    "acceptance": "Bind statements, withdrawal statuses, ratings, incidents and notifications; financial error and offline tests."
+  },
+  {
+    "id": "CTL-01",
+    "list": 12,
+    "ar": "تطبيق الإدارة — العمليات والمستخدمون",
+    "en": "Control app: operations, fleet and users",
+    "screens": "A01,02,03,04,05,06,07,08,09,10,11,12,13,14,26,29,30,31,37,38,39,40,44,48,50,51,57,58,59,62,65,67,68",
+    "acceptance": "Live map/operations, role gates, approval confirmation, conflict and empty states; test unauthorized actions."
+  },
+  {
+    "id": "CTL-02",
+    "list": 12,
+    "ar": "تطبيق الإدارة — المالية والأمان والتقارير",
+    "en": "Control app: finance, security and reports",
+    "screens": "A15,16,17,18,19,20,21,22,23,24,25,27,28,32,33,34,35,36,41,42,43,45,46,47,49,52,53,54,55,56,60,61,63,64,66,69,70,71,72,73,74,75",
+    "acceptance": "Bind financial approvals, audits, support, reporting/export, security and settings; role/replay/concurrency tests."
+  },
+  {
+    "id": "QA-01",
+    "list": 13,
+    "ar": "اختبارات العقود والتكامل والأمان",
+    "en": "Contract, integration and security qualification",
+    "screens": "",
+    "acceptance": "Validate OpenAPI and generated Dart DTOs, positive/negative cases, Testcontainers PostgreSQL/Redis, authorization, financial invariants, load and fault recovery."
+  },
+  {
+    "id": "QA-02",
+    "list": 13,
+    "ar": "التأهيل البصري وتجربة المستخدم",
+    "en": "Visual, accessibility and mobile qualification",
+    "screens": "",
+    "acceptance": "All 188 screens, Arabic RTL, clipping, missing elements, real routes, multiple sizes, accessibility, app lifecycle and Android/iOS builds; no mock-only acceptance."
+  },
+  {
+    "id": "REL-01",
+    "list": 13,
+    "ar": "النشر والمراقبة والتعافي",
+    "en": "Deployment, observability and release readiness",
+    "screens": "",
+    "acceptance": "Docker, migrations, backups and restore drills, OpenTelemetry, alerting, secrets, rollout and rollback, store compliance; release gates."
+  },
+  {
+    "id": "OPS-01",
+    "list": 13,
+    "ar": "التشغيل ومزودو الخرائط والدفع والرسائل",
+    "en": "Provider selection and operational readiness",
+    "screens": "",
+    "acceptance": "Confirm real country/currency, legal/operational rules, SMS/payment/map providers and sandbox credentials; no assumed production provider or unsupported promises."
+  }
+]

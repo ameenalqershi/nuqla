@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const spec=JSON.parse(fs.readFileSync('docs/contracts/openapi.v1.json')), trace=JSON.parse(fs.readFileSync('docs/contracts/screen-traceability.json')), tasks=JSON.parse(fs.readFileSync('docs/backlog.json'));
+const operations=new Map(),schemas=spec.components.schemas,ids=new Set(tasks.map(x=>x.id));
+for(const [route,methods] of Object.entries(spec.paths))for(const [method,op] of Object.entries(methods)){
+ assert(route.startsWith('/api/v1/'));assert(!operations.has(op.operationId),'duplicate '+op.operationId);operations.set(op.operationId,op);
+ assert(ids.has(op['x-work-item']));assert(op['x-roles'].length);assert(Object.keys(op.responses).some(x=>x.startsWith('2')));
+ for(const m of route.matchAll(/\{(\w+)\}/g))assert(op.parameters.some(p=>p.name===m[1]&&p.in==='path'&&p.required));
+}
+function walk(x){if(!x||typeof x!=='object')return;if(x.$ref)assert(schemas[x.$ref.split('/').at(-1)],'missing '+x.$ref);for(const y of Object.values(x))walk(y);}
+walk(spec);
+assert.equal(trace.length,188);assert.equal(new Set(trace.map(x=>x.app+x.number)).size,188);
+for(const [app,count] of Object.entries({Rider:60,Captain:53,Control:75}))assert.equal(trace.filter(x=>x.app===app).length,count);
+for(const row of trace){assert(row.workItems.length);for(const t of row.workItems)assert(ids.has(t));for(const id of row.candidateOperationIds)assert(operations.has(id),id);}
+console.log('PASS: '+operations.size+' operations, '+Object.keys(schemas).length+' schemas, '+trace.length+' screens, '+ids.size+' work items');
