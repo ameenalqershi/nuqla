@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/src/pricing/application/fare_options_controller.dart';
+import 'package:nuqla_app/src/authentication/application/auth_controller.dart';
+import 'package:nuqla_app/src/authentication/domain/session_repository.dart';
 
 const pickup = Address(id: '11111111-1111-4111-8111-111111111111',
     label: 'Pickup', formattedAddress: 'Pickup', point: GeoPoint(latitude: 15, longitude: 44));
@@ -24,9 +26,9 @@ FareQuote quote({DateTime? expiry, bool available = true, String currency = 'YER
 http.Response response(List<FareQuote> quotes) => http.Response(
   jsonEncode(FareOptions(quotes: quotes).toJson()), 200,
 );
-FareOptionsController controller(MockClient transport, DateTime Function() now) =>
+FareOptionsController controller(MockClient transport, DateTime Function() now, {AuthController? auth}) =>
   FareOptionsController(NuqlaClient(baseUri: Uri.parse('https://api.test'),
-    accessToken: () async => 'test-access-token', transport: transport), now: now);
+    accessToken: () async => 'test-access-token', transport: transport), now: now, auth: auth);
 
 void main() {
   test('real generated transport, explicit selection, expiry and reset', () async {
@@ -112,4 +114,89 @@ void main() {
     expect(c.quotes, isEmpty);
     expect(c.select(quoteId), isFalse);
   });
+
+  test('bound auth denies before login and clears at logout start', () async {
+    final repository = FareTestSessions();
+    final auth = AuthController(repository);
+    final logout = Completer<void>();
+    repository.pendingLogout = logout;
+    var calls = 0;
+    final c = controller(MockClient((_) async {
+      calls++;
+      return response([quote()]);
+    }), () => initial, auth: auth);
+    addTearDown(() async {
+      c.dispose(); auth.dispose(); await repository.events.close();
+    });
+    await c.load(request);
+    expect(calls, 0);
+    repository.events.add(fareSession('first'));
+    await Future<void>.delayed(Duration.zero);
+    await c.load(request);
+    expect(c.select(quoteId), isTrue);
+    final signOut = auth.logout();
+    expect(c.quotes, isEmpty);
+    expect(c.selected, isNull);
+    await c.load(request);
+    expect(calls, 1);
+    logout.complete();
+    await signOut;
+    expect(c.loaded, isFalse);
+  });
+
+  test('token rotation invalidates in-flight fare and retry payload', () async {
+    final repository = FareTestSessions();
+    final auth = AuthController(repository);
+    final pending = Completer<http.Response>();
+    var calls = 0;
+    final c = controller(MockClient((_) {
+      calls++;
+      return pending.future;
+    }), () => initial, auth: auth);
+    addTearDown(() async {
+      c.dispose(); auth.dispose(); await repository.events.close();
+    });
+    repository.events.add(fareSession('first'));
+    await Future<void>.delayed(Duration.zero);
+    final load = c.load(request);
+    await Future<void>.delayed(Duration.zero);
+    repository.events.add(fareSession('rotated'));
+    await Future<void>.delayed(Duration.zero);
+    pending.complete(response([quote()]));
+    await load;
+    await c.retry();
+    expect(calls, 1);
+    expect(c.quotes, isEmpty);
+    expect(c.busy, isFalse);
+    expect(c.loaded, isFalse);
+  });
+
+}
+
+
+Session fareSession(String token) => Session(
+  accessToken: token, refreshToken: 'refresh-$token',
+  expiresAt: DateTime.utc(2030), actorId: pickup.id, role: 'rider', permissions: [],
+);
+
+final class FareTestSessions implements SessionRepository {
+  final events = StreamController<Session?>.broadcast();
+  Completer<void>? pendingLogout;
+  @override
+  Stream<Session?> get changes => events.stream;
+  @override
+  Future<void> logout() async {
+    await pendingLogout?.future;
+    events.add(null);
+  }
+  @override
+  Future<Session?> restore() async => null;
+  @override
+  Future<String?> accessToken() async => null;
+  @override
+  Future<OtpChallenge> requestOtp(String phone) => throw UnimplementedError();
+  @override
+  Future<Session> verifyOtp(String challengeId, String code) => throw UnimplementedError();
+  @override
+  Future<Session> adminLogin(String email, String password, String otpCode) => throw UnimplementedError();
 }
