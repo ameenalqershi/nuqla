@@ -82,6 +82,46 @@ public sealed class FareGeographyTests
         Assert.Equal(503, (await Assert.ThrowsAsync<AppFault>(() => service.ResolveAsync(pickup, to, default))).Status);
     }
 
+    [Theory]
+    [InlineData("version")]
+    [InlineData("disabled")]
+    [InlineData("overlap")]
+    [InlineData("removed")]
+    [InlineData("same-version-multiplier")]
+    public async Task Zone_changes_during_provider_io_invalidate_quote_evidence(string change)
+    {
+        var pickup = At(15.35,44.2);
+        var destination = At(15.4,44.3);
+        var zone = Zone();
+        var zones = new Zones(zone);
+        var roads = new Roads { OnCompute = () => zones.Items = change switch
+        {
+            "version" => [zone.Revise(zone.CityId,zone.Name,zone.Polygon,true,12000)],
+            "disabled" => [zone.Revise(zone.CityId,zone.Name,zone.Polygon,false,10000)],
+            "overlap" => [zone,Zone()],
+            "removed" => [],
+            _ => [new ServiceZone(zone.Id,zone.CityId,zone.Name,zone.Polygon,true,12000,zone.Version)]
+        }};
+        var service = new FareGeographyService(new Locations(pickup,destination),zones,roads);
+        Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(() => service.ResolveAsync(pickup,destination,default))).Status);
+        Assert.Equal(1,roads.Calls);
+    }
+
+    [Fact]
+    public async Task Duplicate_unrelated_zone_rows_are_not_a_complete_catalog()
+    {
+        var pickup = At(15.35,44.2);
+        var destination = At(15.4,44.3);
+        var zone = Zone();
+        var unrelated = new ServiceZone(Guid.NewGuid(),Guid.NewGuid(),"Unrelated",
+            [new(10,40),new(10,41),new(11,41),new(11,40)],true,10000);
+        var roads = new Roads();
+        var service = new FareGeographyService(new Locations(pickup,destination),
+            new Zones(zone,unrelated,unrelated),roads);
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(() => service.ResolveAsync(pickup,destination,default))).Status);
+        Assert.Equal(0,roads.Calls);
+    }
+
     [Fact]
     public async Task Google_routes_request_and_fractional_duration_are_handled()
     {
@@ -157,13 +197,15 @@ public sealed class FareGeographyTests
         public RoadRouteMetrics Metrics { get; init; } = new(17_500, 1_250, Now);
         public GeoCoordinate Origin { get; private set; }
         public int Calls { get; private set; }
+        public Action? OnCompute { get; init; }
         public Task<RoadRouteMetrics> ComputeAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct)
-        { Origin = origin; Calls++; return Task.FromResult(Metrics); }
+        { Origin = origin; Calls++; OnCompute?.Invoke(); return Task.FromResult(Metrics); }
     }
     private sealed class Zones(params ServiceZone[] zones) : IZoneRepository
     {
+        public ServiceZone[] Items { get; set; } = zones;
         public Task<IReadOnlyList<ServiceZone>> ListAsync(Guid? cityId, Guid? after, int take, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ServiceZone>>(zones.Where(z => !after.HasValue || z.Id.CompareTo(after.Value) > 0).OrderBy(z => z.Id).Take(take).ToArray());
+            Task.FromResult<IReadOnlyList<ServiceZone>>(Items.Where(z => !after.HasValue || z.Id.CompareTo(after.Value) > 0).OrderBy(z => z.Id).Take(take).ToArray());
         public Task<ServiceZone?> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public void Add(ServiceZone zone) => throw new NotSupportedException();
         public void Replace(ServiceZone zone) => throw new NotSupportedException();
