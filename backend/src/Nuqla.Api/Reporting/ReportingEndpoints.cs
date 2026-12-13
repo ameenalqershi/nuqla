@@ -44,6 +44,25 @@ public static class ReportingEndpoints
             .ForOperation("getRiderReport");
     }
 
+    public static void MapReportingDashboard(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/dashboard", async (HttpContext c, DashboardReportService service, CancellationToken ct) =>
+            Results.Ok(await service.DashboardAsync(Actor(c), ct))).ForOperation("getDashboard");
+        app.MapGet("/api/v1/events", async (HttpContext c, DashboardReportService service,
+            string? cursor, int? limit, CancellationToken ct) =>
+            Results.Ok(await service.EventsAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listEvents");
+        app.MapPost("/api/v1/reports/summary", async (JsonElement body, HttpContext c,
+            DashboardReportService service, CancellationToken ct) =>
+            Results.Ok(await service.SummaryAsync(Actor(c), RequestContracts.Decode<ReportRequest>(body), ct)))
+            .ForOperation("getReportSummary");
+        app.MapGet("/api/v1/demand-forecast", async (HttpContext c, DashboardReportService service,
+            Guid? cityId, CancellationToken ct) =>
+            Results.Ok(await service.ForecastAsync(Actor(c), cityId, ct))).ForOperation("getDemandForecast");
+        app.MapGet("/api/v1/dashboard/analytics", async (HttpContext c, DashboardReportService service,
+            Guid? cityId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
+            Results.Ok(await service.AnalyticsAsync(Actor(c), cityId, from, to, ct))).ForOperation("getAnalyticsSummary");
+    }
+
     public static void MapReportingExports(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/reports/exports", async (JsonElement body, HttpContext c,
