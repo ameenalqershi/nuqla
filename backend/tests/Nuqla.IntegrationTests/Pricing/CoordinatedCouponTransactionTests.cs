@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
@@ -26,7 +27,8 @@ public sealed class CoordinatedCouponTransactionTests
         public override void Customize(ModelBuilder modelBuilder, DbContext context)
         {
             base.Customize(modelBuilder, context);
-            PromotionConfiguration.Configure(modelBuilder, Schema);
+            if (modelBuilder.Model.FindEntityType(typeof(VersionedPromotion)) is null)
+                PromotionConfiguration.Configure(modelBuilder, Schema);
             // Proposed serial migration constraint: immutable quote, exact owner and gross.
             // This test-only model does not alter the production migration chain.
             modelBuilder.Entity<FareQuote>()
@@ -51,14 +53,23 @@ public sealed class CoordinatedCouponTransactionTests
     }
 
     [PostgresFact]
-    public async Task QuoteBindingAndRedemptionParticipateInSamePricingTransaction()
+    public Task QuoteBindingAndRedemptionParticipateInSamePricingTransaction() => RunAsync(true);
+
+    [PostgresFact]
+    public Task ActualSerialMigrationsSupportSameContextCouponTransaction() => RunAsync(false);
+
+    private static async Task RunAsync(bool proposedConstraints)
     {
         var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
         Assert.False(string.IsNullOrWhiteSpace(raw));
         Assert.EndsWith("_test", new NpgsqlConnectionStringBuilder(raw).Database ?? "", StringComparison.Ordinal);
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
-        NuqlaDbContext.Configure(options, raw!);
-        options.ReplaceService<IModelCustomizer, IsolatedModel>();
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        if (!proposedConstraints)
+            cs.Database = "nuqla_prc_eng_" + Guid.NewGuid().ToString("N") + "_test";
+        NuqlaDbContext.Configure(options, cs.ConnectionString);
+        if (proposedConstraints)
+            options.ReplaceService<IModelCustomizer, IsolatedModel>();
         NuqlaDbContext Context() => new(options.Options);
         var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
         var clock = new TestClock { Now = now };
@@ -84,16 +95,28 @@ public sealed class CoordinatedCouponTransactionTests
             return (pricing, new(pricing, coupons));
         }
         CoordinatedCouponFareParticipant Participant(NuqlaDbContext db) => Services(db).Participant;
-        await using var connection = new NpgsqlConnection(raw);
-        await connection.OpenAsync();
+        await using var connection = new NpgsqlConnection(cs.ConnectionString);
+        var created = false;
         try
         {
             await using (var seed = Context())
             {
-                Assert.All(seed.Model.GetEntityTypes().Where(x => x.GetTableName() is not null),
-                    x => Assert.Equal(Schema, x.GetSchema()));
-                await using var ddl = new NpgsqlCommand(seed.Database.GenerateCreateScript(), connection);
-                await ddl.ExecuteNonQueryAsync();
+                if (proposedConstraints)
+                {
+                    await connection.OpenAsync();
+                    Assert.All(seed.Model.GetEntityTypes().Where(x => x.GetTableName() is not null),
+                        x => Assert.Equal(Schema, x.GetSchema()));
+                    await using var ddl = new NpgsqlCommand(seed.Database.GenerateCreateScript(), connection);
+                    await ddl.ExecuteNonQueryAsync();
+                }
+                else
+                {
+                    await seed.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                    created = true;
+                    await DatabaseMigrator.MigrateAsync(seed);
+                    Assert.Empty(await seed.Database.GetPendingMigrationsAsync());
+                    Assert.False(seed.Database.HasPendingModelChanges());
+                }
                 seed.AddRange(tariff, campaign);
                 await seed.SaveChangesAsync();
             }
@@ -133,29 +156,32 @@ public sealed class CoordinatedCouponTransactionTests
             await using (var db = Context())
                 ordinary = (await Services(db).Pricing.IssueVerifiedAsync(actor, route, TimeSpan.FromMinutes(5),
                     TimeSpan.FromMinutes(1), default)).Id;
-            // Database must reject malformed associations even if application checks
-            // are bypassed. Each attempt uses a fresh transaction and context.
-            foreach (var invalid in new[]
+            if (proposedConstraints)
             {
-                new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, Guid.NewGuid(), 490, 49, now.AddMinutes(5)),
-                new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, actor.Id, 491, 49, now.AddMinutes(5)),
-                new QuotedCoupon(campaign.Id, 1, "TEST", Guid.NewGuid(), actor.Id, 490, 49, now.AddMinutes(5))
-            })
-            {
-                await using var db = Context();
-                db.Add(invalid);
-                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-                Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
-                    Assert.IsType<PostgresException>(error.InnerException).SqlState);
-            }
-            await using (var db = Context())
-            {
-                // A valid quote without binding cannot have a coupon redemption.
-                db.Add(new CouponRedemption(campaign.Id, 1, ordinary, actor.Id, Guid.NewGuid(),
-                    490, 49, false, now));
-                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-                Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
-                    Assert.IsType<PostgresException>(error.InnerException).SqlState);
+                // Database must reject malformed associations even if application checks
+                // are bypassed. Each attempt uses a fresh transaction and context.
+                foreach (var invalid in new[]
+                {
+                    new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, Guid.NewGuid(), 490, 49, now.AddMinutes(5)),
+                    new QuotedCoupon(campaign.Id, 1, "TEST", ordinary, actor.Id, 491, 49, now.AddMinutes(5)),
+                    new QuotedCoupon(campaign.Id, 1, "TEST", Guid.NewGuid(), actor.Id, 490, 49, now.AddMinutes(5))
+                })
+                {
+                    await using var db = Context();
+                    db.Add(invalid);
+                    var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                    Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
+                        Assert.IsType<PostgresException>(error.InnerException).SqlState);
+                }
+                await using (var db = Context())
+                {
+                    // A valid quote without binding cannot have a coupon redemption.
+                    db.Add(new CouponRedemption(campaign.Id, 1, ordinary, actor.Id, Guid.NewGuid(),
+                        490, 49, false, now));
+                    var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                    Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
+                        Assert.IsType<PostgresException>(error.InnerException).SqlState);
+                }
             }
             await using (var db = Context())
             {
@@ -211,10 +237,18 @@ public sealed class CoordinatedCouponTransactionTests
         }
         finally
         {
-            using var identifiers = new NpgsqlCommandBuilder();
-            await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
-                identifiers.QuoteIdentifier(Schema) + " CASCADE", connection);
-            await cleanup.ExecuteNonQueryAsync();
+            if (proposedConstraints && connection.State == System.Data.ConnectionState.Open)
+            {
+                using var identifiers = new NpgsqlCommandBuilder();
+                await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
+                    identifiers.QuoteIdentifier(Schema) + " CASCADE", connection);
+                await cleanup.ExecuteNonQueryAsync();
+            }
+            else if (created)
+            {
+                await using var cleanup = Context();
+                await cleanup.Database.EnsureDeletedAsync();
+            }
         }
     }
 }
