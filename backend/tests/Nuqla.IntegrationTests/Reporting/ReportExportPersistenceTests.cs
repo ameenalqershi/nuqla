@@ -86,8 +86,12 @@ public sealed class ReportExportPersistenceTests
             Assert.Equal(export.Id, ready.Id);
             using var identifiers = new NpgsqlCommandBuilder();
             var table = identifiers.QuoteIdentifier(Schema) + ".exports";
-            var error = await Assert.ThrowsAsync<PostgresException>(() =>
-                verify.Database.ExecuteSqlRawAsync("UPDATE " + table + " SET status = 'Ready', artifact_key = NULL WHERE id = {0}", export.Id));
+            await using var invalidConnection = new NpgsqlConnection(builder.ConnectionString);
+            await invalidConnection.OpenAsync();
+            await using var invalid = new NpgsqlCommand(
+                "UPDATE " + table + " SET status = 'Ready', artifact_key = NULL WHERE id = @id", invalidConnection);
+            invalid.Parameters.AddWithValue("id", export.Id);
+            var error = await Assert.ThrowsAsync<PostgresException>(() => invalid.ExecuteNonQueryAsync());
             Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
         }
         finally
