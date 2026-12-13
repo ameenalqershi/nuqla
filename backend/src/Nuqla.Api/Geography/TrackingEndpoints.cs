@@ -22,6 +22,10 @@ public static class TrackingEndpoints
         services.AddScoped<IZoneRepository, ZoneRepository>();
         services.AddScoped<TrackingService>();
         services.AddScoped<ZoneService>();
+        services.AddScoped<IFareGeography, FareGeographyService>();
+        services.AddScoped<IFleetGeography, FleetGeographyService>();
+        services.AddHttpClient<IRoadRouteProvider, GoogleRoadRouteProvider>(client =>
+            client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
         return services;
     }
 
