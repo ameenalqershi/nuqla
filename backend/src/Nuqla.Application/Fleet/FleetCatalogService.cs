@@ -9,7 +9,7 @@ public sealed class FleetCatalogService(IFleetCatalogStore catalog, IFleetDutySt
 {
     public async Task<VehicleCategoryPage> ListCategoriesAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
-        if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
             (actor.Role == "control" && !actor.Permissions.Contains("cap-02.listCategories")))
             throw AppFault.Forbidden();
         if (limit is < 1 or > 100) throw AppFault.Invalid("حجم الصفحة غير صالح");
@@ -25,25 +25,10 @@ public sealed class FleetCatalogService(IFleetCatalogStore catalog, IFleetDutySt
             items.Count > limit ? items[limit - 1].Id.ToString("N") : null);
     }
 
-    public async Task<VehicleCategory> UpdateCategoryAsync(AuthenticatedActor actor, Guid id,
-        VehicleCategoryInput request, long version, CancellationToken ct)
-    {
-        if (actor.Id == Guid.Empty || actor.Role != "control" || !actor.Permissions.Contains("cap-02.updateCategory"))
-            throw AppFault.Forbidden();
-        if (id == Guid.Empty || version < 1) throw AppFault.Invalid("بيانات الفئة غير صالحة");
-        await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
-        var category = await catalog.CategoryAsync(id, ct) ?? throw AppFault.Missing();
-        if (category.Version != version) throw AppFault.Version();
-        try { category.Update(version, request.Name, request.Seats, request.Enabled, request.VehicleRequirements); }
-        catch (ArgumentException) { throw AppFault.Invalid("بيانات الفئة غير صالحة"); }
-        await tx.CommitAsync(ct);
-        return MapCategory(category);
-    }
-
     public async Task<Vehicle> UpdateOwnVehicleAsync(AuthenticatedActor actor,
         VehicleInput request, long version, CancellationToken ct)
     {
-        if (actor.Id == Guid.Empty || actor.Role != "captain") throw AppFault.Forbidden();
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role != "captain") throw AppFault.Forbidden();
         if (version < 1 || request.CategoryId == Guid.Empty) throw AppFault.Invalid("بيانات المركبة غير صالحة");
         await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
         var duty = await duties.LoadAsync(actor.Id, ct);
