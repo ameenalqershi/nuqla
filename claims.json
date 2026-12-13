@@ -5,14 +5,20 @@
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
         "backend/src/Nuqla.Api/Fleet",
+        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Application/Fleet",
         "backend/src/Nuqla.Domain/Fleet",
         "backend/src/Nuqla.Infrastructure/Fleet",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetCatalogConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetDutyConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
+        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/tests/Nuqla.IntegrationTests/Fleet",
-        "backend/tests/Nuqla.UnitTests/Fleet"
+        "backend/tests/Nuqla.UnitTests/Fleet",
+        "docs/contracts/implemented-operations.json",
+        "docs/contracts/openapi.v1.json"
       ],
       "claimedAt": "2026-12-13T03:50:59.289Z"
     },
@@ -20,9 +26,7 @@
       "issue": 10,
       "agent": "map01-agent-20261213-0650",
       "paths": [
-        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
         "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
-        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Application/Geography/FareGeographyService.cs",
         "backend/src/Nuqla.Application/Geography/FleetGeographyService.cs",
         "backend/src/Nuqla.Application/Geography/IFareGeography.cs",
@@ -41,12 +45,8 @@
         "backend/src/Nuqla.Infrastructure/Geography/TrackingRepository.cs",
         "backend/src/Nuqla.Infrastructure/Geography/ZoneRepository.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
-        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/tests/Nuqla.IntegrationTests/Geography",
-        "backend/tests/Nuqla.UnitTests/Geography",
-        "docs/contracts/implemented-operations.json",
-        "docs/contracts/openapi.v1.json"
+        "backend/tests/Nuqla.UnitTests/Geography"
       ],
       "claimedAt": "2026-12-13T03:51:23.688Z"
     },
