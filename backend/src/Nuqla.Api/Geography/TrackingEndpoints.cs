@@ -33,14 +33,25 @@ public static class TrackingEndpoints
         return services;
     }
 
+    // Legacy isolated qualification convenience. Never use for production:
+    // use MapGeographyLocationUpdates and MapScopedZoneAdministration instead.
     public static void MapGeographyTracking(this IEndpointRouteBuilder app)
+    {
+        app.MapGeographyLocationUpdates();
+        app.MapLegacyZoneQualification();
+    }
+
+    public static void MapGeographyLocationUpdates(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/captains/me/location", async (JsonElement body, HttpContext c, TrackingService service, CancellationToken ct) =>
         {
             await service.UpdateOwnLocationAsync(Actor(c), RequestContracts.Decode<LocationUpdate>(body), ct);
             return Results.NoContent();
         }).ForOperation("updateLocation").RequireRateLimiting("maps");
+    }
 
+    private static void MapLegacyZoneQualification(this IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/v1/zones", async (HttpContext c, ZoneService service, Guid? cityId, string? cursor, int? limit, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(Actor(c), cityId, cursor, limit ?? 25, ct))).ForOperation("listZones");
 
@@ -50,6 +61,31 @@ public static class TrackingEndpoints
 
         app.MapPut("/api/v1/zones/{id}", async (Guid id, JsonElement body, HttpContext c, ZoneService service, CancellationToken ct) =>
             Versioned(c, await service.UpdateAsync(Actor(c), id, RequestContracts.Decode<ZoneInput>(body), c.Version(), ct)))
+            .ForOperation("updateZone");
+    }
+
+    // Production-intended opt-in; do not map alongside the legacy zone test routes.
+    public static IServiceCollection AddScopedZoneAdministration<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, IZoneAdministrationAuthority
+    {
+        services.AddScoped<IZoneAdministrationAuthority,TAuthority>();
+        services.AddScoped<ScopedZoneAdministrationService>();
+        return services;
+    }
+
+    public static void MapScopedZoneAdministration(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/zones", async (HttpContext c, ScopedZoneAdministrationService service,
+            Guid? cityId,string? cursor,int? limit,CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            return Results.Ok(await service.ListAsync(Actor(c),cityId,cursor,limit??25,ct));
+        }).ForOperation("listZones");
+        app.MapPost("/api/v1/zones",async (JsonElement body,HttpContext c,ScopedZoneAdministrationService service,CancellationToken ct) =>
+            Versioned(c,await service.CreateAsync(Actor(c),RequestContracts.Decode<ZoneInput>(body),
+                c.Request.Headers["Idempotency-Key"].ToString(),ct))).ForOperation("createZone");
+        app.MapPut("/api/v1/zones/{id}",async (Guid id,JsonElement body,HttpContext c,ScopedZoneAdministrationService service,CancellationToken ct) =>
+            Versioned(c,await service.UpdateAsync(Actor(c),id,RequestContracts.Decode<ZoneInput>(body),c.Version(),ct)))
             .ForOperation("updateZone");
     }
 
