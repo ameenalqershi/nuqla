@@ -1053,6 +1053,89 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task ReconciliationSweepsIdleDutyOnlyAndPreservesActiveTrip()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var eligible = Guid.NewGuid();
+        var online = Guid.NewGuid();
+        var resting = Guid.NewGuid();
+        var busy = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var approval = new TestApprovalAuthority(eligible) { Approved = true, VerifiedDetailsVersion = 1 };
+        var clock = new TestClock { Now = Now };
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.Add(category);
+                foreach (var id in new[] { eligible, online, resting, busy })
+                {
+                    var registered = new RegisteredVehicle(Guid.NewGuid(), id, category,
+                        "Make", "Model", id.ToString("N")[..12], "White", 4, 2020);
+                    registered.Review(1, true, category, true);
+                    if (id == eligible) approval.VerifiedVehicle = registered.Id;
+                    var vehicle = registered.Eligibility(category, true);
+                    var duty = new CaptainDuty(id);
+                    duty.GoOnline(1, true, vehicle, Now);
+                    if (id == resting) duty.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Manual);
+                    if (id == busy) duty.Assign(2, trip, true, vehicle, category.Id, 4, Now, Limit);
+                    db.AddRange(registered, new FleetDutyRecord(duty));
+                }
+                await db.SaveChangesAsync(ct);
+            }
+            async Task<EligibilityReconciliationPage> Sweep(Guid? after, int limit)
+            {
+                await using var db = Open(connection);
+                var store = new EfFleetDutyStore(db);
+                var catalog = new EfFleetCatalogStore(db);
+                var dispatch = new FleetDispatchService(catalog, store, new CatalogEligibilitySource(catalog, approval), clock);
+                return await new FleetEligibilityReconciliationBatch(store, dispatch, new TestWork(db))
+                    .RunAsync(after, limit, ct);
+            }
+            Guid? cursor = null;
+            var scanned = 0;
+            var reconciled = 0;
+            do
+            {
+                var page = await Sweep(cursor, 1);
+                scanned += page.Scanned;
+                reconciled += page.Reconciled;
+                cursor = page.NextCursor;
+                Assert.InRange(scanned, 1, 3);
+            } while (cursor != null);
+            Assert.Equal(3, scanned);
+            Assert.Equal(2, reconciled);
+            Assert.Equal(new EligibilityReconciliationPage(1, 0, null), await Sweep(null, 10));
+            await using (var db = Open(connection))
+            {
+                var store = new EfFleetDutyStore(db);
+                Assert.Equal(DutyState.Online, (await store.ReadAsync(eligible, ct)).Snapshot.State);
+                Assert.Equal(DutyState.Offline, (await store.ReadAsync(online, ct)).Snapshot.State);
+                Assert.Equal(DutyState.Offline, (await store.ReadAsync(resting, ct)).Snapshot.State);
+                var active = (await store.ReadAsync(busy, ct)).Snapshot;
+                Assert.Equal(DutyState.Busy, active.State);
+                Assert.Equal(trip, active.AssignedTrip);
+                Assert.Equal(3L, active.Version);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     private sealed class ExactReviewFacts(CaptainReviewEvidence review, VehicleReviewEvidence documents)
         : IFleetReviewEvidenceSource
     {
