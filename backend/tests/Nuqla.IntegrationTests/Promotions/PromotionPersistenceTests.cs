@@ -290,7 +290,7 @@ public sealed class PromotionPersistenceTests
             await using var db = store.Context();
             await using var tx = await db.Database.BeginTransactionAsync();
             db.Add(new UserAccount(rider.Id, rider.Phone, "rider", Now));
-            var repo = new EngagementRepository(db, new CompletedTrips());
+            var repo = new ReferralProfileStore(db);
             var service = new ReferralSignupParticipant(repo, new ReferralIdentitySource(db),
                 new Clock(), TimeSpan.FromMinutes(5));
             var a = await service.AttributeAsync(rider.Id, "ONE", default);
@@ -311,7 +311,7 @@ public sealed class PromotionPersistenceTests
         await using var fresh = store.Context();
         Assert.Equal(inviter.Id, (await fresh.Set<ReferralAttribution>().SingleAsync()).ReferrerId);
         Assert.True(await fresh.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
-        var profile = await new EngagementRepository(fresh, new CompletedTrips()).ReadAsync(inviter.Id, default);
+        var profile = await new ReferralProfileStore(fresh).ReadAsync(inviter.Id, default);
         Assert.Equal("ONE", profile!.Code);
     }
 

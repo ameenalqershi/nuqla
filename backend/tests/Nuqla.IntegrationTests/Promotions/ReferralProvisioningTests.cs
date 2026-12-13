@@ -1,4 +1,9 @@
 using Nuqla.Application.Common;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Api.Promotions;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Promotions;
 using Nuqla.Application.Promotions;
 
 namespace Nuqla.IntegrationTests.Promotions;
@@ -65,5 +70,31 @@ public sealed class ReferralProvisioningTests
             service.EnsureProfileAsync(rider, default))).Status);
         Assert.Equal(8, store.Attempts);
         Assert.Null(store.Profile);
+    }
+    [Fact]
+    public async Task ReferralCompositionResolvesWithoutTripOrFinanceAuthority()
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<NuqlaDbContext>(options =>
+            NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test"));
+        services.AddSingleton(TimeProvider.System);
+        var share = new ReferralSharePolicy("https://example.invalid/invite/");
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddReferralParticipants(share, TimeSpan.Zero));
+        services.AddReferralParticipants(share, TimeSpan.FromDays(1));
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true, ValidateScopes = true
+        });
+        await using var scope = provider.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var repository = sp.GetRequiredService<ReferralProfileStore>();
+        Assert.Same(repository, sp.GetRequiredService<IReferralProfileStore>());
+        Assert.Same(repository, sp.GetRequiredService<IReferralAttributionRepository>());
+        Assert.Same(repository, sp.GetRequiredService<IReferralReader>());
+        Assert.NotNull(sp.GetRequiredService<ReferralProvisioningParticipant>());
+        Assert.NotNull(sp.GetRequiredService<ReferralSignupParticipant>());
+        Assert.NotNull(sp.GetRequiredService<ReferralReadService>());
+        Assert.Null(sp.GetService<IIncentiveTripSource>());
+        Assert.Null(sp.GetService<IIncentiveLedger>());
     }
 }
