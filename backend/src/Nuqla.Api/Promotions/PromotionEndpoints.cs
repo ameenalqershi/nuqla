@@ -5,6 +5,8 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Promotions;
 using Nuqla.Contracts.V1;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Promotions;
 
 namespace Nuqla.Api.Promotions;
 
@@ -12,6 +14,21 @@ namespace Nuqla.Api.Promotions;
 /// its real storage, sources, policy and operation-manifest qualification.</summary>
 public static class PromotionEndpoints
 {
+    /// <summary>Opt-in catalog registration. Shared migration/composition owner must
+    /// qualify schema and approved quotas before calling this; does not register coupon,
+    /// trip or financial services and does not change Program or contract manifest.</summary>
+    public static IServiceCollection AddPromotionCatalog(this IServiceCollection services, PromotionQuotaPolicy quotas)
+    {
+        ArgumentNullException.ThrowIfNull(quotas);
+        if (quotas.TotalQuota is <= 0 || quotas.PerActorQuota is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quotas));
+        services.AddSingleton(quotas);
+        services.AddScoped<IPromotionCatalogRepository>(sp =>
+            new PromotionCatalogRepository(sp.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<PromotionCatalogService>();
+        return services;
+    }
+
     public static void MapPromotionCatalog(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
@@ -42,15 +59,20 @@ public static class PromotionEndpoints
             string? cursor, int? limit, CancellationToken ct) =>
             Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listIncentives");
 
-    private static AuthenticatedActor Actor(HttpContext c) => new(c.ActorId(),
-        Guid.Parse(c.User.FindFirstValue("sid")!), c.User.FindFirstValue(ClaimTypes.Role)!,
-        c.User.FindAll("permission").Select(x => x.Value).ToArray());
+    private static AuthenticatedActor Actor(HttpContext c)
+    {
+        if (!Guid.TryParse(c.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) || id == Guid.Empty ||
+            !Guid.TryParse(c.User.FindFirstValue("sid"), out var session) || session == Guid.Empty)
+            throw AppFault.Forbidden();
+        return new(id, session, c.User.FindFirstValue(ClaimTypes.Role) ?? "",
+            c.User.FindAll("permission").Select(x => x.Value).ToArray());
+    }
 
     private static string Key(HttpContext c)
     {
         var values = c.Request.Headers["Idempotency-Key"];
         var key = values.ToString();
-        if (values.Count != 1 || key.Length is < 16 or > 128 || string.IsNullOrWhiteSpace(key))
+        if (values.Count != 1 || key.Length is < 16 or > 128 || key.Any(ch => ch is < '!' or > '~'))
             throw AppFault.Invalid("مفتاح منع تكرار الطلب غير صحيح");
         return key;
     }
