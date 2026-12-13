@@ -101,6 +101,8 @@
       "paths": [
         "backend/src/Nuqla.Application/Reporting",
         "backend/src/Nuqla.Domain/Reporting",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.UnitTests/Reporting"
       ],
