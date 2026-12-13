@@ -1,0 +1,351 @@
+[
+  {
+    "screen": "rider-33",
+    "sourceIndex": 7,
+    "nodeId": "17:1726",
+    "textHash": "df68246a555a1cbf61c49abe3508c5e9b5388b0902c31b641eda80bc8c59a918",
+    "label": "اتصال بالكابتن   •   مشاركة الرحلة",
+    "operationIds": [
+      "createTripContact",
+      "shareTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Split into two independent actions; contact captain only; sharing opens confirmation."
+  },
+  {
+    "screen": "rider-33",
+    "sourceIndex": 9,
+    "nodeId": "9:14",
+    "textHash": "b075cda80ea48c2c421b7c6ed195f8b9e54f4dee0ffa748044fa0f98ada5fb99",
+    "label": "تفاصيل الرحلة",
+    "operationIds": [
+      "getTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Read assigned trip; no transition."
+  },
+  {
+    "screen": "rider-34",
+    "sourceIndex": 7,
+    "nodeId": "17:1755",
+    "textHash": "df68246a555a1cbf61c49abe3508c5e9b5388b0902c31b641eda80bc8c59a918",
+    "label": "اتصال بالكابتن   •   مشاركة الرحلة",
+    "operationIds": [
+      "createTripContact",
+      "shareTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Split call and share."
+  },
+  {
+    "screen": "rider-36",
+    "sourceIndex": 7,
+    "nodeId": "17:1796",
+    "textHash": "df68246a555a1cbf61c49abe3508c5e9b5388b0902c31b641eda80bc8c59a918",
+    "label": "اتصال بالكابتن   •   مشاركة الرحلة",
+    "operationIds": [
+      "createTripContact",
+      "shareTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Split call and share."
+  },
+  {
+    "screen": "rider-41",
+    "sourceIndex": 7,
+    "nodeId": "9:16",
+    "textHash": "a0243968cafe46de281ef698ed8fc0584843831e8d49e2f0157405855756b081",
+    "label": "بلاغ طوارئ",
+    "operationIds": [
+      "createIncident"
+    ],
+    "classification": "contract-mapped",
+    "note": "SOS category; do not silently treat as ordinary support ticket."
+  },
+  {
+    "screen": "rider-41",
+    "sourceIndex": 8,
+    "nodeId": "9:17",
+    "textHash": "77171a9946877dab2f1a34da5ba748f1813e7988b480828b9c24ccae22908526",
+    "label": "تواصل مع فريق السلامة",
+    "operationIds": [
+      "getSupportContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Safe support contact; no direct phone data disclosure."
+  },
+  {
+    "screen": "rider-44",
+    "sourceIndex": 8,
+    "nodeId": "23:2016",
+    "textHash": "87b65e930cb4572a7423e37cab5f36b8b5d6c77e32963b9a662041e60cd7b080",
+    "label": "عرض الإيصال",
+    "operationIds": [
+      "getPaymentReceipt"
+    ],
+    "classification": "contract-mapped",
+    "note": "Use receipt ID from confirmed payment."
+  },
+  {
+    "screen": "rider-49",
+    "sourceIndex": 7,
+    "nodeId": "23:2084",
+    "textHash": "82368ac297c2ac9f7cc8132ef3b5effa2f6dfcc0f8cb36f1408684b71d60372b",
+    "label": "إعادة إرسال الرمز",
+    "operationIds": [
+      "requestOtp"
+    ],
+    "classification": "contract-mapped",
+    "note": "New challenge; respect resendAfter."
+  },
+  {
+    "screen": "rider-52",
+    "sourceIndex": 10,
+    "nodeId": "9:14",
+    "textHash": "24c192cb14c9d5a722256a298a80748b1e557df3f9d0114454aae314f2e6c49e",
+    "label": "طلب حذف الحساب",
+    "operationIds": [
+      "requestDeletionChallenge",
+      "requestDeletion"
+    ],
+    "classification": "contract-mapped",
+    "note": "Verify purpose-bound challenge before mutation."
+  },
+  {
+    "screen": "rider-57",
+    "sourceIndex": 11,
+    "nodeId": "9:17",
+    "textHash": "33fe52a2c77241dfd76b31ff8a75628216f08915b1103d283898f1b17c1a0885",
+    "label": "اختر جهة اتصال",
+    "operationIds": [],
+    "classification": "device-local",
+    "note": "Device contact picker; no address book upload."
+  },
+  {
+    "screen": "captain-03",
+    "sourceIndex": 9,
+    "nodeId": "9:1558",
+    "textHash": "b8461eaf226b2f5954601b464f91b447ddb93c3446c68dadf2e8823b14177cc2",
+    "label": "اتصال بالراكب",
+    "operationIds": [
+      "createTripContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Contact assigned rider."
+  },
+  {
+    "screen": "captain-04",
+    "sourceIndex": 9,
+    "nodeId": "9:1596",
+    "textHash": "b8461eaf226b2f5954601b464f91b447ddb93c3446c68dadf2e8823b14177cc2",
+    "label": "اتصال بالراكب",
+    "operationIds": [
+      "createTripContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Contact assigned rider."
+  },
+  {
+    "screen": "captain-06",
+    "sourceIndex": 9,
+    "nodeId": "9:1647",
+    "textHash": "b8461eaf226b2f5954601b464f91b447ddb93c3446c68dadf2e8823b14177cc2",
+    "label": "اتصال بالراكب",
+    "operationIds": [
+      "createTripContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Contact assigned rider."
+  },
+  {
+    "screen": "captain-17",
+    "sourceIndex": 7,
+    "nodeId": "9:16",
+    "textHash": "3d372ddecf25a41cc5008402fc4ee4e63c976f7154267c23ea9a2bf321b6b858",
+    "label": "الاتصال بالدعم",
+    "operationIds": [
+      "getSupportContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Return scoped support contact."
+  },
+  {
+    "screen": "captain-18",
+    "sourceIndex": 3,
+    "nodeId": "9:16",
+    "textHash": "bac4c771041922ea5199270eae24effd30d393fb22d46f4480f8d35e3898858b",
+    "label": "إبلاغ عن حادث",
+    "operationIds": [
+      "createIncident"
+    ],
+    "classification": "contract-mapped",
+    "note": "Incident input and optional verified attachments."
+  },
+  {
+    "screen": "captain-18",
+    "sourceIndex": 5,
+    "nodeId": "9:16",
+    "textHash": "0bea23ec63da788da564daf2b221cf451584077f6c0e82888b9681adc8603ca0",
+    "label": "مشاركة حالة الرحلة",
+    "operationIds": [
+      "shareTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Share only assigned active trip."
+  },
+  {
+    "screen": "captain-18",
+    "sourceIndex": 7,
+    "nodeId": "9:16",
+    "textHash": "8d9c5af3ddcaa422ea6e8ac8fe960e845e87278c4ef7e3b3df76d9e243d20c1a",
+    "label": "رقم الطوارئ",
+    "operationIds": [
+      "getSupportContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Use configured emergency/support contact, not fabricated number."
+  },
+  {
+    "screen": "captain-20",
+    "sourceIndex": 9,
+    "nodeId": "9:16",
+    "textHash": "21f4744276382a6f1e5a245db30209c56be97e448073e503e2620e0a8ab8c613",
+    "label": "تسجيل الخروج",
+    "operationIds": [
+      "logout"
+    ],
+    "classification": "contract-mapped",
+    "note": "Revoke session; clear local credentials."
+  },
+  {
+    "screen": "captain-22",
+    "sourceIndex": 7,
+    "nodeId": "9:16",
+    "textHash": "14d5786f2e6476da0fa99621512ab34225b46bd0c76a831f7a2c66936b6f1442",
+    "label": "إعادة المحاولة",
+    "operationIds": [
+      "getTrip",
+      "getTripLocation"
+    ],
+    "classification": "contract-mapped",
+    "note": "Refresh authoritative snapshot; do not replay mutation without same key."
+  },
+  {
+    "screen": "captain-24",
+    "sourceIndex": 6,
+    "nodeId": "9:22",
+    "textHash": "8b0b51cb8b47cd08336507270bbdf66ab3289b82c642cf335b594676e44b33d0",
+    "label": "إرفاق صورة",
+    "operationIds": [
+      "createDocumentUpload",
+      "completeDocumentUpload",
+      "getDocumentUploadState"
+    ],
+    "classification": "contract-mapped",
+    "note": "Identity upload; verified before submission."
+  },
+  {
+    "screen": "captain-24",
+    "sourceIndex": 8,
+    "nodeId": "9:22",
+    "textHash": "8b0b51cb8b47cd08336507270bbdf66ab3289b82c642cf335b594676e44b33d0",
+    "label": "إرفاق صورة",
+    "operationIds": [
+      "createDocumentUpload",
+      "completeDocumentUpload",
+      "getDocumentUploadState"
+    ],
+    "classification": "contract-mapped",
+    "note": "Driving-license upload; verified before submission."
+  },
+  {
+    "screen": "captain-27",
+    "sourceIndex": 8,
+    "nodeId": "9:22",
+    "textHash": "cd5c32886ae77c10be493791883b866ca62c2c16e10fc4b367fa4f6aea3ead89",
+    "label": "إضافة ملف",
+    "operationIds": [
+      "createAttachmentUpload",
+      "completeAttachmentUpload",
+      "getAttachmentUploadState"
+    ],
+    "classification": "contract-mapped",
+    "note": "Verified attachment."
+  },
+  {
+    "screen": "captain-34",
+    "sourceIndex": 9,
+    "nodeId": "9:22",
+    "textHash": "5fd25c7849deba622f34602e421c280638ea15d5d3f048f2a1818cc92abc249e",
+    "label": "إرفاق ملف واضح",
+    "operationIds": [
+      "createDocumentUpload",
+      "completeDocumentUpload",
+      "getDocumentUploadState"
+    ],
+    "classification": "contract-mapped",
+    "note": "Replacement document."
+  },
+  {
+    "screen": "control-21",
+    "sourceIndex": 9,
+    "nodeId": "9:16",
+    "textHash": "b29369499272f13e1a704babdcb6779eb2f8c5131046ad34ac6771317eed1cf5",
+    "label": "التواصل مع الراكب",
+    "operationIds": [
+      "createTripContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Control contact target rider; resource permission."
+  },
+  {
+    "screen": "control-40",
+    "sourceIndex": 7,
+    "nodeId": "9:16",
+    "textHash": "66d325e74b0df0688f32b2a28bbef83697252c1b0038f0dd29a6e1de93f5094d",
+    "label": "الاتصال بالطرفين",
+    "operationIds": [
+      "createTripContact"
+    ],
+    "classification": "contract-mapped",
+    "note": "Two explicit party-specific sessions; not a support-ticket mutation."
+  },
+  {
+    "screen": "control-40",
+    "sourceIndex": 10,
+    "nodeId": "9:16",
+    "textHash": "6aef022f8485f9dd5a3b907855e73ba3802c6e6650eaf3320dd2bbc2648fead6",
+    "label": "إلغاء الرحلة",
+    "operationIds": [
+      "quoteCancellation",
+      "transitionTrip"
+    ],
+    "classification": "contract-mapped",
+    "note": "Quote/reason/confirmation then authorized transition."
+  },
+  {
+    "screen": "control-53",
+    "sourceIndex": 8,
+    "nodeId": "9:14",
+    "textHash": "92ad0d774e56aecca59d3a5cc6f9da699a5ae09880682eddc3a12da79a78d455",
+    "label": "عرض التقرير",
+    "operationIds": [
+      "getExport"
+    ],
+    "classification": "contract-mapped",
+    "note": "Read ready export, authorized short-lived URL."
+  },
+  {
+    "screen": "control-74",
+    "sourceIndex": 19,
+    "nodeId": "9:14",
+    "textHash": "b5bff92182f43c61dae48535d3dcd05fb57803bf36e2cee65cb628a73607269d",
+    "label": "إدارة الإعدادات",
+    "operationIds": [
+      "getPaymentProvider",
+      "updatePaymentProvider"
+    ],
+    "classification": "contract-mapped",
+    "note": "Read and update enabled/mode; secret handling provider-specific."
+  }
+]
