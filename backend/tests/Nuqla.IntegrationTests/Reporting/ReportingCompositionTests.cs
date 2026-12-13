@@ -49,6 +49,29 @@ public sealed class ReportingCompositionTests
     }
 
     [Fact]
+    public async Task Independent_registration_does_not_require_unrelated_sources()
+    {
+        var services=Foundation();
+        var ports=new Ports();
+        services.AddSingleton<IReportDataScope>(ports);
+        services.AddSingleton<IReportRows>(ports);
+        services.AddReportingAccess().AddReportingQuery();
+        var before=services.Count;
+        Assert.Throws<InvalidOperationException>(()=>services.AddReportingTripSummary());
+        Assert.Throws<InvalidOperationException>(()=>services.AddReportingOperationalSummaries());
+        Assert.Throws<InvalidOperationException>(()=>services.AddReportingDashboardReads());
+        Assert.Throws<InvalidOperationException>(()=>services.AddReportingQuery());
+        Assert.Equal(before,services.Count);
+        await using var provider=services.BuildServiceProvider(new ServiceProviderOptions{ValidateScopes=true,ValidateOnBuild=true});
+        await using var scope=provider.CreateAsyncScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ReportQueryService>());
+        Assert.Null(scope.ServiceProvider.GetService<TripReportService>());
+        Assert.Null(scope.ServiceProvider.GetService<OperationalReportService>());
+        Assert.Null(scope.ServiceProvider.GetService<DashboardReportService>());
+        Assert.Null(scope.ServiceProvider.GetService<ReportExportService>());
+    }
+
+    [Fact]
     public async Task All_report_services_are_scoped_workers_explicit_and_storage_is_shared()
     {
         var root=Path.Combine(Path.GetTempPath(),"nuqla-report-composition-"+Guid.NewGuid().ToString("N"));
