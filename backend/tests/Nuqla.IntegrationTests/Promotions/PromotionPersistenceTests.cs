@@ -517,4 +517,35 @@ public sealed class PromotionPersistenceTests
         Assert.Equal(inviter.Id, (await fresh.Set<ReferralAttribution>().SingleAsync()).ReferrerId);
         Assert.True(await fresh.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
     }
+    [PostgresFact]
+    public async Task CouponBindingDeadlineRemainsExactAcrossStorageAndRedemption()
+    {
+        var rider = Guid.NewGuid();
+        var quote = Quote(rider) with { ExpiresAt = Now.AddMinutes(5).AddTicks(7) };
+        var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "PRECISION", "Offer",
+            Now.AddMinutes(-1).AddTicks(7), Now.AddMinutes(8).AddTicks(9), true,
+            DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, 1, null));
+        await using var store = await Store.CreateAsync(promotion);
+        QuotedCoupon binding;
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = new PersistedCouponBookingParticipant(Service(Repo(db)), new CouponQuoteBindingStore(db));
+            binding = await participant.BindForIssueAsync(Actor(rider), quote, "PRECISION", default);
+            Assert.Equal(Now.AddMinutes(5), binding.ExpiresAt);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        await using (var db = store.Context())
+        {
+            Assert.Equal(promotion.ValidFrom, (await db.Set<VersionedPromotion>().SingleAsync()).ValidFrom);
+            Assert.Equal(binding, await db.Set<QuotedCoupon>().SingleAsync());
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = new PersistedCouponBookingParticipant(Service(Repo(db)), new CouponQuoteBindingStore(db));
+            var redeemed = await participant.RedeemForBookingAsync(Actor(rider), quote, Guid.NewGuid(), default);
+            Assert.Equal(binding.DiscountMinor, redeemed.DiscountMinor);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+    }
 }
