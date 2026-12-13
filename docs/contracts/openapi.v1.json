@@ -10,6 +10,94 @@
       "url": "https://api.example.invalid"
     }
   ],
+  "x-realtime": {
+    "protocol": "SignalR JSON",
+    "hubPath": "/hubs/v1/updates",
+    "implementationStatus": "planned",
+    "authentication": "JWT; authenticate connection and authorize every subscription against current actor/resource; never trust client-provided group identifiers",
+    "recovery": "At least once delivery; deduplicate by eventId, sequence scoped to streamId; gap/reconnect requires authorized REST snapshot before resuming. No guaranteed replay in v1.",
+    "events": [
+      {
+        "name": "trip.changed",
+        "schema": "TripChangedEvent",
+        "snapshotOperationIds": [
+          "getTrip"
+        ],
+        "audience": [
+          "rider",
+          "captain",
+          "control"
+        ]
+      },
+      {
+        "name": "offer.changed",
+        "schema": "OfferChangedEvent",
+        "snapshotOperationIds": [
+          "listOffers"
+        ],
+        "audience": [
+          "captain"
+        ]
+      },
+      {
+        "name": "trip.location",
+        "schema": "TripLocationEvent",
+        "snapshotOperationIds": [
+          "getTripLocation"
+        ],
+        "audience": [
+          "rider",
+          "captain",
+          "control"
+        ]
+      },
+      {
+        "name": "payment.changed",
+        "schema": "PaymentChangedEvent",
+        "snapshotOperationIds": [
+          "getPayment"
+        ],
+        "audience": [
+          "rider",
+          "control"
+        ]
+      },
+      {
+        "name": "wallet.changed",
+        "schema": "WalletChangedEvent",
+        "snapshotOperationIds": [
+          "getWallet"
+        ],
+        "audience": [
+          "rider",
+          "captain"
+        ]
+      },
+      {
+        "name": "notice.created",
+        "schema": "NoticeCreatedEvent",
+        "snapshotOperationIds": [
+          "listNotifications"
+        ],
+        "audience": [
+          "rider",
+          "captain",
+          "control"
+        ]
+      },
+      {
+        "name": "captain.availability",
+        "schema": "CaptainAvailabilityEvent",
+        "snapshotOperationIds": [
+          "listCaptains",
+          "getFleetSnapshot"
+        ],
+        "audience": [
+          "control"
+        ]
+      }
+    ]
+  },
   "paths": {
     "/api/v1/auth/otp": {
       "post": {
@@ -817,7 +905,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -1079,7 +1169,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -1302,7 +1394,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -2014,7 +2108,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -2385,7 +2481,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -2513,7 +2611,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3571,7 +3671,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3712,7 +3814,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3833,7 +3937,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -3954,7 +4060,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -4216,7 +4324,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -4470,7 +4580,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -5064,7 +5176,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -5439,7 +5553,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -5699,7 +5815,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -5829,7 +5947,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -6074,7 +6194,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -6599,7 +6721,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -7562,7 +7686,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -9016,7 +9142,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -9519,7 +9647,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -9896,7 +10026,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -10512,7 +10644,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -11835,7 +11969,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -12678,7 +12814,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -13966,7 +14104,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -14341,7 +14481,9 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -15022,11 +15164,19 @@
               "signIn",
               "signUp"
             ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "rider",
+              "captain"
+            ]
           }
         },
         "required": [
           "phone",
-          "purpose"
+          "purpose",
+          "role"
         ]
       },
       "OtpChallenge": {
@@ -17831,6 +17981,216 @@
         "required": [
           "captainId",
           "location",
+          "availability"
+        ]
+      },
+      "StreamEventHeader": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "streamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resourceVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "eventId",
+          "streamId",
+          "sequence",
+          "occurredAt",
+          "resourceVersion"
+        ]
+      },
+      "TripChangedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "searching",
+              "assigned",
+              "arriving",
+              "arrived",
+              "inProgress",
+              "completed",
+              "cancelled",
+              "noShow"
+            ]
+          }
+        },
+        "required": [
+          "header",
+          "tripId",
+          "status"
+        ]
+      },
+      "OfferChangedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "offerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "accepted",
+              "rejected",
+              "expired",
+              "withdrawn"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "header",
+          "offerId",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "TripLocationEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationUpdate"
+          }
+        },
+        "required": [
+          "header",
+          "tripId",
+          "location"
+        ]
+      },
+      "PaymentChangedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "refunded"
+            ]
+          }
+        },
+        "required": [
+          "header",
+          "paymentId",
+          "status"
+        ]
+      },
+      "WalletChangedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "walletId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "header",
+          "walletId"
+        ]
+      },
+      "NoticeCreatedEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "noticeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "header",
+          "noticeId"
+        ]
+      },
+      "CaptainAvailabilityEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/StreamEventHeader"
+          },
+          "captainId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "offline",
+              "online",
+              "break",
+              "busy"
+            ]
+          }
+        },
+        "required": [
+          "header",
+          "captainId",
           "availability"
         ]
       },

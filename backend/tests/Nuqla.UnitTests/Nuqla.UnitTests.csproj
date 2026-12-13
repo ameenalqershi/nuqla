@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\Nuqla.Contracts\Nuqla.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../../../docs/contracts/fixtures/wire.json" Link="wire.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../docs/contracts/fixtures/invalid-wire.json" Link="invalid-wire.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../docs/contracts/openapi.v1.json" Link="openapi.v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

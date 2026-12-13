@@ -22,12 +22,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node tools/verify-contracts.mjs
+      - run: |
+          node tools/generate-contracts.mjs
+          node tools/generate-dart-client.mjs
+          node tools/bind-screens.mjs
+          node tools/generate-contract-fixtures.mjs
+          node tools/generate-dart-fixture-test.mjs
+          node tools/verify-contracts.mjs
+          git diff --exit-code
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'
-      - run: dart pub get && dart analyze && dart test
-        working-directory: packages/nuqla_api_client
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build backend/src/Nuqla.Api/Nuqla.Api.csproj --configuration Release
+      - name: Cross-stack contract tests against a real API
+        run: |
+          dotnet backend/src/Nuqla.Api/bin/Release/net10.0/Nuqla.Api.dll --urls http://127.0.0.1:18765 > /tmp/nuqla-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18765/api/v1/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18765/api/v1/health
+          cd packages/nuqla_api_client
+          dart pub get
+          dart analyze
+          NUQLA_TEST_API_URI=http://127.0.0.1:18765 dart test
   mobile:
     runs-on: ubuntu-latest
     strategy:
