@@ -1,0 +1,152 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Npgsql;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Pricing;
+using Nuqla.Application.Promotions;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Promotions;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Nuqla.Infrastructure.Pricing;
+using Nuqla.Infrastructure.Promotions;
+
+namespace Nuqla.IntegrationTests.Pricing;
+
+// The actual scoped NuqlaDbContext and concrete repositories, with test-only promotion
+// mapping in a disposable schema. No production migration or policy is inferred.
+public sealed class CoordinatedCouponTransactionTests
+{
+    private static readonly string Schema = "pricing_binding_test_" + Guid.NewGuid().ToString("N");
+
+    public sealed class IsolatedModel(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            PromotionConfiguration.Configure(modelBuilder, Schema);
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+                if (entity.GetTableName() is not null) entity.SetSchema(Schema);
+        }
+    }
+
+    private sealed class TripFacts : IRiderCouponTripFactsSource
+    {
+        public Task<RiderCouponTripFacts> ReadAsync(Guid riderId, CancellationToken ct) =>
+            Task.FromResult(new RiderCouponTripFacts(riderId, 0, false));
+    }
+
+    [PostgresFact]
+    public async Task QuoteBindingAndRedemptionParticipateInSamePricingTransaction()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        Assert.EndsWith("_test", new NpgsqlConnectionStringBuilder(raw).Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, raw!);
+        options.ReplaceService<IModelCustomizer, IsolatedModel>();
+        NuqlaDbContext Context() => new(options.Options);
+        var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+        var clock = new TestClock { Now = now };
+        var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+            100, 200, 60, 0, 30, 15000, 1250, now, true);
+        var route = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
+            4, 1500, 90, false, new(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
+                15.3, 44.2, 15.4, 44.3, now));
+        var campaign = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "TEST", "Test",
+            now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
+            PromotionEligibility.All, 1000, null, null, 1, null));
+        CoordinatedCouponFareParticipant Participant(NuqlaDbContext db)
+        {
+            var work = new EfUnitOfWork(db);
+            var repo = new PricingRepository(db);
+            var pricing = new PricingService(repo, work, clock);
+            var promotions = new PromotionRepository(db, new TripFacts(),
+                new CouponQuoteFactsAdapter(new CouponFareFactsReader(repo, clock)));
+            return new(pricing, new PersistedCouponBookingParticipant(
+                new CouponBookingService(promotions, clock, DiscountRounding.NearestTiesUp),
+                new CouponQuoteBindingStore(db)));
+        }
+        await using var connection = new NpgsqlConnection(raw);
+        await connection.OpenAsync();
+        try
+        {
+            await using (var seed = Context())
+            {
+                Assert.All(seed.Model.GetEntityTypes().Where(x => x.GetTableName() is not null),
+                    x => Assert.Equal(Schema, x.GetSchema()));
+                await using var ddl = new NpgsqlCommand(seed.Database.GenerateCreateScript(), connection);
+                await ddl.ExecuteNonQueryAsync();
+                seed.AddRange(tariff, campaign);
+                await seed.SaveChangesAsync();
+            }
+            async Task<Guid> Issue(bool commit)
+            {
+                await using var db = Context();
+                await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:coupon:" + actor.Id, default);
+                var (quote, binding) = await Participant(db).StageIssueAsync(actor, route, "TEST",
+                    TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default);
+                Assert.Equal(490L, quote.AmountMinorUnits);
+                Assert.Equal(49L, binding.DiscountMinor);
+                Assert.Equal(441L, binding.NetFareMinor);
+                Assert.Equal(quote.Id, binding.QuoteId);
+                await db.SaveChangesAsync();
+                if (commit) await tx.CommitAsync(default);
+                return quote.Id;
+            }
+            await Issue(false);
+            await using (var verify = Context())
+            {
+                Assert.Empty(await verify.Set<FareQuote>().ToListAsync());
+                Assert.Empty(await verify.Set<QuotedCoupon>().ToListAsync());
+            }
+            var first = await Issue(true);
+            var second = await Issue(true); // preview binding does not reserve quota
+
+            async Task<bool> Consume(Guid id, bool commit)
+            {
+                await using var db = Context();
+                await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:booking:" + id, default);
+                try
+                {
+                    var booking = Guid.NewGuid();
+                    var (quote, redemption) = await Participant(db).StageBookingAsync(actor, id, booking,
+                        route, 1, TimeSpan.FromMinutes(1), default);
+                    Assert.Equal(booking, quote.ConsumedBookingId);
+                    Assert.Equal(booking, redemption.BookingId);
+                    Assert.Equal(49L, redemption.DiscountMinor);
+                    await db.SaveChangesAsync();
+                    if (commit) await tx.CommitAsync(default);
+                    return true;
+                }
+                catch (AppFault fault) when (fault.Status == 409) { return false; }
+            }
+            Assert.True(await Consume(first, false));
+            await using (var verify = Context())
+            {
+                Assert.Empty(await verify.Set<CouponRedemption>().ToListAsync());
+                Assert.All(await verify.Set<FareQuote>().ToListAsync(), q => Assert.Null(q.ConsumedBookingId));
+            }
+            var outcomes = await Task.WhenAll(Consume(first, true), Consume(second, true));
+            Assert.Single(outcomes, success => success);
+            await using var final = Context();
+            var used = Assert.Single(await final.Set<CouponRedemption>().ToListAsync());
+            var quotes = await final.Set<FareQuote>().ToListAsync();
+            var consumed = Assert.Single(quotes, q => q.ConsumedBookingId.HasValue);
+            Assert.Equal(used.QuoteId, consumed.Id);
+            Assert.Equal(used.BookingId, consumed.ConsumedBookingId);
+            Assert.Equal(2, await final.Set<QuotedCoupon>().CountAsync());
+            Assert.False(await Consume(consumed.Id, true));
+        }
+        finally
+        {
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
+                identifiers.QuoteIdentifier(Schema) + " CASCADE", connection);
+            await cleanup.ExecuteNonQueryAsync();
+        }
+    }
+}
