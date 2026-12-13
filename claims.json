@@ -124,7 +124,9 @@
         "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.UnitTests/Reporting",
         "docs/contracts/implemented-operations.json",
-        "docs/contracts/openapi.v1.json"
+        "docs/contracts/openapi.v1.json",
+        "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
+        "packages/nuqla_app/test/reporting_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
     }
