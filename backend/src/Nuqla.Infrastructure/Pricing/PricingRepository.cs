@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Common;
+using Nuqla.Application.Pricing;
+using Nuqla.Domain.Pricing;
+using Nuqla.Infrastructure.Persistence;
+
+namespace Nuqla.Infrastructure.Pricing;
+
+public sealed class PricingRepository(NuqlaDbContext db) : IPricingRepository
+{
+    private IQueryable<FareTariff> Tariffs => db.Set<FareTariff>().AsNoTracking();
+
+    public Task<FareTariff?> LatestAsync(Guid tariffId, CancellationToken ct) =>
+        Tariffs.Where(x => x.Id == tariffId).OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
+
+    public async Task<FareTariff?> EffectiveAsync(Guid zoneId, Guid categoryId, DateTimeOffset now, CancellationToken ct)
+    {
+        var effective = Tariffs.Where(x => x.ZoneId == zoneId && x.CategoryId == categoryId && x.EffectiveFrom <= now);
+        var candidates = await effective.Where(x => !effective.Any(y => y.Id == x.Id && y.Version > x.Version))
+            .Take(2).ToListAsync(ct);
+        // Never arbitrarily choose between competing independently provisioned tariffs.
+        if (candidates.Count > 1)
+            throw new AppFault(409, "state_conflict", "توجد تعرفات متعارضة لهذه الفئة");
+        return candidates.SingleOrDefault();
+    }
+
+    public async Task<IReadOnlyList<FareTariff>> ListLatestAsync(Guid? after, int take, CancellationToken ct) =>
+        await Tariffs.Where(x => !Tariffs.Any(y => y.Id == x.Id && y.Version > x.Version) &&
+            (after == null || x.Id.CompareTo(after.Value) > 0)).OrderBy(x => x.Id).Take(take).ToListAsync(ct);
+
+    public Task<FareQuote?> FindQuoteAsync(Guid riderId, Guid quoteId, CancellationToken ct) =>
+        db.Set<FareQuote>().AsNoTracking().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
+
+    public void AddTariff(FareTariff tariff) => db.Add(tariff);
+    public void AddQuote(FareQuote quote) => db.Add(quote);
+}

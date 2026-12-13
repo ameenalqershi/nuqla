@@ -3,20 +3,21 @@ namespace Nuqla.Domain.Pricing;
 /// <summary>Server-selected immutable tariff revision. All monetary rates are YER minor units.</summary>
 public sealed class FareTariff
 {
+    private FareTariff() { }
     public const string Currency = "YER";
-    public Guid Id { get; }
-    public Guid ZoneId { get; }
-    public Guid CategoryId { get; }
-    public long Version { get; }
-    public long BaseFare { get; }
-    public long PerKilometer { get; }
-    public long PerMinute { get; }
-    public long MinimumFare { get; }
-    public long WaitingPerMinute { get; }
-    public int PeakMultiplierBasisPoints { get; }
-    public int CommissionBasisPoints { get; }
-    public DateTimeOffset EffectiveFrom { get; }
-    public bool Enabled { get; }
+    public Guid Id { get; private set; }
+    public Guid ZoneId { get; private set; }
+    public Guid CategoryId { get; private set; }
+    public long Version { get; private set; }
+    public long BaseFare { get; private set; }
+    public long PerKilometer { get; private set; }
+    public long PerMinute { get; private set; }
+    public long MinimumFare { get; private set; }
+    public long WaitingPerMinute { get; private set; }
+    public int PeakMultiplierBasisPoints { get; private set; }
+    public int CommissionBasisPoints { get; private set; }
+    public DateTimeOffset EffectiveFrom { get; private set; }
+    public bool Enabled { get; private set; }
 
     public FareTariff(Guid id, Guid zoneId, Guid categoryId, long version,
         long baseFare, long perKilometer, long perMinute, long minimumFare,

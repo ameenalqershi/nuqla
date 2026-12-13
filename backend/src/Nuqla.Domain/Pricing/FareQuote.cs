@@ -3,6 +3,7 @@ namespace Nuqla.Domain.Pricing;
 /// <summary>Immutable server-issued quote. Persistence must store it before returning its ID.</summary>
 public sealed class FareQuote
 {
+    private FareQuote() { }
     internal FareQuote(Guid riderId, Guid pickupId, Guid destinationId, FareTariff tariff,
         int seats, long distanceMeters, int durationSeconds, long amountMinorUnits,
         long commissionMinorUnits, DateTimeOffset issuedAt, DateTimeOffset expiresAt)
@@ -14,23 +15,23 @@ public sealed class FareQuote
         CommissionMinorUnits = commissionMinorUnits; IssuedAt = issuedAt; ExpiresAt = expiresAt;
     }
 
-    public Guid Id { get; }
-    public Guid RiderId { get; }
-    public Guid PickupId { get; }
-    public Guid DestinationId { get; }
-    public Guid TariffId { get; }
-    public Guid ZoneId { get; }
-    public Guid CategoryId { get; }
-    public long TariffVersion { get; }
-    public int Seats { get; }
-    public long DistanceMeters { get; }
-    public int DurationSeconds { get; }
+    public Guid Id { get; private set; }
+    public Guid RiderId { get; private set; }
+    public Guid PickupId { get; private set; }
+    public Guid DestinationId { get; private set; }
+    public Guid TariffId { get; private set; }
+    public Guid ZoneId { get; private set; }
+    public Guid CategoryId { get; private set; }
+    public long TariffVersion { get; private set; }
+    public int Seats { get; private set; }
+    public long DistanceMeters { get; private set; }
+    public int DurationSeconds { get; private set; }
     public string Currency => FareTariff.Currency;
-    public long AmountMinorUnits { get; }
-    public long CommissionMinorUnits { get; }
+    public long AmountMinorUnits { get; private set; }
+    public long CommissionMinorUnits { get; private set; }
     public long CaptainShareMinorUnits => AmountMinorUnits - CommissionMinorUnits;
-    public DateTimeOffset IssuedAt { get; }
-    public DateTimeOffset ExpiresAt { get; }
+    public DateTimeOffset IssuedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
 
     /// <summary>Validates ownership and current authoritative booking context, not a client price.</summary>
     public bool CanBook(Guid riderId, Guid pickupId, Guid destinationId, Guid zoneId,
