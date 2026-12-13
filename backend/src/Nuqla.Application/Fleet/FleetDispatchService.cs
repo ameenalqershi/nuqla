@@ -46,20 +46,28 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         ValidatePresence(presenceLimit);
         if (scanLimit is < 1 or > 100 || after == Guid.Empty)
             throw AppFault.Invalid("حد البحث غير صالح");
-        await ResolveCategoryAsync(categoryId, passengers, ct);
+        var category = await ResolveCategoryAsync(categoryId, passengers, ct);
         var ids = await duties.OnlineCaptainIdsAsync(categoryId, after, scanLimit + 1, ct);
-        var candidates = new List<FleetCandidate>();
-        var now = clock.GetUtcNow();
+        var retained = new List<(CaptainDuty Duty, FleetVehicle Vehicle)>();
         foreach (var id in ids.Take(scanLimit))
         {
             var duty = await duties.ReadAsync(id, ct);
             var current = await eligibility.GetAsync(id, ct);
             if (current is { CaptainApproved: true, Vehicle: { } vehicle } &&
-                duty.CanAccept(true, vehicle, categoryId, passengers, now, presenceLimit))
-                candidates.Add(new(id, vehicle.Id, duty.Snapshot.Version));
+                duty.CanAccept(true, vehicle, categoryId, passengers, clock.GetUtcNow(), presenceLimit))
+                retained.Add((duty, vehicle));
         }
-        // Cursor advances by scanned rows, not accepted rows; otherwise ineligible rows
-        // can strand the caller on an empty page or repeatedly scan the same captain.
+        // Slow evidence reads must not return a category revision or presence
+        // that has already expired by the end of this page. This is advisory,
+        // not a transaction fence or a reservation of the retained captains.
+        var finalCategory = await ResolveCategoryAsync(categoryId, passengers, ct);
+        if (finalCategory.Version != category.Version) throw AppFault.Version();
+        var now = clock.GetUtcNow();
+        var candidates = retained
+            .Where(c => c.Duty.CanAccept(true, c.Vehicle, categoryId, passengers, now, presenceLimit))
+            .Select(c => new FleetCandidate(c.Duty.CaptainId, c.Vehicle.Id, c.Duty.Snapshot.Version))
+            .ToArray();
+        // Cursor advances by scanned rows, not accepted rows.
         return new(candidates, ids.Count > scanLimit ? ids[scanLimit - 1] : null);
     }
 
@@ -165,7 +173,7 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
             return false;
         var current = await eligibility.GetAsync(captainId, ct);
         if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
-            !duty.TryAutoResume(snapshot.Version, true, vehicle, now, presenceLimit))
+            !duty.TryAutoResume(snapshot.Version, true, vehicle, clock.GetUtcNow(), presenceLimit))
             return false;
         await duties.StageAsync(duty, snapshot.Version, ct);
         return true;

@@ -278,6 +278,9 @@ public sealed class FleetDutyPersistenceTests
                 var candidate = Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
                 Assert.Equal(captain, candidate.CaptainId);
                 Assert.Equal(2L, candidate.DutyVersion);
+                authority.OnVerify = () => clock.Now = Now.Add(Limit);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                authority.OnVerify = null;
                 clock.Now = Now.Add(Limit);
                 Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
                 clock.Now = Now;
@@ -460,6 +463,15 @@ public sealed class FleetDutyPersistenceTests
                 await transaction.CommitAsync(ct);
             }
             authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                await using var tx = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                authority.OnVerify = () => clock.Now = Now.AddMinutes(5) + Limit;
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                authority.OnVerify = null;
+                clock.Now = Now.AddMinutes(5);
+                await tx.CommitAsync(ct);
+            }
             await using (var db = Open(connection))
             {
                 var batch = new FleetAutoResumeBatch(new EfFleetDutyStore(db), Service(db), new TestWork(db), clock);
@@ -897,6 +909,35 @@ public sealed class FleetDutyPersistenceTests
                 Assert.NotNull(Assert.Single(rows, r => r.CaptainId == renewed).HomeUntil);
             }
             clock.Now = Now.AddMinutes(10);
+            // Deterministically interleave a genuine committed renewal after
+            // discovery, but before the worker acquires the fleet lock.
+            var renewedUntil = Now.AddMinutes(15);
+            await using (var worker = Open(connection))
+            {
+                var work = new BeforeBeginWork(new TestWork(worker), async () =>
+                {
+                    await using var writer = Open(connection);
+                    var store = new EfFleetDutyStore(writer);
+                    await using var tx = await new TestWork(writer).BeginAsync(FleetTransaction.LockKey, ct);
+                    var duty = await store.ReadAsync(renewed, ct);
+                    var version = duty.Snapshot.Version;
+                    duty.SetHomeward(version, new HomeDestination(16, 45, renewedUntil), clock.Now);
+                    await store.StageAsync(duty, version, ct);
+                    await tx.CommitAsync(ct);
+                });
+                var page = await new FleetHomewardExpiryBatch(new EfFleetDutyStore(worker), work, clock)
+                    .RunAsync(null, 10, ct);
+                Assert.Equal(new HomewardExpiryPage(1, 0, null), page);
+            }
+            await using (var db = Open(connection))
+            {
+                var row = await db.Set<FleetDutyRecord>().AsNoTracking().SingleAsync(r => r.CaptainId == renewed, ct);
+                Assert.Equal(16d, row.HomeLatitude);
+                Assert.Equal(45d, row.HomeLongitude);
+                Assert.Equal(renewedUntil, row.HomeUntil);
+                Assert.Equal(4L, row.Version);
+            }
+            clock.Now = renewedUntil;
             var concurrent = await Task.WhenAll(Sweep(null, 10), Sweep(null, 10));
             Assert.Equal(1, concurrent.Sum(p => p.Cleared));
             Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
@@ -920,8 +961,24 @@ public sealed class FleetDutyPersistenceTests
         public long VerifiedDetailsVersion { get; set; }
         public Task<bool> CaptainApprovedAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(id == captain && Approved);
-        public Task<bool> VehicleDocumentsVerifiedAsync(Guid id, Guid vehicle, long version, CancellationToken ct) =>
-            Task.FromResult(id == captain && vehicle == VerifiedVehicle && version == VerifiedDetailsVersion);
+        public Action? OnVerify { get; set; }
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid id, Guid vehicle, long version, CancellationToken ct)
+        {
+            OnVerify?.Invoke();
+            return Task.FromResult(id == captain && vehicle == VerifiedVehicle && version == VerifiedDetailsVersion);
+        }
+    }
+
+    // Interleave the independent writer at the transaction boundary without
+    // sleeping or relying on scheduler timing. Actual storage and locks remain real.
+    private sealed class BeforeBeginWork(IUnitOfWork inner, Func<Task> before) : IUnitOfWork
+    {
+        public async Task<IWorkTransaction> BeginAsync(string lockKey, CancellationToken ct)
+        {
+            await before();
+            return await inner.BeginAsync(lockKey, ct);
+        }
+        public Task SaveAsync(CancellationToken ct) => inner.SaveAsync(ct);
     }
 
     private sealed class TestWork(FleetContext db) : IUnitOfWork

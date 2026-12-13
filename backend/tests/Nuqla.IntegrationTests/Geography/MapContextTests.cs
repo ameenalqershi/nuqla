@@ -26,8 +26,8 @@ public sealed class MapContextTests
         Assert.Equal(Point, context.Point);
         Assert.Equal("شارع موثوق", context.StreetName);
         Assert.Null(context.DistrictName);
-        Assert.Equal(1, f.Cities.Calls);
-        Assert.Equal(2, f.Zones.Reads);
+        Assert.Equal(2, f.Cities.Calls);
+        Assert.Equal(3, f.Zones.Reads);
     }
 
     [Fact]
@@ -92,6 +92,40 @@ public sealed class MapContextTests
         Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => f.Service.ResolveAsync(Actor(), Point, default))).Status);
     }
 
+    [Fact]
+    public async Task Revoked_city_scope_during_zone_scan_is_not_disclosed()
+    {
+        var f=new Fixture();
+        f.Zones.OnRead=()=> {if(f.Zones.Reads==2) f.Cities.Denied=true;};
+        Assert.Equal(404,(await Assert.ThrowsAsync<AppFault>(()=>f.Service.ResolveAsync(
+            Actor("control","map-01.getMapContext"),Point,default))).Status);
+    }
+
+    [Theory]
+    [InlineData("version")]
+    [InlineData("street")]
+    [InlineData("zone-version")]
+    [InlineData("same-version-multiplier")]
+    public async Task Changed_facts_during_final_city_recheck_are_rejected(string fault)
+    {
+        var f=new Fixture();
+        f.Cities.OnRead=()=>
+        {
+            if(f.Cities.Calls!=2)return;
+            switch(fault)
+            {
+                case "version": f.Cities.Facts=f.Cities.Facts with{Version=2};break;
+                case "street": f.Cities.Facts=f.Cities.Facts with{StreetName="Changed"};break;
+                case "zone-version":
+                    f.Zones.Items=[f.Zone.Revise(f.Zone.CityId,f.Zone.Name,f.Zone.Polygon,true,10000)];break;
+                case "same-version-multiplier":
+                    f.Zones.Items=[new ServiceZone(f.Zone.Id,f.Zone.CityId,f.Zone.Name,f.Zone.Polygon,true,12000,f.Zone.Version)];break;
+            }
+        };
+        Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>f.Service.ResolveAsync(
+            Actor(),Point,default))).Status);
+    }
+
     private sealed class Fixture
     {
         public ServiceZone Zone { get; } = new(Guid.NewGuid(), Guid.NewGuid(), "Zone A",
@@ -125,9 +159,11 @@ public sealed class MapContextTests
     {
         public ServiceZone[] Items { get; set; } = [];
         public int Reads { get; private set; }
+        public Action? OnRead { get; set; }
         public Task<IReadOnlyList<ServiceZone>> ListAsync(Guid? cityId, Guid? after, int take, CancellationToken ct)
         {
             Reads++;
+            OnRead?.Invoke();
             return Task.FromResult<IReadOnlyList<ServiceZone>>(Items.OrderBy(z=>z.Id).Take(take).ToArray());
         }
         public Task<ServiceZone?> GetAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
