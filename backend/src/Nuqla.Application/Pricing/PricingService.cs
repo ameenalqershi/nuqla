@@ -11,7 +11,7 @@ public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid
     int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
-    IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null)
+    IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null, IPricingFleetCommitGuard? fleetGuard = null)
 {
     // Serialize tariff selection, revisions and quote persistence on the same lock.
     // Booking must independently lock its trip/quote and revalidate against the current tariff.
@@ -87,7 +87,7 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return quote;
     }
 
-    // Coupon binding must stage before zone fencing (pricing -> promotions -> zones).
+    // Coupon binding must stage before zone fencing (pricing -> promotions -> fleet -> zones).
     // The caller must roll back the entire transaction on any failure.
     internal async Task<(DomainQuote Quote, T Binding)> StageVerifiedIssueWithCouponAsync<T>(
         AuthenticatedActor actor, ResolvedFareContext context, TimeSpan lifetime,
@@ -121,6 +121,8 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         IReadOnlyList<ResolvedFareContext> contexts, TimeSpan maximumRouteAge, CancellationToken ct)
     {
         foreach (var context in contexts)
+            await RequireCurrentFleetAsync(context, ct);
+        foreach (var context in contexts)
             await RequireCurrentZonesAsync(context.Evidence!, ct);
         var finalTime = clock.GetUtcNow();
         if (quotes.Any(q => q.ExpiresAt <= finalTime) ||
@@ -134,6 +136,11 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
                 throw new AppFault(409, "state_conflict", "تغيرت التعرفة أثناء التقدير");
         }
     }
+
+    private Task RequireCurrentFleetAsync(ResolvedFareContext context, CancellationToken ct) =>
+        fleetGuard is null
+            ? throw new AppFault(503, "storage_unavailable", "تعذر التحقق النهائي من فئة المركبة")
+            : fleetGuard.RequireCurrentAsync(context.CategoryId, context.Evidence!.CategoryVersion, context.Seats, ct);
 
     private Task RequireCurrentZonesAsync(FareRouteEvidence evidence, CancellationToken ct) =>
         zoneGuard is null
@@ -194,8 +201,18 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return (result.Quote, result.Coupon!);
     }
 
+    // Qualification boundary for a booking/dispatch transaction that must also
+    // stage assignment. The trusted caller owns authorization and the trip.
+    // No public endpoint or synthetic assignment is provided here.
+    internal Task<(DomainQuote Quote, CouponConsumptionReceipt? Coupon)> StageVerifiedAssignmentAsync(
+        AuthenticatedActor actor, Guid quoteId, Guid bookingId, ResolvedFareContext current,
+        int requestedSeats, TimeSpan maximumRouteAge, bool requireCoupon,
+        Func<DomainQuote, CancellationToken, Task> stageAssignment, CancellationToken ct) =>
+        ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge,
+            requireCoupon, ct, stageAssignment);
+
     private async Task<(DomainQuote Quote, CouponConsumptionReceipt? Coupon)> ConsumeCoreAsync(AuthenticatedActor actor, Guid quoteId,
-        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan? maximumRouteAge, bool requireCoupon, CancellationToken ct)
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan? maximumRouteAge, bool requireCoupon, CancellationToken ct, Func<DomainQuote, CancellationToken, Task>? stageAssignment = null)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
@@ -224,7 +241,12 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
                 receipt.DiscountMinor < 0 || receipt.DiscountMinor > quote.AmountMinorUnits)))
             throw new AppFault(409, "state_conflict", "ارتباط القسيمة غير صالح");
         if (maximumRouteAge is not null)
+        {
+            await RequireCurrentFleetAsync(current, ct);
+            if (stageAssignment is not null)
+                await stageAssignment(quote, ct);
             await RequireCurrentZonesAsync(current.Evidence!, ct);
+        }
         // The promotions/zone lock may have delayed the operation across expiry,
         // route freshness or a scheduled tariff revision. Re-read at the new instant
         // under the still-held pricing lock before marking the quote consumed.
