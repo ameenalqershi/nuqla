@@ -4,9 +4,7 @@ using Nuqla.Infrastructure.Geography;
 
 namespace Nuqla.Infrastructure.Persistence.Configurations;
 
-/// <summary>Explicit opt-in until the shared migration reservation is handed off.
-/// Register Apply in NuqlaDbContext and generate a reviewed migration together.
-/// Do not auto-discover this mapping before the migration snapshot is updated.</summary>
+/// <summary>Explicit mapping registered in the serial integration model alongside the GeographyStorage migration.</summary>
 public static class GeographyConfiguration
 {
     public static void Apply(ModelBuilder model)
