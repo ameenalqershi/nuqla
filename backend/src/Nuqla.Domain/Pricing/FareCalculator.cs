@@ -33,8 +33,12 @@ public static class FareCalculator
         var fare = Math.Max(tariff.MinimumFare,
             RoundMinorUnits(unrounded * multiplier, RateDenominator * BasisPoints));
         var commission = RoundMinorUnits((BigInteger)fare * tariff.CommissionBasisPoints, BasisPoints);
+        var issuedAt = FareTimestamp.Persisted(now);
+        var expiresAt = FareTimestamp.Persisted(now.Add(lifetime));
+        if (expiresAt <= issuedAt)
+            throw new ArgumentOutOfRangeException(nameof(lifetime), "Quote lifetime is below storage precision.");
         return new FareQuote(riderId, pickupId, destinationId, tariff, seats, distanceMeters,
-            durationSeconds, fare, commission, now, now.Add(lifetime));
+            durationSeconds, fare, commission, issuedAt, expiresAt);
     }
 
     public static long WaitingCharge(FareTariff tariff, int chargeableSeconds)

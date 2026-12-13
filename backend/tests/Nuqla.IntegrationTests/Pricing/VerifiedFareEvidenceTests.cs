@@ -35,7 +35,7 @@ public sealed class VerifiedFareEvidenceTests
                 categoryVersion, pickupLatitude, 44.2, 15.4, 44.3, calculatedAt ?? clock.Now);
         var context = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
             4, 1500, 90, false, Evidence());
-        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock);
+        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard());
         Guid id;
         await using (var db = Context())
         {
@@ -61,6 +61,18 @@ public sealed class VerifiedFareEvidenceTests
             Assert.NotNull(stored.RouteEvidence);
             Assert.True(stored.RouteEvidence.Matches(context.Evidence!));
             Assert.Equal(clock.Now, stored.RouteEvidence.CalculatedAt);
+            var factsReader = new CouponFareFactsReader(new PricingRepository(db), clock);
+            var facts = await factsReader.ReadOwnedAsync(rider.Id, id, default);
+            Assert.NotNull(facts);
+            Assert.Equal(490L, facts.GrossFareMinor);
+            Assert.Equal("YER", facts.Currency);
+            Assert.Equal(stored.ExpiresAt, facts.ExpiresAt);
+            Assert.Null(await factsReader.ReadOwnedAsync(Guid.NewGuid(), id, default));
+            Assert.Null(await factsReader.ReadOwnedAsync(rider.Id, Guid.NewGuid(), default));
+            Assert.Null(await factsReader.ReadOwnedAsync(Guid.Empty, id, default));
+            clock.Now = stored.ExpiresAt;
+            Assert.Null(await factsReader.ReadOwnedAsync(rider.Id, id, default));
+            clock.Now = stored.IssuedAt;
             clock.Now = clock.Now.AddSeconds(10);
             await using var tx = await new EfUnitOfWork(db).BeginAsync("test-verified:" + id, default);
             foreach (var changed in new[] { Evidence(categoryVersion: 3), Evidence(zoneVersion: 4),
@@ -81,5 +93,7 @@ public sealed class VerifiedFareEvidenceTests
         }
         await using var verify = Context();
         Assert.NotNull((await Service(verify).GetOwnedQuoteAsync(rider, id, default)).ConsumedBookingId);
+        Assert.Null(await new CouponFareFactsReader(new PricingRepository(verify), clock)
+            .ReadOwnedAsync(rider.Id, id, default));
     }
 }

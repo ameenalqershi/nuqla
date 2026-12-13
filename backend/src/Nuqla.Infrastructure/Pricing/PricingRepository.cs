@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Pricing;
 using Nuqla.Domain.Pricing;
@@ -31,15 +33,24 @@ public sealed class PricingRepository(NuqlaDbContext db) : IPricingRepository
     public Task<FareQuote?> FindQuoteAsync(Guid riderId, Guid quoteId, CancellationToken ct) =>
         db.Set<FareQuote>().AsNoTracking().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
 
-    public async Task<FareQuote?> LockOwnedQuoteForBookingAsync(Guid riderId, Guid quoteId, CancellationToken ct)
+    public async Task AcquireTariffLockAsync(CancellationToken ct)
     {
-        if (db.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Quote consumption requires the caller's booking transaction.");
+        var transaction = db.Database.CurrentTransaction;
+        if (transaction is null || transaction.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted)
+            throw new InvalidOperationException("Pricing requires the caller's READ COMMITTED transaction.");
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({PricingService.TariffLock}, 0))", ct);
+    }
+
+    public async Task<FareQuote?> LockOwnedQuoteForBookingAsync(Guid riderId, Guid quoteId, CancellationToken ct)
+    {
+        await AcquireTariffLockAsync(ct);
         var quote = await db.Set<FareQuote>().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
         if (quote is not null && db.Entry(quote).State == EntityState.Unchanged)
+        {
             await db.Entry(quote).ReloadAsync(ct);
+            if (db.Entry(quote).State == EntityState.Detached) return null;
+        }
         return quote;
     }
 
