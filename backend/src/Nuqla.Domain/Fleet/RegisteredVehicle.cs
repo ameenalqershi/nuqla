@@ -13,6 +13,14 @@ public sealed class RegisteredVehicle
         Set(category, make, model, plate, color, seats, manufactureYear);
     }
 
+    /// <summary>The self-service endpoint starts from an absent-resource version of
+    /// one. Persist the next version so another concurrent initial PUT cannot
+    /// silently become an edit of the new registration.</summary>
+    public static RegisteredVehicle RegisterFromEmpty(Guid id, Guid captainId, FleetCategory category,
+        string make, string model, string plate, string color, int seats, int manufactureYear) =>
+        new(id, captainId, category, make, model, plate, color, seats, manufactureYear)
+        { Version = 2, DetailsVersion = 2 };
+
     public Guid Id { get; private set; }
     public Guid CaptainId { get; private set; }
     public Guid CategoryId { get; private set; }

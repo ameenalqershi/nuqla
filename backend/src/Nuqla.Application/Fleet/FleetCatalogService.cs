@@ -57,7 +57,7 @@ public sealed class FleetCatalogService(IFleetCatalogStore catalog, IFleetDutySt
         {
             if (vehicle is null)
             {
-                vehicle = new RegisteredVehicle(Guid.NewGuid(), actor.Id, category, request.Make,
+                vehicle = RegisteredVehicle.RegisterFromEmpty(Guid.NewGuid(), actor.Id, category, request.Make,
                     request.Model, request.Plate, request.Color, request.Seats, request.ManufactureYear);
                 catalog.Add(vehicle);
             }

@@ -151,7 +151,7 @@ public sealed class FleetDutyPersistenceTests
                 vehicleId = created.Id;
                 Assert.Equal(captainId, created.CaptainId);
                 Assert.Equal("pending", created.Status);
-                Assert.Equal(1L, created.Version);
+                Assert.Equal(2L, created.Version);
                 var denied = await Assert.ThrowsAsync<AppFault>(() => service.UpdateCategoryAsync(actor, categoryId,
                     new VehicleCategoryInput("Economy", 4, false), 1, ct));
                 Assert.Equal(403, denied.Status);
@@ -165,21 +165,21 @@ public sealed class FleetDutyPersistenceTests
                 var source = new CatalogEligibilitySource(store, authority);
                 authority.Approved = true;
                 authority.VerifiedVehicle = vehicleId;
-                authority.VerifiedDetailsVersion = 1;
+                authority.VerifiedDetailsVersion = 2;
                 Assert.Equal(VehicleApproval.Pending, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
-                vehicle.Review(1, true, category, true);
+                vehicle.Review(2, true, category, true);
                 await db.SaveChangesAsync(ct);
                 Assert.Equal(VehicleApproval.Approved, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
                 authority.VerifiedDetailsVersion = 0;
                 Assert.Equal(VehicleApproval.Disabled, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
-                authority.VerifiedDetailsVersion = 1;
+                authority.VerifiedDetailsVersion = 2;
                 var dutyStore = new EfFleetDutyStore(db);
                 var duty = await dutyStore.LoadAsync(captainId, ct);
                 duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
                 await dutyStore.StageAsync(duty, 1, ct);
                 await db.SaveChangesAsync(ct);
                 var service = new FleetCatalogService(store, dutyStore, new TestWork(db));
-                var busy = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input with { Plate = "changed" }, 2, ct));
+                var busy = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input with { Plate = "changed" }, 3, ct));
                 Assert.Equal(409, busy.Status);
                 Assert.Equal("1234", vehicle.Plate);
                 var changed = await service.UpdateCategoryAsync(control, categoryId, new VehicleCategoryInput("Economy", 4, true, "Revised requirements"), 1, ct);
@@ -199,10 +199,10 @@ public sealed class FleetDutyPersistenceTests
                 var service = new FleetCatalogService(store, dutyStore, new TestWork(db));
                 var stale = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input, 1, ct));
                 Assert.Equal(412, stale.Status);
-                var updated = await service.UpdateOwnVehicleAsync(actor, input with { Plate = "9876" }, 2, ct);
+                var updated = await service.UpdateOwnVehicleAsync(actor, input with { Plate = "9876" }, 3, ct);
                 Assert.Equal(vehicleId, updated.Id);
                 Assert.Equal("pending", updated.Status);
-                Assert.Equal(3L, updated.Version);
+                Assert.Equal(4L, updated.Version);
                 Assert.Equal(VehicleApproval.Disabled, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
             }
             await using (var db = Open(cs))
@@ -211,7 +211,7 @@ public sealed class FleetDutyPersistenceTests
                 var vehicle = await store.VehicleForCaptainAsync(captainId, ct);
                 Assert.NotNull(vehicle);
                 Assert.Equal("9876", vehicle.Plate);
-                Assert.Equal(3L, vehicle.DetailsVersion);
+                Assert.Equal(4L, vehicle.DetailsVersion);
                 Assert.Equal(VehicleApproval.Pending, vehicle.Approval);
                 var duplicate = new RegisteredVehicle(Guid.NewGuid(), captainId, (await store.CategoryAsync(categoryId, ct))!,
                     "Make", "Other", "other", "Blue", 4, 2020);

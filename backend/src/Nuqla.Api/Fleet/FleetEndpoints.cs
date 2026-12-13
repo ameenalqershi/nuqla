@@ -1,0 +1,53 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Nuqla.Api.Http;
+using Nuqla.Application.Common;
+using Nuqla.Application.Fleet;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Persistence;
+
+namespace Nuqla.Api.Fleet;
+
+/// <summary>Explicit registration, pending serial production schema/composition handoff.
+/// Only catalog routes independent of CAP-01 and sensitive approval are mapped here.
+/// Duty, approval and administrative mutation endpoints remain disabled until their
+/// authoritative dependencies and unified Captain version are available.</summary>
+public static class FleetEndpoints
+{
+    public static IServiceCollection AddFleetCatalog(this IServiceCollection services)
+    {
+        services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<FleetCatalogService>();
+        return services;
+    }
+
+    public static void MapFleetCatalog(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/vehicle-categories", async (HttpContext c, FleetCatalogService service,
+            string? cursor, int? limit, CancellationToken ct) =>
+            Results.Ok(await service.ListCategoriesAsync(Actor(c), cursor, limit ?? 25, ct)))
+            .ForOperation("listCategories");
+
+        app.MapPut("/api/v1/captains/me/vehicle", async (JsonElement body, HttpContext c,
+            FleetCatalogService service, CancellationToken ct) =>
+        {
+            var vehicle = await service.UpdateOwnVehicleAsync(Actor(c),
+                RequestContracts.Decode<VehicleInput>(body), c.Version(), ct);
+            c.Response.Headers.ETag = $"\"{vehicle.Version}\"";
+            return Results.Ok(vehicle);
+        }).ForOperation("updateVehicle");
+    }
+
+    private static AuthenticatedActor Actor(HttpContext c)
+    {
+        var user = c.User;
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) || id == Guid.Empty ||
+            !Guid.TryParse(user.FindFirstValue("sid"), out var session) || session == Guid.Empty)
+            throw AppFault.Forbidden();
+        return new(id, session, user.FindFirstValue(ClaimTypes.Role) ?? "",
+            user.FindAll("permission").Select(p => p.Value).ToArray());
+    }
+}
