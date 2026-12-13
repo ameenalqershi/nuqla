@@ -410,6 +410,98 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("AccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HeadingDegrees")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("SpeedMetersPerSecond")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.ToTable("captain_locations", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_captain_location_accuracy", "\"AccuracyMeters\" >= 0 AND \"AccuracyMeters\" < 'Infinity'::float8");
+
+                            t.HasCheckConstraint("ck_captain_location_heading", "\"HeadingDegrees\" IS NULL OR (\"HeadingDegrees\" >= 0 AND \"HeadingDegrees\" < 360)");
+
+                            t.HasCheckConstraint("ck_captain_location_lat", "\"Latitude\" BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_captain_location_lon", "\"Longitude\" BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_captain_location_sequence", "\"Sequence\" >= 0");
+
+                            t.HasCheckConstraint("ck_captain_location_speed", "\"SpeedMetersPerSecond\" IS NULL OR (\"SpeedMetersPerSecond\" >= 0 AND \"SpeedMetersPerSecond\" < 'Infinity'::float8)");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.ServiceZoneRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PolygonJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("PriceMultiplierBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CityId", "Id");
+
+                    b.ToTable("service_zones", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_zone_city", "\"CityId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_service_zone_multiplier", "\"PriceMultiplierBasisPoints\" BETWEEN 1 AND 100000");
+
+                            t.HasCheckConstraint("ck_service_zone_name", "length(btrim(\"Name\")) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_service_zone_polygon", "CASE WHEN jsonb_typeof(\"PolygonJson\") = 'array' THEN jsonb_array_length(\"PolygonJson\") BETWEEN 3 AND 512 ELSE FALSE END");
+
+                            t.HasCheckConstraint("ck_service_zone_version", "\"Version\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -590,6 +682,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("RouteEvidence");
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
