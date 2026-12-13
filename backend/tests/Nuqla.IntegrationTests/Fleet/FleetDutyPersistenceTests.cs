@@ -155,8 +155,10 @@ public sealed class FleetDutyPersistenceTests
                 Assert.Equal(captainId, created.CaptainId);
                 Assert.Equal("pending", created.Status);
                 Assert.Equal(2L, created.Version);
-                var denied = await Assert.ThrowsAsync<AppFault>(() => service.UpdateCategoryAsync(actor, categoryId,
-                    new VehicleCategoryInput("Economy", 4, false), 1, ct));
+                var admin = new ScopedFleetCategoryCommand(store, new EfFleetDutyStore(db), new TestWork(db),
+                    new TestCategoryAuthority(control.Id, categoryId));
+                var denied = await Assert.ThrowsAsync<AppFault>(() => admin.ExecuteAsync(actor, categoryId, 1,
+                    new VehicleCategoryInput("Economy", 4, false), ct));
                 Assert.Equal(403, denied.Status);
             }
 
@@ -185,8 +187,20 @@ public sealed class FleetDutyPersistenceTests
                 var busy = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input with { Plate = "changed" }, 3, ct));
                 Assert.Equal(409, busy.Status);
                 Assert.Equal("1234", vehicle.Plate);
-                var changed = await service.UpdateCategoryAsync(control, categoryId, new VehicleCategoryInput("Economy", 4, true, "Revised requirements"), 1, ct);
+                var review = new TestCategoryAuthority(control.Id, categoryId);
+                var admin = new ScopedFleetCategoryCommand(store, dutyStore, new TestWork(db), review);
+                review.Allow = false;
+                var rejected = await Assert.ThrowsAsync<AppFault>(() => admin.ExecuteAsync(control, categoryId, 1,
+                    new VehicleCategoryInput("Economy", 4, true, "Revised requirements"), ct));
+                Assert.Equal(403, rejected.Status);
+                Assert.Equal(1L, (await store.ReadCategoryAsync(categoryId, ct))!.Version);
+                review.Allow = true;
+                var changed = await admin.ExecuteAsync(control, categoryId, 1,
+                    new VehicleCategoryInput("Economy", 4, true, "Revised requirements"), ct);
                 Assert.Equal(2L, changed.Version);
+                Assert.Equal(1, review.Authorized);
+                Assert.Equal(1L, review.Change!.ExpectedVersion);
+                Assert.Equal("Revised requirements", review.Change.After.VehicleRequirements);
             }
 
             await using (var db = Open(cs))
@@ -954,6 +968,22 @@ public sealed class FleetDutyPersistenceTests
 
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
+    private sealed class TestCategoryAuthority(Guid actorId, Guid categoryId) : IFleetCategoryAdministrationAuthority
+    {
+        public bool Allow { get; set; } = true;
+        public int Authorized { get; private set; }
+        public FleetCategoryChange? Change { get; private set; }
+        public Task<bool> CanAccessAsync(AuthenticatedActor actor, Guid id, CancellationToken ct) =>
+            Task.FromResult(actor.Id == actorId && id == categoryId);
+        public Task<bool> AuthorizeAndStageAuditAsync(AuthenticatedActor actor, FleetCategoryChange change, CancellationToken ct)
+        {
+            if (!Allow || actor.Id != actorId || change.CategoryId != categoryId) return Task.FromResult(false);
+            Authorized++;
+            Change = change;
+            return Task.FromResult(true);
+        }
+    }
+
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
     {
         public bool Approved { get; set; }
