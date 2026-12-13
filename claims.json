@@ -69,19 +69,13 @@
       "issue": 19,
       "agent": "eng01-promotions-agent-0654",
       "paths": [
-        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
-        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Promotions",
         "backend/src/Nuqla.Application/Promotions",
         "backend/src/Nuqla.Domain/Promotions",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PromotionConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
-        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Promotions",
         "backend/tests/Nuqla.IntegrationTests/Promotions",
-        "backend/tests/Nuqla.UnitTests/Promotions",
-        "docs/contracts/implemented-operations.json",
-        "docs/contracts/openapi.v1.json"
+        "backend/tests/Nuqla.UnitTests/Promotions"
       ],
       "claimedAt": "2026-12-13T03:53:50.403Z"
     },
@@ -89,13 +83,19 @@
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
+        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Support",
         "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SupportConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
+        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Support",
         "backend/tests/Nuqla.IntegrationTests/Support",
-        "backend/tests/Nuqla.UnitTests/Support"
+        "backend/tests/Nuqla.UnitTests/Support",
+        "docs/contracts/implemented-operations.json",
+        "docs/contracts/openapi.v1.json"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
     },
