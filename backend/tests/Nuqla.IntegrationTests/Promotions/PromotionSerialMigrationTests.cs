@@ -18,6 +18,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
+using FareQuote = Nuqla.Domain.Pricing.FareQuote;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
 using Npgsql;
@@ -41,6 +42,15 @@ public sealed class PromotionSerialMigrationTests
         var promotionIndex = Array.FindIndex(migrations, x => x.EndsWith("_PromotionStorage", StringComparison.Ordinal));
         Assert.True(promotionIndex > 0);
         Assert.Equal("20261213044008_FleetStorage", migrations[promotionIndex - 1]);
+        Assert.EndsWith("_PromotionQuoteIntegrity", migrations[promotionIndex + 1], StringComparison.Ordinal);
+        Assert.Contains(db.Model.FindEntityType(typeof(QuotedCoupon))!.GetForeignKeys(), fk =>
+            fk.PrincipalEntityType.ClrType == typeof(FareQuote) &&
+            fk.Properties.Select(p => p.Name).SequenceEqual(new[] { "QuoteId", "RiderId", "GrossFareMinor" }) &&
+            fk.DeleteBehavior == DeleteBehavior.Restrict);
+        Assert.Contains(db.Model.FindEntityType(typeof(CouponRedemption))!.GetForeignKeys(), fk =>
+            fk.PrincipalEntityType.ClrType == typeof(QuotedCoupon) &&
+            fk.Properties.Select(p => p.Name).SequenceEqual(new[] { "QuoteId", "RiderId", "GrossFareMinor" }) &&
+            fk.DeleteBehavior == DeleteBehavior.Restrict);
         foreach (var table in new[] { "catalog", "redemptions", "quote_bindings", "referral_profiles",
             "referral_attributions", "incentive_campaigns", "incentive_assignments", "incentive_settlements" })
             Assert.Contains(db.Model.GetEntityTypes(), e => e.GetSchema() == "promotions" && e.GetTableName() == table);
@@ -145,6 +155,76 @@ public sealed class PromotionSerialMigrationTests
             Assert.Single(await verify.Set<VersionedPromotion>().AsNoTracking().ToListAsync());
             Assert.Single(await verify.Set<ReferralProfile>().AsNoTracking().ToListAsync());
             Assert.Single(await verify.IdempotencyRecords.AsNoTracking().Where(x => x.OperationId == "createPromotion").ToListAsync());
+        }
+        finally { if (created) await setup.Database.EnsureDeletedAsync(); }
+    }
+
+    [PostgresFact]
+    public async Task QuoteIntegrityMigrationPreservesValidBindingsAndRejectsForgedAssociations()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        connection.Database = "nuqla_eng_quote_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, connection.ConnectionString);
+        NuqlaDbContext Context() => new(options.Options);
+        await using var setup = Context();
+        var created = false;
+        try
+        {
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            await setup.GetService<IMigrator>().MigrateAsync("20261213050822_PromotionStorage");
+            var now = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            var rider = Guid.NewGuid();
+            var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                100, 200, 60, 0, 30, 10000, 1250, now.AddMinutes(-1), true);
+            FareQuote Quote() => FareCalculator.Issue(rider, Guid.NewGuid(), Guid.NewGuid(),
+                tariff.ZoneId, tariff.CategoryId, 2, 1500, 90, false, tariff, now, TimeSpan.FromMinutes(5));
+            var quote = Quote();
+            var ordinary = Quote();
+            var campaign = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "SERIALFK", "Test",
+                now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
+                PromotionEligibility.All, 1000, null, null, 3, null));
+            var binding = new QuotedCoupon(campaign.Id, 1, "SERIALFK", quote.Id, rider,
+                quote.AmountMinorUnits, 49, quote.ExpiresAt);
+            setup.AddRange(tariff, quote, ordinary, campaign, binding);
+            await setup.SaveChangesAsync();
+            await DatabaseMigrator.MigrateAsync(setup);
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            await using (var db = Context())
+            {
+                var saved = await db.Set<QuotedCoupon>().SingleAsync();
+                Assert.Equal(binding, saved);
+                Assert.Equal(2, await db.Set<FareQuote>().CountAsync());
+            }
+            async Task Reject(object entity)
+            {
+                await using var db = Context();
+                db.Add(entity);
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                Assert.Equal(PostgresErrorCodes.ForeignKeyViolation,
+                    Assert.IsType<PostgresException>(error.InnerException).SqlState);
+            }
+            await Reject(binding with { QuoteId = ordinary.Id, RiderId = Guid.NewGuid() });
+            await Reject(binding with { QuoteId = ordinary.Id, GrossFareMinor = ordinary.AmountMinorUnits + 1 });
+            await Reject(binding with { QuoteId = Guid.NewGuid() });
+            await Reject(new CouponRedemption(campaign.Id, 1, ordinary.Id, rider, Guid.NewGuid(),
+                ordinary.AmountMinorUnits, 49, false, now));
+            await Reject(new CouponRedemption(campaign.Id, 1, quote.Id, Guid.NewGuid(), Guid.NewGuid(),
+                quote.AmountMinorUnits, 49, false, now));
+            await using (var db = Context())
+            {
+                db.Add(new CouponRedemption(campaign.Id, 1, quote.Id, rider, Guid.NewGuid(),
+                    quote.AmountMinorUnits, 49, false, now));
+                await db.SaveChangesAsync();
+            }
+            await using var verify = Context();
+            Assert.Single(await verify.Set<CouponRedemption>().ToListAsync());
+            Assert.Single(await verify.Set<QuotedCoupon>().ToListAsync());
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
     }

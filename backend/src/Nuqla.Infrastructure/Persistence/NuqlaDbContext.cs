@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Promotions;
+using Nuqla.Domain.Pricing;
 
 namespace Nuqla.Infrastructure.Persistence;
 
@@ -15,6 +17,18 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NuqlaDbContext).Assembly);
         Configurations.GeographyConfiguration.Apply(modelBuilder);
         Configurations.PromotionConfiguration.Configure(modelBuilder);
+        // Cross-module integrity belongs to the serial shared model, not the
+        // standalone module mapping. Preserve exact owner and immutable gross fare.
+        modelBuilder.Entity<FareQuote>()
+            .HasAlternateKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits });
+        modelBuilder.Entity<QuotedCoupon>().HasOne<FareQuote>().WithMany()
+            .HasForeignKey(b => new { b.QuoteId, b.RiderId, b.GrossFareMinor })
+            .HasPrincipalKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits })
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CouponRedemption>().HasOne<QuotedCoupon>().WithMany()
+            .HasForeignKey(r => new { r.QuoteId, r.RiderId, r.GrossFareMinor })
+            .HasPrincipalKey(b => new { b.QuoteId, b.RiderId, b.GrossFareMinor })
+            .OnDelete(DeleteBehavior.Restrict);
         Configurations.FleetCatalogConfiguration.Configure(modelBuilder);
         Configurations.FleetDutyConfiguration.Configure(modelBuilder.Entity<Nuqla.Infrastructure.Fleet.FleetDutyRecord>());
         var outbox = modelBuilder.Entity<OutboxMessage>();
