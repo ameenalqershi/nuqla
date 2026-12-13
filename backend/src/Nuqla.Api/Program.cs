@@ -4,6 +4,7 @@ using Nuqla.Api.Identity;
 using Nuqla.Api.Profiles;
 using Nuqla.Api.Places;
 using Nuqla.Api.Geography;
+using Nuqla.Api.Pricing;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
 var bootstrap = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
@@ -28,6 +29,7 @@ app.MapIdentity();
 app.MapProfiles();
 app.MapPlaces();
 app.MapLocations();
+app.MapPricing();
 app.Run();
 
 public partial class Program { }

@@ -6,6 +6,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
+using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -120,18 +125,40 @@ public sealed class SupportHttpTests
     }
 
     [PostgresFact]
-    public async Task TicketAndInboxHttpJourneysUseRealSessionsTransactionsAndReplay()
+    public Task TicketAndInboxHttpJourneysUseRealSessionsTransactionsAndReplay() => RunJourney(false);
+
+    [PostgresFact]
+    public Task SupportMigrationPreservesPriorDataAndQualifiesAllHttpRoutes() => RunJourney(true);
+
+    [Fact]
+    public void SupportStorageFollowsPromotionIntegrityAndMatchesModel()
+    {
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
+        using var db = new NuqlaDbContext(options.Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+        var migrations = db.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, m => m.EndsWith("_SupportStorage", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        Assert.Equal("20261213051324_PromotionQuoteIntegrity", migrations[index - 1]);
+        foreach (var table in new[] { "tickets", "notices", "notice_drafts", "ticket_attachments" })
+            Assert.Contains(db.Model.GetEntityTypes(), e => e.GetSchema() == "support" && e.GetTableName() == table);
+    }
+
+    private static async Task RunJourney(bool migrated)
     {
         var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
         Assert.False(string.IsNullOrWhiteSpace(connection));
         var pg = new NpgsqlConnectionStringBuilder(connection);
         Assert.EndsWith("_test", pg.Database ?? "", StringComparison.Ordinal);
+        if (migrated) pg.Database = "nuqla_eng02_" + Guid.NewGuid().ToString("N") + "_test";
+        var databaseCreated = false;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Configuration["ConnectionStrings:Nuqla"] = pg.ConnectionString;
         builder.Configuration["Identity:OtpHashKey"] = "isolated-support-http-test-only";
         builder.AddNuqla();
-        builder.Services.AddDbContext<NuqlaDbContext>(o => o.ReplaceService<IModelCustomizer, TestModelCustomizer>());
+        if (!migrated) builder.Services.AddDbContext<NuqlaDbContext>(o => o.ReplaceService<IModelCustomizer, TestModelCustomizer>());
         builder.Services.RemoveAll<TimeProvider>();
         var clock = new TestClock { Now = Now };
         builder.Services.AddSingleton<TimeProvider>(clock);
@@ -162,11 +189,38 @@ public sealed class SupportHttpTests
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-                Assert.All(db.Model.GetEntityTypes().Where(e => e.GetTableName() is not null), e => Assert.Equal(Schema, e.GetSchema()));
-                await using var c = new NpgsqlConnection(pg.ConnectionString);
-                await c.OpenAsync();
-                await using var command = new NpgsqlCommand(db.Database.GenerateCreateScript(), c);
-                await command.ExecuteNonQueryAsync();
+                if (migrated)
+                {
+                    await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                    databaseCreated = true;
+                    await db.GetService<IMigrator>().MigrateAsync("20261213051324_PromotionQuoteIntegrity");
+                    var prior = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", Now.AddDays(-1));
+                    var category = new FleetCategory(Guid.NewGuid(), "Preserved fleet", 4, true, null);
+                    var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                        100, 200, 60, 0, 30, 10000, 1250, Now, true);
+                    var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "SUPPORTSERIAL", "Preserved promotion",
+                        Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
+                        PromotionEligibility.All, 1000, null, null, 3, null));
+                    db.AddRange(prior, category, tariff, promotion);
+                    await db.SaveChangesAsync();
+                    await DatabaseMigrator.MigrateAsync(db);
+                    await DatabaseMigrator.MigrateAsync(db);
+                    Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+                    Assert.Equal(db.Database.GetMigrations().ToArray(), (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+                    db.ChangeTracker.Clear();
+                    Assert.NotNull(await db.Set<UserAccount>().FindAsync(prior.Id));
+                    Assert.Equal("Preserved fleet", (await db.Set<FleetCategory>().FindAsync(category.Id))!.Name);
+                    Assert.Equal(tariff.PerKilometer, (await db.Set<FareTariff>().FindAsync(tariff.Id, tariff.Version))!.PerKilometer);
+                    Assert.Equal("Preserved promotion", (await db.Set<VersionedPromotion>().FindAsync(promotion.Id))!.Title);
+                }
+                else
+                {
+                    Assert.All(db.Model.GetEntityTypes().Where(e => e.GetTableName() is not null), e => Assert.Equal(Schema, e.GetSchema()));
+                    await using var c = new NpgsqlConnection(pg.ConnectionString);
+                    await c.OpenAsync();
+                    await using var command = new NpgsqlCommand(db.Database.GenerateCreateScript(), c);
+                    await command.ExecuteNonQueryAsync();
+                }
             }
             await app.StartAsync();
             using var rider = app.GetTestClient();
@@ -404,11 +458,24 @@ public sealed class SupportHttpTests
         finally
         {
             await app.StopAsync();
-            await using var c = new NpgsqlConnection(pg.ConnectionString);
-            await c.OpenAsync();
-            using var identifiers = new NpgsqlCommandBuilder();
-            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", c);
-            await command.ExecuteNonQueryAsync();
+            if (migrated)
+            {
+                if (databaseCreated)
+                {
+                    var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+                    NuqlaDbContext.Configure(options, pg.ConnectionString);
+                    await using var db = new NuqlaDbContext(options.Options);
+                    await db.Database.EnsureDeletedAsync();
+                }
+            }
+            else
+            {
+                await using var c = new NpgsqlConnection(pg.ConnectionString);
+                await c.OpenAsync();
+                using var identifiers = new NpgsqlCommandBuilder();
+                await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", c);
+                await command.ExecuteNonQueryAsync();
+            }
         }
     }
 
