@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nuqla.Api.Fleet;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
@@ -864,10 +867,20 @@ public sealed class FleetDutyPersistenceTests
                 return await new FleetHomewardExpiryBatch(new EfFleetDutyStore(db), new TestWork(db), clock)
                     .RunAsync(after, limit, ct);
             }
-            var first = await Sweep(null, 1);
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddFleetHomewardExpiryMaintenance(new(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1));
+            await using var provider = services.BuildServiceProvider();
+            using var scheduler = new FleetHomewardExpiryScheduler(provider.GetRequiredService<IServiceScopeFactory>(),
+                new(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1), clock,
+                NullLogger<FleetHomewardExpiryScheduler>.Instance);
+            var first = await scheduler.RunPageAsync(null, ct);
             Assert.Equal(1, first.Cleared);
             Assert.NotNull(first.NextCursor);
-            var second = await Sweep(first.NextCursor, 1);
+            var second = await scheduler.RunPageAsync(first.NextCursor, ct);
             Assert.Equal(new HomewardExpiryPage(1, 1, null), second);
             Assert.Equal(new HomewardExpiryPage(0, 0, null), await Sweep(null, 10));
             await using (var db = Open(connection))

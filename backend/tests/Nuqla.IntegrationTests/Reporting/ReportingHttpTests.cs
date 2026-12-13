@@ -95,6 +95,13 @@ public sealed class ReportingHttpTests
         Assert.Equal(7500, cap.AverageAcceptanceBasisPoints);
         var rider = Assert.IsType<RiderReportSummary>(await (await client.PostAsJsonAsync(riders, filter)).Content.ReadFromJsonAsync<RiderReportSummary>());
         Assert.Equal(5000, rider.RetentionBasisPoints);
+        ports.ChangedEvidence = true;
+        foreach(var endpoint in new[]{revenue,payments,captains,riders})
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.PostAsJsonAsync(endpoint,filter)).StatusCode);
+        ports.ChangedEvidence = false;
+        ports.WrongSelection = true;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await client.PostAsJsonAsync(riders,filter)).StatusCode);
+        ports.WrongSelection = false;
         Login("no-permission");
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(revenue, filter)).StatusCode);
         Login("owner");
@@ -293,18 +300,26 @@ public sealed class ReportingHttpTests
         public bool Unavailable { get; set; }
         public bool RevokeAfterRead { get; set; }
         public ReportSelection? LastSelection { get; private set; }
-        public Task<RevenueFacts?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
+        public Task<OperationalReportSnapshot<RevenueFacts>?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
         {
             LastSelection = selection;
             if (RevokeAfterRead) Allowed = false;
-            return Task.FromResult<RevenueFacts?>(Unavailable ? null : new("YER",300,60,240,0,100,200));
+            return Task.FromResult<OperationalReportSnapshot<RevenueFacts>?>(Unavailable ? null : new(new("YER",300,60,240,0,100,200),OperationalFence(actor,"getRevenueReport",selection,"finance")));
         }
-        public Task<PaymentFacts?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
-            Task.FromResult<PaymentFacts?>(new("YER",10,6,2,2,0,0));
-        public Task<CaptainFacts?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
-            Task.FromResult<CaptainFacts?>(new(2,15000,2,0,2,8,2,120,2));
-        public Task<RiderFacts?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
-            Task.FromResult<RiderFacts?>(new(3,1,4,2,6,0));
+        public Task<OperationalReportSnapshot<PaymentFacts>?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<OperationalReportSnapshot<PaymentFacts>?>(new(new("YER",10,6,2,2,0,0),OperationalFence(actor,"getPaymentReport",selection,"finance")));
+        public Task<OperationalReportSnapshot<CaptainFacts>?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<OperationalReportSnapshot<CaptainFacts>?>(new(new(2,15000,2,0,2,8,2,120,2),OperationalFence(actor,"getCaptainReport",selection,"dispatch","duty","ratings")));
+        public Task<OperationalReportSnapshot<RiderFacts>?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>
+            Task.FromResult<OperationalReportSnapshot<RiderFacts>?>(new(new(3,1,4,2,6,0),OperationalFence(actor,"getRiderReport",selection,"identity","support","trips")));
+        public bool ChangedEvidence {get;set;}
+        public bool WrongSelection {get;set;}
+        private OperationalReportFence OperationalFence(AuthenticatedActor actor,string operation,ReportSelection selection,params string[] sources) =>
+            new(operation,actor.Id,actor.SessionId,
+                WrongSelection ? new ReportSelection(selection.Kind,selection.From,selection.To,cityId:Guid.NewGuid()) : selection,
+                sources.Select(x=>new OperationalSourceEvidence(x,"revision-"+x)).ToArray());
+        public Task<bool> IsOperationalSnapshotCurrentAsync(AuthenticatedActor actor,OperationalReportFence fence,CancellationToken ct) =>
+            Task.FromResult(Allowed && !ChangedEvidence && fence.ActorId==actor.Id && fence.SessionId==actor.SessionId);
         public int Commands { get; private set; }
         public int LinkCalls { get; private set; }
         private readonly List<ReportExport> jobs = [];
