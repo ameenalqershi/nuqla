@@ -6,6 +6,7 @@ namespace Nuqla.Application.Fleet;
 /// implementation must compare the original version and uniquely constrain active trips.</summary>
 public interface IFleetDutyStore
 {
+    Task<IReadOnlyList<Guid>> OnlineCaptainIdsAsync(Guid categoryId, Guid? after, int take, CancellationToken ct);
     Task<CaptainDuty> LoadAsync(Guid captainId, CancellationToken ct);
     Task StageAsync(CaptainDuty duty, long expectedVersion, CancellationToken ct);
 }

@@ -31,7 +31,7 @@ public sealed class FleetCatalogService(IFleetCatalogStore catalog, IFleetDutySt
         if (actor.Id == Guid.Empty || actor.Role != "control" || !actor.Permissions.Contains("cap-02.updateCategory"))
             throw AppFault.Forbidden();
         if (id == Guid.Empty || version < 1) throw AppFault.Invalid("بيانات الفئة غير صالحة");
-        await using var tx = await work.BeginAsync("fleet-category:" + id.ToString("N"), ct);
+        await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
         var category = await catalog.CategoryAsync(id, ct) ?? throw AppFault.Missing();
         if (category.Version != version) throw AppFault.Version();
         try { category.Update(version, request.Name, request.Seats, request.Enabled, request.VehicleRequirements); }
@@ -45,7 +45,7 @@ public sealed class FleetCatalogService(IFleetCatalogStore catalog, IFleetDutySt
     {
         if (actor.Id == Guid.Empty || actor.Role != "captain") throw AppFault.Forbidden();
         if (version < 1 || request.CategoryId == Guid.Empty) throw AppFault.Invalid("بيانات المركبة غير صالحة");
-        await using var tx = await work.BeginAsync("fleet:" + actor.Id.ToString("N"), ct);
+        await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
         var duty = await duties.LoadAsync(actor.Id, ct);
         if (duty.Snapshot.State != DutyState.Offline)
             throw new AppFault(409, "state_conflict", "يجب إيقاف التوفر قبل تعديل المركبة");

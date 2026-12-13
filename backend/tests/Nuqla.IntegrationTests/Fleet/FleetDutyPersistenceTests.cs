@@ -230,6 +230,103 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task DispatchCandidatesAndAssignmentParticipateInCallerTransaction()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw), "An isolated PostgreSQL database is mandatory in CI.");
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        var cs = connection.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var authority = new TestApprovalAuthority(captain) { Approved = true, VerifiedDetailsVersion = 1 };
+        var clock = new TestClock { Now = Now };
+        try
+        {
+            await using (var db = Open(cs))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                var category = new FleetCategory(categoryId, "Economy", 4, true, null);
+                var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "1234", "White", 4, 2020);
+                vehicle.Review(1, true, category, true);
+                authority.VerifiedVehicle = vehicle.Id;
+                db.Add(category); db.Add(vehicle);
+                var duty = new CaptainDuty(captain);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                db.Add(new FleetDutyRecord(duty));
+                await db.SaveChangesAsync(ct);
+            }
+            FleetDispatchService Service(FleetContext db)
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                return new(catalog, new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), clock);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                var capacity = await service.ResolveCategoryAsync(categoryId, 4, ct);
+                Assert.Equal(4, capacity.Seats);
+                Assert.Equal("Economy", capacity.Name);
+                var overflow = await Assert.ThrowsAsync<AppFault>(() => service.ResolveCategoryAsync(categoryId, 5, ct));
+                Assert.Equal(409, overflow.Status);
+                var candidate = Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                Assert.Equal(captain, candidate.CaptainId);
+                Assert.Equal(2L, candidate.DutyVersion);
+                clock.Now = Now.Add(Limit);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                clock.Now = Now;
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await service.StageAcceptedLocationAsync(captain, Now, ct));
+                var future = await Assert.ThrowsAsync<AppFault>(() => service.StageAcceptedLocationAsync(captain, Now.AddSeconds(1), ct));
+                Assert.Equal(400, future.Status);
+                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct);
+                Assert.Equal(DutyState.Busy, assigned.State);
+                // Flush, then dispose without commit to prove the caller controls atomicity.
+                await db.SaveChangesAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                await service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct);
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                authority.Approved = false;
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var wrong = await Assert.ThrowsAsync<AppFault>(() => service.StageCompletionAsync(captain, Guid.NewGuid(), 3, Limit, ct));
+                Assert.Equal(409, wrong.Status);
+                var completed = await service.StageCompletionAsync(captain, trip, 3, Limit, ct);
+                Assert.Equal(DutyState.Offline, completed.State);
+                Assert.Null(completed.AssignedTrip);
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var duty = await new EfFleetDutyStore(db).LoadAsync(captain, ct);
+                Assert.Equal(4L, duty.Snapshot.Version);
+                Assert.Equal(DutyState.Offline, duty.Snapshot.State);
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAcceptedLocationAsync(captain, Now, ct));
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(cs);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
     private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
