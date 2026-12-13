@@ -6,6 +6,7 @@ public enum NoticeDeliveryStatus { Pending, Delivered, Failed }
 /// delivery, not merely creation of an inbox record.</summary>
 public sealed class RecipientNotice
 {
+    private RecipientNotice() { }
     public RecipientNotice(Guid recipientId, string title, string body, string kind,
         DateTimeOffset createdAt, Guid? resourceId = null, string? resourceKind = null)
     {
@@ -23,14 +24,14 @@ public sealed class RecipientNotice
         CreatedAt = createdAt.ToUniversalTime();
     }
 
-    public Guid Id { get; }
-    public Guid RecipientId { get; }
-    public string Title { get; }
-    public string Body { get; }
-    public string Kind { get; }
-    public Guid? ResourceId { get; }
-    public string? ResourceKind { get; }
-    public DateTimeOffset CreatedAt { get; }
+    public Guid Id { get; private set; }
+    public Guid RecipientId { get; private set; }
+    public string Title { get; private set; } = null!;
+    public string Body { get; private set; } = null!;
+    public string Kind { get; private set; } = null!;
+    public Guid? ResourceId { get; private set; }
+    public string? ResourceKind { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ReadAt { get; private set; }
     public NoticeDeliveryStatus DeliveryStatus { get; private set; }
     public DateTimeOffset? DeliveryUpdatedAt { get; private set; }

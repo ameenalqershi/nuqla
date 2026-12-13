@@ -4,6 +4,7 @@ namespace Nuqla.Domain.Support;
 /// Persistence must serialize confirmation and outbox enqueue in one transaction.</summary>
 public sealed class NoticeDraft
 {
+    private NoticeDraft() { }
     public NoticeDraft(Guid creatorId, string title, string body, string audience,
         int recipientCount, DateTimeOffset now, Guid? cityId = null,
         DateTimeOffset? scheduledAt = null)
@@ -28,16 +29,16 @@ public sealed class NoticeDraft
         ScheduledAt = scheduledAt?.ToUniversalTime();
     }
 
-    public Guid Id { get; }
-    public Guid CreatorId { get; }
-    public string Title { get; }
-    public string Body { get; }
-    public string Audience { get; }
-    public int RecipientCount { get; }
-    public Guid? CityId { get; }
-    public DateTimeOffset? ScheduledAt { get; }
-    public DateTimeOffset CreatedAt { get; }
-    public DateTimeOffset ExpiresAt { get; }
+    public Guid Id { get; private set; }
+    public Guid CreatorId { get; private set; }
+    public string Title { get; private set; } = null!;
+    public string Body { get; private set; } = null!;
+    public string Audience { get; private set; } = null!;
+    public int RecipientCount { get; private set; }
+    public Guid? CityId { get; private set; }
+    public DateTimeOffset? ScheduledAt { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? ConfirmedAt { get; private set; }
 
     public void Confirm(Guid actorId, int currentRecipientCount, DateTimeOffset now)

@@ -8,7 +8,7 @@ namespace Nuqla.Application.Support;
 /// authorization scope. No in-memory production fallback is permitted.</summary>
 public interface ISupportRepository
 {
-    Task<SupportTicket?> GetTicketAsync(Guid id, CancellationToken ct);
+    Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct);
     void AddTicket(SupportTicket ticket);
     Task<RecipientNotice?> GetNoticeAsync(Guid recipientId, Guid id, CancellationToken ct);
     Task<IReadOnlyList<RecipientNotice>> ListNoticesAsync(Guid recipientId, Guid? after,

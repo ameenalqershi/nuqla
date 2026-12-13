@@ -13,7 +13,8 @@ public sealed record TicketMessage(Guid Id, Guid SenderId, string Body,
 /// any linked trip or attachment before invoking mutations.</summary>
 public sealed class SupportTicket
 {
-    private readonly List<TicketMessage> _messages = [];
+    private SupportTicket() { }
+    private List<TicketMessage> _messages = [];
 
     public SupportTicket(Guid requesterId, TicketRequesterRole requesterRole, string subject,
         string category, string message, DateTimeOffset now, Guid? tripId = null,
@@ -32,13 +33,13 @@ public sealed class SupportTicket
         _messages.Add(CreateMessage(requesterId, message, now, attachmentIds));
     }
 
-    public Guid Id { get; }
-    public Guid RequesterId { get; }
-    public TicketRequesterRole RequesterRole { get; }
-    public string Subject { get; }
-    public string Category { get; }
-    public Guid? TripId { get; }
-    public DateTimeOffset CreatedAt { get; }
+    public Guid Id { get; private set; }
+    public Guid RequesterId { get; private set; }
+    public TicketRequesterRole RequesterRole { get; private set; }
+    public string Subject { get; private set; } = null!;
+    public string Category { get; private set; } = null!;
+    public Guid? TripId { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
     public TicketStatus Status { get; private set; } = TicketStatus.Open;
     public Guid? AssignedStaffId { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }

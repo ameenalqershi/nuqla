@@ -115,7 +115,7 @@ public sealed class SupportApplicationTests
         public List<SupportTicket> Tickets { get; } = [];
         public List<RecipientNotice> Notices { get; } = [];
         public bool ControlScope { get; set; }
-        public Task<SupportTicket?> GetTicketAsync(Guid id, CancellationToken ct) =>
+        public Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct) =>
             Task.FromResult(Tickets.SingleOrDefault(t => t.Id == id));
         public void AddTicket(SupportTicket ticket) => Tickets.Add(ticket);
         public Task<RecipientNotice?> GetNoticeAsync(Guid actor, Guid id, CancellationToken ct) =>
