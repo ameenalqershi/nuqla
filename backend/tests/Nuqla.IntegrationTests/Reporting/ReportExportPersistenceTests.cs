@@ -58,6 +58,16 @@ public sealed class ReportExportPersistenceTests
                 await rollback.SaveChangesAsync();
                 await tx.RollbackAsync();
             }
+            await using (var claimContext = new ReportingContext(options))
+            {
+                var queue = new ReportExportQueue(claimContext);
+                Assert.Null(await queue.ClaimNextAsync("pdf", default));
+                await using var claim = await queue.ClaimNextAsync("csv", default);
+                Assert.NotNull(claim);
+                Assert.Equal(export.Id, claim.Export.Id);
+                Assert.Equal(ReportExportStatus.Running, claim.Export.Status);
+                // No commit: disposal must restore queued state.
+            }
             await using var first = new ReportingContext(options);
             await using var second = new ReportingContext(options);
             var repo = new ReportExportRepository(first);
