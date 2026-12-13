@@ -28,7 +28,9 @@ jobs:
           node tools/bind-screens.mjs
           node tools/generate-contract-fixtures.mjs
           node tools/generate-dart-fixture-test.mjs
+          node tools/generate-operation-transport-tests.mjs
           node tools/verify-contracts.mjs
+          node tools/verify-screen-audit.mjs
           git diff --exit-code
       - uses: subosito/flutter-action@v2
         with:
