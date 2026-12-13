@@ -40,9 +40,12 @@ public sealed class PickupLocationCommitGuardTests
             var zone=new ServiceZone(Guid.NewGuid(),Guid.NewGuid(),"Test zone",
                 [new(15,44),new(15,45),new(16,45),new(16,44)],true,10000);
             var point=new GeoCoordinate(15.4,44.4);
-            setup.Add(captain);
-            new ZoneRepository(setup).Add(zone);
-            await setup.SaveChangesAsync();
+            await using (var seedCatalog = await new EfUnitOfWork(setup).BeginAsync(ZoneCatalogTransaction.LockKey,default))
+            {
+                setup.Add(captain);
+                new ZoneRepository(setup).Add(zone);
+                await seedCatalog.CommitAsync(default);
+            }
             var lockKey=TrackingTransaction.LockKey(captain.Id);
             await using(var seed=new NuqlaDbContext(options.Options))
             await using(var tx=await new EfUnitOfWork(seed).BeginAsync(lockKey,default))
