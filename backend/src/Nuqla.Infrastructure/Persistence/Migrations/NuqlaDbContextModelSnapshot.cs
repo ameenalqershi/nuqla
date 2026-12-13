@@ -22,6 +22,299 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Nuqla.Application.Promotions.CouponRedemption", b =>
+                {
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ClaimsFirstTrip")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("GrossFareMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PromotionVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("RedeemedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("QuoteId");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("RiderId")
+                        .IsUnique()
+                        .HasFilter("\"ClaimsFirstTrip\"");
+
+                    b.HasIndex("PromotionId", "RiderId");
+
+                    b.HasIndex("QuoteId", "RiderId", "GrossFareMinor");
+
+                    b.ToTable("redemptions", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_redemption_amount", "\"GrossFareMinor\" >= 0 AND \"DiscountMinor\" >= 0 AND \"DiscountMinor\" <= \"GrossFareMinor\"");
+
+                            t.HasCheckConstraint("ck_redemption_ids", "\"QuoteId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"BookingId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"RiderId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_redemption_version", "\"PromotionVersion\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.IncentiveAssignment", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tier")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("CampaignId", "CaptainId");
+
+                    b.HasIndex("CaptainId", "CampaignId");
+
+                    b.ToTable("incentive_assignments", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_incentive_captain", "\"CaptainId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.IncentiveSettlement", b =>
+                {
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("LedgerEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SettledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CampaignId", "CaptainId");
+
+                    b.HasIndex("LedgerEntryId")
+                        .IsUnique();
+
+                    b.ToTable("incentive_settlements", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_incentive_ledger_entry", "\"LedgerEntryId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_incentive_settlement_amount", "\"AmountMinor\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.QuotedCoupon", b =>
+                {
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .UseCollation("C");
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("GrossFareMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PromotionVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("QuoteId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("PromotionId");
+
+                    b.ToTable("quote_bindings", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_coupon_binding_amount", "\"GrossFareMinor\" >= 0 AND \"DiscountMinor\" >= 0 AND \"DiscountMinor\" <= \"GrossFareMinor\"");
+
+                            t.HasCheckConstraint("ck_coupon_binding_code", "length(trim(\"Code\")) > 0");
+
+                            t.HasCheckConstraint("ck_coupon_binding_ids", "\"QuoteId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"RiderId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_coupon_binding_version", "\"PromotionVersion\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.ReferralProfile", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .UseCollation("C");
+
+                    b.Property<string>("ShareUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("OwnerId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("referral_profiles", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_referral_profile_code", "length(trim(\"Code\")) > 0");
+
+                            t.HasCheckConstraint("ck_referral_profile_url", "\"ShareUrl\" LIKE 'https://%'");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.FleetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Requirements")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("vehicle_categories", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_category_name", "length(btrim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("ck_category_seats", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_category_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long?>("ApprovedCategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("DetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ManufactureYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Plate")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId")
+                        .IsUnique();
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("vehicles", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicle_approval_revision", "(\"Approval\" = 'Approved') = (\"ApprovedCategoryVersion\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_vehicle_capacity", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_category_revision", "\"ApprovedCategoryVersion\" IS NULL OR \"ApprovedCategoryVersion\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_required_text", "length(btrim(\"Make\")) > 0 AND length(btrim(\"Model\")) > 0 AND length(btrim(\"Plate\")) > 0 AND length(btrim(\"Color\")) > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_status", "\"Approval\" IN ('Pending','Approved','Rejected','Disabled')");
+
+                            t.HasCheckConstraint("ck_vehicle_version", "\"DetailsVersion\" BETWEEN 1 AND \"Version\"");
+
+                            t.HasCheckConstraint("ck_vehicle_year", "\"ManufactureYear\" BETWEEN 1900 AND 2100");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -410,6 +703,627 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Promotions.IncentiveCampaign", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("RewardMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Target")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("incentive_campaigns", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_incentive_values", "\"Target\" > 0 AND \"RewardMinor\" > 0");
+
+                            t.HasCheckConstraint("ck_incentive_window", "\"ExpiresAt\" > \"StartsAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Promotions.ReferralAttribution", b =>
+                {
+                    b.Property<Guid>("ReferredId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AttributedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReferrerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ReferredId");
+
+                    b.HasIndex("ReferrerId");
+
+                    b.ToTable("referral_attributions", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_referral_distinct_accounts", "\"ReferrerId\" <> \"ReferredId\"");
+
+                            t.HasCheckConstraint("ck_referral_ids", "\"ReferrerId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"ReferredId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Promotions.VersionedPromotion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("BasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .UseCollation("C");
+
+                    b.Property<string>("Eligibility")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<long?>("FixedMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long?>("MaximumMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("PerActorQuota")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("TotalQuota")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ValidTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Enabled", "ValidFrom", "ValidTo");
+
+                    b.ToTable("catalog", "promotions", t =>
+                        {
+                            t.HasCheckConstraint("ck_promotion_code_title", "length(trim(\"Code\")) > 0 AND length(trim(\"Title\")) > 0");
+
+                            t.HasCheckConstraint("ck_promotion_discount", "(\"Kind\" = 'Percentage' AND \"BasisPoints\" IS NOT NULL AND \"BasisPoints\" BETWEEN 1 AND 10000 AND \"FixedMinor\" IS NULL) OR (\"Kind\" = 'Fixed' AND \"BasisPoints\" IS NULL AND \"FixedMinor\" IS NOT NULL AND \"FixedMinor\" > 0)");
+
+                            t.HasCheckConstraint("ck_promotion_eligibility", "\"Eligibility\" IN ('All','FirstTrip')");
+
+                            t.HasCheckConstraint("ck_promotion_limits", "(\"MaximumMinor\" IS NULL OR \"MaximumMinor\" > 0) AND (\"TotalQuota\" IS NULL OR \"TotalQuota\" > 0) AND (\"PerActorQuota\" IS NULL OR \"PerActorQuota\" > 0)");
+
+                            t.HasCheckConstraint("ck_promotion_version", "\"Version\" >= 1");
+
+                            t.HasCheckConstraint("ck_promotion_window", "\"ValidTo\" > \"ValidFrom\"");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Reporting.ReportExport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArtifactDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("artifact_deleted_at");
+
+                    b.Property<string>("ArtifactKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("artifact_key");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("format");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Selection")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("selection");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt", "Id")
+                        .HasFilter("status = 'Ready' AND artifact_deleted_at IS NULL");
+
+                    b.HasIndex("OwnerId", "Id");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.ToTable("exports", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_export_artifact", "artifact_key IS NULL OR artifact_key = 'report-exports/' || replace(owner_id::text, '-', '') || '/' || replace(id::text, '-', '') || '.' || format");
+
+                            t.HasCheckConstraint("ck_report_export_deleted", "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
+
+                            t.HasCheckConstraint("ck_report_export_format", "format IN ('csv','pdf')");
+
+                            t.HasCheckConstraint("ck_report_export_owner", "owner_id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_report_export_ready", "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL)");
+
+                            t.HasCheckConstraint("ck_report_export_status", "status IN ('Queued','Running','Ready','Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Support.NoticeDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecipientCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RecipientFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorId", "ExpiresAt");
+
+                    b.ToTable("notice_drafts", "support", t =>
+                        {
+                            t.HasCheckConstraint("ck_notice_draft_audience", "\"Audience\" IN ('riders','captains','staff','all')");
+
+                            t.HasCheckConstraint("ck_notice_draft_count", "\"RecipientCount\" >= 0");
+
+                            t.HasCheckConstraint("ck_notice_draft_expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Support.RecipientNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("DeliveryUpdatedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResourceKind")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId", "Id");
+
+                    b.ToTable("notices", "support", t =>
+                        {
+                            t.HasCheckConstraint("ck_notice_delivery", "\"DeliveryStatus\" IN ('Pending','Delivered','Failed')");
+
+                            t.HasCheckConstraint("ck_notice_read", "\"ReadAt\" IS NULL OR \"ReadAt\" >= \"CreatedAt\"");
+
+                            t.HasCheckConstraint("ck_notice_resource", "(\"ResourceId\" IS NULL) = (\"ResourceKind\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Support.SupportAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ObjectVersion")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Id");
+
+                    b.HasIndex("TicketId", "Id");
+
+                    b.ToTable("ticket_attachments", "support", t =>
+                        {
+                            t.HasCheckConstraint("ck_attachment_expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+
+                            t.HasCheckConstraint("ck_attachment_link", "\"TicketId\" IS NULL OR \"Status\" = 'Ready'");
+
+                            t.HasCheckConstraint("ck_attachment_ready", "(\"Status\" = 'Ready') = (\"ObjectVersion\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_attachment_sha256", "\"Sha256\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("ck_attachment_size", "\"SizeBytes\" BETWEEN 1 AND 20971520");
+
+                            t.HasCheckConstraint("ck_attachment_status", "\"Status\" IN ('Pending','Verifying','Ready','Rejected','Expired')");
+
+                            t.HasCheckConstraint("ck_attachment_version", "\"Version\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Support.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedStaffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequesterRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("_messages")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("messages");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequesterId", "Id");
+
+                    b.HasIndex("AssignedStaffId", "Status", "Id");
+
+                    b.ToTable("tickets", "support", t =>
+                        {
+                            t.HasCheckConstraint("ck_ticket_closed", "(\"Status\" = 'Closed') = (\"ClosedAt\" IS NOT NULL AND \"ClosureReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_ticket_role", "\"RequesterRole\" IN ('Rider','Captain')");
+
+                            t.HasCheckConstraint("ck_ticket_status", "\"Status\" IN ('Open','InProgress','Closed')");
+
+                            t.HasCheckConstraint("ck_ticket_version", "\"Version\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedTrip")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("BreakUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("HomeUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResumeMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("AssignedTrip")
+                        .IsUnique()
+                        .HasFilter("\"AssignedTrip\" IS NOT NULL");
+
+                    b.ToTable("captain_duty", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_duty_break", "(\"State\" = 'Break' AND \"BreakUntil\" IS NOT NULL AND \"ResumeMode\" IN ('Manual','Automatic') AND \"ResumeMode\" IS NOT NULL) OR (\"State\" <> 'Break' AND \"BreakUntil\" IS NULL AND \"ResumeMode\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_home", "(\"HomeLatitude\" IS NULL AND \"HomeLongitude\" IS NULL AND \"HomeUntil\" IS NULL) OR (\"State\" = 'Online' AND \"HomeLatitude\" IS NOT NULL AND \"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" IS NOT NULL AND \"HomeLongitude\" BETWEEN -180 AND 180 AND \"HomeUntil\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_presence", "(\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_state", "\"State\" IN ('Offline','Online','Break','Busy')");
+
+                            t.HasCheckConstraint("ck_duty_trip", "(\"State\" = 'Busy') = (\"AssignedTrip\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_vehicle", "(\"State\" = 'Offline') = (\"VehicleId\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("AccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HeadingDegrees")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("SpeedMetersPerSecond")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.ToTable("captain_locations", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_captain_location_accuracy", "\"AccuracyMeters\" >= 0 AND \"AccuracyMeters\" < 'Infinity'::float8");
+
+                            t.HasCheckConstraint("ck_captain_location_heading", "\"HeadingDegrees\" IS NULL OR (\"HeadingDegrees\" >= 0 AND \"HeadingDegrees\" < 360)");
+
+                            t.HasCheckConstraint("ck_captain_location_lat", "\"Latitude\" BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_captain_location_lon", "\"Longitude\" BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_captain_location_sequence", "\"Sequence\" >= 0");
+
+                            t.HasCheckConstraint("ck_captain_location_speed", "\"SpeedMetersPerSecond\" IS NULL OR (\"SpeedMetersPerSecond\" >= 0 AND \"SpeedMetersPerSecond\" < 'Infinity'::float8)");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.ServiceZoneRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PolygonJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("PriceMultiplierBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CityId", "Id");
+
+                    b.ToTable("service_zones", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_zone_city", "\"CityId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_service_zone_multiplier", "\"PriceMultiplierBasisPoints\" BETWEEN 1 AND 100000");
+
+                            t.HasCheckConstraint("ck_service_zone_name", "length(btrim(\"Name\")) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_service_zone_polygon", "CASE WHEN jsonb_typeof(\"PolygonJson\") = 'array' THEN jsonb_array_length(\"PolygonJson\") BETWEEN 3 AND 512 ELSE FALSE END");
+
+                            t.HasCheckConstraint("ck_service_zone_version", "\"Version\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -496,6 +1410,65 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasFilter("published_at IS NULL");
 
                     b.ToTable("outbox_messages", "foundation");
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.CouponRedemption", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Promotions.VersionedPromotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Application.Promotions.QuotedCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .HasPrincipalKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.IncentiveAssignment", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Promotions.IncentiveCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.IncentiveSettlement", b =>
+                {
+                    b.HasOne("Nuqla.Application.Promotions.IncentiveAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId", "CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Application.Promotions.QuotedCoupon", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Promotions.VersionedPromotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Pricing.FareQuote", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Fleet.FleetCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
@@ -590,6 +1563,32 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("RouteEvidence");
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Promotions.ReferralAttribution", b =>
+                {
+                    b.HasOne("Nuqla.Application.Promotions.ReferralProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ReferrerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Support.SupportAttachment", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Support.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
