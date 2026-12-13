@@ -33,16 +33,30 @@ http.Response job(String status, {String id = jobId}) => http.Response(jsonEncod
   ).toJson()), 200);
 
 ReportingController makeController(MockClient client, Stream<Session?> sessions,
-    {Session? initial, String Function()? key, DateTime Function()? clock}) {
+    {Session? initial, String Function()? key, DateTime Function()? clock, ReportArtifactTransport? artifactTransport}) {
   final controller = ReportingController(
     NuqlaClient(baseUri: Uri.parse('https://api.test'), transport: client,
       accessToken: () async => 'test-token'),
     sessionChanges: sessions, initialSession: initial ?? admin(), newKey: key,
-    now: clock ?? () => now,
+    now: clock ?? () => now, artifactTransport: artifactTransport,
   );
   addTearDown(controller.dispose);
   return controller;
 }
+
+final class ArtifactClient extends http.BaseClient {
+  ArtifactClient(this.handler);
+  final Future<http.StreamedResponse> Function(http.BaseRequest) handler;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => handler(request);
+}
+
+Map<String, String> attachmentHeaders() => {
+  'content-type': 'text/csv; charset=utf-8',
+  'content-disposition': 'attachment; filename=report.csv',
+  'cache-control': 'private, no-store',
+  'x-content-type-options': 'nosniff',
+};
 
 void main() {
   test('generated query transport preserves filters and pages; cyclic cursor rejected', () async {
@@ -366,6 +380,95 @@ void main() {
     expect(c.events, isEmpty);
     expect(c.eventsLoaded, isFalse);
     expect(c.eventsError, isNotNull);
+  });
+
+  test('private download requires explicit approved origin and no redirect', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final body = utf8.encode('id,label\n1,report\n');
+    final transport = ArtifactClient((request) async {
+      calls++;
+      expect(request.method, 'GET');
+      expect(request.url.toString(), 'https://api.test/private/report-exports/$jobId');
+      expect(request.followRedirects, isFalse);
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      expect(request.headers['Accept'], 'text/csv');
+      if (calls == 2) {
+        return http.StreamedResponse(const Stream<List<int>>.empty(), 302,
+          headers: {'location': 'https://other.test/private'});
+      }
+      return http.StreamedResponse(Stream.value(body), 200,
+        headers: attachmentHeaders(), contentLength: body.length);
+    });
+    final c = makeController(MockClient((r) async =>
+      r.url.path == '/api/v1/reports/query' ? page([]) : job('ready')), sessions.stream,
+      key: () => 'test-export-key-0001',
+      artifactTransport: ReportArtifactTransport(origin: Uri.parse('https://api.test'), transport: transport));
+    await c.load(selection());
+    await c.createExport('csv');
+    final result = await c.downloadExport();
+    expect(result?.bytes, body);
+    expect(result?.fileName, 'report-${jobId.replaceAll('-', '')}.csv');
+    expect(calls, 1);
+    expect(await c.downloadExport(), isNull);
+    expect(calls, 2);
+    expect(c.exportReady, isFalse);
+    expect(c.exportError, isNotNull);
+  });
+
+  test('foreign locator rejected before sending credentials', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      if (r.url.path == '/api/v1/reports/query') return page([]);
+      return http.Response(jsonEncode(ExportJob(id: jobId, status: 'ready',
+        downloadUrl: 'https://other.test/private/report-exports/$jobId',
+        expiresAt: now.add(const Duration(minutes: 5))).toJson()), 200);
+    }), sessions.stream, key: () => 'test-export-key-0001',
+      artifactTransport: ReportArtifactTransport(origin: Uri.parse('https://api.test'),
+        transport: ArtifactClient((_) async {
+          calls++;
+          throw StateError('Must not send');
+        })));
+    await c.load(selection());
+    await c.createExport('csv');
+    expect(await c.downloadExport(), isNull);
+    expect(calls, 0);
+    expect(c.exportReady, isFalse);
+    expect(() => ReportArtifactTransport(origin: Uri.parse('http://api.test'),
+      transport: ArtifactClient((_) async => throw StateError('must not send'))), throwsArgumentError);
+  });
+
+  test('oversized attachment and session reset cannot return file bytes', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    final stream = StreamController<List<int>>();
+    addTearDown(stream.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async =>
+      r.url.path == '/api/v1/reports/query' ? page([]) : job('ready')), sessions.stream,
+      key: () => 'test-export-key-0001',
+      artifactTransport: ReportArtifactTransport(origin: Uri.parse('https://api.test'),
+        transport: ArtifactClient((_) async {
+          calls++;
+          if (calls == 1) return http.StreamedResponse(const Stream<List<int>>.empty(),
+            200, headers: attachmentHeaders(), contentLength: ReportArtifactTransport.maxBytes + 1);
+          return http.StreamedResponse(stream.stream, 200, headers: attachmentHeaders());
+        })));
+    await c.load(selection());
+    await c.createExport('csv');
+    expect(await c.downloadExport(), isNull);
+    expect(c.exportReady, isFalse);
+    await c.refreshExport();
+    final pending = c.downloadExport();
+    await Future<void>.delayed(Duration.zero);
+    sessions.add(null);
+    stream.add([1, 2, 3]);
+    expect(await pending, isNull);
+    expect(c.downloadBusy, isFalse);
+    expect(c.exportId, isNull);
   });
 
 }
