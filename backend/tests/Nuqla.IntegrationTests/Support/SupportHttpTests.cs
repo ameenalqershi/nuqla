@@ -1,0 +1,469 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
+using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Promotions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Support;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Support;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Nuqla.Infrastructure.Support;
+
+namespace Nuqla.IntegrationTests.Support;
+
+/// <summary>Real HTTP middleware, signed-in database sessions, PostgreSQL, actual
+/// idempotency and advisory locks. Explicit test-only external authority, never
+/// a production default. All database tables live in one private schema.</summary>
+public sealed class SupportHttpTests
+{
+    private static readonly string Schema = "support_http_" + Guid.NewGuid().ToString("N");
+    private static readonly WireValidator Wire = WireValidator.FromEmbeddedContract();
+    private static readonly DateTimeOffset Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+    private const string Tickets = "/api/v1/tickets";
+    private const string Notices = "/api/v1/notifications";
+
+    public sealed class TestModelCustomizer(ModelCustomizerDependencies dependencies) : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            SupportConfiguration.Configure(modelBuilder, Schema);
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+                if (entity.GetTableName() is not null) entity.SetSchema(Schema);
+        }
+    }
+
+    [PostgresFact]
+    public Task TicketAndInboxHttpJourneysUseRealSessionsTransactionsAndReplay() => RunJourney(false);
+
+    [PostgresFact]
+    public Task SupportMigrationPreservesPriorDataAndQualifiesAllHttpRoutes() => RunJourney(true);
+
+    [Fact]
+    public void SupportStorageFollowsPromotionIntegrityAndMatchesModel()
+    {
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
+        using var db = new NuqlaDbContext(options.Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+        var migrations = db.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, m => m.EndsWith("_SupportStorage", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        Assert.Equal("20261213051324_PromotionQuoteIntegrity", migrations[index - 1]);
+        foreach (var table in new[] { "tickets", "notices", "notice_drafts", "ticket_attachments" })
+            Assert.Contains(db.Model.GetEntityTypes(), e => e.GetSchema() == "support" && e.GetTableName() == table);
+    }
+
+    private static async Task RunJourney(bool migrated)
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var pg = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", pg.Database ?? "", StringComparison.Ordinal);
+        if (migrated) pg.Database = "nuqla_eng02_" + Guid.NewGuid().ToString("N") + "_test";
+        var databaseCreated = false;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:Nuqla"] = pg.ConnectionString;
+        builder.Configuration["Identity:OtpHashKey"] = "isolated-support-http-test-only";
+        builder.AddNuqla();
+        if (!migrated) builder.Services.AddDbContext<NuqlaDbContext>(o => o.ReplaceService<IModelCustomizer, TestModelCustomizer>());
+        builder.Services.RemoveAll<TimeProvider>();
+        var clock = new TestClock { Now = Now };
+        builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.Services.AddSingleton<ISupportTripAuthority, NoTrips>();
+        builder.Services.AddSingleton<ISupportAssignmentAuthority, TestAssignment>();
+        builder.Services.AddSingleton(new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, "https://support.example.invalid/contact"));
+        var audience = new TestAudience();
+        var dispatchScope = new TestPublicationAuthority();
+        builder.Services.AddSingleton<INoticePublicationAuthority>(dispatchScope);
+        var storage = new TestStorage();
+        var push = new TestPush();
+        builder.Services.AddSingleton<ISupportPushProvider>(push);
+        builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
+        builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapSupport();
+        app.MapSupportInformation();
+        app.MapSupportBroadcast();
+        app.MapSupportAttachments();
+        try
+        {
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                if (migrated)
+                {
+                    await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                    databaseCreated = true;
+                    await db.GetService<IMigrator>().MigrateAsync("20261213051324_PromotionQuoteIntegrity");
+                    var prior = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", Now.AddDays(-1));
+                    var category = new FleetCategory(Guid.NewGuid(), "Preserved fleet", 4, true, null);
+                    var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                        100, 200, 60, 0, 30, 10000, 1250, Now, true);
+                    var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "SUPPORTSERIAL", "Preserved promotion",
+                        Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
+                        PromotionEligibility.All, 1000, null, null, 3, null));
+                    db.AddRange(prior, category, tariff, promotion);
+                    await db.SaveChangesAsync();
+                    await DatabaseMigrator.MigrateAsync(db);
+                    await DatabaseMigrator.MigrateAsync(db);
+                    Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+                    Assert.Equal(db.Database.GetMigrations().ToArray(), (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+                    db.ChangeTracker.Clear();
+                    Assert.NotNull(await db.Set<UserAccount>().FindAsync(prior.Id));
+                    Assert.Equal("Preserved fleet", (await db.Set<FleetCategory>().FindAsync(category.Id))!.Name);
+                    Assert.Equal(tariff.PerKilometer, (await db.Set<FareTariff>().FindAsync(tariff.Id, tariff.Version))!.PerKilometer);
+                    Assert.Equal("Preserved promotion", (await db.Set<VersionedPromotion>().FindAsync(promotion.Id))!.Title);
+                }
+                else
+                {
+                    Assert.All(db.Model.GetEntityTypes().Where(e => e.GetTableName() is not null), e => Assert.Equal(Schema, e.GetSchema()));
+                    await using var c = new NpgsqlConnection(pg.ConnectionString);
+                    await c.OpenAsync();
+                    await using var command = new NpgsqlCommand(db.Database.GenerateCreateScript(), c);
+                    await command.ExecuteNonQueryAsync();
+                }
+            }
+            await app.StartAsync();
+            using var rider = app.GetTestClient();
+            using var stranger = app.GetTestClient();
+            using var staff = app.GetTestClient();
+            using var noPermission = app.GetTestClient();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await rider.GetAsync(Tickets)).StatusCode);
+            var riderSession = await SeedSession(app, rider, "rider");
+            var strangerSession = await SeedSession(app, stranger, "rider");
+            var control = await SeedSession(app, staff, "control", "eng-02.updateTicket", "eng-02.getTicket",
+                "eng-02.listTickets", "eng-02.addTicketMessage", "eng-02.closeTicket", "eng-02.getSupportSummary",
+                "eng-02.previewNotification", "eng-02.sendNotification", "eng-02.getAttachmentAccess");
+            await SeedSession(app, noPermission, "control");
+            // External signing and scanning are test doubles; HTTP, session,
+            // state transitions, database transactions and idempotency are real.
+            const string uploads = "/api/v1/attachments/uploads";
+            var uploadInput = new FileUploadRequest("receipt.pdf", "application/pdf", 100, new string('a', 64), "ticket");
+            var uploadKey = Guid.NewGuid().ToString();
+            var upload = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            var uploadReplay = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            Assert.Equal(upload.UploadId, uploadReplay.UploadId);
+            Assert.Equal("PUT", upload.Method);
+            var uploadPath = uploads + "/" + upload.UploadId;
+            var accessPath = "/api/v1/attachments/" + upload.UploadId + "/access";
+            Assert.Equal("pending", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(uploadPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Send(stranger, HttpMethod.Post, uploadPath + "/complete", new {}, Guid.NewGuid().ToString())).StatusCode);
+            var completeKey = Guid.NewGuid().ToString();
+            Assert.Equal("verifying", (await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            Guid verificationEvent;
+            await using (var eventScope = app.Services.CreateAsyncScope())
+            {
+                var db = eventScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                verificationEvent = (await db.OutboxMessages.AsNoTracking().SingleAsync(o => o.EventType == "support.attachment.verify.requested")).Id;
+            }
+            async Task<AttachmentConsumptionResult> Consume(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<AttachmentVerificationConsumer>().ConsumeAsync(eventId, default);
+            }
+            async Task<IReadOnlyList<Guid>> PendingVerification(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<IAttachmentVerificationQueue>().ReadPendingAsync(after, 10, default);
+            }
+            using var attachmentWorker = new AttachmentVerificationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new AttachmentVerificationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<AttachmentVerificationWorker>.Instance);
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
+            Assert.Empty(await PendingVerification(verificationEvent));
+            Assert.Equal(AttachmentConsumptionResult.Missing, await Consume(Guid.NewGuid()));
+            storage.FailScan = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Consume(verificationEvent));
+            Assert.Equal(1, await attachmentWorker.RunBatchAsync(default));
+            Assert.Equal(verificationEvent, Assert.Single(await PendingVerification()));
+            Assert.Equal("verifying", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            await using (var failedScope = app.Services.CreateAsyncScope())
+            {
+                var db = failedScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                Assert.Null((await db.OutboxMessages.SingleAsync(o => o.Id == verificationEvent)).PublishedAt);
+            }
+            storage.FailScan = false;
+            var scanResults = await Task.WhenAll(Consume(verificationEvent), Consume(verificationEvent));
+            Assert.Contains(AttachmentConsumptionResult.Processed, scanResults);
+            Assert.Contains(AttachmentConsumptionResult.AlreadyProcessed, scanResults);
+            Assert.Equal(AttachmentConsumptionResult.AlreadyProcessed, await Consume(verificationEvent));
+            Assert.Empty(await PendingVerification());
+            Assert.Equal(0, await attachmentWorker.RunBatchAsync(default));
+            var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
+            Assert.Equal("ready", ready.Status);
+            Assert.Equal(upload.UploadId, ready.AttachmentId);
+            Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await rider.GetAsync(accessPath))).ExpiresAt);
+            Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(accessPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
+            var input = new TicketInput("Lost item", "trip", "Details", AttachmentIds: [upload.UploadId]);
+            var key = Guid.NewGuid().ToString();
+            var responses = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Send(rider, HttpMethod.Post, Tickets, input, key)));
+            var results = await Task.WhenAll(responses.Select(Read<Ticket>));
+            var created = results[0];
+            Assert.All(results, t => Assert.Equal(created.Id, t.Id));
+            Assert.All(responses, r => Assert.Equal("\"1\"", r.Headers.ETag?.Tag));
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(rider, HttpMethod.Post, Tickets, input with { Subject = "Changed" }, key)).StatusCode);
+            Assert.Single((await Read<TicketPage>(await rider.GetAsync(Tickets))).Items);
+            Assert.Empty((await Read<TicketPage>(await stranger.GetAsync(Tickets))).Items);
+            var path = Tickets + "/" + created.Id;
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await noPermission.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId))).StatusCode);
+            var assigned = await Read<Ticket>(await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId), version: 1));
+            Assert.Equal(2, assigned.Version);
+            Assert.Equal(upload.UploadId, Assert.Single(assigned.Messages[0].Attachments!).Id);
+            Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await staff.GetAsync(accessPath))).ExpiresAt);
+            Assert.Equal("immutable-test-version", storage.LastReadVersion);
+            Assert.Equal(HttpStatusCode.PreconditionFailed, (await Send(staff, HttpMethod.Put, path, new TicketUpdate("inProgress", control.ActorId), version: 1)).StatusCode);
+            var replyKey = Guid.NewGuid().ToString();
+            var reply = await Read<Nuqla.Contracts.V1.TicketMessage>(await Send(staff, HttpMethod.Post, path + "/messages", new MessageInput("Private reply"), replyKey));
+            var replay = await Read<Nuqla.Contracts.V1.TicketMessage>(await Send(staff, HttpMethod.Post, path + "/messages", new MessageInput("Private reply"), replyKey));
+            Assert.Equal(reply.Id, replay.Id);
+            var closed = await Read<Ticket>(await Send(staff, HttpMethod.Post, path + "/close", new Reason("resolved"), Guid.NewGuid().ToString(), 3));
+            Assert.Equal("closed", closed.Status);
+            Assert.Equal(4, closed.Version);
+            Assert.Equal(2, closed.Messages.Count);
+            Assert.Equal(reply.Id, closed.Messages[^1].Id);
+            Assert.Equal(1, (await Read<SupportSummary>(await staff.GetAsync(Tickets + "/summary"))).ClosedThisWeek);
+            Assert.Equal(HttpStatusCode.Forbidden, (await rider.GetAsync(Tickets + "/summary")).StatusCode);
+            var inbox = await Read<NoticePage>(await rider.GetAsync(Notices));
+            Assert.Equal(2, inbox.Items.Count);
+            Assert.All(inbox.Items, n => Assert.DoesNotContain("Private reply", n.Body));
+            Assert.Empty((await Read<NoticePage>(await stranger.GetAsync(Notices))).Items);
+            var read = Notices + "/" + inbox.Items[0].Id + "/read";
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync(read, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await rider.PostAsync(read, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await rider.PostAsync(read, null)).StatusCode);
+            Assert.NotNull((await Read<NoticePage>(await rider.GetAsync(Notices))).Items.Single(n => n.Id == inbox.Items[0].Id).ReadAt);
+            Assert.Equal("https://support.example.invalid/contact", (await Read<SupportContact>(await rider.GetAsync("/api/v1/support/contact"))).Uri);
+            // A publication receipt is not proof of actual delivery.
+            audience.Ids = [riderSession.ActorId, strangerSession.ActorId];
+            var noticeInput = new NoticeInput("Service notice", "Planned maintenance", "riders", ScheduledAt: Now.AddMinutes(5));
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(rider, HttpMethod.Post, Notices + "/preview", noticeInput)).StatusCode);
+            var preview = await Read<NoticePreview>(await Send(staff, HttpMethod.Post, Notices + "/preview", noticeInput));
+            Assert.Equal(2, preview.RecipientCount);
+            var confirm = new NoticeConfirmation(preview.Id);
+            audience.Ids = [riderSession.ActorId, Guid.NewGuid()];
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(staff, HttpMethod.Post, Notices, confirm, Guid.NewGuid().ToString())).StatusCode);
+            audience.Ids = [strangerSession.ActorId, riderSession.ActorId];
+            var publicationKey = Guid.NewGuid().ToString();
+            var published = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Send(staff, HttpMethod.Post, Notices, confirm, publicationKey)));
+            var receipts = await Task.WhenAll(published.Select(Read<Notice>));
+            Assert.All(receipts, r => Assert.Equal(preview.Id, r.Id));
+            Assert.Equal(HttpStatusCode.Conflict, (await Send(staff, HttpMethod.Post, Notices, confirm, Guid.NewGuid().ToString())).StatusCode);
+            Assert.Equal(2, (await Read<NoticePage>(await rider.GetAsync(Notices))).Items.Count);
+            await using var final = app.Services.CreateAsyncScope();
+            var verify = final.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+            var storedTicket = Assert.Single(await verify.Set<SupportTicket>().ToListAsync());
+            Assert.Equal("resolved", storedTicket.ClosureReason);
+            Assert.Equal(2, storedTicket.Messages.Count);
+            Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync(n => n.RecipientId == riderSession.ActorId));
+            Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
+            var consumedVerification = Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            Assert.NotNull(consumedVerification.PublishedAt);
+            Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.notice.broadcast.requested").ToListAsync());
+            var storedAttachment = Assert.Single(await verify.Set<SupportAttachment>().ToListAsync());
+            Assert.Equal(storedTicket.Id, storedAttachment.TicketId);
+            var uploadRecord = Assert.Single(await verify.IdempotencyRecords.Where(r => r.OperationId == "createAttachmentUpload").ToListAsync());
+            Assert.DoesNotContain("https://", uploadRecord.ResponseJson);
+            async Task<PublicationDispatchResult> Dispatch()
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<NoticePublicationDispatcher>().DispatchAsync(preview.Id, default);
+            }
+            async Task<IReadOnlyList<Guid>> Due(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<INoticePublicationQueue>().ReadDueAsync(clock.GetUtcNow(), after, 10, default);
+            }
+            using var worker = new NoticePublicationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new NoticePublicationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<NoticePublicationWorker>.Instance);
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
+            Assert.Equal(PublicationDispatchResult.NotDue, await Dispatch());
+            clock.Now = Now.AddMinutes(5);
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
+            Assert.Empty(await Due(preview.Id));
+            Assert.Equal(PublicationDispatchResult.ScopeBlocked, await Dispatch());
+            Assert.Equal(1, await worker.RunBatchAsync(default));
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
+            dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, Guid.NewGuid()], true);
+            await Assert.ThrowsAsync<InvalidOperationException>(Dispatch);
+            // Only the rider opts into marketing. A fresh account read must
+            // exclude the stranger even though both were in the confirmed set.
+            var pushEvents = await verify.OutboxMessages.AsNoTracking().Where(o => o.EventType == "support.notice.push.requested").OrderBy(o => o.Id).Select(o => o.Id).ToListAsync();
+            Assert.Equal(2, pushEvents.Count);
+            async Task<PushConsumptionResult> ConsumePush(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<NoticePushConsumer>().ConsumeAsync(eventId, default);
+            }
+            Assert.Equal(PushConsumptionResult.Missing, await ConsumePush(verificationEvent));
+            push.Outcome = PushProviderOutcome.Retry;
+            Assert.Equal(PushConsumptionResult.Retry, await ConsumePush(pushEvents[0]));
+            Assert.Null((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[0])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
+            push.Outcome = PushProviderOutcome.ConfirmedDelivery;
+            var pushResults = await Task.WhenAll(ConsumePush(pushEvents[0]), ConsumePush(pushEvents[0]));
+            Assert.Contains(PushConsumptionResult.Processed, pushResults);
+            Assert.Contains(PushConsumptionResult.AlreadyProcessed, pushResults);
+            Assert.Equal(2, push.Calls);
+            Assert.Equal((pushEvents[0], riderSession.ActorId, pushEvents[0]), push.LastRequest);
+            Assert.Equal(NoticeDeliveryStatus.Delivered, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
+            var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
+            recipient.UpdatePreferences("ar", false, true);
+            await verify.SaveChangesAsync();
+            Assert.Equal(PushConsumptionResult.Suppressed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(PushConsumptionResult.AlreadyProcessed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(2, push.Calls);
+            Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[1])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[1])).DeliveryStatus);
+            dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);
+            var dispatchResults = await Task.WhenAll(Dispatch(), Dispatch());
+            Assert.Contains(PublicationDispatchResult.Processed, dispatchResults);
+            Assert.Contains(PublicationDispatchResult.AlreadyProcessed, dispatchResults);
+            Assert.Equal(PublicationDispatchResult.AlreadyProcessed, await Dispatch());
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
+            var publicationInbox = await Read<NoticePage>(await rider.GetAsync(Notices));
+            Assert.Equal(3, publicationInbox.Items.Count);
+            var materialized = Assert.Single(publicationInbox.Items, n => n.ResourceId == preview.Id);
+            Assert.Equal("broadcast", materialized.Kind);
+            Assert.Equal("Service notice", materialized.Title);
+            Assert.Empty((await Read<NoticePage>(await stranger.GetAsync(Notices))).Items);
+            Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
+            Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == preview.Id)).PublishedAt);
+
+        }
+        finally
+        {
+            await app.StopAsync();
+            if (migrated)
+            {
+                if (databaseCreated)
+                {
+                    var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+                    NuqlaDbContext.Configure(options, pg.ConnectionString);
+                    await using var db = new NuqlaDbContext(options.Options);
+                    await db.Database.EnsureDeletedAsync();
+                }
+            }
+            else
+            {
+                await using var c = new NpgsqlConnection(pg.ConnectionString);
+                await c.OpenAsync();
+                using var identifiers = new NpgsqlCommandBuilder();
+                await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", c);
+                await command.ExecuteNonQueryAsync();
+            }
+        }
+    }
+
+    private static async Task<Session> SeedSession(WebApplication app, HttpClient client, string role, params string[] permissions)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IIdentityRepository>();
+        var account = new UserAccount(Guid.NewGuid(), role == "control" ? "admin:" + Guid.NewGuid().ToString("N")[..12] : IdentityTestHost.Phone(), role, Now);
+        if (role == "control") account.SetPermissions(permissions);
+        repo.Add(account);
+        var session = scope.ServiceProvider.GetRequiredService<SessionService>().Create(account);
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveAsync(default);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        return session;
+    }
+
+    private static async Task<T> Read<T>(HttpResponseMessage response)
+    {
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {json}");
+        return Wire.Decode<T>(json);
+    }
+
+    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path,
+        object body, string? key = null, long? version = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body, options: ContractJson.CreateOptions()) };
+        if (key is not null) request.Headers.Add("Idempotency-Key", key);
+        if (version is not null) request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{version}\""));
+        return await client.SendAsync(request);
+    }
+
+    private sealed class NoTrips : ISupportTripAuthority
+    {
+        public Task<bool> IsParticipantAsync(Guid actorId, string role, Guid tripId, CancellationToken ct) => Task.FromResult(false);
+    }
+    private sealed class TestAssignment : ISupportAssignmentAuthority
+    {
+        public Task<bool> CanTriageAsync(AuthenticatedActor actor, SupportTicket ticket, CancellationToken ct) => Task.FromResult(ticket.AssignedStaffId is null);
+        public Task<bool> CanAssignAsync(AuthenticatedActor actor, SupportTicket ticket, Guid? targetStaffId, CancellationToken ct) => Task.FromResult(targetStaffId == actor.Id);
+    }
+    private sealed class TestAudience : INoticeAudienceAuthority
+    {
+        public IReadOnlyCollection<Guid>? Ids { get; set; }
+        public Task<IReadOnlyCollection<Guid>?> ResolveAsync(AuthenticatedActor actor, string operation, string audience, Guid? cityId, CancellationToken ct) => Task.FromResult(Ids);
+    }
+    private sealed class TestStorage : IPrivateAttachmentStorage
+    {
+        public string? LastReadVersion { get; private set; }
+        public bool FailScan { get; set; }
+        public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(a.Id,
+            "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType, [new UploadHeader("Content-Type", a.ContentType)]));
+        public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
+        {
+            LastReadVersion = objectVersion;
+            return Task.FromResult(new AttachmentAccess("https://storage.example.invalid/read", expiresAt));
+        }
+        public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
+            FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
+                Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
+    }
+    private sealed class TestPublicationAuthority : INoticePublicationAuthority
+    {
+        public PublicationEligibility? Eligibility { get; set; }
+        public Task<PublicationEligibility?> ReauthorizeAsync(NoticeDraft draft, IReadOnlyCollection<Guid> confirmedRecipients, CancellationToken ct) => Task.FromResult(Eligibility);
+    }
+    private sealed class TestPush : ISupportPushProvider
+    {
+        public PushProviderOutcome Outcome { get; set; }
+        public int Calls { get; private set; }
+        public (Guid, Guid, Guid) LastRequest { get; private set; }
+        public Task<PushProviderOutcome> DeliverAsync(Guid eventId, Guid recipientId, Guid noticeId, CancellationToken ct)
+        {
+            Calls++;
+            LastRequest = (eventId, recipientId, noticeId);
+            return Task.FromResult(Outcome);
+        }
+    }
+}
