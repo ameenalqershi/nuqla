@@ -145,4 +145,76 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('opt-in original dashboard uses restored session and real returned values', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final vault = MemoryVault();
+    final initial = session();
+    vault.value = Session(accessToken: initial.accessToken, refreshToken: initial.refreshToken,
+      expiresAt: initial.expiresAt, actorId: initial.actorId, role: initial.role,
+      permissions: ['adm-01.getDashboard']);
+    var dashboardCalls = 0;
+    final deps = AppDependencies(role: 'control', baseUri: Uri.parse('https://api.test'),
+      vault: vault, enableReportingDashboard: true, transport: MockClient((r) async {
+        expect(r.method, 'GET');
+        expect(r.url.path, '/api/v1/dashboard');
+        expect(r.headers['authorization'], 'Bearer access-token-verified');
+        dashboardCalls++;
+        if (dashboardCalls > 1) return http.Response('', 503);
+        return jsonResponse(OperationsDashboard(cityId: addressId, cityName: 'المدينة الفعلية',
+          generatedAt: DateTime.now().toUtc(), todayTrips: 17, tripChangeBasisPoints: 250,
+          todayRevenue: const Money(minorUnits: 12345, currency: 'YER'), revenueChangeBasisPoints: -125,
+          availableCaptains: 8, pendingTrips: 6, openAlerts: 2, pendingCaptainReviews: 4,
+          daily: []).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens,
+      start: 38, home: 1, dependencies: deps));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-1')), findsOneWidget);
+    expect(dashboardCalls, 1);
+    expect(find.text('17'), findsOneWidget);
+    expect(find.text('123.45 ر.ي'), findsOneWidget);
+    expect(find.text('+2.50%'), findsOneWidget);
+    expect(find.text('-1.25%'), findsOneWidget);
+    expect(find.text('2 تنبيهات تحتاج إجراء'), findsOneWidget);
+    expect(find.text('4 قيد المراجعة'), findsOneWidget);
+    expect(find.text('1,284'), findsNothing);
+    expect(find.text('الأداء — غير متاح'), findsOneWidget);
+    await tapKey(tester, 'design-dashboard-refresh');
+    expect(dashboardCalls, 2);
+    expect(find.text('123.45 ر.ي'), findsNothing);
+    expect(find.text('اضغط للتحديث'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original dashboard remains disabled without opt-in or permission', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final enabled in [false, true]) {
+      final vault = MemoryVault();
+      final initial = session();
+      vault.value = Session(accessToken: initial.accessToken, refreshToken: initial.refreshToken,
+        expiresAt: initial.expiresAt, actorId: initial.actorId, role: initial.role,
+        permissions: enabled ? [] : ['adm-01.getDashboard']);
+      var calls = 0;
+      final deps = AppDependencies(role: 'control', baseUri: Uri.parse('https://api.test'),
+        vault: vault, enableReportingDashboard: enabled, transport: MockClient((r) async {
+          calls++;
+          throw StateError('Unexpected dashboard request');
+        }));
+      await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens,
+        start: 38, home: 1, dependencies: deps));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-1')), findsOneWidget);
+      expect(calls, 0);
+      expect(find.byKey(const ValueKey('design-dashboard-refresh')), findsNothing);
+      expect(find.text('1,284'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      deps.dispose();
+    }
+  });
+
 }
