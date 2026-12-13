@@ -68,6 +68,43 @@ public sealed class FleetGeographyTests
         Assert.Equal(1,roads.Calls);
     }
 
+    [Theory]
+    [InlineData("revision")]
+    [InlineData("disable")]
+    [InlineData("overlap")]
+    [InlineData("pickup-zone-only")]
+    public async Task Changed_captain_or_pickup_zone_during_route_produces_no_estimate(string change)
+    {
+        var captain = Guid.NewGuid();
+        var left = new ServiceZone(Guid.NewGuid(),Guid.NewGuid(),"Captain zone",
+            [new(15,44),new(15,44.25),new(16,44.25),new(16,44)],true,10000);
+        var right = new ServiceZone(Guid.NewGuid(),left.CityId,"Pickup zone",
+            [new(15,44.25),new(15,45),new(16,45),new(16,44.25)],true,10000);
+        var zones = new Zones(left,right);
+        var roads = new Roads {OnCompute = () => zones.Items = change switch
+        {
+            "revision" => [left.Revise(left.CityId,left.Name,left.Polygon,true,11000),right],
+            "disable" => [left,right.Revise(right.CityId,right.Name,right.Polygon,false,10000)],
+            "overlap" => [left,right,Zone()],
+            _ => [left,right.Revise(right.CityId,right.Name,right.Polygon,true,11000)]
+        }};
+        Assert.Null(await Service(new Tracking(captain,Observation(Now)),zones,roads)
+            .GetPickupEstimateAsync(captain,Pickup,default));
+        Assert.Equal(1,roads.Calls);
+    }
+
+    [Fact]
+    public async Task Gps_changed_during_second_zone_scan_is_not_advertised()
+    {
+        var captain = Guid.NewGuid();
+        var tracking = new Tracking(captain,Observation(Now));
+        var zones = new Zones(Zone()) {OnRead = reads =>
+        {
+            if (reads == 2) tracking.Row = Observation(Now,2);
+        }};
+        Assert.Null(await Service(tracking,zones,new Roads()).GetPickupEstimateAsync(captain,Pickup,default));
+    }
+
     [Fact]
     public async Task Invalid_route_does_not_generate_an_eta()
     {
@@ -89,12 +126,19 @@ public sealed class FleetGeographyTests
         public int Reads { get; private set; }
         public Task<LocationObservation?> GetLatestAsync(Guid id, CancellationToken ct)
         { Reads++; return Task.FromResult(id == captainId ? Row : null); }
+        public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) => Task.CompletedTask;
         public Task StoreLatestAsync(Guid id, LocationObservation row, CancellationToken ct) => throw new NotSupportedException();
     }
     private sealed class Zones(params ServiceZone[] zones) : IZoneRepository
     {
-        public Task<IReadOnlyList<ServiceZone>> ListAsync(Guid? cityId, Guid? after, int take, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ServiceZone>>(zones.Where(z => !after.HasValue || z.Id.CompareTo(after.Value) > 0).OrderBy(z => z.Id).Take(take).ToArray());
+        public ServiceZone[] Items { get; set; } = zones;
+        public Action<int>? OnRead { get; init; }
+        private int reads;
+        public Task<IReadOnlyList<ServiceZone>> ListAsync(Guid? cityId, Guid? after, int take, CancellationToken ct)
+        {
+            OnRead?.Invoke(++reads);
+            return Task.FromResult<IReadOnlyList<ServiceZone>>(Items.Where(z => !after.HasValue || z.Id.CompareTo(after.Value) > 0).OrderBy(z => z.Id).Take(take).ToArray());
+        }
         public Task<ServiceZone?> GetAsync(Guid id,CancellationToken ct) => throw new NotSupportedException();
         public void Add(ServiceZone zone) => throw new NotSupportedException();
         public void Replace(ServiceZone zone) => throw new NotSupportedException();

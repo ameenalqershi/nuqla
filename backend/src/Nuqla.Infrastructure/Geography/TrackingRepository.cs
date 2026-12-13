@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 using Nuqla.Application.Geography;
 using Nuqla.Domain.Geography;
 using Nuqla.Infrastructure.Persistence;
@@ -14,11 +16,39 @@ public sealed class TrackingRepository(NuqlaDbContext db) : ITrackingRepository
         return row?.ToDomain();
     }
 
+    public async Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct)
+    {
+        if (captainId == Guid.Empty || db.Database.CurrentTransaction is not { } transaction ||
+            transaction.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted)
+            throw new InvalidOperationException("Tracking writes require a caller-owned READ COMMITTED transaction.");
+
+        var key = TrackingTransaction.LockKey(captainId);
+        var held = await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_locks
+                WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                  AND granted AND mode = 'ExclusiveLock' AND objsubid = 1
+                  AND classid::bigint = ((hashtextextended({key}, 0) >> 32) & 4294967295)
+                  AND objid::bigint = (hashtextextended({key}, 0) & 4294967295)
+            ) AS "Value"
+            """).SingleAsync(ct);
+        if (!held) throw new InvalidOperationException("The captain location lock must already be held.");
+    }
+
     public async Task StoreLatestAsync(Guid captainId, LocationObservation observation, CancellationToken ct)
     {
-        if (db.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Tracking writes require an actor-scoped transaction.");
-        var row = await db.Set<CaptainLocationRow>().FindAsync([captainId], ct);
+        await RequireWriteTransactionAsync(captainId, ct);
+        var set = db.Set<CaptainLocationRow>();
+        var local = set.Local.SingleOrDefault(x => x.CaptainId == captainId);
+        if (local is not null)
+        {
+            var entry = db.Entry(local);
+            if (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException("Only one location observation may be staged per captain per transaction.");
+            await entry.ReloadAsync(ct);
+        }
+        var row = await set.SingleOrDefaultAsync(x => x.CaptainId == captainId, ct);
         if (row is null)
         {
             row = new CaptainLocationRow { CaptainId = captainId };
