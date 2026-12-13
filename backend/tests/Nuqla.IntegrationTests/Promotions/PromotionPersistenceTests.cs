@@ -462,4 +462,90 @@ public sealed class PromotionPersistenceTests
         Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
             reader.GetAsync(Actor(Guid.NewGuid()), default))).Status);
     }
+    [PostgresFact]
+    public async Task SignupWorkflowCommitsAccountAttributionAndProfileTogether()
+    {
+        var inviter = new UserAccount(Guid.NewGuid(), "+967700000005", "rider", Now.AddDays(-2));
+        var rider = new UserAccount(Guid.NewGuid(), "+967700000006", "rider", Now);
+        await using var store = await Store.CreateAsync(inviter,
+            new ReferralProfile(inviter.Id, "INVITER", "https://example.invalid/inviter"));
+        ReferralSignupWorkflow Workflow(DbContext db)
+        {
+            var repo = new ReferralProfileStore(db);
+            var identities = new ReferralIdentitySource(db);
+            return new(new ReferralSignupParticipant(repo, identities, new Clock(), TimeSpan.FromMinutes(5)),
+                new ReferralProvisioningParticipant(repo, identities,
+                    new ReferralSharePolicy("https://example.invalid/invite/")));
+        }
+        async Task<ReferralSignupResult> Signup(bool commit)
+        {
+            await using var db = store.Context();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Add(new UserAccount(rider.Id, rider.Phone, "rider", Now));
+            var workflow = Workflow(db);
+            Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+                workflow.CompleteAsync(rider.Id, "UNKNOWN", default))).Status);
+            Assert.DoesNotContain(db.ChangeTracker.Entries<ReferralProfile>(), e => e.State == EntityState.Added);
+            var result = await workflow.CompleteAsync(rider.Id, "INVITER", default);
+            Assert.Equal(inviter.Id, result.RequestedAttribution!.ReferrerId);
+            Assert.Equal(rider.Id, result.Profile.OwnerId);
+            Assert.Equal(result, await workflow.CompleteAsync(rider.Id, "INVITER", default));
+            await db.SaveChangesAsync();
+            if (commit) await tx.CommitAsync(); else await tx.RollbackAsync();
+            return result;
+        }
+        await Signup(false);
+        await using (var db = store.Context())
+        {
+            Assert.False(await db.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+            Assert.False(await db.Set<ReferralProfile>().AnyAsync(x => x.OwnerId == rider.Id));
+            Assert.Empty(await db.Set<ReferralAttribution>().ToListAsync());
+        }
+        var expected = await Signup(true);
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var workflow = Workflow(db);
+            Assert.Equal(expected.Profile, (await workflow.CompleteAsync(rider.Id, null, default)).Profile);
+            Assert.Equal(expected.Profile, (await workflow.CompleteAsync(rider.Id, "INVITER", default)).Profile);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                workflow.CompleteAsync(rider.Id, expected.Profile.Code, default))).Status);
+            await tx.CommitAsync();
+        }
+        await using var fresh = store.Context();
+        Assert.Equal(expected.Profile, await fresh.Set<ReferralProfile>().SingleAsync(x => x.OwnerId == rider.Id));
+        Assert.Equal(inviter.Id, (await fresh.Set<ReferralAttribution>().SingleAsync()).ReferrerId);
+        Assert.True(await fresh.Set<UserAccount>().AnyAsync(x => x.Id == rider.Id));
+    }
+    [PostgresFact]
+    public async Task CouponBindingDeadlineRemainsExactAcrossStorageAndRedemption()
+    {
+        var rider = Guid.NewGuid();
+        var quote = Quote(rider) with { ExpiresAt = Now.AddMinutes(5).AddTicks(7) };
+        var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "PRECISION", "Offer",
+            Now.AddMinutes(-1).AddTicks(7), Now.AddMinutes(8).AddTicks(9), true,
+            DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, 1, null));
+        await using var store = await Store.CreateAsync(promotion);
+        QuotedCoupon binding;
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = new PersistedCouponBookingParticipant(Service(Repo(db)), new CouponQuoteBindingStore(db));
+            binding = await participant.BindForIssueAsync(Actor(rider), quote, "PRECISION", default);
+            Assert.Equal(Now.AddMinutes(5), binding.ExpiresAt);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        await using (var db = store.Context())
+        {
+            Assert.Equal(promotion.ValidFrom, (await db.Set<VersionedPromotion>().SingleAsync()).ValidFrom);
+            Assert.Equal(binding, await db.Set<QuotedCoupon>().SingleAsync());
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = new PersistedCouponBookingParticipant(Service(Repo(db)), new CouponQuoteBindingStore(db));
+            var redeemed = await participant.RedeemForBookingAsync(Actor(rider), quote, Guid.NewGuid(), default);
+            Assert.Equal(binding.DiscountMinor, redeemed.DiscountMinor);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+    }
 }

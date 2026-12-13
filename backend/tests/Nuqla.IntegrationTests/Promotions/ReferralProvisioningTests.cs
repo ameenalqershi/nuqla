@@ -93,6 +93,7 @@ public sealed class ReferralProvisioningTests
         Assert.Same(repository, sp.GetRequiredService<IReferralReader>());
         Assert.NotNull(sp.GetRequiredService<ReferralProvisioningParticipant>());
         Assert.NotNull(sp.GetRequiredService<ReferralSignupParticipant>());
+        Assert.NotNull(sp.GetRequiredService<ReferralSignupWorkflow>());
         Assert.NotNull(sp.GetRequiredService<ReferralReadService>());
         Assert.Null(sp.GetService<IIncentiveTripSource>());
         Assert.Null(sp.GetService<IIncentiveLedger>());
