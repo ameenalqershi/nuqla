@@ -8,6 +8,7 @@ using Nuqla.Application.Pricing;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Geography;
+using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
 using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Geography;
@@ -57,6 +58,8 @@ public sealed class CoordinatedFareStorageTests
             await using (var tx = await work.BeginAsync(FleetTransaction.LockKey, default))
             {
                 db.AddRange(category, vehicle, new FleetDutyRecord(duty), tariff);
+                db.Add(new UserAccount(captain, IdentityTestHost.Phone(), "captain", now));
+                db.Add(new UserAccount(rider.Id, IdentityTestHost.Phone(), "rider", now));
                 new ZoneRepository(db).Add(zone);
                 await db.Database.ExecuteSqlInterpolatedAsync(
                     $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(captain)}, 0))");
