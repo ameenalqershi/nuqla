@@ -968,6 +968,100 @@ public sealed class FleetDutyPersistenceTests
 
     // Only the external CAP-01 approval authority is controlled for this integration
     // test. All catalog/duty data and transactions use PostgreSQL.
+    [PostgresFact]
+    public async Task VerifiedFleetCompositionRechecksExactReviewEvidenceAgainstPersistedDuty()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "Plate", "White", 4, 2020);
+        vehicle.Review(1, true, category, true);
+        var clock = new TestClock { Now = Now };
+        // Test-only review facts. Production CAP-01 must provide durable evidence.
+        var review = new CaptainReviewEvidence(captain, true, true, Now.AddMinutes(1), 1);
+        var documents = new VehicleReviewEvidence(captain, vehicle.Id, 2, true, Now.AddMinutes(10), 1);
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                var duty = new CaptainDuty(captain);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                db.AddRange(category, vehicle, new FleetDutyRecord(duty));
+                await db.SaveChangesAsync(ct);
+            }
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddScoped<IFleetReviewEvidenceSource>(_ => new ExactReviewFacts(review, documents));
+            services.AddVerifiedFleetEligibility();
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            await using (var scope = provider.CreateAsyncScope())
+            {
+                var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
+                Assert.Empty((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+            }
+            documents = documents with { DetailsVersion = 1 };
+            FleetAssignmentEvidence evidence;
+            await using (var scope = provider.CreateAsyncScope())
+            {
+                var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
+                var candidate = Assert.Single((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+                evidence = new FleetAssignmentEvidence(candidate.VehicleId, category.Version, candidate.DutyVersion);
+                await using var tx = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.Equal(DutyState.Busy, (await dispatch.StageAssignmentAsync(captain, Guid.NewGuid(), category.Id,
+                    4, evidence, Limit, ct)).State);
+                await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveAsync(ct);
+                // Dispose without commit: caller retains transactional ownership.
+            }
+            clock.Now = Now.AddMinutes(1);
+            await using (var scope = provider.CreateAsyncScope())
+            {
+                var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
+                Assert.Empty((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+                await using var tx = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(FleetTransaction.LockKey, ct);
+                var denied = await Assert.ThrowsAsync<AppFault>(() => dispatch.StageAssignmentAsync(captain, Guid.NewGuid(),
+                    category.Id, 4, evidence, Limit, ct));
+                Assert.Equal(409, denied.Status);
+                Assert.True(await dispatch.StageEligibilityRevocationAsync(captain, ct));
+                await tx.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                var duty = (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(DutyState.Offline, duty.State);
+                Assert.Equal(3L, duty.Version);
+                Assert.Null(duty.AssignedTrip);
+                Assert.Null(duty.VehicleId);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    private sealed class ExactReviewFacts(CaptainReviewEvidence review, VehicleReviewEvidence documents)
+        : IFleetReviewEvidenceSource
+    {
+        public Task<CaptainReviewEvidence?> CaptainAsync(Guid captainId, CancellationToken ct) =>
+            Task.FromResult<CaptainReviewEvidence?>(captainId == review.CaptainId ? review : null);
+        public Task<VehicleReviewEvidence?> VehicleAsync(Guid captainId, Guid vehicleId, CancellationToken ct) =>
+            Task.FromResult<VehicleReviewEvidence?>(captainId == documents.CaptainId && vehicleId == documents.VehicleId ? documents : null);
+    }
+
     private sealed class TestCategoryAuthority(Guid actorId, Guid categoryId) : IFleetCategoryAdministrationAuthority
     {
         public bool Allow { get; set; } = true;
