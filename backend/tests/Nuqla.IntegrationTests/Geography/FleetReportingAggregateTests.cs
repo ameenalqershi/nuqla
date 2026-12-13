@@ -103,6 +103,50 @@ public sealed class FleetReportingAggregateTests
         Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.RequireCurrentAsync(Staff,selection,result,default))).Status);
     }
 
+    [Theory]
+    [InlineData("actor")]
+    [InlineData("session")]
+    [InlineData("operation")]
+    [InlineData("zone-scope")]
+    [InlineData("tampered-count")]
+    [InlineData("tampered-revision")]
+    [InlineData("unstamped")]
+    public async Task Revision_reuse_cannot_substitute_another_read_or_mutate_facts(string fault)
+    {
+        var zone=Zone();
+        var source=new Source(Facts(zone));
+        var service=Service(source);
+        var request=new FleetReportingSelection("getDashboard",City,null);
+        var actor=Staff;
+        var result=await service.ReadAsync(actor,request,default);
+        switch(fault)
+        {
+            case "actor":actor=actor with{Id=Guid.NewGuid()};break;
+            case "session":actor=actor with{SessionId=Guid.NewGuid()};break;
+            case "operation":request=request with{Operation="getDemandForecast"};break;
+            case "zone-scope":request=request with{ZoneIds=[zone.ZoneId]};break;
+            case "tampered-count":result=result with{AvailableCaptains=3,Zones=[zone with{AvailableCaptains=3}]};break;
+            case "tampered-revision":result=result with{Revision=2};break;
+            case "unstamped":result=Facts(zone);break;
+        }
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>service.RequireCurrentAsync(actor,request,result,default))).Status);
+        Assert.Equal(1,source.Rechecks);
+    }
+
+    [Fact]
+    public async Task Source_collection_mutation_does_not_alter_returned_evidence()
+    {
+        var zone=Zone();
+        var rows=new[]{zone};
+        var source=new Source(Facts(rows));
+        var service=Service(source);
+        var selection=new FleetReportingSelection("getDashboard",City,null);
+        var result=await service.ReadAsync(Staff,selection,default);
+        rows[0]=zone with{AvailableCaptains=100};
+        Assert.Equal(zone,Assert.Single(result.Zones));
+        await service.RequireCurrentAsync(Staff,selection,result,default);
+    }
+
     private static FleetReportingAggregateService Service(Source source)=>new(source,new Clock(),TimeSpan.FromSeconds(30),100);
     private sealed class Clock:TimeProvider
     {public DateTimeOffset Current{get;set;}=Now;public override DateTimeOffset GetUtcNow()=>Current;}
