@@ -1,0 +1,133 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/src/notifications/application/notice_inbox_controller.dart';
+
+const first = '11111111-1111-4111-8111-111111111111';
+const second = '22222222-2222-4222-8222-222222222222';
+final now = DateTime.utc(2026, 12, 13);
+Notice notice(String id, {DateTime? readAt}) => Notice(
+  id: id, title: 'Notice', body: 'Private', kind: 'support',
+  createdAt: now, readAt: readAt,
+);
+http.Response page(List<Notice> items, {String? cursor}) => http.Response(
+  jsonEncode(NoticePage(items: items, nextCursor: cursor).toJson()), 200,
+);
+NoticeInboxController controller(MockClient transport) => NoticeInboxController(
+  NuqlaClient(baseUri: Uri.parse('https://api.test'),
+    accessToken: () async => 'test-access-token', transport: transport),
+);
+
+void main() {
+  test('generated transport loads pages and refreshes actual read timestamp', () async {
+    final readAt = now.add(const Duration(minutes: 1));
+    var calls = 0;
+    final c = controller(MockClient((r) async {
+      calls++;
+      expect(r.headers['authorization'], 'Bearer test-access-token');
+      if (calls == 3) {
+        expect(r.method, 'POST');
+        expect(r.url.path, '/api/v1/notifications/$first/read');
+        return http.Response('', 204);
+      }
+      expect(r.method, 'GET');
+      expect(r.url.path, '/api/v1/notifications');
+      expect(r.url.queryParameters['limit'], '25');
+      if (calls == 2) {
+        expect(r.url.queryParameters['cursor'], 'next');
+        return page([notice(second)]);
+      }
+      expect(r.url.queryParameters['cursor'], isNull);
+      return calls == 1 ? page([notice(first)], cursor: 'next')
+        : page([notice(first, readAt: readAt)]);
+    }));
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.hasMore, isTrue);
+    await c.load(more: true);
+    expect(c.items.map((n) => n.id), [first, second]);
+    expect(c.hasMore, isFalse);
+    expect(await c.markRead('unknown'), isFalse);
+    expect(await c.markRead(first), isTrue);
+    expect(c.items.single.readAt, readAt);
+    expect(calls, 4);
+  });
+
+  test('reset and newer load discard old session responses', () async {
+    final pending = <Completer<http.Response>>[];
+    final c = controller(MockClient((_) {
+      final result = Completer<http.Response>();
+      pending.add(result);
+      return result.future;
+    }));
+    addTearDown(c.dispose);
+    final old = c.load();
+    await Future<void>.delayed(Duration.zero);
+    c.reset();
+    final fresh = c.load();
+    await Future<void>.delayed(Duration.zero);
+    pending[1].complete(page([notice(second)]));
+    await fresh;
+    pending[0].complete(page([notice(first)]));
+    await old;
+    expect(c.items.single.id, second);
+    expect(c.busy, isFalse);
+  });
+
+  test('logout during read never fetches or displays an old session page', () async {
+    final write = Completer<http.Response>();
+    var calls = 0;
+    final c = controller(MockClient((r) {
+      calls++;
+      return r.method == 'POST' ? write.future
+        : Future.value(page([notice(first)]));
+    }));
+    addTearDown(c.dispose);
+    await c.load();
+    final pending = c.markRead(first);
+    await Future<void>.delayed(Duration.zero);
+    c.reset();
+    write.complete(http.Response('', 204));
+    expect(await pending, isFalse);
+    expect(c.items, isEmpty);
+    expect(c.loaded, isFalse);
+    expect(calls, 2);
+  });
+
+  test('duplicate IDs and cyclic pagination clear stale private state', () async {
+    var calls = 0;
+    final c = controller(MockClient((_) async {
+      calls++;
+      return calls == 1 ? page([notice(first)], cursor: 'next')
+        : page([notice(first)], cursor: 'next');
+    }));
+    addTearDown(c.dispose);
+    await c.load();
+    await c.load(more: true);
+    expect(c.error, isNotNull);
+    expect(c.items, isEmpty);
+    expect(c.hasMore, isFalse);
+    expect(c.loaded, isFalse);
+  });
+
+  test('failed refresh after read clears private data and allows reload', () async {
+    var calls = 0;
+    final c = controller(MockClient((r) async {
+      calls++;
+      if (r.method == 'POST') return http.Response('', 204);
+      if (calls == 3) return http.Response('unavailable', 503);
+      return page([notice(first)]);
+    }));
+    addTearDown(c.dispose);
+    await c.load();
+    expect(await c.markRead(first), isFalse);
+    expect(c.error, isNotNull);
+    expect(c.items, isEmpty);
+    await c.load();
+    expect(c.items.single.id, first);
+    expect(c.error, isNull);
+  });
+}

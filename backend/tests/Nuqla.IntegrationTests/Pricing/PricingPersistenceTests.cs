@@ -120,10 +120,10 @@ public sealed class PricingPersistenceTests
             var quote = await service.IssueResolvedAsync(rider, route, TimeSpan.FromMinutes(5), default);
             quoteId = quote.Id;
             Assert.Equal(490L, quote.AmountMinorUnits);
-            var revision = await service.ReviseAsync(control, tariff.Id, 1, Revision(clock.Now.AddMinutes(1)), default);
+            var revision = await new ScopedPricingAdministration(service, new Approval(clock)).UpdateAsync(control, tariff.Id, 1, Revision(clock.Now.AddMinutes(1)), default);
             Assert.Equal(2L, revision.Version);
             var stale = await Assert.ThrowsAsync<AppFault>(() =>
-                service.ReviseAsync(control, tariff.Id, 1, Revision(clock.Now.AddMinutes(2)), default));
+                new ScopedPricingAdministration(service, new Approval(clock)).UpdateAsync(control, tariff.Id, 1, Revision(clock.Now.AddMinutes(2)), default));
             Assert.Equal(412, stale.Status);
         }
         await using (var db = Context())
@@ -146,7 +146,7 @@ public sealed class PricingPersistenceTests
                 route.CategoryId, 4, 4, effective, clock.Now));
             var fresh = await service.IssueResolvedAsync(rider, route, TimeSpan.FromMinutes(5), default);
             Assert.Equal(740L, fresh.AmountMinorUnits);
-            await service.ReviseAsync(control, tariff.Id, 2, Revision(clock.Now, false), default);
+            await new ScopedPricingAdministration(service, new Approval(clock)).UpdateAsync(control, tariff.Id, 2, Revision(clock.Now, false), default);
             var disabled = await Assert.ThrowsAsync<AppFault>(() =>
                 service.IssueResolvedAsync(rider, route, TimeSpan.FromMinutes(5), default));
             Assert.Equal(409, disabled.Status);
@@ -167,17 +167,17 @@ public sealed class PricingPersistenceTests
             db.Add(tariff);
             await db.SaveChangesAsync();
             var service = Service(db, clock);
-            var invalid = await Assert.ThrowsAsync<AppFault>(() => service.ReviseAsync(admin, tariff.Id, 1,
+            var invalid = await Assert.ThrowsAsync<AppFault>(() => new ScopedPricingAdministration(service, new Approval(clock)).UpdateAsync(admin, tariff.Id, 1,
                 Revision(clock.Now) with { BaseFare = new Money(200, "USD") }, default));
             Assert.Equal(400, invalid.Status);
-            var denied = await Assert.ThrowsAsync<AppFault>(() => service.ReviseAsync(Actor("control"), tariff.Id, 1,
+            var denied = await Assert.ThrowsAsync<AppFault>(() => new ScopedPricingAdministration(service, new Approval(clock)).UpdateAsync(Actor("control"), tariff.Id, 1,
                 Revision(clock.Now), default));
             Assert.Equal(403, denied.Status);
         }
         async Task<int> Attempt()
         {
             await using var db = Context();
-            try { await Service(db, clock).ReviseAsync(admin, tariff.Id, 1, Revision(clock.Now), default); return 200; }
+            try { await new ScopedPricingAdministration(Service(db, clock), new Approval(clock)).UpdateAsync(admin, tariff.Id, 1, Revision(clock.Now), default); return 200; }
             catch (AppFault fault) { return fault.Status; }
         }
         Assert.Equal(new[] { 200, 412 }, (await Task.WhenAll(Attempt(), Attempt())).Order().ToArray());
