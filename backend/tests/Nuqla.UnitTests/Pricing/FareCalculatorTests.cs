@@ -32,6 +32,19 @@ public sealed class FareCalculatorTests
     }
 
     [Fact]
+    public void QuoteDeadlinesMatchStoragePrecisionWithoutExtendingValidity()
+    {
+        var now = Now.AddTicks(7);
+        var q = FareCalculator.Issue(Rider, Pickup, Destination, Zone, Category, 4, 1500, 90,
+            false, Tariff(), now, TimeSpan.FromMinutes(5));
+        Assert.Equal(Now, q.IssuedAt);
+        Assert.Equal(Now.AddMinutes(5), q.ExpiresAt);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Quote(Tariff(), lifetime: TimeSpan.FromTicks(1)));
+        q.MarkConsumed(Guid.NewGuid(), now);
+        Assert.Equal(Now, q.ConsumedAt);
+    }
+
+    [Fact]
     public void PeakAndMinimumFareAreAppliedBeforeCommission()
     {
         var peak = Quote(Tariff(), peak: true);
