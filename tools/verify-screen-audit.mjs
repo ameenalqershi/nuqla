@@ -41,3 +41,15 @@ for(const r of audit.screens){
 }
 assert.equal(count,2420);assert.equal(actions,592);
 console.log('PASS screen audit:',count,'nodes,',actions,'registered actions,',fields,'mapped nodes,',links,'reachable field references.');
+const supplemental=JSON.parse(fs.readFileSync('docs/contracts/visible-control-review.json'));
+const keys=new Set();
+for(const c of supplemental){
+ const r=audit.screens.find(r=>r.screen===c.screen);assert(r,c.screen);
+ const key=c.screen+':'+c.sourceIndex;assert(!keys.has(key),key);keys.add(key);
+ assert(Number.isInteger(c.sourceIndex));const n=r.textNodes[c.sourceIndex];assert(n&&n.nodeId===c.nodeId&&n.textHash===c.textHash,key);
+ assert(c.note.length>0,key);
+ assert.equal(c.classification,c.operationIds.length?'contract-mapped':'device-local');
+ for(const id of c.operationIds){assert(r.screenOperationIds.includes(id),key+' '+id);assert(ops.has(id));}
+}
+assert.equal(supplemental.length,28);
+console.log('PASS supplemental controls:',supplemental.length);

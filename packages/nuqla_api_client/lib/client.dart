@@ -73,7 +73,7 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/approvals', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return ApprovalPage.fromJson(result!);
   }
-  Future<Approval> decideApproval({required Decision body, required String id, required String idempotencyKey, required String ifMatch}) async {
+  Future<Approval> decideApproval({required ApprovalConfirmation body, required String id, required String idempotencyKey, required String ifMatch}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
     WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
@@ -349,10 +349,11 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/actions', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
     return Trip.fromJson(result!);
   }
-  Future<void> rateTrip({required TripRating body, required String id, required String idempotencyKey}) async {
+  Future<RatingReceipt> rateTrip({required TripRating body, required String id, required String idempotencyKey}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
-    await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/rating', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
+    final result = await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/rating', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
+    return RatingReceipt.fromJson(result!);
   }
   Future<TripReceipt> getReceipt({required String id}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
@@ -547,7 +548,7 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/notifications', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return NoticePage.fromJson(result!);
   }
-  Future<Notice> sendNotification({required NoticeInput body, required String idempotencyKey}) async {
+  Future<Notice> sendNotification({required NoticeConfirmation body, required String idempotencyKey}) async {
     WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
     final result = await _send('POST', '/api/v1/notifications', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Notice.fromJson(result!);
@@ -998,5 +999,75 @@ final class NuqlaClient {
   Future<SupportContact> getSupportContact() async {
     final result = await _send('GET', '/api/v1/support/contact', authenticated: true);
     return SupportContact.fromJson(result!);
+  }
+  Future<TripRoute> getTripRoute({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    final result = await _send('GET', '/api/v1/trips/${Uri.encodeComponent(id)}/route', authenticated: true);
+    return TripRoute.fromJson(result!);
+  }
+  Future<UploadState> completeAttachmentUpload({required String id, required String idempotencyKey}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    final result = await _send('POST', '/api/v1/attachments/uploads/${Uri.encodeComponent(id)}/complete', authenticated: true, headers: {"Idempotency-Key": idempotencyKey});
+    return UploadState.fromJson(result!);
+  }
+  Future<UploadState> getAttachmentUploadState({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    final result = await _send('GET', '/api/v1/attachments/uploads/${Uri.encodeComponent(id)}', authenticated: true);
+    return UploadState.fromJson(result!);
+  }
+  Future<UploadState> completeDocumentUpload({required String id, required String idempotencyKey}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    final result = await _send('POST', '/api/v1/captains/me/documents/uploads/${Uri.encodeComponent(id)}/complete', authenticated: true, headers: {"Idempotency-Key": idempotencyKey});
+    return UploadState.fromJson(result!);
+  }
+  Future<UploadState> getDocumentUploadState({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    final result = await _send('GET', '/api/v1/captains/me/documents/uploads/${Uri.encodeComponent(id)}', authenticated: true);
+    return UploadState.fromJson(result!);
+  }
+  Future<SharedTripSnapshot> resolveSharedTrip({required String token}) async {
+    WireValidator.requireParameter({"type":"string","minLength":32,"maxLength":256}, token, "token");
+    final result = await _send('GET', '/api/v1/shared-trip', authenticated: false, query: {"token": token.toString()});
+    return SharedTripSnapshot.fromJson(result!);
+  }
+  Future<Approval> getApproval({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    final result = await _send('GET', '/api/v1/approvals/${Uri.encodeComponent(id)}', authenticated: true);
+    return Approval.fromJson(result!);
+  }
+  Future<Approval> requestSettlementApproval({required SettlementDecision body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/settlements/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
+  }
+  Future<Approval> requestRefundApproval({required RefundRequest body, required String idempotencyKey}) async {
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    final result = await _send('POST', '/api/v1/refunds/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
+    return Approval.fromJson(result!);
+  }
+  Future<Approval> requestCaptainAccountApproval({required AccountAction body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/captains/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
+  }
+  Future<Approval> requestRiderAccountApproval({required AccountAction body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/riders/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
+  }
+  Future<Approval> requestReconciliationApproval({required Decision body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/reconciliations/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
   }
 }

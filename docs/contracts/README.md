@@ -17,3 +17,14 @@ The screen-field-action-audit.json inventory covers all 188 source screens, 2,42
 
 ## Deep screen conformance review
 The reviewed value mapping is in tools/review-screen-values.mjs. Run node tools/audit-screen-contracts.mjs /path/to/source-text.json with the original local design extraction, then node tools/verify-screen-audit.mjs. The latter runs in CI and checks every mapped field against the actual nested request/response schema reachable from a role-compatible screen operation and verifies the registered action inventory. The current inventory includes dynamic sample values, local state, static copy and decoration. This is semantic contract design, not completed UI-to-server wiring. The expanded fixture suite checks every required property and wrong primitive/object/array types, and operation_transport_test.dart exercises every generated Dart operation using a mock transport. See acceptance-gaps.md for the outstanding functional acceptance requirements.
+
+## Contract-only scope and navigation
+See [contract acceptance](contract-acceptance.md) for the current scope. All paths below are relative to the repository root:
+- Specification: docs/contracts/openapi.v1.json.
+- Generated .NET models: backend/src/Nuqla.Contracts/V1Contracts.cs.
+- .NET wire validation: backend/src/Nuqla.Contracts/WireValidator.cs and ContractJson.cs.
+- Generated Dart models/client: packages/nuqla_api_client/lib/models.dart and client.dart.
+- Screen trace and audit: docs/contracts/screen-traceability.json, screen-field-action-audit.json and visible-control-review.json.
+- Source generators: tools/generate-contracts.mjs, expand-screen-contracts.mjs and finalize-screen-contracts.mjs.
+- Regenerate supplemental design evidence locally using node tools/review-visible-controls.mjs with the extracted Figma source-text JSON path. The committed evidence is validated in CI without private design extraction.
+No commercial service implementation or UI wiring is part of this contract-only delivery.

@@ -10,3 +10,6 @@ The authoritative wire definitions are in openapi.v1.json x-realtime and the gen
 - No guaranteed replay in v1. Slow clients have bounded queues; overflow forces snapshot. Treat stream IDs as opaque.
 ## Acceptance tests (pending implementation)
 Actor isolation and staff permissions; stale token/revocation; offer expiry; duplicates; out-of-order events; dropped connection and gap; snapshot race; no events before commit; outbox retry; authorization after reassignment; no leak of other actors' coordinates.
+
+## Hub method wire contract
+Subscribe(SubscriptionRequest) returns SubscriptionReceipt with server-selected stream ID, current sequence and resource version. Resource ID is required for trip/payment scope and forbidden for actor-owned aggregate streams unless explicitly defined by policy. Unsubscribe(UnsubscribeRequest) is idempotent, actor scoped and returns no payload. subscription.revoked carries SubscriptionRevokedEvent; stop consuming the stream and reacquire an authorized snapshot when permitted.

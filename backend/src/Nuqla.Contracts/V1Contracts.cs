@@ -10,7 +10,9 @@ public sealed record Problem(
     [property: JsonPropertyName("code"), JsonRequired] string Code,
     [property: JsonPropertyName("traceId"), JsonRequired] string TraceId,
     [property: JsonPropertyName("detail"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail = null,
-    [property: JsonPropertyName("instance"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Instance = null);
+    [property: JsonPropertyName("instance"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Instance = null,
+    [property: JsonPropertyName("fieldErrors"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FieldError>? FieldErrors = null,
+    [property: JsonPropertyName("retryAfterSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RetryAfterSeconds = null);
 
 public sealed record PageRequest(
     [property: JsonPropertyName("limit"), JsonRequired] int Limit,
@@ -158,7 +160,8 @@ public sealed record UploadTicket(
     [property: JsonPropertyName("uploadUrl"), JsonRequired] string UploadUrl,
     [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("method"), JsonRequired] string Method,
-    [property: JsonPropertyName("contentType"), JsonRequired] string ContentType);
+    [property: JsonPropertyName("contentType"), JsonRequired] string ContentType,
+    [property: JsonPropertyName("requiredHeaders"), JsonRequired] IReadOnlyList<UploadHeader> RequiredHeaders);
 
 public sealed record DocumentInput(
     [property: JsonPropertyName("kind"), JsonRequired] string Kind,
@@ -627,6 +630,9 @@ public sealed record Approval(
     [property: JsonPropertyName("requesterId"), JsonRequired] Guid RequesterId,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("commandDigest"), JsonRequired] string CommandDigest,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
+    [property: JsonPropertyName("resourceVersion"), JsonRequired] long ResourceVersion,
     [property: JsonPropertyName("referenceNumber"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceNumber = null,
     [property: JsonPropertyName("amount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Amount = null);
 
@@ -753,7 +759,8 @@ public sealed record TripStartCode(
     [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt);
 
 public sealed record FareOptions(
-    [property: JsonPropertyName("quotes"), JsonRequired] IReadOnlyList<FareQuote> Quotes);
+    [property: JsonPropertyName("quotes"), JsonRequired] IReadOnlyList<FareQuote> Quotes,
+    [property: JsonPropertyName("route"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RouteGeometry? Route = null);
 
 public sealed record CaptainLocation(
     [property: JsonPropertyName("captainId"), JsonRequired] Guid CaptainId,
@@ -1171,6 +1178,8 @@ public sealed record IncidentAssignment(
 public sealed record NoticePreview(
     [property: JsonPropertyName("recipientCount"), JsonRequired] int RecipientCount,
     [property: JsonPropertyName("audience"), JsonRequired] string Audience,
+    [property: JsonPropertyName("id"), JsonRequired] Guid Id,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
     [property: JsonPropertyName("scheduledAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ScheduledAt = null);
 
@@ -1406,4 +1415,70 @@ public sealed record DispatchRuleInput(
 public sealed record RiderAdminSummaryPage(
     [property: JsonPropertyName("items"), JsonRequired] IReadOnlyList<RiderAdminSummary> Items,
     [property: JsonPropertyName("nextCursor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextCursor = null);
+
+public sealed record FieldError(
+    [property: JsonPropertyName("field"), JsonRequired] string Field,
+    [property: JsonPropertyName("code"), JsonRequired] string Code,
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
+
+public sealed record RouteGeometry(
+    [property: JsonPropertyName("points"), JsonRequired] IReadOnlyList<GeoPoint> Points,
+    [property: JsonPropertyName("distanceMeters"), JsonRequired] long DistanceMeters,
+    [property: JsonPropertyName("durationSeconds"), JsonRequired] int DurationSeconds,
+    [property: JsonPropertyName("calculatedAt"), JsonRequired] DateTimeOffset CalculatedAt);
+
+public sealed record TripRoute(
+    [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
+    [property: JsonPropertyName("route"), JsonRequired] RouteGeometry Route,
+    [property: JsonPropertyName("remainingDistanceMeters"), JsonRequired] long RemainingDistanceMeters,
+    [property: JsonPropertyName("remainingSeconds"), JsonRequired] int RemainingSeconds,
+    [property: JsonPropertyName("version"), JsonRequired] long Version);
+
+public sealed record UploadHeader(
+    [property: JsonPropertyName("name"), JsonRequired] string Name,
+    [property: JsonPropertyName("value"), JsonRequired] string Value);
+
+public sealed record UploadState(
+    [property: JsonPropertyName("uploadId"), JsonRequired] Guid UploadId,
+    [property: JsonPropertyName("status"), JsonRequired] string Status,
+    [property: JsonPropertyName("attachmentId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AttachmentId = null,
+    [property: JsonPropertyName("failureCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureCode = null);
+
+public sealed record SharedTripSnapshot(
+    [property: JsonPropertyName("status"), JsonRequired] string Status,
+    [property: JsonPropertyName("updatedAt"), JsonRequired] DateTimeOffset UpdatedAt,
+    [property: JsonPropertyName("expiresAt"), JsonRequired] DateTimeOffset ExpiresAt,
+    [property: JsonPropertyName("location"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? Location = null,
+    [property: JsonPropertyName("destination"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? Destination = null,
+    [property: JsonPropertyName("etaSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EtaSeconds = null);
+
+public sealed record ApprovalConfirmation(
+    [property: JsonPropertyName("decision"), JsonRequired] string Decision,
+    [property: JsonPropertyName("commandDigest"), JsonRequired] string CommandDigest,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("notes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notes = null);
+
+public sealed record NoticeConfirmation(
+    [property: JsonPropertyName("previewId"), JsonRequired] Guid PreviewId);
+
+public sealed record RatingReceipt(
+    [property: JsonPropertyName("tripId"), JsonRequired] Guid TripId,
+    [property: JsonPropertyName("score"), JsonRequired] int Score,
+    [property: JsonPropertyName("tipPayment"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PaymentIntent? TipPayment = null);
+
+public sealed record SubscriptionRequest(
+    [property: JsonPropertyName("kind"), JsonRequired] string Kind,
+    [property: JsonPropertyName("resourceId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ResourceId = null);
+
+public sealed record SubscriptionReceipt(
+    [property: JsonPropertyName("streamId"), JsonRequired] string StreamId,
+    [property: JsonPropertyName("sequence"), JsonRequired] long Sequence,
+    [property: JsonPropertyName("resourceVersion"), JsonRequired] long ResourceVersion);
+
+public sealed record UnsubscribeRequest(
+    [property: JsonPropertyName("streamId"), JsonRequired] string StreamId);
+
+public sealed record SubscriptionRevokedEvent(
+    [property: JsonPropertyName("header"), JsonRequired] StreamEventHeader Header,
+    [property: JsonPropertyName("reasonCode"), JsonRequired] string ReasonCode);
 

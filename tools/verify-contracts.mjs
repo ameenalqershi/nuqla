@@ -16,3 +16,10 @@ console.log('PASS: '+operations.size+' operations, '+Object.keys(schemas).length
 
 const rt=spec['x-realtime'];assert(rt && rt.implementationStatus==='planned');assert.equal(new Set(rt.events.map(e=>e.name)).size,rt.events.length);for(const e of rt.events){assert(schemas[e.schema]);for(const id of e.snapshotOperationIds){const op=operations.get(id);assert(op,id);for(const role of e.audience)assert(op['x-roles'].includes(role),e.name+' snapshot role '+role);}}
 console.log('Realtime contract:',rt.events.length,'planned event types');
+for(const method of rt.methods){assert(schemas[method.request]);if(method.response)assert(schemas[method.response]);}
+for(const event of rt.controlEvents)assert(schemas[event.schema]);
+for(const [id,o] of operations){
+ if(id==='health')continue;
+ for(const [status,res] of Object.entries(o.responses))if(Number(status)>=400){assert(res['x-error-codes']?.length,id+' missing error code '+status);assert.equal(res.content['application/problem+json'].schema.$ref,'#/components/schemas/Problem');}
+}
+console.log('PASS: typed errors and hub method/control-event schemas');

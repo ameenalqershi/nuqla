@@ -147,7 +147,7 @@ export const values={
 'control-45':'4=ReportFilter.from,ReportFilter.to,ReportFilter.cityId;5,6=TripReportSummary.totalTrips;7,8=TripReportSummary.completedTrips,TripReportSummary.completedBasisPoints;10,11=TripReportSummary.cancelledTrips,TripReportSummary.cancelledBasisPoints;13,14=TripReportSummary.averagePickupSeconds;16,17=TripReportSummary.averageFare;19,20=TripReportSummary.topCityName',
 'control-46':'4=ReportFilter.from,ReportFilter.to;5,6=RevenueReportSummary.grossRevenue;7,8=RevenueReportSummary.commission;10,11=RevenueReportSummary.captainPayable;13,14=RevenueReportSummary.electronicBasisPoints;16,17=RevenueReportSummary.cashBasisPoints;19,20=RevenueReportSummary.refunds',
 'control-47':'4,7,10,13=ServiceStatus.serviceName;5,8,11,14=ServiceStatus.status;17=SystemStatus.pendingJobs;20=SystemStatus.lastIncidentSummary',
-'control-48':'5=Approval.actionType;7=Approval.referenceNumber;9=Approval.amount;11=Decision.notes',
+'control-48':'5=Approval.actionType;7=Approval.referenceNumber;9=Approval.amount;11=ApprovalConfirmation.notes',
 'control-49':'3,5,6=L:successful-command-and-audit-state',
 'control-50':'3,5,6=L:forbidden-response-state',
 'control-51':'3,5,6=L:version-conflict-state',
