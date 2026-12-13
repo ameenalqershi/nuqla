@@ -22,11 +22,12 @@ fs.writeFileSync('docs/contracts/fixtures/wire.json',JSON.stringify(cases,null,2
 console.log('Generated',cases.length,'shared wire cases');
 const negative=[];
 for(const [name,schema] of Object.entries(schemas)){
- const value=fixture(schema,false), first=schema.required[0];
- if(first){const missing={...value};delete missing[first];negative.push({name,variant:'missing '+first,value:missing},{name,variant:'null '+first,value:{...value,[first]:null}});}
+ const value=fixture(schema,false);
+ for(const key of schema.required){const missing={...value};delete missing[key];negative.push({name,variant:'missing '+key,value:missing},{name,variant:'null '+key,value:{...value,[key]:null}});}
  negative.push({name,variant:'unknown member',value:{...value,unexpectedProperty:true}});
  for(const [key,property] of Object.entries(schema.properties)){
    const test=(variant,val)=>negative.push({name,variant:key+' '+variant,value:{...value,[key]:val}});
+   test('wrong type',property.type==='boolean'?0:property.type==='string'?false:property.type==='array'?{}:property.$ref?false:'not-a-number');
    if(property.enum)test('enum','not-a-valid-enum');
    if(property.minimum!==undefined)test('below minimum',property.minimum-1);
    if(property.maximum!==undefined)test('above maximum',property.maximum+1);

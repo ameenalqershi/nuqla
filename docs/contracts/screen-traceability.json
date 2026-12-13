@@ -32,14 +32,16 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getProfile",
       "listCategories",
       "listPlaces",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -64,7 +66,8 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "searchLocations",
-      "listPlaces"
+      "listPlaces",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -86,7 +89,9 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "quoteFareOptions",
-      "bookTrip"
+      "bookTrip",
+      "getMapContext",
+      "listPaymentMethods"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -108,7 +113,9 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "quoteFareOptions",
-      "bookTrip"
+      "bookTrip",
+      "getMapContext",
+      "listPaymentMethods"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -130,7 +137,9 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "quoteFareOptions",
-      "bookTrip"
+      "bookTrip",
+      "getMapContext",
+      "listPaymentMethods"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -155,7 +164,8 @@
     "screenOperationIds": [
       "getWallet",
       "listLedgerEntries",
-      "listPaymentMethods"
+      "listPaymentMethods",
+      "getPreferences"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -208,7 +218,8 @@
     "screenOperationIds": [
       "getTrip",
       "getTripLocation",
-      "getReceipt"
+      "getReceipt",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -491,11 +502,14 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "reverseGeocode"
+      "reverseGeocode",
+      "getMapContext",
+      "savePlace"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -548,11 +562,14 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listPaymentMethods"
+      "listPaymentMethods",
+      "getWallet"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -579,13 +596,16 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createPayment",
       "getPayment",
-      "listAvailablePaymentProviders"
+      "listAvailablePaymentProviders",
+      "createTopUp"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -612,11 +632,14 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listPayments"
+      "listPayments",
+      "listLedgerEntries"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -648,7 +671,9 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -775,11 +800,14 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
-    "screenOperationIds": [],
-    "screenBindingType": "local-ui-state"
+    "screenOperationIds": [
+      "getMapContext"
+    ],
+    "screenBindingType": "proposed-api"
   },
   {
     "app": "Captain",
@@ -804,7 +832,9 @@
       "getCaptain",
       "setAvailability",
       "listOffers",
-      "getLastShift"
+      "getLastShift",
+      "getMapContext",
+      "getEarnings"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -837,7 +867,8 @@
     "screenOperationIds": [
       "listOffers",
       "acceptOffer",
-      "rejectOffer"
+      "rejectOffer",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -860,6 +891,7 @@
       "listCaptainLocations",
       "getFleetSnapshot",
       "getDemandMap",
+      "getMapContext",
       "bookTrip",
       "getTrip",
       "listTrips",
@@ -872,7 +904,8 @@
       "getTrip",
       "updateLocation",
       "transitionTrip",
-      "createTripContact"
+      "createTripContact",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -897,7 +930,8 @@
     "screenOperationIds": [
       "getTrip",
       "transitionTrip",
-      "createTripContact"
+      "createTripContact",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -946,7 +980,8 @@
       "getTrip",
       "updateLocation",
       "transitionTrip",
-      "createTripContact"
+      "createTripContact",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1005,7 +1040,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1055,13 +1091,15 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listOffers",
       "updateLocation",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1158,7 +1196,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1211,7 +1250,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1240,12 +1281,15 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listTickets",
-      "createTicket"
+      "createTicket",
+      "getSupportContact"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1266,14 +1310,16 @@
       "getIncident",
       "resolveIncident",
       "createTripContact",
-      "assignIncident"
+      "assignIncident",
+      "getSafetySummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createIncident",
       "shareTrip",
       "revokeShare",
-      "createAttachmentUpload"
+      "createAttachmentUpload",
+      "getSupportContact"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1298,7 +1344,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1377,8 +1425,11 @@
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
-    "screenOperationIds": [],
-    "screenBindingType": "local-ui-state"
+    "screenOperationIds": [
+      "getTrip",
+      "getTripLocation"
+    ],
+    "screenBindingType": "proposed-api"
   },
   {
     "app": "Captain",
@@ -1406,7 +1457,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1438,7 +1491,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1468,11 +1523,14 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "updateVehicle"
+      "updateVehicle",
+      "listCategories"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1505,7 +1563,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1532,7 +1591,8 @@
       "getIncident",
       "resolveIncident",
       "createTripContact",
-      "assignIncident"
+      "assignIncident",
+      "getSafetySummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1587,7 +1647,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1612,7 +1673,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1638,13 +1705,15 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listCaptainLocations",
       "listTrips",
-      "getFleetSnapshot"
+      "getFleetSnapshot",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1692,7 +1761,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "getTrip"
+      "getTrip",
+      "getMapContext"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1718,7 +1788,8 @@
     "screenOperationIds": [
       "transitionTrip",
       "listDispatchCandidates",
-      "reassignTrip"
+      "reassignTrip",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1742,11 +1813,14 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listCaptains"
+      "listCaptains",
+      "getFleetManagementSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1770,7 +1844,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1799,7 +1875,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1890,7 +1968,8 @@
     "screenOperationIds": [
       "listVehicles",
       "reviewVehicle",
-      "listCategories"
+      "listCategories",
+      "getVehicleFleetSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1911,7 +1990,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1937,7 +2017,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listPricing"
+      "listPricing",
+      "listCategories"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -1994,12 +2075,14 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listSettlements",
-      "listWithdrawals"
+      "listWithdrawals",
+      "getFinancialDashboard"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2026,11 +2109,14 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listPayments"
+      "listPayments",
+      "getPaymentOperationsSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2057,7 +2143,9 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2109,11 +2197,14 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listTickets"
+      "listTickets",
+      "getSupportSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2136,6 +2227,7 @@
       "resolveIncident",
       "createTripContact",
       "assignIncident",
+      "getSafetySummary",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -2145,7 +2237,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "listIncidents"
+      "listIncidents",
+      "getSafetySummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2168,6 +2261,7 @@
       "resolveIncident",
       "createTripContact",
       "assignIncident",
+      "getSafetySummary",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -2200,7 +2294,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2322,13 +2422,20 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getDashboard",
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getAnalyticsSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2353,7 +2460,8 @@
     "screenOperationIds": [
       "listPayments",
       "listSettlements",
-      "getReportSummary"
+      "getReportSummary",
+      "getFinancialDashboard"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2373,12 +2481,19 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getDashboard",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2399,7 +2514,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "updatePricing"
+      "updatePricing",
+      "listPricing"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2423,7 +2539,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "updateDispatch"
+      "updateDispatch",
+      "listDispatchRules"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2446,7 +2563,8 @@
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "createPromotion"
+      "createPromotion",
+      "updatePromotion"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2479,11 +2597,14 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "decideSettlement"
+      "decideSettlement",
+      "getCaptainById",
+      "getSettlement"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2510,12 +2631,15 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createRefund",
-      "decideRefund"
+      "decideRefund",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2565,7 +2689,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2593,13 +2723,15 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
-      "getDemandMap"
+      "getDemandMap",
+      "getMapContext"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createZone",
       "updateZone",
-      "listCities"
+      "listCities",
+      "listZones"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2887,6 +3019,7 @@
       "resolveIncident",
       "createTripContact",
       "assignIncident",
+      "getSafetySummary",
       "listNotifications",
       "readNotification",
       "sendNotification",
@@ -2898,7 +3031,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2982,7 +3117,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3019,7 +3155,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3048,7 +3185,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3079,12 +3218,15 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getTicket",
-      "addTicketMessage"
+      "addTicketMessage",
+      "getAttachmentAccess"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3122,7 +3264,8 @@
       "getRider",
       "suspendRider",
       "changeCaptainAccount",
-      "changeRiderAccount"
+      "changeRiderAccount",
+      "getCaptainById"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3174,14 +3317,17 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getTicket",
       "addTicketMessage",
       "updateTicket",
-      "getAttachmentAccess"
+      "getAttachmentAccess",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3210,6 +3356,8 @@
       "getPaymentProvider",
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -3253,7 +3401,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3310,12 +3459,19 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getTripReport"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3350,18 +3506,26 @@
       "updatePayoutMethod",
       "getWithdrawal",
       "getExpenseSummary",
+      "getFinancialDashboard",
       "getDashboard",
       "queryReport",
       "createExport",
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getRevenueReport"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3477,7 +3641,9 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3508,11 +3674,14 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "getPayment"
+      "getPayment",
+      "getPaymentReceipt"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3539,7 +3708,9 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3558,8 +3729,11 @@
     "candidateOperationIds": [],
     "integrationStatus": "planned",
     "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance.",
-    "screenOperationIds": [],
-    "screenBindingType": "local-ui-state"
+    "screenOperationIds": [
+      "getTrip",
+      "getTripLocation"
+    ],
+    "screenBindingType": "proposed-api"
   },
   {
     "app": "Rider",
@@ -3694,7 +3868,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3723,7 +3899,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3784,7 +3962,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3822,7 +4001,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3860,7 +4040,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4011,7 +4192,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4036,7 +4223,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4060,7 +4253,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [],
@@ -4124,7 +4323,9 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4158,7 +4359,8 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "requestDeletion",
-      "requestDeletionChallenge"
+      "requestDeletionChallenge",
+      "getWallet"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4207,12 +4409,16 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createTicket",
-      "createAttachmentUpload"
+      "createAttachmentUpload",
+      "listTrips",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4283,7 +4489,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4315,7 +4523,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4369,12 +4579,15 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "reviewDocument",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getCaptainById"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4396,7 +4609,9 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "updatePricing",
-      "listCities"
+      "listCities",
+      "listZones",
+      "listCategories"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4446,7 +4661,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4477,7 +4694,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4531,6 +4750,7 @@
       "resolveIncident",
       "createTripContact",
       "assignIncident",
+      "getSafetySummary",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -4566,7 +4786,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4596,7 +4818,9 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4672,11 +4896,14 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
-      "getReceipt"
+      "getReceipt",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4697,12 +4924,14 @@
       "getIncident",
       "resolveIncident",
       "createTripContact",
-      "assignIncident"
+      "assignIncident",
+      "getSafetySummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "shareTrip",
-      "revokeShare"
+      "revokeShare",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -4727,7 +4956,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4757,7 +4988,9 @@
       "createAttachmentUpload",
       "getAttachmentAccess",
       "updateTicket",
-      "previewNotification"
+      "previewNotification",
+      "getSupportSummary",
+      "getSupportContact"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4843,7 +5076,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4902,7 +5136,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4959,7 +5194,13 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4988,12 +5229,15 @@
       "reviewCaptain",
       "registerCaptain",
       "submitCaptainIdentity",
-      "listCaptainDocuments"
+      "listCaptainDocuments",
+      "getFleetManagementSummary",
+      "getVehicleFleetSummary"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listCaptains",
-      "reviewCaptain"
+      "reviewCaptain",
+      "listCaptainDocuments"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -5013,12 +5257,19 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listEvents",
-      "getTripEvents"
+      "getTripEvents",
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -5051,7 +5302,8 @@
       "createPayoutMethod",
       "updatePayoutMethod",
       "getWithdrawal",
-      "getExpenseSummary"
+      "getExpenseSummary",
+      "getFinancialDashboard"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -5076,12 +5328,19 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getCaptainReport"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -5101,12 +5360,19 @@
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getRiderReport"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -5141,18 +5407,26 @@
       "updatePayoutMethod",
       "getWithdrawal",
       "getExpenseSummary",
+      "getFinancialDashboard",
       "getDashboard",
       "queryReport",
       "createExport",
       "getExport",
       "listEvents",
       "getReportSummary",
-      "getDemandForecast"
+      "getDemandForecast",
+      "getAnalyticsSummary",
+      "getTripReport",
+      "getRevenueReport",
+      "getCaptainReport",
+      "getRiderReport",
+      "getPaymentReport"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "queryReport",
-      "getReportSummary"
+      "getReportSummary",
+      "getPaymentReport"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -5179,12 +5453,15 @@
       "listPaymentProviders",
       "getPaymentProvider",
       "listAvailablePaymentProviders",
-      "getPaymentReceipt"
+      "getPaymentReceipt",
+      "getPaymentOperationsSummary",
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listPaymentProviders",
-      "getPaymentProvider"
+      "getPaymentProvider",
+      "updatePaymentProvider"
     ],
     "screenBindingType": "proposed-api"
   },

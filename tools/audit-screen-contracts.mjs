@@ -1,3 +1,4 @@
+import {values,localScreenNotes} from './review-screen-values.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -142,7 +143,26 @@ for(const role of ['rider','captain','control']){
  assert(source[key],key);
  const textMap=new Map((fields[key]||'').split(';').filter(Boolean).map(x=>{const j=x.indexOf('=');return[x.slice(0,j),x.slice(j+1).split(',')];}));
  for(const [label,refs] of textMap){for(const ref of refs)assert(fieldExists(ref),key+' '+ref);const matches=source[key].filter(t=>t.text===label);if(!matches.length){unmatchedLabels++;checks.push({screen:key,label,refs,status:'label-not-found'});}else{mappedFields++;checks.push({screen:key,label,nodeIds:matches.map(t=>t.id),refs,status:'schema-field-exists; UI binding unimplemented'});}}
- const textNodes=source[key].map(t=>{textCount++;const refs=textMap.get(t.text);return {nodeId:t.id,textHash:crypto.createHash('sha256').update(t.text).digest('hex'),...(refs?{label:t.text,fields:refs,status:'contract-field-mapped'}:{status:/^(10:27|▮▮  ◉  85%|[‹›×•…✓!])$/.test(t.text)?'system-or-decorative':'semantic-review-required'})};});
+ const indexed=new Map();
+ for(const entry of (values[key]||'').split(';').filter(Boolean)){
+   const [indexes,refs]=entry.split('=');
+   for(const index of indexes.split(',').map(Number)){
+     assert(source[key][index],key+' invalid index '+index);assert(!indexed.has(index),key+' duplicate index '+index);
+     for(const ref of refs.split(','))assert(ref.startsWith('L:')||ref.startsWith('G:')||fieldExists(ref),key+' invalid reference '+ref);
+     indexed.set(index,refs.split(','));
+   }
+ }
+ assert(values[key]||localScreenNotes[key],key+' missing semantic review');
+ const textNodes=source[key].map((t,i)=>{
+   textCount++;
+   const refs=indexed.get(i)||textMap.get(t.text);
+   const base={nodeId:t.id,textHash:crypto.createHash('sha256').update(t.text).digest('hex')};
+   if(refs?.[0]?.startsWith('G:'))return {...base,status:'known-contract-gap',reason:refs[0].slice(2)};
+   if(refs?.[0]?.startsWith('L:'))return {...base,status:'local-state-reviewed',reason:refs[0].slice(2)};
+   if(refs)return {...base,fields:refs,status:'contract-field-mapped',binding:'proposed-not-runtime-verified'};
+   if(/^(10:27|▮▮  ◉  85%|[‹›×•…✓!]|\s*)$/.test(t.text))return {...base,status:'system-or-decorative'};
+   return {...base,status:'static-copy-reviewed',binding:'static text; confirm state guard during functional acceptance'};
+ });
  const a=registry.filter(m=>m[1].startsWith(key+'-')).map(m=>{
  actionCount++;const label=m[2],target=m[3]==='null'?null:role+'-'+m[3].padStart(2,'0'),commands=(actions[key]?.[label]||'').split(',').filter(Boolean);
  for(const c of commands){assert(ops.has(c),key+' '+c);assert(ops.get(c)['x-roles'].includes(role)||ops.get(c)['x-roles'].includes('anonymous'),key+' unauthorized '+c);}
@@ -154,10 +174,10 @@ for(const role of ['rider','captain','control']){
  else {status='semantic-review-required';unresolvedActions++;}
  return {id:m[1],label,target,operations:commands,status,backendIntegration:'not-verified'};
  });
- rows.push({screen:key,figmaId:r.figmaId,title:r.title,screenOperationIds:r.screenOperationIds,actions:a,textNodes});
+ rows.push({screen:key,figmaId:r.figmaId,title:r.title,screenOperationIds:r.screenOperationIds,reviewNote:localScreenNotes[key]||'Semantic text and sample-value review; actual field binding and state transitions pending.',actions:a,textNodes});
  }
 }
 assert.equal(rows.length,188);assert.equal(actionCount,592);assert.equal(textCount,2420);
-const summary={screens:rows.length,sourceTextNodes:textCount,actions:actionCount,mappedFieldLabels:mappedFields,unmatchedFieldLabels:unmatchedLabels,commandActions:commandCount,navigationActions:navCount,localActions:localCount,previewActions:previewCount,unresolvedActions,fieldReviewRemaining:textCount-rows.flatMap(r=>r.textNodes).filter(t=>t.status!=='semantic-review-required').length,implementedBusinessOperations:0,implementedHealthOperations:1,operationCount:ops.size,uniquePaths:Object.keys(spec.paths).length};
+const summary={screens:rows.length,sourceTextNodes:textCount,actions:actionCount,mappedFieldLabels:mappedFields,unmatchedFieldLabels:unmatchedLabels,commandActions:commandCount,navigationActions:navCount,localActions:localCount,previewActions:previewCount,unresolvedActions,fieldReviewRemaining:rows.flatMap(r=>r.textNodes).filter(t=>t.status==='semantic-review-required').length,knownContractGaps:rows.flatMap(r=>r.textNodes).filter(t=>t.status==='known-contract-gap').length,semanticTextCounts:Object.fromEntries([...new Set(rows.flatMap(r=>r.textNodes).map(n=>n.status))].map(k=>[k,rows.flatMap(r=>r.textNodes).filter(n=>n.status===k).length])),implementedBusinessOperations:0,implementedHealthOperations:1,operationCount:ops.size,uniquePaths:Object.keys(spec.paths).length};
 fs.writeFileSync('docs/contracts/screen-field-action-audit.json',JSON.stringify({summary,fieldChecks:checks,screens:rows},null,2)+'\n');
 console.log(JSON.stringify(summary,null,2));console.log('Missing exact labels',checks.filter(c=>c.status==='label-not-found'));
