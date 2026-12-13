@@ -4,7 +4,7 @@ namespace Nuqla.Application.Geography;
 
 public interface ITrackingRepository
 {
-    /// <summary>Read and write inside the same actor-scoped IUnitOfWork transaction.</summary>
+    /// <summary>Read latest accepted location; writers must read under the actor-scoped transaction lock.</summary>
     Task<LocationObservation?> GetLatestAsync(Guid captainId, CancellationToken ct);
     Task StoreLatestAsync(Guid captainId, LocationObservation observation, CancellationToken ct);
 }
