@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/src/pricing/application/fare_options_controller.dart';
+import 'package:nuqla_app/src/pricing/presentation/rider_fare_slots.dart';
 import 'package:nuqla_app/src/authentication/application/auth_controller.dart';
 import 'package:nuqla_app/src/authentication/domain/session_repository.dart';
 import 'package:nuqla_app/src/authentication/data/api_session_repository.dart';
@@ -197,6 +198,59 @@ void main() {
     expect(c.select(quoteId), isFalse);
     expect(c.selected, isNull);
     expect(c.loaded, isFalse);
+  });
+
+  test('original R04/R05/R06 slots use approved IDs, not response order or fixture prices', () async {
+    const taxi = '55555555-5555-4555-8555-555555555555';
+    const family = '66666666-6666-4666-8666-666666666666';
+    const taxiQuoteId = '77777777-7777-4777-8777-777777777777';
+    final taxiQuote = FareQuote(
+      id: taxiQuoteId, categoryId: taxi, categoryName: 'Server taxi', seats: 6,
+      amount: const Money(minorUnits: 123456, currency: 'YER'),
+      distanceMeters: 1500, durationSeconds: 90,
+      pickupEtaMinSeconds: 61, pickupEtaMaxSeconds: 121,
+      available: true, expiresAt: initial.add(const Duration(minutes: 5)),
+      tariffVersion: 2,
+    );
+    final c = controller(MockClient((_) async => response([taxiQuote, quote()])), () => initial);
+    addTearDown(c.dispose);
+    final slots = RiderFareSlots(c, economyCategoryId: category,
+      taxiCategoryId: taxi, familyCategoryId: family);
+    expect(slots.priceText(4), '—');
+    await c.load(request);
+    expect(slots.firstAvailableScreen, 4);
+    expect(slots.priceText(4), 'YER 4.90');
+    expect(slots.priceText(5), 'YER 1234.56');
+    expect(slots.etaText(5), '2 – 3 دقائق • 6 ركاب');
+    expect(slots.priceText(6), '—');
+    expect(slots.selectScreen(6), isFalse);
+    expect(slots.selectScreen(5), isTrue);
+    expect(c.selected?.id, taxiQuoteId);
+    expect(slots.showNoVehicles, isFalse);
+    expect(slots.hasUnmappedOptions, isFalse);
+    c.reset();
+    expect(slots.firstAvailableScreen, isNull);
+    expect(slots.priceText(5), '—');
+  });
+
+  test('unmapped category is not an empty result and duplicate catalog mappings are rejected', () async {
+    const other1 = '55555555-5555-4555-8555-555555555555';
+    const other2 = '66666666-6666-4666-8666-666666666666';
+    const other3 = '77777777-7777-4777-8777-777777777777';
+    var calls = 0;
+    final c = controller(MockClient((_) async => response(++calls == 1 ? [quote()] : [])), () => initial);
+    addTearDown(c.dispose);
+    expect(() => RiderFareSlots(c, economyCategoryId: other1,
+      taxiCategoryId: other1, familyCategoryId: other3), throwsArgumentError);
+    final slots = RiderFareSlots(c, economyCategoryId: other1,
+      taxiCategoryId: other2, familyCategoryId: other3);
+    await c.load(request);
+    expect(slots.hasUnmappedOptions, isTrue);
+    expect(slots.firstAvailableScreen, isNull);
+    expect(slots.showNoVehicles, isFalse);
+    await c.retry();
+    expect(slots.showNoVehicles, isTrue);
+    expect(slots.hasUnmappedOptions, isFalse);
   });
 
   test('actual repository restore, refresh and logout invalidate private fare state', () async {
