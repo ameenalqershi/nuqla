@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -124,6 +125,51 @@ public sealed class SupportHttpTests
         Assert.Single(workers.OfType<NoticePushWorker>());
     }
 
+    [Fact]
+    public async Task SelectiveInboxCompositionRejectsPartialMappingsAndLeavesOtherRoutesDisabled()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:Nuqla"] = "Host=localhost;Database=nuqla_test;Username=nuqla_test";
+        builder.AddNuqla();
+        builder.Services.AddSupportRepository().AddSupportInbox();
+        Assert.DoesNotContain(builder.Services, x => x.ServiceType == typeof(SupportTicketService) ||
+            x.ServiceType == typeof(ISupportTripAuthority) || x.ServiceType == typeof(ISupportAssignmentAuthority) ||
+            x.ServiceType == typeof(AttachmentUploadService) || x.ServiceType == typeof(NoticeBroadcastService));
+        var count = builder.Services.Count;
+        Assert.Throws<InvalidOperationException>(() => builder.Services.AddSupportInbox());
+        Assert.Throws<InvalidOperationException>(() => builder.Services.AddSupportTickets());
+        Assert.Equal(count, builder.Services.Count);
+        await using var app = builder.Build();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        var routes = (IEndpointRouteBuilder)app;
+        int Mapped() => routes.DataSources.SelectMany(x => x.Endpoints).Count();
+        var initial = Mapped();
+        app.MapSupportOperations();
+        Assert.Equal(initial, Mapped());
+        Assert.Throws<ArgumentException>(() => app.MapSupportOperations("listNotifications", "unknown"));
+        Assert.Throws<ArgumentException>(() => app.MapSupportOperations("listNotifications", "listNotifications"));
+        Assert.Throws<InvalidOperationException>(() => app.MapSupportOperations("listNotifications", "createTicket"));
+        Assert.Equal(initial, Mapped());
+        app.MapSupportOperations("listNotifications");
+        Assert.Equal(initial + 1, Mapped());
+        Assert.Throws<InvalidOperationException>(() => app.MapSupportOperations("readNotification", "listNotifications"));
+        Assert.Equal(initial + 1, Mapped());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            Assert.NotNull(scope.ServiceProvider.GetRequiredService<NoticeInboxService>());
+            Assert.Null(scope.ServiceProvider.GetService<SupportTicketService>());
+        }
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Notices)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Tickets)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(Notices + "/" + Guid.NewGuid() + "/read", null)).StatusCode);
+        await app.StopAsync();
+    }
+
     [PostgresFact]
     public Task TicketAndInboxHttpJourneysUseRealSessionsTransactionsAndReplay() => RunJourney(false);
 
@@ -241,7 +287,19 @@ public sealed class SupportHttpTests
             const string uploads = "/api/v1/attachments/uploads";
             var uploadInput = new FileUploadRequest("receipt.pdf", "application/pdf", 100, new string('a', 64), "ticket");
             var uploadKey = Guid.NewGuid().ToString();
+            storage.Unavailable = true;
+            await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            storage.Unavailable = false;
+            storage.InvalidSignedUrl = true;
+            await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            storage.InvalidSignedUrl = false;
             var upload = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            await using (var retryScope = app.Services.CreateAsyncScope())
+            {
+                var db = retryScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                Assert.Equal(upload.UploadId, Assert.Single(await db.Set<SupportAttachment>().AsNoTracking().ToListAsync()).Id);
+                Assert.Single(await db.IdempotencyRecords.Where(x => x.OperationId == "createAttachmentUpload").ToListAsync());
+            }
             var uploadReplay = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
             Assert.Equal(upload.UploadId, uploadReplay.UploadId);
             Assert.Equal("PUT", upload.Method);
@@ -297,6 +355,13 @@ public sealed class SupportHttpTests
             var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
             Assert.Equal("ready", ready.Status);
             Assert.Equal(upload.UploadId, ready.AttachmentId);
+            storage.Unavailable = true;
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
+            storage.Unavailable = false;
+            storage.InvalidSignedUrl = true;
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            storage.InvalidSignedUrl = false;
             Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await rider.GetAsync(accessPath))).ExpiresAt);
             Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(accessPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
@@ -528,6 +593,15 @@ public sealed class SupportHttpTests
         return session;
     }
 
+    private static async Task AssertStorageUnavailable(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("storage_unavailable", body);
+        Assert.DoesNotContain("storage.example.invalid", body);
+        Assert.DoesNotContain("private-signed-token", body);
+    }
+
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {
         var json = await response.Content.ReadAsStringAsync();
@@ -562,12 +636,23 @@ public sealed class SupportHttpTests
     {
         public string? LastReadVersion { get; private set; }
         public bool FailScan { get; set; }
-        public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(a.Id,
-            "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType, [new UploadHeader("Content-Type", a.ContentType)]));
+        public bool Unavailable { get; set; }
+        public bool InvalidSignedUrl { get; set; }
+        public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct)
+        {
+            if (Unavailable) throw new AttachmentStorageUnavailableException();
+            return Task.FromResult(new UploadTicket(a.Id, InvalidSignedUrl
+                ? "http://storage.example.invalid/put?private-signed-token"
+                : "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType,
+                [new UploadHeader("Content-Type", a.ContentType)]));
+        }
         public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
         {
+            if (Unavailable) throw new AttachmentStorageUnavailableException();
             LastReadVersion = objectVersion;
-            return Task.FromResult(new AttachmentAccess("https://storage.example.invalid/read", expiresAt));
+            return Task.FromResult(new AttachmentAccess(InvalidSignedUrl
+                ? "http://storage.example.invalid/read?private-signed-token"
+                : "https://storage.example.invalid/read", expiresAt));
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
