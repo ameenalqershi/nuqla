@@ -22,6 +22,119 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Nuqla.Domain.Fleet.FleetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Requirements")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("vehicle_categories", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_category_name", "length(btrim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("ck_category_seats", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_category_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long?>("ApprovedCategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("DetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ManufactureYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Plate")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId")
+                        .IsUnique();
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("vehicles", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicle_approval_revision", "(\"Approval\" = 'Approved') = (\"ApprovedCategoryVersion\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_vehicle_capacity", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_category_revision", "\"ApprovedCategoryVersion\" IS NULL OR \"ApprovedCategoryVersion\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_required_text", "length(btrim(\"Make\")) > 0 AND length(btrim(\"Model\")) > 0 AND length(btrim(\"Plate\")) > 0 AND length(btrim(\"Color\")) > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_status", "\"Approval\" IN ('Pending','Approved','Rejected','Disabled')");
+
+                            t.HasCheckConstraint("ck_vehicle_version", "\"DetailsVersion\" BETWEEN 1 AND \"Version\"");
+
+                            t.HasCheckConstraint("ck_vehicle_year", "\"ManufactureYear\" BETWEEN 1900 AND 2100");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -410,6 +523,69 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedTrip")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("BreakUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("HomeUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResumeMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("AssignedTrip")
+                        .IsUnique()
+                        .HasFilter("\"AssignedTrip\" IS NOT NULL");
+
+                    b.ToTable("captain_duty", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_duty_break", "(\"State\" = 'Break' AND \"BreakUntil\" IS NOT NULL AND \"ResumeMode\" IN ('Manual','Automatic') AND \"ResumeMode\" IS NOT NULL) OR (\"State\" <> 'Break' AND \"BreakUntil\" IS NULL AND \"ResumeMode\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_home", "(\"HomeLatitude\" IS NULL AND \"HomeLongitude\" IS NULL AND \"HomeUntil\" IS NULL) OR (\"State\" = 'Online' AND \"HomeLatitude\" IS NOT NULL AND \"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" IS NOT NULL AND \"HomeLongitude\" BETWEEN -180 AND 180 AND \"HomeUntil\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_presence", "(\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_state", "\"State\" IN ('Offline','Online','Break','Busy')");
+
+                            t.HasCheckConstraint("ck_duty_trip", "(\"State\" = 'Busy') = (\"AssignedTrip\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_vehicle", "(\"State\" = 'Offline') = (\"VehicleId\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -588,6 +764,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasFilter("published_at IS NULL");
 
                     b.ToTable("outbox_messages", "foundation");
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Fleet.FleetCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
