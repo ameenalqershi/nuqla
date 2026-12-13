@@ -21,7 +21,9 @@ for (const role of ['rider','captain','control']) {
   for (const f of fs.readdirSync(dir).filter(f => /^screen_\d+\.dart$/.test(f))) actual.push(path.posix.join(dir,f));
   const main = fs.readFileSync(`apps/${role}/lib/main.dart`, 'utf8');
   assert.match(main, /navigation_registry\.dart/, role + ' must use original registry');
-  assert.match(main, /screens:\s*nuqlaScreens/, role + ' must use original screens');
+  const production = main.match(/NuqlaRuntimeApp\s*\(\s*role:\s*['"](rider|captain|control)['"]\s*,\s*screens:\s*nuqlaScreens\b/);
+  assert.ok(production, role + ' production runtime must use original screens');
+  assert.equal(production[1], role, role + ' runtime role mismatch');
   assert.doesNotMatch(main, /home_page\.dart|homeBuilder\s*:/, role + ' uses replacement UI');
 }
 assert.deepEqual(actual.sort(), Object.keys(baseline.screens).sort(), 'Original screen inventory changed');

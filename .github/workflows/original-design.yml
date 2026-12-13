@@ -11,3 +11,4 @@ jobs:
         with:
           node-version: '24'
       - run: node tools/verify-original-design.mjs
+      - run: node --test tools/test-original-design-guard.mjs
