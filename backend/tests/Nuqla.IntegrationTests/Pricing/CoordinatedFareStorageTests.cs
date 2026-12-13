@@ -202,8 +202,10 @@ public sealed class CoordinatedFareStorageTests
             builder.Services.AddScoped<IFleetGeography, FleetGeographyService>();
             var policy = new ControlledPolicy();
             builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
-            builder.Services.AddVerifiedFareRequests(new FareRequestLimits(TimeSpan.FromMinutes(5),
-                TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, 10));
+            var limits = new FareRequestLimits(TimeSpan.FromMinutes(5),
+                TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, 10);
+            builder.Services.AddVerifiedFareRequests(limits);
+            Assert.Throws<InvalidOperationException>(() => builder.Services.AddVerifiedFareRequests(limits));
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -242,6 +244,7 @@ public sealed class CoordinatedFareStorageTests
             {
                 using var response = await Post(optionsPath, payload, token);
                 response.EnsureSuccessStatusCode();
+                Assert.True(response.Headers.CacheControl?.NoStore);
                 return wire.Decode<FareOptions>(await response.Content.ReadAsStringAsync());
             }
             var result = await Issue(request);
@@ -266,6 +269,7 @@ public sealed class CoordinatedFareStorageTests
             var key = Guid.NewGuid().ToString("N");
             using var quoteResponse = await Post(quotePath, selected, token, key);
             quoteResponse.EnsureSuccessStatusCode();
+            Assert.True(quoteResponse.Headers.CacheControl?.NoStore);
             var quote = wire.Decode<WireQuote>(await quoteResponse.Content.ReadAsStringAsync());
             Assert.Equal(490, quote.Amount.MinorUnits);
             var calls = io.RouteCalls;
@@ -279,6 +283,24 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
             Assert.Equal(3, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
             Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
+            // Both routes share the existing map-work budget, even invalid requests.
+            // No further provider work or persistence is permitted by a denied request.
+            var rateLimited = false;
+            for (var i = 0; i < 61; i++)
+            {
+                using var invalid = await Post(quotePath, selected, token);
+                if (invalid.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    rateLimited = true;
+                    break;
+                }
+                Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            }
+            Assert.True(rateLimited);
+            using var denied = await Post(optionsPath, request, token);
+            Assert.Equal(HttpStatusCode.TooManyRequests, denied.StatusCode);
+            Assert.Equal(calls, io.RouteCalls);
+            Assert.Equal(policyCalls, policy.Calls);
         }
         finally
         {
