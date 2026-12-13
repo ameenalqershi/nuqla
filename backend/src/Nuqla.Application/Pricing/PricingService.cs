@@ -8,7 +8,8 @@ namespace Nuqla.Application.Pricing;
 
 /// <summary>Internal trusted context from routing, service zone and fleet services, never a public DTO.</summary>
 public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
-    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
+    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null,
+    DateTimeOffset? AvailabilityValidUntil = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
     IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null, IPricingFleetCommitGuard? fleetGuard = null)
@@ -31,11 +32,24 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return new(rules.Take(limit).Select(Map).ToArray(), rules.Count > limit ? rules[limit - 1].Id.ToString("N") : null);
     }
 
-    public async Task<PricingRule> ReviseAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
-        PricingRuleInput input, CancellationToken ct)
+    // Isolated legacy domain qualification only; not mapped as an HTTP operation.
+    public Task<PricingRule> ReviseAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
+        PricingRuleInput input, CancellationToken ct) =>
+        ReviseCoreAsync(actor, id, expectedVersion, input, null, ct);
+
+    internal Task<PricingRule> ReviseApprovedAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
+        PricingRuleInput input, IPricingAdministrationAuthority authority, CancellationToken ct) =>
+        ReviseCoreAsync(actor, id, expectedVersion, input, authority, ct);
+
+    private async Task<PricingRule> ReviseCoreAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
+        PricingRuleInput input, IPricingAdministrationAuthority? authority, CancellationToken ct)
     {
         RequireControl(actor, "prc-01.updatePricing");
+        if (id == Guid.Empty || expectedVersion < 1) throw AppFault.Invalid("معرف التعرفة أو إصدارها غير صحيح");
+        if (authority is not null && actor.SessionId == Guid.Empty) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync(TariffLock, ct);
+        if (authority is not null && !await authority.CanAccessAsync(actor, id, ct))
+            throw AppFault.Forbidden();
         var previous = await repository.LatestAsync(id, ct) ?? throw AppFault.Missing();
         if (previous.Version != expectedVersion) throw AppFault.Version();
         // An effective revision cannot be backdated or precede the prior revision.
@@ -52,6 +66,21 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         }
         catch (ArgumentException) { throw AppFault.Invalid("قيم التعرفة غير صحيحة"); }
         catch (OverflowException) { throw AppFault.Version(); }
+        if (authority is not null)
+        {
+            var before = Map(previous);
+            var after = Map(next);
+            var digest = ScopedPricingAdministration.ComputeDigest(before, after);
+            var receipt = await authority.StageApprovedChangeAsync(actor, new(digest, before, after), ct);
+            if (receipt is null || receipt.ProposalId == Guid.Empty || receipt.AuditId == Guid.Empty ||
+                receipt.RequesterId == Guid.Empty || receipt.RequesterId == actor.Id ||
+                receipt.ApproverId != actor.Id || receipt.Digest != digest ||
+                receipt.ExpiresAt <= clock.GetUtcNow() ||
+                !await authority.CanAccessAsync(actor, id, ct) || receipt.ExpiresAt <= clock.GetUtcNow())
+                throw AppFault.Forbidden();
+            if (next.EffectiveFrom < clock.GetUtcNow())
+                throw AppFault.Invalid("تاريخ سريان التعرفة لم يعد صالحًا");
+        }
         repository.AddTariff(next);
         await tx.CommitAsync(ct);
         return Map(next);
@@ -126,7 +155,8 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
             await RequireCurrentZonesAsync(context.Evidence!, ct);
         var finalTime = clock.GetUtcNow();
         if (quotes.Any(q => q.ExpiresAt <= finalTime) ||
-            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge)))
+            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge) ||
+                (c.AvailabilityValidUntil is { } deadline && deadline <= finalTime)))
             throw new AppFault(409, "state_conflict", "انتهت صلاحية بيانات التقدير");
         foreach (var quote in quotes)
         {

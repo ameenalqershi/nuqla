@@ -32,7 +32,7 @@ public sealed class FareOptionsServiceTests
             new Address(Guid.NewGuid(), "to", "to", new GeoPoint(15.4, 44.3)));
         VerifiedQuoteInput Input(Guid category, string name, int seats, int eta) =>
             new(new(request.Pickup.Id, request.Destination.Id, zone, category, seats, 1500, 90, false,
-                new(zone, 1, 10000, zone, 1, 10000, 1, 15.3, 44.2, 15.4, 44.3, clock.Now)), name, eta, eta + 10);
+                new(zone, 1, 10000, zone, 1, 10000, 1, 15.3, 44.2, 15.4, 44.3, clock.Now), clock.Now.AddSeconds(30)), name, eta, eta + 10);
         var first = Input(a, "Economy", 4, 30);
         var second = Input(b, "Large", 6, 60);
         await using (var db = Context())
@@ -50,6 +50,10 @@ public sealed class FareOptionsServiceTests
                 10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1), default);
         }
         Assert.Empty((await Issue(request)).Quotes);
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Issue(request, first,
+            second with { Fare = second.Fare with { AvailabilityValidUntil = clock.Now } }))).Status);
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Issue(request,
+            first with { Fare = first.Fare with { AvailabilityValidUntil = null } }))).Status);
         Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Issue(request, first, first))).Status);
         Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Issue(request, first,
             second with { Fare = second.Fare with { DistanceMeters = 2000 } }))).Status);
