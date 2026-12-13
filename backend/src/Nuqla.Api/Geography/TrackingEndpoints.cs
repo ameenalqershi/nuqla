@@ -20,6 +20,8 @@ public static class TrackingEndpoints
         services.AddSingleton(policy);
         services.AddScoped<ITrackingRepository, TrackingRepository>();
         services.AddScoped<IZoneRepository, ZoneRepository>();
+        services.AddScoped<IZoneCatalogReadFence, PostgresZoneCatalogReadFence>();
+        services.AddScoped<IZoneEvidenceGuard, ZoneEvidenceGuard>();
         services.AddScoped<TrackingService>();
         services.AddScoped<ZoneService>();
         services.AddScoped<IFareGeography, FareGeographyService>();
