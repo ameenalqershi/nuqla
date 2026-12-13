@@ -389,6 +389,13 @@ public sealed class FleetDutyPersistenceTests
                 duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
                 duty.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Automatic);
                 db.AddRange(category, vehicle, new FleetDutyRecord(duty));
+                // Manual break must not be discovered by the automatic worker.
+                var manualCaptain = Guid.NewGuid();
+                var manualVehicle = new FleetVehicle(Guid.NewGuid(), manualCaptain, categoryId, 4, VehicleApproval.Approved);
+                var manual = new CaptainDuty(manualCaptain);
+                manual.GoOnline(1, true, manualVehicle, Now);
+                manual.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Manual);
+                db.Add(new FleetDutyRecord(manual));
                 await db.SaveChangesAsync(ct);
             }
             FleetDispatchService Service(FleetContext db)
@@ -398,9 +405,8 @@ public sealed class FleetDutyPersistenceTests
             }
             await using (var db = Open(connection))
             {
-                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
-                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
-                await transaction.CommitAsync(ct);
+                var batch = new FleetAutoResumeBatch(new EfFleetDutyStore(db), Service(db), new TestWork(db), clock);
+                Assert.Equal(new AutoResumePage(0, 0, null), await batch.RunAsync(null, 1, Limit, ct));
             }
             clock.Now = Now.AddMinutes(5);
             await using (var db = Open(connection))
@@ -421,9 +427,9 @@ public sealed class FleetDutyPersistenceTests
             authority.Approved = true;
             await using (var db = Open(connection))
             {
-                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
-                Assert.True(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
-                await transaction.CommitAsync(ct);
+                var batch = new FleetAutoResumeBatch(new EfFleetDutyStore(db), Service(db), new TestWork(db), clock);
+                Assert.Equal(new AutoResumePage(1, 1, null), await batch.RunAsync(null, 1, Limit, ct));
+                Assert.Equal(new AutoResumePage(0, 0, null), await batch.RunAsync(null, 1, Limit, ct));
             }
             await using (var db = Open(connection))
             {
