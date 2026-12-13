@@ -38,7 +38,11 @@ public sealed class FareOptionsService(PricingService pricing)
         var evidence = first.Evidence!;
         if (inputs.Any(i => i.Fare.ZoneId != first.ZoneId || i.Fare.DistanceMeters != first.DistanceMeters ||
             i.Fare.DurationSeconds != first.DurationSeconds || i.Fare.PeakApplies != first.PeakApplies ||
-            i.Fare.Evidence!.PickupZoneVersion != evidence.PickupZoneVersion ||
+            i.Fare.Evidence!.PickupZoneId != evidence.PickupZoneId ||
+            i.Fare.Evidence.PickupZoneVersion != evidence.PickupZoneVersion ||
+            i.Fare.Evidence.PickupMultiplier != evidence.PickupMultiplier ||
+            i.Fare.Evidence.DestinationMultiplier != evidence.DestinationMultiplier ||
+            i.Fare.Evidence.CalculatedAt != evidence.CalculatedAt ||
             i.Fare.Evidence.DestinationZoneId != evidence.DestinationZoneId ||
             i.Fare.Evidence.DestinationZoneVersion != evidence.DestinationZoneVersion ||
             i.Fare.Evidence.PickupLatitude != evidence.PickupLatitude ||
