@@ -6,6 +6,10 @@ namespace Nuqla.Infrastructure.Fleet;
 
 public sealed class EfFleetCatalogStore(DbContext db) : IFleetCatalogStore
 {
+    public Task<FleetCategory?> ReadCategoryAsync(Guid id, CancellationToken ct) =>
+        db.Set<FleetCategory>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct);
+    public Task<RegisteredVehicle?> ReadVehicleForCaptainAsync(Guid captainId, CancellationToken ct) =>
+        db.Set<RegisteredVehicle>().AsNoTracking().SingleOrDefaultAsync(v => v.CaptainId == captainId, ct);
     public Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct) =>
         db.Set<FleetCategory>().SingleOrDefaultAsync(c => c.Id == id, ct);
     public Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct) =>

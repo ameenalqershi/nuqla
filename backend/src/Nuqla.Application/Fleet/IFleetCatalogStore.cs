@@ -4,6 +4,10 @@ namespace Nuqla.Application.Fleet;
 
 public interface IFleetCatalogStore
 {
+    // Read-only calls must observe committed current values rather than an EF
+    // identity-map instance left over from an earlier advisory read.
+    Task<FleetCategory?> ReadCategoryAsync(Guid id, CancellationToken ct) => CategoryAsync(id, ct);
+    Task<RegisteredVehicle?> ReadVehicleForCaptainAsync(Guid captainId, CancellationToken ct) => VehicleForCaptainAsync(captainId, ct);
     Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct);
     Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct);
     Task<IReadOnlyList<FleetCategory>> CategoriesAsync(Guid? after, int take, bool enabledOnly, CancellationToken ct);

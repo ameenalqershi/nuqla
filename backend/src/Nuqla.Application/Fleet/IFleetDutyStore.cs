@@ -6,6 +6,12 @@ namespace Nuqla.Application.Fleet;
 /// implementation must compare the original version and uniquely constrain active trips.</summary>
 public interface IFleetDutyStore
 {
+    // Read-only compatibility for existing consumers. Production storage overrides
+    // this to avoid stale tracked values. Mutation participants fail closed unless
+    // the storage implementation can verify the caller's transaction.
+    Task<CaptainDuty> ReadAsync(Guid captainId, CancellationToken ct) => LoadAsync(captainId, ct);
+    Task RequireDispatchTransactionAsync(CancellationToken ct) =>
+        throw new InvalidOperationException("Fleet transaction verification is not available.");
     Task<IReadOnlyList<Guid>> OnlineCaptainIdsAsync(Guid categoryId, Guid? after, int take, CancellationToken ct);
     Task<CaptainDuty> LoadAsync(Guid captainId, CancellationToken ct);
     Task StageAsync(CaptainDuty duty, long expectedVersion, CancellationToken ct);
