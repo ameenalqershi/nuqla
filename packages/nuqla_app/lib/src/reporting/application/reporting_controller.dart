@@ -1,8 +1,88 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier, setEquals;
+import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+
+/// A bounded in-memory attachment. The runtime must recheck the session
+/// before any save/share action. No automatic persistence or browser launch.
+final class ReportDownloadPayload {
+  ReportDownloadPayload._(this.fileName, this.contentType, Uint8List bytes)
+      : bytes = bytes.asUnmodifiableView();
+  final String fileName;
+  final String contentType;
+  final Uint8List bytes;
+}
+
+/// Opt-in native HTTP gateway transport. The deployment must explicitly
+/// approve the HTTPS origin and a transport honoring no-redirect/abort
+/// semantics; do not supply a web transport that follows redirects.
+final class ReportArtifactTransport {
+  ReportArtifactTransport({required this.origin, required this.transport}) {
+    if (origin.scheme != 'https' || origin.host.isEmpty ||
+        origin.userInfo.isNotEmpty || origin.hasQuery || origin.hasFragment ||
+        (origin.path.isNotEmpty && origin.path != '/')) {
+      throw ArgumentError('An explicit HTTPS gateway origin is required');
+    }
+  }
+
+  final Uri origin;
+  final http.Client transport;
+  static const int maxBytes = 8 * 1024 * 1024;
+  static final _jobId = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+
+  Uri _locator(ExportJob job) {
+    if (!_jobId.hasMatch(job.id) || job.id.replaceAll('-', '') == '00000000000000000000000000000000') {
+      throw const FormatException('Invalid report id');
+    }
+    final expected = origin.resolve('/private/report-exports/${job.id.toLowerCase()}');
+    // Use only our configured origin and canonical route, never the response
+    // URL as a destination for a bearer token.
+    if (job.downloadUrl != expected.toString()) {
+      throw const FormatException('Untrusted report locator');
+    }
+    return expected;
+  }
+
+  Future<ReportDownloadPayload> _read(ExportJob job, String format,
+      String token, Future<void> abort, bool Function() current) async {
+    final uri = _locator(job);
+    if (format != 'csv' && format != 'pdf') throw const FormatException('Invalid format');
+    if (!current()) throw StateError('Report session changed');
+    final mime = format == 'csv' ? 'text/csv' : 'application/pdf';
+    final request = http.AbortableRequest('GET', uri, abortTrigger: abort)
+      ..followRedirects = false
+      ..headers.addAll({'Authorization': 'Bearer $token', 'Accept': mime});
+    final response = await transport.send(request);
+    final contentType = response.headers['content-type']?.split(';').first.trim().toLowerCase();
+    final disposition = response.headers['content-disposition']?.split(';').first.trim().toLowerCase();
+    final cache = (response.headers['cache-control'] ?? '').toLowerCase().split(',').map((v) => v.trim()).toSet();
+    final length = response.contentLength;
+    if (!current() || response.statusCode != 200 || response.isRedirect ||
+        contentType != mime || disposition != 'attachment' ||
+        !cache.containsAll({'private', 'no-store'}) ||
+        response.headers['x-content-type-options']?.toLowerCase() != 'nosniff' ||
+        (length != null && (length <= 0 || length > maxBytes))) {
+      await response.stream.listen((_) {}).cancel();
+      if (response.statusCode != 200) throw ApiException(response.statusCode, null);
+      throw const FormatException('Invalid report attachment');
+    }
+    final bytes = BytesBuilder(copy: true);
+    await for (final chunk in response.stream) {
+      if (!current() || chunk.length > maxBytes - bytes.length) {
+        throw const FormatException('Report attachment exceeded limits or session changed');
+      }
+      bytes.add(chunk);
+    }
+    if (!current() || bytes.length == 0 || (length != null && bytes.length != length)) {
+      throw const FormatException('Incomplete report attachment');
+    }
+    return ReportDownloadPayload._(
+      'report-${job.id.toLowerCase().replaceAll('-', '')}.$format', mime, bytes.takeBytes());
+  }
+}
 
 /// Independent controller for original control-22/36/45/46/52/71/72/73.
 /// Runtime must bind it to the authoritative session stream and reset when
@@ -13,6 +93,7 @@ final class ReportingController extends ChangeNotifier {
     Session? initialSession,
     String Function()? newKey,
     DateTime Function()? now,
+    this.artifactTransport,
   }) : _newKey = newKey ?? _secureKey, _now = now ?? DateTime.now {
     _acceptSession(initialSession);
     _subscription = sessionChanges.listen(bindSession, onError: (Object _) {
@@ -21,6 +102,10 @@ final class ReportingController extends ChangeNotifier {
   }
 
   final NuqlaClient api;
+  final ReportArtifactTransport? artifactTransport;
+  String? _boundToken;
+  Completer<void>? _downloadAbort;
+  bool downloadBusy = false;
   final String Function() _newKey;
   final DateTime Function() _now;
   late final StreamSubscription<Session?> _subscription;
@@ -42,6 +127,18 @@ final class ReportingController extends ChangeNotifier {
   bool detailBusy = false;
   String? summaryError;
   String? detailError;
+  OperationsDashboard? _dashboard;
+  AnalyticsSummary? _analytics;
+  DemandForecast? _forecast;
+  List<LiveEvent> _events = const [];
+  String? _eventCursor;
+  final Set<String> _eventCursors = {};
+  bool eventsLoaded = false;
+  bool eventsBusy = false;
+  String? eventsError;
+  final Map<String, int> _overviewRequests = {};
+  final Set<String> _overviewBusy = {};
+  final Map<String, String> _overviewErrors = {};
   bool queryBusy = false;
   bool exportBusy = false;
   bool loaded = false;
@@ -49,6 +146,13 @@ final class ReportingController extends ChangeNotifier {
   String? exportError;
 
   List<ReportRow> get rows => _rows;
+  OperationsDashboard? get dashboard => _dashboard;
+  AnalyticsSummary? get analytics => _analytics;
+  DemandForecast? get forecast => _forecast;
+  List<LiveEvent> get events => _events;
+  bool get eventsHasMore => _eventCursor != null;
+  bool overviewBusy(String operation) => _overviewBusy.contains(operation);
+  String? overviewError(String operation) => _overviewErrors[operation];
   ReportSummary? get summary => _summary;
   TripReportSummary? get tripSummary => _detail is TripReportSummary ? _detail as TripReportSummary : null;
   RevenueReportSummary? get revenueSummary => _detail is RevenueReportSummary ? _detail as RevenueReportSummary : null;
@@ -59,7 +163,7 @@ final class ReportingController extends ChangeNotifier {
   bool get empty => loaded && !queryBusy && queryError == null && _rows.isEmpty;
   String? get exportStatus => _job?.status;
   String? get exportId => _job?.id;
-  bool get exportReady => _allows('getExport') && !exportBusy && _jobVerified && _job?.status == 'ready' &&
+  bool get exportReady => _allows('getExport') && !exportBusy && !downloadBusy && _jobVerified && _job?.status == 'ready' &&
       (_job?.expiresAt?.isAfter(_now()) ?? false) &&
       (_job?.downloadUrl?.isNotEmpty ?? false);
   // The private locator is intentionally not exposed or launched. An approved
@@ -77,6 +181,7 @@ final class ReportingController extends ChangeNotifier {
 
   void _acceptSession(Session? session) {
     _control = session?.role == 'control';
+    _boundToken = _control ? session!.accessToken : null;
     _permissions = _control ? Set.unmodifiable(session!.permissions) : const {};
   }
 
@@ -97,6 +202,7 @@ final class ReportingController extends ChangeNotifier {
     _selection = null;
     _clearQuery();
     _clearSummaries();
+    _clearOverview();
     _clearExport();
   }
 
@@ -109,6 +215,167 @@ final class ReportingController extends ChangeNotifier {
     detailError = null;
   }
 
+  void _clearOverview() {
+    _dashboard = null;
+    _analytics = null;
+    _forecast = null;
+    _events = const [];
+    _eventCursor = null;
+    _eventCursors.clear();
+    eventsLoaded = false;
+    eventsBusy = false;
+    eventsError = null;
+    _overviewRequests.clear();
+    _overviewBusy.clear();
+    _overviewErrors.clear();
+  }
+
+  /// Each overview operation has independent permission and request identity.
+  /// The runtime must reset on navigation/session changes.
+  Future<void> _overview<T>(String op, void Function() clear,
+      Future<T> Function() read, void Function(T) accept) async {
+    if (_disposed) return;
+    clear();
+    final generation = _generation;
+    final serial = (_overviewRequests[op] ?? 0) + 1;
+    _overviewRequests[op] = serial;
+    bool current() => _current(generation) && _overviewRequests[op] == serial;
+    _overviewErrors.remove(op);
+    if (!_allows(op)) {
+      _overviewBusy.remove(op);
+      _overviewErrors[op] = 'لا توجد صلاحية لقراءة هذه البيانات.';
+      notifyListeners();
+      return;
+    }
+    _overviewBusy.add(op);
+    notifyListeners();
+    if (!current()) return;
+    try {
+      final result = await read();
+      if (current()) accept(result);
+    } catch (e) {
+      if (!current()) return;
+      if (_denied(e)) _resetState();
+      _overviewErrors[op] = _message(e);
+    } finally {
+      if (current()) _overviewBusy.remove(op);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> loadDashboard() => _overview<OperationsDashboard>(
+    'getDashboard', () => _dashboard = null, api.getDashboard, (value) {
+      if (value.generatedAt.isAfter(_now())) throw const FormatException('Future dashboard');
+      _dashboard = OperationsDashboard(cityId: value.cityId, cityName: value.cityName,
+        generatedAt: value.generatedAt, todayTrips: value.todayTrips,
+        tripChangeBasisPoints: value.tripChangeBasisPoints, todayRevenue: value.todayRevenue,
+        revenueChangeBasisPoints: value.revenueChangeBasisPoints,
+        availableCaptains: value.availableCaptains, pendingTrips: value.pendingTrips,
+        openAlerts: value.openAlerts, pendingCaptainReviews: value.pendingCaptainReviews,
+        daily: List.unmodifiable(value.daily));
+    });
+
+  Future<void> loadAnalytics({String? cityId, DateTime? from, DateTime? to}) =>
+    _overview<AnalyticsSummary>('getAnalyticsSummary', () => _analytics = null, () async {
+      if ((from == null) != (to == null) ||
+          (from != null && !from.isBefore(to!))) {
+        throw const FormatException('Invalid date range');
+      }
+      return api.getAnalyticsSummary(cityId: cityId, from: from, to: to);
+    }, (value) {
+      if ((value.peakFrom == null) != (value.peakTo == null) ||
+          (value.peakFrom != null && !value.peakFrom!.isBefore(value.peakTo!))) {
+        throw const FormatException('Invalid peak range');
+      }
+      _analytics = AnalyticsSummary(completionBasisPoints: value.completionBasisPoints,
+        completionChangeBasisPoints: value.completionChangeBasisPoints,
+        averageWaitSeconds: value.averageWaitSeconds, waitChangeSeconds: value.waitChangeSeconds,
+        cancellationBasisPoints: value.cancellationBasisPoints,
+        cancellationChangeBasisPoints: value.cancellationChangeBasisPoints,
+        satisfactionRating: value.satisfactionRating, daily: List.unmodifiable(value.daily),
+        peakFrom: value.peakFrom, peakTo: value.peakTo);
+    });
+
+  Future<void> loadForecast({String? cityId}) => _overview<DemandForecast>(
+    'getDemandForecast', () => _forecast = null,
+    () => api.getDemandForecast(cityId: cityId), (value) {
+      if ((cityId != null && value.cityId.toLowerCase() != cityId.toLowerCase()) ||
+          value.generatedAt.isAfter(_now()) ||
+          (value.peakFrom == null) != (value.peakTo == null) ||
+          (value.peakFrom != null && !value.peakFrom!.isBefore(value.peakTo!))) {
+        throw const FormatException('Mismatched forecast');
+      }
+      final zones = value.zones.map((z) => z.zoneId.toLowerCase()).toSet();
+      final forecasts = value.forecastZones.map((z) => z.zoneId.toLowerCase()).toSet();
+      if (zones.length != value.zones.length ||
+          forecasts.length != value.forecastZones.length ||
+          !setEquals(zones, forecasts)) {
+        throw const FormatException('Mismatched forecast zones');
+      }
+      _forecast = DemandForecast(cityId: value.cityId, zones: List.unmodifiable(value.zones),
+        peakFrom: value.peakFrom, peakTo: value.peakTo,
+        recommendedCaptainCount: value.recommendedCaptainCount, generatedAt: value.generatedAt,
+        forecastZones: List.unmodifiable(value.forecastZones),
+        historicalDaily: List.unmodifiable(value.historicalDaily));
+    });
+
+  Future<void> loadEvents() async {
+    if (_disposed || eventsBusy) return;
+    _events = const [];
+    _eventCursor = null;
+    _eventCursors.clear();
+    eventsLoaded = false;
+    await _eventPage(null);
+  }
+
+  Future<void> nextEventsPage() async {
+    if (eventsBusy || _eventCursor == null) return;
+    await _eventPage(_eventCursor);
+  }
+
+  Future<void> _eventPage(String? cursor) async {
+    if (_disposed) return;
+    if (!_allows('listEvents')) {
+      eventsError = 'لا توجد صلاحية لقراءة الأحداث.';
+      notifyListeners();
+      return;
+    }
+    final generation = _generation;
+    eventsBusy = true;
+    eventsError = null;
+    notifyListeners();
+    if (!_current(generation)) return;
+    try {
+      final page = await api.listEvents(cursor: cursor, limit: 25);
+      if (!_current(generation)) return;
+      final ids = _events.map((e) => e.eventId.toLowerCase()).toSet();
+      var last = _events.isEmpty ? 0 : _events.last.sequence;
+      if (page.items.length > 25 ||
+          (page.nextCursor != null && (page.nextCursor!.isEmpty ||
+            page.items.isEmpty || _eventCursors.contains(page.nextCursor)))) {
+        throw const FormatException('Invalid event page');
+      }
+      for (final event in page.items) {
+        if (event.sequence <= last || !ids.add(event.eventId.toLowerCase()) ||
+            event.version < 1 || event.occurredAt.isAfter(_now())) {
+          throw const FormatException('Invalid event sequence');
+        }
+        last = event.sequence;
+      }
+      _events = List.unmodifiable([..._events, ...page.items]);
+      _eventCursor = page.nextCursor;
+      if (_eventCursor != null) _eventCursors.add(_eventCursor!);
+      eventsLoaded = true;
+    } catch (e) {
+      if (!_current(generation)) return;
+      if (_denied(e)) _resetState();
+      eventsError = _message(e);
+    } finally {
+      if (_current(generation)) eventsBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   void _clearQuery() {
     _rows = const [];
     _cursor = null;
@@ -119,6 +386,10 @@ final class ReportingController extends ChangeNotifier {
   }
 
   void _clearExport() {
+    final abort = _downloadAbort;
+    if (abort != null && !abort.isCompleted) abort.complete();
+    _downloadAbort = null;
+    downloadBusy = false;
     _exportRequest = null;
     _exportKey = null;
     _job = null;
@@ -187,6 +458,7 @@ final class ReportingController extends ChangeNotifier {
         // Do not retain previously disclosed private data after denial.
         _clearQuery();
         _clearSummaries();
+        _clearOverview();
         _clearExport();
         ++_generation;
       }
@@ -283,7 +555,7 @@ final class ReportingController extends ChangeNotifier {
   /// must be retried with its original request and key, not a fresh key.
   Future<void> createExport(String format) async {
     final selection = _selection;
-    if (selection == null || !_allows('createExport') || exportBusy ||
+    if (selection == null || !_allows('createExport') || exportBusy || downloadBusy ||
         (format != 'csv' && format != 'pdf')) return;
     if (_exportRequest != null && _job?.status != 'failed') return;
     _clearExport();
@@ -321,7 +593,7 @@ final class ReportingController extends ChangeNotifier {
   /// Explicit polling; no timer or automatic download in the controller.
   Future<void> refreshExport() async {
     final job = _job;
-    if (job == null || !_allows('getExport') || exportBusy) return;
+    if (job == null || !_allows('getExport') || exportBusy || downloadBusy) return;
     final generation = _generation;
     exportBusy = true;
     exportError = null;
@@ -341,6 +613,55 @@ final class ReportingController extends ChangeNotifier {
     }
   }
 
+  /// Explicit user action only. No transport is configured by default.
+  Future<ReportDownloadPayload?> downloadExport() async {
+    final transport = artifactTransport;
+    final job = _job;
+    final format = _exportRequest?.exportFormat;
+    if (!exportReady || transport == null || job == null || format == null) return null;
+    final generation = _generation;
+    final abort = Completer<void>();
+    _downloadAbort = abort;
+    downloadBusy = true;
+    exportError = null;
+    bool current() => _current(generation) && identical(_downloadAbort, abort) &&
+      !abort.isCompleted && identical(_job, job) && _allows('getExport') &&
+      (job.expiresAt?.isAfter(_now()) ?? false);
+    final timeout = Timer(const Duration(seconds: 30), () {
+      if (!abort.isCompleted) abort.complete();
+    });
+    ReportDownloadPayload? payload;
+    notifyListeners();
+    try {
+      if (!current()) return null;
+      // Reject the locator before obtaining or sending any credentials.
+      transport._locator(job);
+      final token = await Future.any<String?>([
+        Future<String?>.sync(() async => await api.accessToken?.call()),
+        abort.future.then<String?>((_) => null),
+      ]);
+      if (!current()) return null;
+      if (token == null || token.isEmpty || token != _boundToken) {
+        throw const ApiException(401, null);
+      }
+      final result = await transport._read(job, format, token, abort.future, current);
+      if (current()) payload = result;
+    } catch (e) {
+      if (_current(generation)) _exportFailure(e);
+      return null;
+    } finally {
+      timeout.cancel();
+      if (!abort.isCompleted) abort.complete();
+      if (identical(_downloadAbort, abort)) {
+        _downloadAbort = null;
+        downloadBusy = false;
+      }
+      if (!_disposed) notifyListeners();
+    }
+    // A listener may synchronously reset the controller during completion.
+    return _current(generation) && identical(_job, job) && exportReady ? payload : null;
+  }
+
   void _acceptJob(ExportJob job) {
     if (!const {'queued', 'running', 'ready', 'failed'}.contains(job.status) ||
         (job.status != 'ready' && job.downloadUrl != null)) {
@@ -354,6 +675,7 @@ final class ReportingController extends ChangeNotifier {
     if (_denied(error)) {
       _clearQuery();
       _clearSummaries();
+      _clearOverview();
       _clearExport();
       ++_generation;
     } else if (_job != null) {
@@ -383,8 +705,10 @@ final class ReportingController extends ChangeNotifier {
     _subscription.cancel();
     _clearQuery();
     _clearSummaries();
+    _clearOverview();
     _clearExport();
     _permissions = const {};
+    _boundToken = null;
     _selection = null;
     super.dispose();
   }
