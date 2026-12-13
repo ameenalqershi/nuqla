@@ -26,6 +26,13 @@ public sealed class FareGeographyService(ILocationProvider locations, IZoneRepos
         var metrics = await routes.ComputeAsync(origin, target, ct);
         if (metrics.DistanceMeters <= 0 || metrics.DurationSeconds <= 0)
             throw Unavailable();
+        // Provider I/O can outlive an operator's zone edit. Re-resolve both
+        // endpoints, including overlaps introduced by another zone, not just IDs.
+        // Booking must still revalidate durable evidence in its own transaction.
+        var current = await ServiceZoneResolver.FindUniqueAsync(zones, [origin, target], ct);
+        if (!ServiceZoneResolver.SameEvidence(fromZone, current[0]) ||
+            !ServiceZoneResolver.SameEvidence(toZone, current[1]))
+            throw new AppFault(409, "state_conflict", "تغيرت مناطق الخدمة؛ أعد طلب التسعير");
         return new(from, to, fromZone.Id, fromZone.Version, fromZone.PriceMultiplierBasisPoints, toZone.Id, toZone.Version, toZone.PriceMultiplierBasisPoints,
             metrics.DistanceMeters, metrics.DurationSeconds, metrics.CalculatedAt);
     }

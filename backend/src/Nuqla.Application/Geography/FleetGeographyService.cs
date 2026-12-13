@@ -24,6 +24,17 @@ public sealed class FleetGeographyService(ITrackingRepository tracking, IZoneRep
         var result = await routes.ComputeAsync(accepted.Point, canonicalPickup, ct);
         if (result.DistanceMeters <= 0 || result.DurationSeconds <= 0)
             throw new AppFault(503, "maps_unavailable", "خدمة تحديد المسار غير متاحة");
+        // Check both zone memberships after external route I/O, including a
+        // newly overlapping zone. Keep GPS re-read last so a change during
+        // either zone scan invalidates this estimate.
+        ServiceZone?[] current;
+        try
+        {
+            current = await ServiceZoneResolver.FindUniqueAsync(zones, [accepted.Point, canonicalPickup], ct);
+        }
+        catch (AppFault ex) when (ex.Status == 409) { return null; }
+        if (!ServiceZoneResolver.SameEvidence(zone, current[0]) ||
+            !ServiceZoneResolver.SameEvidence(matches[1], current[1])) return null;
         // A changed/stale location cannot be advertised as the latest estimate.
         var latest = await tracking.GetLatestAsync(captainId, ct);
         if (!Fresh(latest) || latest != accepted) return null;
