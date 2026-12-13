@@ -1091,13 +1091,29 @@ public sealed class FleetDutyPersistenceTests
                 }
                 await db.SaveChangesAsync(ct);
             }
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetEligibilitySource>(sp => new CatalogEligibilitySource(
+                sp.GetRequiredService<IFleetCatalogStore>(), approval));
+            services.AddScoped<FleetDispatchService>();
+            services.AddSingleton<TimeProvider>(clock);
+            var schedule = new FleetEligibilityReconciliationSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1);
+            services.AddFleetEligibilityMaintenance(schedule);
+            var descriptors = services.ToArray();
+            Assert.Throws<InvalidOperationException>(() => services.AddFleetEligibilityMaintenance(schedule));
+            Assert.Equal(descriptors, services.ToArray());
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            using var scheduler = new FleetEligibilityReconciliationScheduler(
+                provider.GetRequiredService<IServiceScopeFactory>(), schedule, clock,
+                NullLogger<FleetEligibilityReconciliationScheduler>.Instance);
             async Task<EligibilityReconciliationPage> Sweep(Guid? after, int limit)
             {
-                await using var db = Open(connection);
-                var store = new EfFleetDutyStore(db);
-                var catalog = new EfFleetCatalogStore(db);
-                var dispatch = new FleetDispatchService(catalog, store, new CatalogEligibilitySource(catalog, approval), clock);
-                return await new FleetEligibilityReconciliationBatch(store, dispatch, new TestWork(db))
+                if (limit == 1) return await scheduler.RunPageAsync(after, ct);
+                await using var scope = provider.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<FleetEligibilityReconciliationBatch>()
                     .RunAsync(after, limit, ct);
             }
             Guid? cursor = null;
