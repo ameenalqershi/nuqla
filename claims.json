@@ -5,6 +5,7 @@
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Api/Fleet",
         "backend/src/Nuqla.Application/Fleet",
         "backend/src/Nuqla.Domain/Fleet",
         "backend/src/Nuqla.Infrastructure/Fleet",
