@@ -5,7 +5,11 @@
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Application/Fleet",
         "backend/src/Nuqla.Domain/Fleet",
+        "backend/src/Nuqla.Infrastructure/Fleet",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetDutyConfiguration.cs",
+        "backend/tests/Nuqla.IntegrationTests/Fleet",
         "backend/tests/Nuqla.UnitTests/Fleet"
       ],
       "claimedAt": "2026-12-13T03:50:59.289Z"
