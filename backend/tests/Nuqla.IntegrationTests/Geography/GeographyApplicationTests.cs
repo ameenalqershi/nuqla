@@ -60,6 +60,32 @@ public sealed class GeographyApplicationTests
     }
 
     [Fact]
+    public async Task Shared_tracking_participant_stages_only_and_requires_existing_lock()
+    {
+        var repo = new TrackingPort { WriteAllowed = false };
+        var work = new Work();
+        var service = new TrackingService(repo, work, new Clock(),
+            new(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2), 50));
+        var actor = Actor("captain");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.StageOwnLocationAsync(actor, Update(), default));
+        Assert.Empty(repo.Locations);
+        repo.WriteAllowed = true;
+        var staged = await service.StageOwnLocationAsync(actor, Update(), default);
+        Assert.Equal(1, staged.Sequence);
+        Assert.Equal(staged, repo.Locations[actor.Id]);
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.StageOwnLocationAsync(actor, Update(), default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.StageOwnLocationAsync(actor, Update(2, seconds: 1), default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
+            service.StageOwnLocationAsync(actor with {SessionId = Guid.Empty}, Update(2), default))).Status);
+        Assert.Empty(work.Keys);
+        Assert.Equal(0, work.Commits);
+        Assert.Equal(1, repo.Locations[actor.Id].Sequence);
+    }
+
+    [Fact]
     public async Task Zone_commands_require_permissions_and_enforce_versions()
     {
         var repo = new ZonePort();
@@ -118,8 +144,11 @@ public sealed class GeographyApplicationTests
     private sealed class TrackingPort : ITrackingRepository
     {
         public Dictionary<Guid, LocationObservation> Locations { get; } = [];
+        public bool WriteAllowed { get; set; } = true;
         public Task<LocationObservation?> GetLatestAsync(Guid captainId, CancellationToken ct) =>
             Task.FromResult(Locations.GetValueOrDefault(captainId));
+        public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) =>
+            WriteAllowed ? Task.CompletedTask : throw new InvalidOperationException("Missing caller lock.");
         public Task StoreLatestAsync(Guid captainId, LocationObservation observation, CancellationToken ct)
         { Locations[captainId] = observation; return Task.CompletedTask; }
     }
