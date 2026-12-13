@@ -41,6 +41,29 @@ public sealed class ReportExportServiceTests
     }
 
     [Fact]
+    public async Task Unconfigured_pdf_is_rejected_without_creating_a_stuck_job()
+    {
+        var f = new Fixture();
+        var fault = await Assert.ThrowsAsync<AppFault>(() => f.Service.CreateAsync(f.Actor(),
+            f.Request with { ExportFormat = "pdf" }, "test-key-12345678", Ct));
+        Assert.Equal(503, fault.Status);
+        Assert.Equal("report_format_unavailable", fault.Code);
+        Assert.Empty(f.Repository.Items);
+        var configured = new ReportExportService(f.Repository, f.Scope, f.Links, f.Commands,
+            f.Clock, new NotCalledRenderer());
+        var accepted = await configured.CreateAsync(f.Actor(), f.Request with { ExportFormat = "pdf" },
+            "test-key-12345678", Ct);
+        Assert.Equal("queued", accepted.Status);
+        Assert.Equal("pdf", Assert.Single(f.Repository.Items).Format);
+    }
+
+    private sealed class NotCalledRenderer : IPdfReportRenderer
+    {
+        public Task<ReadOnlyMemory<byte>> RenderAsync(ReportSelection selection, IReadOnlyList<ReportRow> rows,
+            int maxBytes, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
     public async Task Get_hides_other_owners_and_never_signs_expired_or_out_of_scope_exports()
     {
         var f = new Fixture();

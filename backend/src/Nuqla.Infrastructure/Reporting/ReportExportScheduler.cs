@@ -36,6 +36,8 @@ public sealed class ReportExportScheduler : BackgroundService
         this.logger = logger;
     }
 
+    private int nextPdf;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -69,7 +71,13 @@ public sealed class ReportExportScheduler : BackgroundService
         using var timeout = new CancellationTokenSource(schedule.JobTimeout, clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeout.Token);
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ReportExportWorker>()
-            .RunNextCsvAsync(linked.Token);
+        var worker = scope.ServiceProvider.GetRequiredService<ReportExportWorker>();
+        if (!worker.PdfAvailable) return await worker.RunNextCsvAsync(linked.Token);
+        // Alternate first choice between formats so a busy queue cannot starve
+        // the other. Each iteration commits at most one job.
+        var pdfFirst = (Interlocked.Increment(ref nextPdf) & 1) == 1;
+        return pdfFirst
+            ? await worker.RunNextPdfAsync(linked.Token) || await worker.RunNextCsvAsync(linked.Token)
+            : await worker.RunNextCsvAsync(linked.Token) || await worker.RunNextPdfAsync(linked.Token);
     }
 }
