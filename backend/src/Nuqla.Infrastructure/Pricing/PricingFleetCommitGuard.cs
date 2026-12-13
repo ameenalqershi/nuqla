@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Pricing;
-using Nuqla.Domain.Fleet;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Pricing;
@@ -21,10 +20,7 @@ public sealed class PricingFleetCommitGuard(NuqlaDbContext db, FleetDispatchServ
             throw new InvalidOperationException("A caller-owned READ COMMITTED transaction is required.");
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
-        if (db.ChangeTracker.Entries<FleetCategory>().Any(e =>
-            e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
-            throw new InvalidOperationException("Do not stage category changes in a quote transaction.");
-        await db.Database.ExecuteSqlRawAsync("LOCK TABLE fleet.vehicle_categories IN SHARE MODE", ct);
+        // CAP owns the table fence and committed read; do not duplicate its SQL.
         var current = await fleet.RequireCurrentCategoryAsync(categoryId, seats, categoryVersion, ct);
         if (current.Seats != seats)
             throw new AppFault(409, "state_conflict", "تغيرت فئة المركبة أو سعتها");

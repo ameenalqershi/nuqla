@@ -100,10 +100,19 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
         if (!option.Fare.Evidence!.IsFresh(now, maximumRouteAge))
             throw Conflict("انتهت صلاحية قياس المسار");
         var eligibleEtas = option.Estimates.Where(e => e.CalculatedAt <= now &&
-            now - e.CalculatedAt <= maximumRouteAge && e.LocationRecordedAt <= now &&
-            now - e.LocationRecordedAt <= presenceLimit).Select(e => e.DurationSeconds).ToArray();
-        return eligibleEtas.Length == 0 ? null : new(option.Fare, option.CategoryName,
-            eligibleEtas.Min(), eligibleEtas.Max());
+            now - e.CalculatedAt < maximumRouteAge && e.LocationRecordedAt <= now &&
+            now - e.LocationRecordedAt < presenceLimit).ToArray();
+        if (eligibleEtas.Length == 0) return null;
+        // Both bounds rely on the retained observations; use the earliest
+        // expiry so waiting on persistence locks cannot publish stale ETA.
+        var deadline = eligibleEtas.Min(e =>
+        {
+            var routeExpiry = e.CalculatedAt.Add(maximumRouteAge);
+            var presenceExpiry = e.LocationRecordedAt.Add(presenceLimit);
+            return routeExpiry < presenceExpiry ? routeExpiry : presenceExpiry;
+        });
+        return new(option.Fare with { AvailabilityValidUntil = deadline }, option.CategoryName,
+            eligibleEtas.Min(e => e.DurationSeconds), eligibleEtas.Max(e => e.DurationSeconds));
     }
 
     private async Task<MeasuredOption?> ResolveMeasuredAsync(FleetCategoryCapacity category,
