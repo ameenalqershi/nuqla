@@ -45,6 +45,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         string code, CancellationToken ct)
     {
         RequireQuote(actor, quote, code);
+        quote = quote with { ExpiresAt = PromotionTimestamp.Persisted(quote.ExpiresAt) };
         var snapshot = await Read(actor, quote, code, ct);
         var now = clock.GetUtcNow();
         var amount = Evaluate(snapshot, actor, quote, code, now);
@@ -58,6 +59,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
     {
         ArgumentNullException.ThrowIfNull(quotedCoupon);
         RequireQuote(actor, quote, quotedCoupon.Code);
+        quote = quote with { ExpiresAt = PromotionTimestamp.Persisted(quote.ExpiresAt) };
         if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
         if (quotedCoupon.PromotionId == Guid.Empty || quotedCoupon.PromotionVersion < 1 ||
             quotedCoupon.QuoteId != quote.QuoteId || quotedCoupon.RiderId != actor.Id ||
@@ -75,7 +77,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         if (discount != quotedCoupon.DiscountMinor) throw Conflict();
         var redemption = new CouponRedemption(promotion.Id, promotion.Version, quote.QuoteId, actor.Id,
             bookingId, quote.GrossFareMinor, discount, promotion.Terms.Eligibility == PromotionEligibility.FirstTrip,
-            now.ToUniversalTime());
+            PromotionTimestamp.Persisted(now));
         await repository.StageRedemptionAsync(redemption, ct);
         return redemption;
     }
@@ -86,6 +88,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         var snapshot = await repository.LockAndReadAsync(actor.Id, quote.QuoteId, code.Trim(), ct)
             ?? throw Conflict();
         if (snapshot.Account.ActorId != actor.Id) throw AppFault.Forbidden();
+        CouponFactsGuard.RequireConsistentCounts(snapshot.Account);
         return snapshot;
     }
 
@@ -111,7 +114,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         if (actor.Role != "rider" || actor.Id == Guid.Empty || quote.RiderId != actor.Id)
             throw AppFault.Forbidden();
         if (quote.QuoteId == Guid.Empty || quote.GrossFareMinor < 0 || quote.Currency != "YER" ||
-            string.IsNullOrWhiteSpace(code))
+            string.IsNullOrWhiteSpace(code) || code.Trim().Length > 128)
             throw AppFault.Invalid("بيانات عرض السعر أو القسيمة غير صحيحة");
     }
 

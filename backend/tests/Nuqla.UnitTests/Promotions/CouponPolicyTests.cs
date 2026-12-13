@@ -89,4 +89,15 @@ public class CouponPolicyTests
         Assert.Throws<ArgumentException>(() => Check(Terms(), Context with { ActorRedemptions = 2, TotalRedemptions = 1 }));
         Assert.Throws<ArgumentException>(() => Check(Terms(), rounding: (DiscountRounding)99));
     }
+    [Fact]
+    public void PromotionValidityMatchesPostgresMicrosecondsWithoutExtendingDeadline()
+    {
+        var terms = Terms(start: Now.AddTicks(7).ToOffset(TimeSpan.FromHours(3)),
+            end: Now.AddMinutes(1).AddTicks(9));
+        Assert.Equal(Now, terms.ValidFrom);
+        Assert.Equal(Now.AddMinutes(1), terms.ValidTo);
+        Assert.Equal(TimeSpan.Zero, terms.ValidFrom.Offset);
+        Assert.Throws<ArgumentException>(() => Terms(start: Now.AddTicks(1), end: Now.AddTicks(9)));
+        Assert.False(Check(Terms(end: Now.AddTicks(9))).Eligible);
+    }
 }
