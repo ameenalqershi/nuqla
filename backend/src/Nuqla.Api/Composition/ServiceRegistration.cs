@@ -13,6 +13,8 @@ using Nuqla.Infrastructure.Identity;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Application.Places;
 using Nuqla.Application.Geography;
+using Nuqla.Application.Pricing;
+using Nuqla.Infrastructure.Pricing;
 using Nuqla.Infrastructure.Places;
 using Nuqla.Infrastructure.Geography;
 namespace Nuqla.Api.Composition;
@@ -35,6 +37,8 @@ public static class ServiceRegistration
         builder.Services.AddScoped<IIdempotentCommand, IdempotentCommand>();
         builder.Services.AddScoped<IPlaceRepository, PlaceRepository>();
         builder.Services.AddScoped<PlaceService>();
+        builder.Services.AddScoped<IPricingRepository, PricingRepository>();
+        builder.Services.AddScoped<PricingService>();
         builder.Services.AddScoped<LocationService>();
         builder.Services.AddHttpClient<ILocationProvider, GoogleLocationProvider>(client => client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
         builder.Services.AddScoped<IIdentityRepository, IdentityRepository>();

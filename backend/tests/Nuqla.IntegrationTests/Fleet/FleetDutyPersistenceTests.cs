@@ -1,0 +1,539 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Nuqla.Application.Common;
+using Nuqla.Application.Fleet;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Fleet;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Npgsql;
+
+namespace Nuqla.IntegrationTests.Fleet;
+
+public sealed class FleetDutyPersistenceTests
+{
+    private static readonly string Schema = "fleet_cap02_" + Guid.NewGuid().ToString("N");
+    private static readonly DateTimeOffset Now = new(2026, 12, 13, 3, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
+
+    private sealed class FleetContext(DbContextOptions<FleetContext> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder builder)
+        {
+            FleetDutyConfiguration.Configure(builder.Entity<FleetDutyRecord>(), Schema);
+            FleetCatalogConfiguration.Configure(builder, Schema);
+        }
+    }
+    private static FleetContext Open(string connection) =>
+        new(new DbContextOptionsBuilder<FleetContext>().UseNpgsql(connection).Options);
+
+    // This test uses the real fleet persistence mapping and separate PostgreSQL sessions.
+    // It does not claim the pending production migration or HTTP routes are implemented.
+    [PostgresFact]
+    public async Task DurableStateAndDatabaseConstraintsRejectConcurrentOrDuplicateAssignments()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw), "An isolated PostgreSQL database is mandatory in CI.");
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        var cs = connection.ConnectionString;
+        var captain = Guid.NewGuid();
+        var secondCaptain = Guid.NewGuid();
+        var category = Guid.NewGuid();
+        var vehicle = new FleetVehicle(Guid.NewGuid(), captain, category, 4, VehicleApproval.Approved);
+        var secondVehicle = new FleetVehicle(Guid.NewGuid(), secondCaptain, category, 4, VehicleApproval.Approved);
+        var trip = Guid.NewGuid();
+        var ct = CancellationToken.None;
+        try
+        {
+            await using (var setup = Open(cs))
+            {
+                var script = setup.Database.GenerateCreateScript();
+                await setup.Database.ExecuteSqlRawAsync(script, ct);
+                var store = new EfFleetDutyStore(setup);
+                foreach (var (id, car) in new[] { (captain, vehicle), (secondCaptain, secondVehicle) })
+                {
+                    var duty = await store.LoadAsync(id, ct);
+                    duty.GoOnline(1, true, car, Now);
+                    await store.StageAsync(duty, 1, ct);
+                }
+                await setup.SaveChangesAsync(ct);
+            }
+
+            await using (var left = Open(cs))
+            await using (var right = Open(cs))
+            {
+                var leftStore = new EfFleetDutyStore(left);
+                var rightStore = new EfFleetDutyStore(right);
+                var first = await leftStore.LoadAsync(captain, ct);
+                var second = await rightStore.LoadAsync(captain, ct);
+                Assert.Equal(first.Snapshot, second.Snapshot);
+                first.Assign(2, trip, true, vehicle, category, 1, Now, Limit);
+                second.Assign(2, Guid.NewGuid(), true, vehicle, category, 1, Now, Limit);
+                await leftStore.StageAsync(first, 2, ct);
+                await rightStore.StageAsync(second, 2, ct);
+                async Task<bool> Commit(FleetContext context)
+                {
+                    try { await context.SaveChangesAsync(ct); return true; }
+                    catch (DbUpdateConcurrencyException) { return false; }
+                }
+                var results = await Task.WhenAll(Commit(left), Commit(right));
+                Assert.Single(results, x => x);
+            }
+
+            Guid winner;
+            await using (var verify = Open(cs))
+            {
+                var duty = await new EfFleetDutyStore(verify).LoadAsync(captain, ct);
+                Assert.Equal(DutyState.Busy, duty.Snapshot.State);
+                Assert.Equal(3L, duty.Snapshot.Version);
+                Assert.Equal(vehicle.Id, duty.Snapshot.VehicleId);
+                winner = duty.Snapshot.AssignedTrip ?? throw new InvalidOperationException("Missing trip.");
+            }
+            await using (var duplicate = Open(cs))
+            {
+                var store = new EfFleetDutyStore(duplicate);
+                var duty = await store.LoadAsync(secondCaptain, ct);
+                duty.Assign(2, winner, true, secondVehicle, category, 1, Now, Limit);
+                await store.StageAsync(duty, 2, ct);
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => duplicate.SaveChangesAsync(ct));
+                Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+            }
+            await using (var verify = Open(cs))
+            {
+                var duty = await new EfFleetDutyStore(verify).LoadAsync(secondCaptain, ct);
+                Assert.Equal(DutyState.Online, duty.Snapshot.State);
+                Assert.Null(duty.Snapshot.AssignedTrip);
+                Assert.Equal(2L, duty.Snapshot.Version);
+            }
+        }
+        finally
+        {
+            // This random schema belongs only to this test, on a verified *_test database.
+            await using var cleanup = new NpgsqlConnection(cs);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    [PostgresFact]
+    public async Task CatalogPersistsOwnershipAndRechecksCategoryAndDocumentRevision()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw), "An isolated PostgreSQL database is mandatory in CI.");
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        var cs = connection.ConnectionString;
+        var ct = CancellationToken.None;
+        var categoryId = Guid.NewGuid();
+        var captainId = Guid.NewGuid();
+        var actor = new AuthenticatedActor(captainId, Guid.NewGuid(), "captain", []);
+        var other = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var control = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "control", ["cap-02.updateCategory"]);
+        var input = new VehicleInput(categoryId, "Make", "Model", "1234", "White", 4, 2020);
+        var authority = new TestApprovalAuthority(captainId);
+        Guid vehicleId;
+        try
+        {
+            await using (var db = Open(cs))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.Add(new FleetCategory(categoryId, "Economy", 4, true, null));
+                await db.SaveChangesAsync(ct);
+                var store = new EfFleetCatalogStore(db);
+                var service = new FleetCatalogService(store, new EfFleetDutyStore(db), new TestWork(db));
+                var fault = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(other, input, 1, ct));
+                Assert.Equal(403, fault.Status);
+                var created = await service.UpdateOwnVehicleAsync(actor, input, 1, ct);
+                vehicleId = created.Id;
+                Assert.Equal(captainId, created.CaptainId);
+                Assert.Equal("pending", created.Status);
+                Assert.Equal(2L, created.Version);
+                var denied = await Assert.ThrowsAsync<AppFault>(() => service.UpdateCategoryAsync(actor, categoryId,
+                    new VehicleCategoryInput("Economy", 4, false), 1, ct));
+                Assert.Equal(403, denied.Status);
+            }
+
+            await using (var db = Open(cs))
+            {
+                var store = new EfFleetCatalogStore(db);
+                var vehicle = await store.VehicleForCaptainAsync(captainId, ct) ?? throw new InvalidOperationException("Missing vehicle.");
+                var category = await store.CategoryAsync(categoryId, ct) ?? throw new InvalidOperationException("Missing category.");
+                var source = new CatalogEligibilitySource(store, authority);
+                authority.Approved = true;
+                authority.VerifiedVehicle = vehicleId;
+                authority.VerifiedDetailsVersion = 2;
+                Assert.Equal(VehicleApproval.Pending, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
+                vehicle.Review(2, true, category, true);
+                await db.SaveChangesAsync(ct);
+                Assert.Equal(VehicleApproval.Approved, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
+                authority.VerifiedDetailsVersion = 0;
+                Assert.Equal(VehicleApproval.Disabled, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
+                authority.VerifiedDetailsVersion = 2;
+                var dutyStore = new EfFleetDutyStore(db);
+                var duty = await dutyStore.LoadAsync(captainId, ct);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                await dutyStore.StageAsync(duty, 1, ct);
+                await db.SaveChangesAsync(ct);
+                var service = new FleetCatalogService(store, dutyStore, new TestWork(db));
+                var busy = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input with { Plate = "changed" }, 3, ct));
+                Assert.Equal(409, busy.Status);
+                Assert.Equal("1234", vehicle.Plate);
+                var changed = await service.UpdateCategoryAsync(control, categoryId, new VehicleCategoryInput("Economy", 4, true, "Revised requirements"), 1, ct);
+                Assert.Equal(2L, changed.Version);
+            }
+
+            await using (var db = Open(cs))
+            {
+                var store = new EfFleetCatalogStore(db);
+                var source = new CatalogEligibilitySource(store, authority);
+                Assert.Equal(VehicleApproval.Disabled, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
+                var dutyStore = new EfFleetDutyStore(db);
+                var duty = await dutyStore.LoadAsync(captainId, ct);
+                duty.GoOffline(2);
+                await dutyStore.StageAsync(duty, 2, ct);
+                await db.SaveChangesAsync(ct);
+                var service = new FleetCatalogService(store, dutyStore, new TestWork(db));
+                var stale = await Assert.ThrowsAsync<AppFault>(() => service.UpdateOwnVehicleAsync(actor, input, 1, ct));
+                Assert.Equal(412, stale.Status);
+                var updated = await service.UpdateOwnVehicleAsync(actor, input with { Plate = "9876" }, 3, ct);
+                Assert.Equal(vehicleId, updated.Id);
+                Assert.Equal("pending", updated.Status);
+                Assert.Equal(4L, updated.Version);
+                Assert.Equal(VehicleApproval.Disabled, (await source.GetAsync(captainId, ct))!.Vehicle!.Approval);
+            }
+            await using (var db = Open(cs))
+            {
+                var store = new EfFleetCatalogStore(db);
+                var vehicle = await store.VehicleForCaptainAsync(captainId, ct);
+                Assert.NotNull(vehicle);
+                Assert.Equal("9876", vehicle.Plate);
+                Assert.Equal(4L, vehicle.DetailsVersion);
+                Assert.Equal(VehicleApproval.Pending, vehicle.Approval);
+                var duplicate = new RegisteredVehicle(Guid.NewGuid(), captainId, (await store.CategoryAsync(categoryId, ct))!,
+                    "Make", "Other", "other", "Blue", 4, 2020);
+                store.Add(duplicate);
+                var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(ct));
+                Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(cs);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    [PostgresFact]
+    public async Task DispatchCandidatesAndAssignmentParticipateInCallerTransaction()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw), "An isolated PostgreSQL database is mandatory in CI.");
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        var cs = connection.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var authority = new TestApprovalAuthority(captain) { Approved = true, VerifiedDetailsVersion = 1 };
+        var clock = new TestClock { Now = Now };
+        try
+        {
+            await using (var db = Open(cs))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                var category = new FleetCategory(categoryId, "Economy", 4, true, null);
+                var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "1234", "White", 4, 2020);
+                vehicle.Review(1, true, category, true);
+                authority.VerifiedVehicle = vehicle.Id;
+                db.Add(category); db.Add(vehicle);
+                var duty = new CaptainDuty(captain);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                db.Add(new FleetDutyRecord(duty));
+                await db.SaveChangesAsync(ct);
+            }
+            FleetDispatchService Service(FleetContext db)
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                return new(catalog, new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), clock);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                var capacity = await service.ResolveCategoryAsync(categoryId, 4, ct);
+                Assert.Equal(4, capacity.Seats);
+                Assert.Equal("Economy", capacity.Name);
+                var overflow = await Assert.ThrowsAsync<AppFault>(() => service.ResolveCategoryAsync(categoryId, 5, ct));
+                Assert.Equal(409, overflow.Status);
+                var candidate = Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                Assert.Equal(captain, candidate.CaptainId);
+                Assert.Equal(2L, candidate.DutyVersion);
+                clock.Now = Now.Add(Limit);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                clock.Now = Now;
+                // A participant cannot write outside its caller transaction, nor
+                // under a different advisory key. It must never acquire the fleet
+                // lock itself (which would violate the agreed ordering).
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct));
+                await using (var wrongLock = await new TestWork(db).BeginAsync("fleet:test-wrong-lock", ct))
+                {
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct));
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        service.StageAcceptedLocationAsync(captain, Now, ct));
+                }
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await service.StageAcceptedLocationAsync(captain, Now, ct));
+                var future = await Assert.ThrowsAsync<AppFault>(() => service.StageAcceptedLocationAsync(captain, Now.AddSeconds(1), ct));
+                Assert.Equal(400, future.Status);
+                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct);
+                Assert.Equal(DutyState.Busy, assigned.State);
+                // Flush, then dispose without commit to prove the caller controls atomicity.
+                await db.SaveChangesAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                Assert.Single((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                await service.StageAssignmentAsync(captain, trip, categoryId, 4, 2, Limit, ct);
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var service = Service(db);
+                Assert.Empty((await service.FindCandidatesAsync(categoryId, 4, null, 10, Limit, ct)).Candidates);
+                authority.Approved = false;
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var wrong = await Assert.ThrowsAsync<AppFault>(() => service.StageCompletionAsync(captain, Guid.NewGuid(), 3, Limit, ct));
+                Assert.Equal(409, wrong.Status);
+                var completed = await service.StageCompletionAsync(captain, trip, 3, Limit, ct);
+                Assert.Equal(DutyState.Offline, completed.State);
+                Assert.Null(completed.AssignedTrip);
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(cs))
+            {
+                var duty = await new EfFleetDutyStore(db).LoadAsync(captain, ct);
+                Assert.Equal(4L, duty.Snapshot.Version);
+                Assert.Equal(DutyState.Offline, duty.Snapshot.State);
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAcceptedLocationAsync(captain, Now, ct));
+            }
+
+            // Pricing can re-read a category in the same request scope after a
+            // different transaction changed it. EF's tracked identity map must
+            // not silently return the original revision.
+            await using (var reader = Open(cs))
+            {
+                var catalog = new EfFleetCatalogStore(reader);
+                var tracked = await catalog.CategoryAsync(categoryId, ct);
+                Assert.NotNull(tracked);
+                Assert.Equal(1L, (await Service(reader).ResolveCategoryAsync(categoryId, 4, ct)).Version);
+                await using (var writer = Open(cs))
+                {
+                    await using var transaction = await new TestWork(writer).BeginAsync(FleetTransaction.LockKey, ct);
+                    var changed = await new EfFleetCatalogStore(writer).CategoryAsync(categoryId, ct);
+                    Assert.NotNull(changed);
+                    changed.Update(1, "Economy revised", 4, true, null);
+                    await transaction.CommitAsync(ct);
+                }
+                Assert.Equal(1L, tracked.Version);
+                var refreshed = await Service(reader).ResolveCategoryAsync(categoryId, 4, ct);
+                Assert.Equal(2L, refreshed.Version);
+                Assert.Equal("Economy revised", refreshed.Name);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(cs);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    [PostgresFact]
+    public async Task AutomaticResumeAndRevocationRequireCurrentEligibilityAndPreserveActiveTrip()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var captain = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var clock = new TestClock { Now = Now };
+        var authority = new TestApprovalAuthority(captain) { Approved = true, VerifiedDetailsVersion = 1 };
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                var category = new FleetCategory(categoryId, "Economy", 4, true, null);
+                var vehicle = new RegisteredVehicle(Guid.NewGuid(), captain, category, "Make", "Model", "1234", "White", 4, 2020);
+                vehicle.Review(1, true, category, true);
+                authority.VerifiedVehicle = vehicle.Id;
+                var duty = new CaptainDuty(captain);
+                duty.GoOnline(1, true, vehicle.Eligibility(category, true), Now);
+                duty.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Automatic);
+                db.AddRange(category, vehicle, new FleetDutyRecord(duty));
+                await db.SaveChangesAsync(ct);
+            }
+            FleetDispatchService Service(FleetContext db)
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                return new(catalog, new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), clock);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            clock.Now = Now.AddMinutes(5);
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageAutoResumeAsync(captain, Limit, ct)); // stale presence
+                Assert.True(await service.StageAcceptedLocationAsync(captain, clock.Now, ct));
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = false;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.True(await Service(db).StageAutoResumeAsync(captain, Limit, ct));
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageAutoResumeAsync(captain, Limit, ct));
+                Assert.False(await service.StageEligibilityRevocationAsync(captain, ct));
+                var assigned = await service.StageAssignmentAsync(captain, trip, categoryId, 1, 5, Limit, ct);
+                Assert.Equal(6L, assigned.Version);
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = false;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                var service = Service(db);
+                Assert.False(await service.StageEligibilityRevocationAsync(captain, ct));
+                var stillBusy = (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(trip, stillBusy.AssignedTrip);
+                Assert.Equal(DutyState.Busy, stillBusy.State);
+                Assert.Equal(DutyState.Offline, (await service.StageCompletionAsync(captain, trip, 6, Limit, ct)).State);
+                await transaction.CommitAsync(ct);
+            }
+            authority.Approved = true;
+            await using (var db = Open(connection))
+            {
+                var catalog = new EfFleetCatalogStore(db);
+                var service = new FleetDutyService(new EfFleetDutyStore(db), new CatalogEligibilitySource(catalog, authority), new TestWork(db), clock);
+                var actor = new AuthenticatedActor(captain, Guid.NewGuid(), "captain", []);
+                Assert.Equal(DutyState.Online, (await service.SetAvailabilityAsync(actor, new Availability("online"), 7, ct)).State);
+            }
+            authority.VerifiedDetailsVersion = 0;
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.True(await Service(db).StageEligibilityRevocationAsync(captain, ct));
+                await transaction.CommitAsync(ct);
+            }
+            await using (var db = Open(connection))
+            {
+                await using var transaction = await new TestWork(db).BeginAsync(FleetTransaction.LockKey, ct);
+                Assert.False(await Service(db).StageEligibilityRevocationAsync(captain, ct));
+                var snapshot = (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(9L, snapshot.Version);
+                Assert.Equal(DutyState.Offline, snapshot.State);
+                Assert.Null(snapshot.VehicleId);
+                Assert.Null(snapshot.LastHeartbeat);
+            }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    // Only the external CAP-01 approval authority is controlled for this integration
+    // test. All catalog/duty data and transactions use PostgreSQL.
+    private sealed class TestApprovalAuthority(Guid captain) : IFleetApprovalAuthority
+    {
+        public bool Approved { get; set; }
+        public Guid VerifiedVehicle { get; set; }
+        public long VerifiedDetailsVersion { get; set; }
+        public Task<bool> CaptainApprovedAsync(Guid id, CancellationToken ct) =>
+            Task.FromResult(id == captain && Approved);
+        public Task<bool> VehicleDocumentsVerifiedAsync(Guid id, Guid vehicle, long version, CancellationToken ct) =>
+            Task.FromResult(id == captain && vehicle == VerifiedVehicle && version == VerifiedDetailsVersion);
+    }
+
+    private sealed class TestWork(FleetContext db) : IUnitOfWork
+    {
+        public async Task<IWorkTransaction> BeginAsync(string lockKey, CancellationToken ct)
+        {
+            var transaction = await db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+                return new Transaction(db, transaction);
+            }
+            catch { await transaction.DisposeAsync(); throw; }
+        }
+        public async Task SaveAsync(CancellationToken ct) => await db.SaveChangesAsync(ct);
+        private sealed class Transaction(FleetContext db, IDbContextTransaction transaction) : IWorkTransaction
+        {
+            public async Task CommitAsync(CancellationToken ct)
+            {
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            public ValueTask DisposeAsync() => transaction.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task NonCaptainCannotReachStorageOrEligibility()
+    {
+        // Role rejection must occur before any database connection is opened.
+        var service = new FleetDutyService(null!, null!, null!, TimeProvider.System);
+        foreach (var role in new[] { "rider", "control", "unknown" })
+        {
+            var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), role, []);
+            var fault = await Assert.ThrowsAsync<AppFault>(() =>
+                service.SetAvailabilityAsync(actor, new Availability("online"), 1, CancellationToken.None));
+            Assert.Equal(403, fault.Status);
+            fault = await Assert.ThrowsAsync<AppFault>(() =>
+                service.SetHomewardAsync(actor, new HomewardMode(new GeoPoint(15, 44), Now, true), 1, CancellationToken.None));
+            Assert.Equal(403, fault.Status);
+        }
+    }
+}
