@@ -57,7 +57,9 @@
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
+        "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
+        "backend/tests/Nuqla.IntegrationTests/Support",
         "backend/tests/Nuqla.UnitTests/Support"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
