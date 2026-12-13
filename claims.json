@@ -54,7 +54,9 @@
         "backend/src/Nuqla.Infrastructure/Geography/ZoneRepository.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Geography",
-        "backend/tests/Nuqla.UnitTests/Geography"
+        "backend/tests/Nuqla.UnitTests/Geography",
+        "packages/nuqla_app/lib/src/geography/application/location_search_controller.dart",
+        "packages/nuqla_app/test/location_search_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:51:23.688Z"
     },
