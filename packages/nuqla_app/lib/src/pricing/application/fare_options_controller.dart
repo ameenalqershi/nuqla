@@ -2,15 +2,35 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shared/error_message.dart';
+import '../../authentication/application/auth_controller.dart';
 
 /// State for the original rider price-selection screens. No booking is
 /// performed here: a quote is a time-limited estimate, not a reservation.
-/// The runtime must reset on route changes, logout and account changes.
+/// Bind the same AuthController as the API session; reset on route changes.
+/// An unbound controller requires explicit host session lifecycle clearing.
 final class FareOptionsController extends ChangeNotifier {
-  FareOptionsController(this.api, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  FareOptionsController(this.api, {DateTime Function()? now, AuthController? auth})
+    : _now = now ?? DateTime.now, _auth = auth {
+    _session = _auth?.session;
+    _auth?.addListener(_sessionChanged);
+  }
   final NuqlaClient api;
   final DateTime Function() _now;
+  final AuthController? _auth;
+  Session? _session;
+  bool get _sessionUsable => !_disposed && (_auth == null ||
+      (_session != null && _session!.role == 'rider' &&
+       identical(_auth.session, _session) && !_auth.busy));
+  bool _current(int generation) => generation == _generation && _sessionUsable;
+
+  void _sessionChanged() {
+    if (_disposed) return;
+    final session = _auth?.session;
+    if (!identical(session, _session) || _auth!.busy) {
+      _session = session;
+      reset();
+    }
+  }
   List<FareQuote> _quotes = const [];
   String? _selectedId;
   String? error;
@@ -21,7 +41,7 @@ final class FareOptionsController extends ChangeNotifier {
   Timer? _expiry;
   FareRequest? _request;
 
-  List<FareQuote> get quotes => List.unmodifiable(
+  List<FareQuote> get quotes => !_sessionUsable ? const [] : List.unmodifiable(
     _quotes.where((q) => q.available && q.expiresAt.isAfter(_now())),
   );
   FareQuote? get selected {
@@ -35,6 +55,7 @@ final class FareOptionsController extends ChangeNotifier {
 
   Future<void> load(FareRequest request) async {
     if (_disposed) return;
+    if (!_sessionUsable) { reset(); return; }
     final generation = ++_generation;
     _expiry?.cancel();
     _request = request;
@@ -44,9 +65,10 @@ final class FareOptionsController extends ChangeNotifier {
     loaded = false;
     busy = true;
     notifyListeners();
+    if (!_current(generation)) return;
     try {
       final result = await api.quoteFareOptions(body: request);
-      if (_disposed || generation != _generation) return;
+      if (!_current(generation)) return;
       final ids = <String>{};
       final categories = <String>{};
       for (final q in result.quotes) {
@@ -68,12 +90,12 @@ final class FareOptionsController extends ChangeNotifier {
       loaded = true;
       _scheduleExpiry();
     } catch (e) {
-      if (!_disposed && generation == _generation) {
+      if (_current(generation)) {
         _quotes = const [];
         error = errorMessage(e);
       }
     } finally {
-      if (!_disposed && generation == _generation) {
+      if (_current(generation)) {
         busy = false;
         notifyListeners();
       }
@@ -102,10 +124,10 @@ final class FareOptionsController extends ChangeNotifier {
     final generation = _generation;
     final remaining = earliest.difference(_now());
     _expiry = Timer(remaining.isNegative ? Duration.zero : remaining, () {
-      if (_disposed || generation != _generation) return;
+      if (!_current(generation)) return;
       if (selected == null) _selectedId = null;
       notifyListeners();
-      _scheduleExpiry();
+      if (_current(generation)) _scheduleExpiry();
     });
   }
 
@@ -124,9 +146,17 @@ final class FareOptionsController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _auth?.removeListener(_sessionChanged);
+    _session = null;
     _disposed = true;
     ++_generation;
     _expiry?.cancel();
+    _request = null;
+    _quotes = const [];
+    _selectedId = null;
+    error = null;
+    busy = false;
+    loaded = false;
     super.dispose();
   }
 }
