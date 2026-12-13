@@ -96,9 +96,11 @@ public sealed class SupportHttpTests
         var dispatchScope = new TestPublicationAuthority();
         builder.Services.AddSingleton<INoticePublicationAuthority>(dispatchScope);
         var storage = new TestStorage();
+        var push = new TestPush();
+        builder.Services.AddSingleton<ISupportPushProvider>(push);
         builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
         builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
-        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch();
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch().AddSupportPushConsumption();
         await using var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -321,9 +323,33 @@ public sealed class SupportHttpTests
             await Assert.ThrowsAsync<InvalidOperationException>(Dispatch);
             // Only the rider opts into marketing. A fresh account read must
             // exclude the stranger even though both were in the confirmed set.
+            var pushEvents = await verify.OutboxMessages.AsNoTracking().Where(o => o.EventType == "support.notice.push.requested").OrderBy(o => o.Id).Select(o => o.Id).ToListAsync();
+            Assert.Equal(2, pushEvents.Count);
+            async Task<PushConsumptionResult> ConsumePush(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<NoticePushConsumer>().ConsumeAsync(eventId, default);
+            }
+            Assert.Equal(PushConsumptionResult.Missing, await ConsumePush(verificationEvent));
+            push.Outcome = PushProviderOutcome.Retry;
+            Assert.Equal(PushConsumptionResult.Retry, await ConsumePush(pushEvents[0]));
+            Assert.Null((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[0])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
+            push.Outcome = PushProviderOutcome.ConfirmedDelivery;
+            var pushResults = await Task.WhenAll(ConsumePush(pushEvents[0]), ConsumePush(pushEvents[0]));
+            Assert.Contains(PushConsumptionResult.Processed, pushResults);
+            Assert.Contains(PushConsumptionResult.AlreadyProcessed, pushResults);
+            Assert.Equal(2, push.Calls);
+            Assert.Equal((pushEvents[0], riderSession.ActorId, pushEvents[0]), push.LastRequest);
+            Assert.Equal(NoticeDeliveryStatus.Delivered, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
             recipient.UpdatePreferences("ar", false, true);
             await verify.SaveChangesAsync();
+            Assert.Equal(PushConsumptionResult.Suppressed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(PushConsumptionResult.AlreadyProcessed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(2, push.Calls);
+            Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[1])).PublishedAt);
+            Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[1])).DeliveryStatus);
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);
             var dispatchResults = await Task.WhenAll(Dispatch(), Dispatch());
             Assert.Contains(PublicationDispatchResult.Processed, dispatchResults);
@@ -427,5 +453,17 @@ public sealed class SupportHttpTests
     {
         public PublicationEligibility? Eligibility { get; set; }
         public Task<PublicationEligibility?> ReauthorizeAsync(NoticeDraft draft, IReadOnlyCollection<Guid> confirmedRecipients, CancellationToken ct) => Task.FromResult(Eligibility);
+    }
+    private sealed class TestPush : ISupportPushProvider
+    {
+        public PushProviderOutcome Outcome { get; set; }
+        public int Calls { get; private set; }
+        public (Guid, Guid, Guid) LastRequest { get; private set; }
+        public Task<PushProviderOutcome> DeliverAsync(Guid eventId, Guid recipientId, Guid noticeId, CancellationToken ct)
+        {
+            Calls++;
+            LastRequest = (eventId, recipientId, noticeId);
+            return Task.FromResult(Outcome);
+        }
     }
 }

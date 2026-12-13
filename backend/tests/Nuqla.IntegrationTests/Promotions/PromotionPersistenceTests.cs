@@ -548,4 +548,91 @@ public sealed class PromotionPersistenceTests
             await tx.CommitAsync();
         }
     }
+    private sealed class AdvancingClock : TimeProvider
+    {
+        private long ticks = Now.UtcTicks;
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref ticks), TimeSpan.Zero);
+        public void AdvanceTo(DateTimeOffset instant) => Interlocked.Exchange(ref ticks, instant.UtcTicks);
+    }
+
+    [PostgresFact]
+    public async Task ActualCatalogLockWaitCannotExtendQuoteDeadlineOrPersistCouponWrites()
+    {
+        var rider = Guid.NewGuid();
+        var promotion = Campaign("LOCKWAIT", quota: null);
+        var issued = Quote(rider);
+        var unissued = Quote(rider);
+        await using var store = await Store.CreateAsync(promotion);
+        await using (var db = store.Context())
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var participant = new PersistedCouponBookingParticipant(Service(Repo(db)), new CouponQuoteBindingStore(db));
+            await participant.BindForIssueAsync(Actor(rider), issued, "LOCKWAIT", default);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+
+        async Task VerifyBlockedRequest(bool redemption)
+        {
+            var clock = new AdvancingClock();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var ct = timeout.Token;
+            await using var holder = store.Context();
+            await using var holderTx = await holder.Database.BeginTransactionAsync(ct);
+            // Take exactly the same transaction-scoped advisory lock as the production adapter.
+            await Repo(holder).LockAndReadAsync(rider, issued.QuoteId, "LOCKWAIT", ct);
+            await using var waiter = store.Context();
+            await waiter.Database.OpenConnectionAsync(ct);
+            var pid = ((NpgsqlConnection)waiter.Database.GetDbConnection()).ProcessID;
+            await using var waiterTx = await waiter.Database.BeginTransactionAsync(ct);
+            var participant = new PersistedCouponBookingParticipant(
+                new CouponBookingService(Repo(waiter), clock, DiscountRounding.Down),
+                new CouponQuoteBindingStore(waiter));
+            Task attempt = redemption
+                ? participant.RedeemForBookingAsync(Actor(rider), issued, Guid.NewGuid(), ct)
+                : participant.BindForIssueAsync(Actor(rider), unissued, "LOCKWAIT", ct);
+            try
+            {
+                // Observe PostgreSQL itself, not a timing-dependent sleep or a mocked lock.
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Assert.False(attempt.IsCompleted, "Coupon request unexpectedly completed before lock release.");
+                    var blocked = await holder.Database.SqlQuery<bool>(
+                        $"""SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = {pid} AND locktype = 'advisory' AND NOT granted) AS "Value" """)
+                        .SingleAsync(ct);
+                    if (blocked) break;
+                    await Task.Delay(20, ct);
+                }
+                clock.AdvanceTo(issued.ExpiresAt);
+            }
+            catch
+            {
+                timeout.Cancel();
+                throw;
+            }
+            finally
+            {
+                await holderTx.RollbackAsync(CancellationToken.None);
+                // Ensure an unsuccessful observation cannot leave an unobserved database task.
+                if (ct.IsCancellationRequested)
+                {
+                    try { await attempt; }
+                    catch (Exception) { /* Preserve the original observation failure. */ }
+                }
+            }
+            var error = await Assert.ThrowsAsync<AppFault>(async () => await attempt);
+            Assert.Equal(409, error.Status);
+            Assert.DoesNotContain(waiter.ChangeTracker.Entries<QuotedCoupon>(), e => e.State == EntityState.Added);
+            Assert.DoesNotContain(waiter.ChangeTracker.Entries<CouponRedemption>(), e => e.State == EntityState.Added);
+            await waiter.SaveChangesAsync(ct);
+            await waiterTx.CommitAsync(ct);
+        }
+
+        await VerifyBlockedRequest(false);
+        await VerifyBlockedRequest(true);
+        await using var verify = store.Context();
+        Assert.Equal(issued.QuoteId, (await verify.Set<QuotedCoupon>().SingleAsync()).QuoteId);
+        Assert.Empty(await verify.Set<CouponRedemption>().ToListAsync());
+    }
 }

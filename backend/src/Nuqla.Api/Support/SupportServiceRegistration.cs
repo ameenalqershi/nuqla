@@ -56,6 +56,13 @@ public static class SupportServiceRegistration
         return services;
     }
 
+    public static IServiceCollection AddSupportPushConsumption(this IServiceCollection services)
+    {
+        services.AddScoped<INoticePushStore>(s => new NoticePushStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<NoticePushConsumer>();
+        return services;
+    }
+
     public static IServiceCollection AddSupportAttachments(this IServiceCollection services)
     {
         services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));

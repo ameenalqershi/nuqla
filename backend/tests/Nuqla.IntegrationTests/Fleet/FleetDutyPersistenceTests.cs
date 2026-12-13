@@ -367,6 +367,17 @@ public sealed class FleetDutyPersistenceTests
                     Service(reader).RequireCurrentCategoryAsync(categoryId, 4, 1, ct));
                 Assert.Equal(412, stale.Status);
                 Assert.Equal(2L, (await Service(reader).RequireCurrentCategoryAsync(categoryId, 4, 2, ct)).Version);
+                await using (var independent = new NpgsqlConnection(cs))
+                {
+                    await independent.OpenAsync(ct);
+                    await using var independentTx = await independent.BeginTransactionAsync(ct);
+                    using var identifiers = new NpgsqlCommandBuilder();
+                    var table = identifiers.QuoteIdentifier(Schema) + ".vehicle_categories";
+                    await using var competing = new NpgsqlCommand("LOCK TABLE " + table + " IN ROW EXCLUSIVE MODE NOWAIT", independent, independentTx);
+                    var blocked = await Assert.ThrowsAsync<PostgresException>(() => competing.ExecuteNonQueryAsync(ct));
+                    Assert.Equal(PostgresErrorCodes.LockNotAvailable, blocked.SqlState);
+                    await independentTx.RollbackAsync(ct);
+                }
                 var capacityDenied = await Assert.ThrowsAsync<AppFault>(() =>
                     Service(reader).RequireCurrentCategoryAsync(categoryId, 5, 2, ct));
                 Assert.Equal(409, capacityDenied.Status);

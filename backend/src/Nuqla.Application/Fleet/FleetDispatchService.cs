@@ -34,6 +34,7 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
     {
         if (expectedCategoryVersion < 1) throw AppFault.Invalid("إصدار الفئة غير صالح");
         await duties.RequireDispatchTransactionAsync(ct);
+        await catalog.FenceCategoriesAsync(ct);
         var current = await ResolveCategoryAsync(categoryId, passengers, ct);
         if (current.Version != expectedCategoryVersion) throw AppFault.Version();
         return current;

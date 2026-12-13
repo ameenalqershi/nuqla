@@ -31,7 +31,11 @@ public sealed record AnalyticsFacts(Guid CityId, int Trips, int Completed, int C
 // prior comparable period. The source must supply every enabled, authorized zone,
 // no raw rider/captain IDs and no invented zeros. Explicit policy is mandatory.
 public sealed record ForecastPolicy(int SampleCount, int TripsPerCaptainPerSlot, int LowBasisPoints,
-    int HighBasisPoints, TimeSpan MaxSnapshotAge);
+    int HighBasisPoints, TimeSpan MaxSnapshotAge)
+{
+    public bool IsValid => SampleCount >= 1 && TripsPerCaptainPerSlot >= 1 &&
+        LowBasisPoints >= 0 && HighBasisPoints > LowBasisPoints && MaxSnapshotAge > TimeSpan.Zero;
+}
 public sealed record ForecastZoneFacts(Guid ZoneId, string Name, int AvailableCaptains, int PendingTrips,
     DateTimeOffset PeakAt, IReadOnlyList<int> ComparableDemand);
 public sealed record ForecastFacts(Guid CityId, DateTimeOffset ObservedAt,
@@ -105,9 +109,7 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         if (cityId == Guid.Empty) throw AppFault.Invalid("معرف المدينة غير صحيح");
         await Current(actor, op, cityId, ct);
         var policy = forecastPolicy ?? throw Unavailable();
-        if (policy.SampleCount < 1 || policy.TripsPerCaptainPerSlot < 1 ||
-            policy.LowBasisPoints < 0 || policy.HighBasisPoints <= policy.LowBasisPoints ||
-            policy.MaxSnapshotAge <= TimeSpan.Zero) throw Unavailable();
+        if (!policy.IsValid) throw Unavailable();
         var f = await source.ForecastAsync(actor, cityId, ct) ?? throw Unavailable();
         var now = clock.GetUtcNow();
         if (f.CityId == Guid.Empty || (cityId.HasValue && cityId != f.CityId) || f.ObservedAt > now ||
