@@ -8,5 +8,11 @@
   "getProfile",
   "updateProfile",
   "getPreferences",
-  "updatePreferences"
+  "updatePreferences",
+  "listPlaces",
+  "savePlace",
+  "updatePlace",
+  "deletePlace",
+  "searchLocations",
+  "reverseGeocode"
 ]

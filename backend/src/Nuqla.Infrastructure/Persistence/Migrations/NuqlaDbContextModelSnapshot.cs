@@ -222,6 +222,61 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Places.SavedLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AddressId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AddressLabel")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("FormattedAddress")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "Id");
+
+                    b.ToTable("saved_locations", "customers", t =>
+                        {
+                            t.HasCheckConstraint("ck_location_kind", "\"Kind\" IN ('home','work','other')");
+
+                            t.HasCheckConstraint("ck_location_latitude", "\"Latitude\" BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_location_longitude", "\"Longitude\" BETWEEN -180 AND 180");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -320,6 +375,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Identity.LoginSession", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Places.SavedLocation", b =>
                 {
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()

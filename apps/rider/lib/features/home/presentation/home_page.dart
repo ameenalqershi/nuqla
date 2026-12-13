@@ -12,6 +12,9 @@ class HomePage extends StatelessWidget {
     body: ListView(padding: const EdgeInsets.all(24), children: [
       const Text('أهلًا بك في نُقلة', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
       const SizedBox(height: 24),
+      Card(child: ListTile(leading: const Icon(Icons.bookmark_border), title: const Text('الأماكن المحفوظة'),
+        subtitle: const Text('المنزل والعمل ووجهاتك المفضلة'), trailing: const Icon(Icons.chevron_left),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlacesPage(api: dependencies.api))))),
       Card(child: ListTile(leading: const Icon(Icons.person_outline), title: const Text('حسابي'), subtitle: const Text('تعديل بياناتك ومعلومات الطوارئ'), trailing: const Icon(Icons.chevron_left),
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfilePage(api: dependencies.api))))),
     ]),

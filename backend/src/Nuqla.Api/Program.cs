@@ -2,6 +2,8 @@ using Nuqla.Api.Composition;
 using Nuqla.Api.Health;
 using Nuqla.Api.Identity;
 using Nuqla.Api.Profiles;
+using Nuqla.Api.Places;
+using Nuqla.Api.Geography;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
 var bootstrap = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
@@ -18,12 +20,14 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseRouting();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapNuqlaHealth();
 app.MapIdentity();
 app.MapProfiles();
+app.MapPlaces();
+app.MapLocations();
 app.Run();
 
 public partial class Program { }

@@ -11,6 +11,10 @@ using Nuqla.Application.Profiles;
 using Nuqla.Contracts.V1;
 using Nuqla.Infrastructure.Identity;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Application.Places;
+using Nuqla.Application.Geography;
+using Nuqla.Infrastructure.Places;
+using Nuqla.Infrastructure.Geography;
 namespace Nuqla.Api.Composition;
 
 public static class ServiceRegistration
@@ -28,6 +32,11 @@ public static class ServiceRegistration
             protection.PersistKeysToFileSystem(new DirectoryInfo(directory));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        builder.Services.AddScoped<IIdempotentCommand, IdempotentCommand>();
+        builder.Services.AddScoped<IPlaceRepository, PlaceRepository>();
+        builder.Services.AddScoped<PlaceService>();
+        builder.Services.AddScoped<LocationService>();
+        builder.Services.AddHttpClient<ILocationProvider, GoogleLocationProvider>(client => client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
         builder.Services.AddScoped<IIdentityRepository, IdentityRepository>();
         builder.Services.AddScoped<ISecretService, SecretService>();
         builder.Services.AddScoped<IOtpSender, DevelopmentOtpSender>();
@@ -37,6 +46,9 @@ public static class ServiceRegistration
         builder.Services.AddAuthorization();
         builder.Services.AddRateLimiter(options =>
         {
+            options.AddPolicy("maps", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.OnRejected = (context, _) => new ValueTask(ApiProblems.WriteAsync(context.HttpContext, 429, "rate_limited", "طلبات كثيرة؛ حاول مجددًا لاحقًا"));
             options.AddPolicy("authentication", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

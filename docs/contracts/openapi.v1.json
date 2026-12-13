@@ -2705,7 +2705,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -2847,7 +2847,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -2994,7 +2994,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3148,7 +3148,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3288,7 +3288,7 @@
           "captain"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3443,7 +3443,7 @@
           "captain"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
