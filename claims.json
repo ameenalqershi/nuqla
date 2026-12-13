@@ -139,6 +139,15 @@
         "packages/nuqla_app/test/reporting_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
+    },
+    {
+      "issue": 29,
+      "agent": "qa01-session-agent-20261213-71af",
+      "paths": [
+        "backend/tests/Nuqla.IntegrationTests/Security",
+        "docs/quality/session-security.md"
+      ],
+      "claimedAt": "2026-12-13T08:01:22.394Z"
     }
   ]
 }
