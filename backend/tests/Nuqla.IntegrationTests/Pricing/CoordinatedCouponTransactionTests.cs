@@ -143,6 +143,15 @@ public sealed class CoordinatedCouponTransactionTests
                 Assert.Equal(49L, binding.DiscountMinor);
                 Assert.Equal(441L, binding.NetFareMinor);
                 Assert.Equal(quote.Id, binding.QuoteId);
+                if (!proposedConstraints)
+                {
+                    await using var competing = Context();
+                    await using var writer = await competing.Database.BeginTransactionAsync();
+                    var blocked = await Assert.ThrowsAsync<PostgresException>(() =>
+                        competing.Database.ExecuteSqlRawAsync("LOCK TABLE geography.service_zones IN ROW EXCLUSIVE MODE NOWAIT"));
+                    Assert.Equal(PostgresErrorCodes.LockNotAvailable, blocked.SqlState);
+                    await writer.RollbackAsync();
+                }
                 await db.SaveChangesAsync();
                 if (commit) await tx.CommitAsync(default);
                 return quote.Id;
@@ -262,6 +271,28 @@ public sealed class CoordinatedCouponTransactionTests
             Assert.Equal(used.BookingId, consumed.ConsumedBookingId);
             Assert.Equal(2, await final.Set<QuotedCoupon>().CountAsync());
             Assert.False(await Consume(consumed.Id, true));
+            if (!proposedConstraints)
+            {
+                await using (var writer = Context())
+                {
+                    await using var tx = await new EfUnitOfWork(writer).BeginAsync(ZoneCatalogTransaction.LockKey, default);
+                    var zones = new ZoneRepository(writer);
+                    var zone = await zones.GetAsync(tariff.ZoneId, default);
+                    Assert.NotNull(zone);
+                    zones.Replace(zone.Revise(zone.CityId, zone.Name, zone.Polygon, true, 10000));
+                    await tx.CommitAsync(default);
+                }
+                await using (var db = Context())
+                {
+                    await using var tx = await new EfUnitOfWork(db).BeginAsync("qualification:stale-booking", default);
+                    var stale = await Assert.ThrowsAsync<AppFault>(() => Services(db).Pricing.ConsumeVerifiedForBookingAsync(
+                        actor, ordinary, Guid.NewGuid(), route, 1, TimeSpan.FromMinutes(1), default));
+                    Assert.Equal(409, stale.Status);
+                    await tx.CommitAsync(default);
+                }
+                await using var verify = Context();
+                Assert.Null((await verify.Set<FareQuote>().SingleAsync(q => q.Id == ordinary)).ConsumedBookingId);
+            }
         }
         finally
         {
