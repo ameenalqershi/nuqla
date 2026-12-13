@@ -171,6 +171,109 @@ public sealed class SupportHttpTests
     }
 
     [PostgresFact]
+    public async Task InboxOnlyRoutesUseMigratedStorageAndRealSessionsWithoutExternalAdapters()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var pg = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", pg.Database ?? "", StringComparison.Ordinal);
+        pg.Database = "nuqla_eng02_inbox_" + Guid.NewGuid().ToString("N") + "_test";
+        var created = false;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:Nuqla"] = pg.ConnectionString;
+        builder.Configuration["Identity:OtpHashKey"] = "isolated-inbox-test-only";
+        builder.AddNuqla();
+        builder.Services.RemoveAll<TimeProvider>();
+        var clock = new TestClock { Now = Now };
+        builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.Services.AddSupportRepository().AddSupportInbox();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapSupportOperations("listNotifications", "readNotification");
+        try
+        {
+            await using (var setup = app.Services.CreateAsyncScope())
+            {
+                var db = setup.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                created = true;
+                await DatabaseMigrator.MigrateAsync(db);
+                Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+                Assert.Null(setup.ServiceProvider.GetService<SupportTicketService>());
+                Assert.Null(setup.ServiceProvider.GetService<IPrivateAttachmentStorage>());
+                Assert.Null(setup.ServiceProvider.GetService<INoticeAudienceAuthority>());
+                Assert.Null(setup.ServiceProvider.GetService<ISupportPushProvider>());
+            }
+            await app.StartAsync();
+            using var owner = app.GetTestClient();
+            using var other = app.GetTestClient();
+            using var control = app.GetTestClient();
+            using var denied = app.GetTestClient();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync(Notices)).StatusCode);
+            var ownerSession = await SeedSession(app, owner, "rider");
+            var otherSession = await SeedSession(app, other, "captain");
+            var controlSession = await SeedSession(app, control, "control", "eng-02.listNotifications");
+            await SeedSession(app, denied, "control");
+            var own = Enumerable.Range(0, 3).Select(i => new RecipientNotice(ownerSession.ActorId,
+                "Inbox " + i, "Private body", "support", Now.AddMinutes(-1))).OrderBy(x => x.Id).ToArray();
+            var foreign = new RecipientNotice(otherSession.ActorId, "Other", "Private other", "support", Now.AddMinutes(-1));
+            var staffNotice = new RecipientNotice(controlSession.ActorId, "Control", "Private control", "support", Now.AddMinutes(-1));
+            await using (var seed = app.Services.CreateAsyncScope())
+            {
+                var db = seed.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                db.AddRange(own.Cast<object>().Append(foreign).Append(staffNotice));
+                await db.SaveChangesAsync();
+            }
+            var page = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2"));
+            Assert.Equal(own.Take(2).Select(x => x.Id), page.Items.Select(x => x.Id));
+            Assert.NotNull(page.NextCursor);
+            var tail = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2&cursor=" + page.NextCursor));
+            Assert.Equal(own[2].Id, Assert.Single(tail.Items).Id);
+            Assert.Null(tail.NextCursor);
+            Assert.Equal(foreign.Id, Assert.Single((await Read<NoticePage>(await other.GetAsync(Notices))).Items).Id);
+            Assert.Equal(staffNotice.Id, Assert.Single((await Read<NoticePage>(await control.GetAsync(Notices))).Items).Id);
+            Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync(Notices + "?cursor=invalid")).StatusCode);
+            string ReadPath(Guid id) => Notices + "/" + id + "/read";
+            Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync(ReadPath(own[0].Id), null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
+            var attempts = await Task.WhenAll(owner.PostAsync(ReadPath(own[0].Id), null),
+                owner.PostAsync(ReadPath(own[0].Id), null));
+            Assert.All(attempts, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+            await using (var check = app.Services.CreateAsyncScope())
+            {
+                var db = check.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var rows = await db.Set<RecipientNotice>().AsNoTracking().ToListAsync();
+                Assert.Equal(Now, rows.Single(x => x.Id == own[0].Id).ReadAt);
+                Assert.All(rows.Where(x => x.Id != own[0].Id), x => Assert.Null(x.ReadAt));
+                Assert.Empty(await db.OutboxMessages.ToListAsync());
+            }
+            Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Tickets)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync(Notices + "/preview", null)).StatusCode);
+            await using (var logout = app.Services.CreateAsyncScope())
+                await logout.ServiceProvider.GetRequiredService<SessionService>().LogoutAsync(ownerSession.AccessToken, default);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await owner.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await owner.PostAsync(ReadPath(own[1].Id), null)).StatusCode);
+        }
+        finally
+        {
+            await app.StopAsync();
+            if (created)
+            {
+                var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+                NuqlaDbContext.Configure(options, pg.ConnectionString);
+                await using var db = new NuqlaDbContext(options.Options);
+                await db.Database.EnsureDeletedAsync();
+            }
+        }
+    }
+
+    [PostgresFact]
     public Task TicketAndInboxHttpJourneysUseRealSessionsTransactionsAndReplay() => RunJourney(false);
 
     [PostgresFact]

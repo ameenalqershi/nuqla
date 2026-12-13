@@ -131,7 +131,8 @@ public sealed class ReportingCompositionTests
         public Task<bool> AllowsAsync(AuthenticatedActor current,string operation,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,string operation, ReportSelection selection,Guid? after,int take,CancellationToken ct)=>throw new NotSupportedException();
         public Task<Uri> CreateReadLinkAsync(string artifactKey,DateTimeOffset expiresAt,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<TripReportData> ReadAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<TripReportData?> ReadAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<bool> IsTripSnapshotCurrentAsync(AuthenticatedActor actor,OperationalReportFence fence,CancellationToken ct)=>throw new NotSupportedException();
         public Task<OperationalReportSnapshot<RevenueFacts>?> RevenueAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<OperationalReportSnapshot<PaymentFacts>?> PaymentsAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<OperationalReportSnapshot<CaptainFacts>?> CaptainsAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
