@@ -260,8 +260,46 @@ public sealed class SupportApplicationTests
         Assert.Empty(_ports.Drafts);
     }
 
-    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage, INoticeBroadcastStore, INoticeAudienceAuthority
+    [Fact]
+    public async Task SummaryUsesConfiguredLocalWeekAndDeniesMissingScope()
     {
+        var staff = Actor(_owner, "control", "eng-02.getSupportSummary");
+        var options = new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, null);
+        var service = new SupportInformationService(_ports, options, new FixedClock());
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.SummaryAsync(staff, default))).Status);
+        _ports.SummaryCount = 3;
+        Assert.Equal(3, (await service.SummaryAsync(staff, default)).ClosedThisWeek);
+        var local = TimeZoneInfo.ConvertTime(Now, TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"));
+        var expected = new DateTimeOffset(local.Date.AddDays(-(int)local.DayOfWeek), TimeSpan.FromHours(3)).ToUniversalTime();
+        Assert.Equal(expected, _ports.SummaryFrom);
+        Assert.Equal(Now, _ports.SummaryThrough);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.SummaryAsync(Actor(_owner), default))).Status);
+    }
+
+    [Fact]
+    public void ContactReturnsOnlyExplicitPublicConfiguration()
+    {
+        var actor = Actor(_owner);
+        var options = new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, null);
+        Assert.Equal(404, Assert.Throws<AppFault>(() => new SupportInformationService(_ports, options, new FixedClock()).Contact(actor)).Status);
+        var configured = options with { Uri = "https://support.example.invalid/contact" };
+        var service = new SupportInformationService(_ports, configured, new FixedClock());
+        Assert.Equal(configured.Uri, service.Contact(actor).Uri);
+        Assert.Equal(403, Assert.Throws<AppFault>(() => service.Contact(Actor(_owner, "control"))).Status);
+        Assert.Throws<InvalidOperationException>(() => new SupportInformationService(_ports, options with { Uri = "javascript:alert(1)" }, new FixedClock()).Contact(actor));
+    }
+
+    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage, INoticeBroadcastStore, INoticeAudienceAuthority, ISupportSummaryReader
+    {
+        public int? SummaryCount { get; set; }
+        public DateTimeOffset SummaryFrom { get; private set; }
+        public DateTimeOffset SummaryThrough { get; private set; }
+        public Task<int?> CountAssignedClosedAsync(AuthenticatedActor actor, DateTimeOffset from, DateTimeOffset through, CancellationToken ct)
+        {
+            SummaryFrom = from;
+            SummaryThrough = through;
+            return Task.FromResult(SummaryCount);
+        }
         public IReadOnlyCollection<Guid>? AudienceIds { get; set; }
         public List<NoticeDraft> Drafts { get; } = [];
         public List<Guid> Publications { get; } = [];

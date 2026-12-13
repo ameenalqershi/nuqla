@@ -338,6 +338,57 @@ public sealed class SupportPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task WeeklySummaryCountsOnlyAssignedClosedTicketsAndFreshPermission()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>().UseNpgsql(builder.ConnectionString).Options;
+        var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+        var from = now.AddDays(-2);
+        var staff = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        const string permission = "eng-02.getSupportSummary";
+        var account = new UserAccount(staff, "+10000000001", "control", now);
+        account.SetPermissions([permission]);
+        var actor = new Nuqla.Application.Identity.AuthenticatedActor(staff, Guid.NewGuid(), "control", [permission]);
+        SupportTicket Closed(Guid assigned, DateTimeOffset at)
+        {
+            var ticket = new SupportTicket(owner, TicketRequesterRole.Rider, "Help", "trip", "Details", at.AddMinutes(-1));
+            ticket.Assign(assigned, true, assigned, 1, at);
+            ticket.Close(assigned, true, "resolved", 2, at);
+            return ticket;
+        }
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await CreateSchemaAsync(setup, builder.ConnectionString);
+            setup.AddRange(account, Closed(staff, from), Closed(staff, now), Closed(staff, from.AddSeconds(-1)),
+                Closed(staff, now.AddSeconds(1)), Closed(other, now),
+                new SupportTicket(owner, TicketRequesterRole.Rider, "Open", "trip", "Details", now));
+            await setup.SaveChangesAsync();
+            await using var db = new SupportTestContext(options);
+            var reader = new SupportSummaryReader(db);
+            Assert.Equal(2, await reader.CountAssignedClosedAsync(actor, from, now, default));
+            Assert.Null(await reader.CountAssignedClosedAsync(actor with { Permissions = [] }, from, now, default));
+            account.SetPermissions([]);
+            await setup.SaveChangesAsync();
+            Assert.Null(await reader.CountAssignedClosedAsync(actor, from, now, default));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
     // Generated DDL contains regex quantifiers such as {64}. Execute directly via
     // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
     private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)
