@@ -68,7 +68,9 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PricingConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Pricing",
         "backend/tests/Nuqla.IntegrationTests/Pricing",
-        "backend/tests/Nuqla.UnitTests/Pricing"
+        "backend/tests/Nuqla.UnitTests/Pricing",
+        "packages/nuqla_app/lib/src/pricing",
+        "packages/nuqla_app/test/fare_options_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:50:12.269Z"
     },
