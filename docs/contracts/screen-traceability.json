@@ -1,0 +1,3697 @@
+[
+  {
+    "app": "Rider",
+    "number": "01",
+    "title": "مرحباً بك",
+    "figmaId": "9:85",
+    "workItems": [
+      "RID-01"
+    ],
+    "candidateOperationIds": [],
+    "integrationStatus": "planned",
+    "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance."
+  },
+  {
+    "app": "Rider",
+    "number": "02",
+    "title": "الرئيسية",
+    "figmaId": "9:111",
+    "workItems": [
+      "MAP-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "03",
+    "title": "البحث عن الوجهة",
+    "figmaId": "9:233",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "04",
+    "title": "اختيار الرحلة — اقتصادي",
+    "figmaId": "9:293",
+    "workItems": [
+      "PRC-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "05",
+    "title": "اختيار الرحلة — تاكسي",
+    "figmaId": "9:380",
+    "workItems": [
+      "PRC-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "06",
+    "title": "اختيار الرحلة — عائلي",
+    "figmaId": "9:467",
+    "workItems": [
+      "PRC-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "07",
+    "title": "المحفظة والدفع",
+    "figmaId": "9:554",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "08",
+    "title": "حسابي",
+    "figmaId": "9:597",
+    "workItems": [
+      "CUS-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "09",
+    "title": "تفاصيل الرحلة",
+    "figmaId": "9:657",
+    "workItems": [
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "10",
+    "title": "الإعدادات",
+    "figmaId": "9:707",
+    "workItems": [
+      "CUS-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "11",
+    "title": "تسجيل الدخول",
+    "figmaId": "9:764",
+    "workItems": [
+      "ID-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "12",
+    "title": "رمز التحقق",
+    "figmaId": "9:776",
+    "workItems": [
+      "ID-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "13",
+    "title": "المعلومات الشخصية",
+    "figmaId": "9:788",
+    "workItems": [
+      "CUS-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "14",
+    "title": "إضافة المنزل",
+    "figmaId": "9:809",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "15",
+    "title": "إضافة العمل",
+    "figmaId": "9:824",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "16",
+    "title": "إضافة مكان جديد",
+    "figmaId": "9:839",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "17",
+    "title": "شحن الرصيد",
+    "figmaId": "9:854",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "18",
+    "title": "مراجعة الشحن",
+    "figmaId": "9:869",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "19",
+    "title": "إدخال كوبون",
+    "figmaId": "9:887",
+    "workItems": [
+      "ENG-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "20",
+    "title": "تحديد الموقع",
+    "figmaId": "9:899",
+    "workItems": [
+      "CUS-02",
+      "MAP-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode",
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "21",
+    "title": "الأماكن المحفوظة",
+    "figmaId": "9:1004",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "22",
+    "title": "طريقة الدفع",
+    "figmaId": "9:1035",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "23",
+    "title": "بوابة الدفع",
+    "figmaId": "9:1068",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "24",
+    "title": "سجل المدفوعات",
+    "figmaId": "9:1133",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "25",
+    "title": "الإكرامية",
+    "figmaId": "9:1174",
+    "workItems": [
+      "TRP-02",
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt",
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "26",
+    "title": "رحلاتي",
+    "figmaId": "9:1223",
+    "workItems": [
+      "TRP-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "27",
+    "title": "العروض والقسائم",
+    "figmaId": "9:1257",
+    "workItems": [
+      "ENG-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "28",
+    "title": "دعوة الأصدقاء",
+    "figmaId": "9:1286",
+    "workItems": [
+      "ENG-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "29",
+    "title": "نتائج البحث",
+    "figmaId": "9:1303",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "30",
+    "title": "تنبيه الموقع",
+    "figmaId": "9:1334",
+    "workItems": [
+      "CUS-02",
+      "MAP-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode",
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "01",
+    "title": "الرئيسية — متاح",
+    "figmaId": "9:1365",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "02",
+    "title": "طلب جديد",
+    "figmaId": "9:1478",
+    "workItems": [
+      "DSP-01",
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch",
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "03",
+    "title": "التوجه للراكب",
+    "figmaId": "9:1524",
+    "workItems": [
+      "MAP-01",
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations",
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "04",
+    "title": "انتظار الراكب",
+    "figmaId": "9:1562",
+    "workItems": [
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "05",
+    "title": "رمز بدء الرحلة",
+    "figmaId": "9:1600",
+    "workItems": [
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "06",
+    "title": "الرحلة جارية",
+    "figmaId": "9:1613",
+    "workItems": [
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "07",
+    "title": "إنهاء الرحلة",
+    "figmaId": "9:1651",
+    "workItems": [
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "08",
+    "title": "الأرباح",
+    "figmaId": "9:1688",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "09",
+    "title": "المحفظة",
+    "figmaId": "9:1733",
+    "workItems": [
+      "PAY-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "10",
+    "title": "خريطة الطلب",
+    "figmaId": "9:1776",
+    "workItems": [
+      "MAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "11",
+    "title": "الأداء",
+    "figmaId": "9:1886",
+    "workItems": [
+      "DRV-02",
+      "FIN-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptainPerformance",
+      "getEarnings"
+    ],
+    "integrationStatus": "planned",
+    "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance."
+  },
+  {
+    "app": "Captain",
+    "number": "12",
+    "title": "رحلاتي",
+    "figmaId": "9:1933",
+    "workItems": [
+      "TRP-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "13",
+    "title": "الحوافز والمكافآت",
+    "figmaId": "9:1967",
+    "workItems": [
+      "ENG-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "14",
+    "title": "التسويات",
+    "figmaId": "9:1996",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "15",
+    "title": "حساب الكابتن",
+    "figmaId": "9:2025",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "16",
+    "title": "الوثائق",
+    "figmaId": "9:2081",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "17",
+    "title": "مركز الدعم",
+    "figmaId": "9:2119",
+    "workItems": [
+      "ENG-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "18",
+    "title": "السلامة والطوارئ",
+    "figmaId": "9:2147",
+    "workItems": [
+      "SAF-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "19",
+    "title": "سجل الإشعارات",
+    "figmaId": "9:2177",
+    "workItems": [
+      "ENG-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "20",
+    "title": "إعدادات الكابتن",
+    "figmaId": "9:2206",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "21",
+    "title": "الحالة غير متصل",
+    "figmaId": "9:2243",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "22",
+    "title": "الإنترنت ضعيف",
+    "figmaId": "9:2274",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "23",
+    "title": "التسجيل",
+    "figmaId": "9:2304",
+    "workItems": [
+      "ID-01",
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout",
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "24",
+    "title": "توثيق الهوية",
+    "figmaId": "9:2322",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "25",
+    "title": "بيانات المركبة",
+    "figmaId": "9:2340",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "26",
+    "title": "طلب سحب",
+    "figmaId": "9:2361",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "27",
+    "title": "إبلاغ عن مشكلة",
+    "figmaId": "9:2379",
+    "workItems": [
+      "SAF-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "28",
+    "title": "تقييم الراكب",
+    "figmaId": "9:2397",
+    "workItems": [
+      "TRP-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "29",
+    "title": "العودة للمنزل",
+    "figmaId": "9:2412",
+    "workItems": [
+      "CAP-02",
+      "MAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory",
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "01",
+    "title": "لوحة العمليات",
+    "figmaId": "9:2427",
+    "workItems": [
+      "ADM-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "02",
+    "title": "الخريطة المباشرة",
+    "figmaId": "9:2483",
+    "workItems": [
+      "MAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "03",
+    "title": "قائمة الرحلات",
+    "figmaId": "9:2593",
+    "workItems": [
+      "TRP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "04",
+    "title": "تفاصيل الرحلة",
+    "figmaId": "9:2645",
+    "workItems": [
+      "TRP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "05",
+    "title": "إعادة تعيين الكابتن",
+    "figmaId": "9:2708",
+    "workItems": [
+      "DSP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "06",
+    "title": "إدارة الكباتن",
+    "figmaId": "9:2748",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "07",
+    "title": "تفاصيل الكابتن",
+    "figmaId": "9:2795",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "08",
+    "title": "مراجعة التوثيق",
+    "figmaId": "9:2849",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "09",
+    "title": "إدارة العملاء",
+    "figmaId": "9:2889",
+    "workItems": [
+      "CUS-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "10",
+    "title": "تفاصيل العميل",
+    "figmaId": "9:2928",
+    "workItems": [
+      "CUS-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "11",
+    "title": "إدارة المركبات",
+    "figmaId": "9:2977",
+    "workItems": [
+      "CAP-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "12",
+    "title": "مناطق الخدمة",
+    "figmaId": "9:3018",
+    "workItems": [
+      "MAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "13",
+    "title": "قواعد التسعير",
+    "figmaId": "9:3053",
+    "workItems": [
+      "PRC-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "14",
+    "title": "محرك توزيع الطلبات",
+    "figmaId": "9:3102",
+    "workItems": [
+      "DSP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "15",
+    "title": "التسويات المالية",
+    "figmaId": "9:3150",
+    "workItems": [
+      "FIN-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "16",
+    "title": "عمليات المدفوعات",
+    "figmaId": "9:3187",
+    "workItems": [
+      "PAY-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "17",
+    "title": "طلبات الاسترداد",
+    "figmaId": "9:3232",
+    "workItems": [
+      "PAY-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "18",
+    "title": "العروض والحملات",
+    "figmaId": "9:3263",
+    "workItems": [
+      "ENG-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "19",
+    "title": "مركز الدعم",
+    "figmaId": "9:3299",
+    "workItems": [
+      "ENG-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "20",
+    "title": "مركز الأمان",
+    "figmaId": "9:3338",
+    "workItems": [
+      "SAF-01",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "21",
+    "title": "تفاصيل بلاغ أمني",
+    "figmaId": "9:3375",
+    "workItems": [
+      "SAF-01",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "22",
+    "title": "التقارير",
+    "figmaId": "9:3422",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "23",
+    "title": "الموظفون والصلاحيات",
+    "figmaId": "9:3476",
+    "workItems": [
+      "ID-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "24",
+    "title": "سجل التدقيق",
+    "figmaId": "9:3521",
+    "workItems": [
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "25",
+    "title": "إعدادات النظام",
+    "figmaId": "9:3559",
+    "workItems": [
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "26",
+    "title": "المزيد",
+    "figmaId": "9:3612",
+    "workItems": [
+      "ADM-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "27",
+    "title": "التحليلات",
+    "figmaId": "9:3676",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "28",
+    "title": "الإدارة المالية",
+    "figmaId": "9:3723",
+    "workItems": [
+      "PAY-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "29",
+    "title": "توقع الطلب",
+    "figmaId": "9:3767",
+    "workItems": [
+      "ADM-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "30",
+    "title": "تعديل التسعير",
+    "figmaId": "9:3821",
+    "workItems": [
+      "PRC-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "31",
+    "title": "تعديل التوزيع",
+    "figmaId": "9:3848",
+    "workItems": [
+      "DSP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "32",
+    "title": "إنشاء عرض",
+    "figmaId": "9:3875",
+    "workItems": [
+      "ENG-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "33",
+    "title": "اعتماد تسوية",
+    "figmaId": "9:3899",
+    "workItems": [
+      "FIN-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "34",
+    "title": "رد المبلغ",
+    "figmaId": "9:3920",
+    "workItems": [
+      "PAY-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "35",
+    "title": "إنشاء موظف",
+    "figmaId": "9:3941",
+    "workItems": [
+      "ID-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "36",
+    "title": "تصفية التقرير",
+    "figmaId": "9:3962",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "37",
+    "title": "إدارة المنطقة",
+    "figmaId": "9:3983",
+    "workItems": [
+      "MAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateLocation",
+      "getTripLocation",
+      "listZones",
+      "createZone",
+      "updateZone",
+      "listCaptainLocations"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "38",
+    "title": "تسجيل دخول الإدارة",
+    "figmaId": "9:4004",
+    "workItems": [
+      "ID-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "31",
+    "title": "القائمة الرئيسية",
+    "figmaId": "17:1623",
+    "workItems": [
+      "RID-01"
+    ],
+    "candidateOperationIds": [],
+    "integrationStatus": "planned",
+    "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance."
+  },
+  {
+    "app": "Rider",
+    "number": "32",
+    "title": "البحث عن كابتن",
+    "figmaId": "17:1678",
+    "workItems": [
+      "DSP-01",
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch",
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "33",
+    "title": "الكابتن في الطريق",
+    "figmaId": "17:1703",
+    "workItems": [
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "34",
+    "title": "الكابتن وصل",
+    "figmaId": "17:1732",
+    "workItems": [
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "35",
+    "title": "رمز بدء الرحلة",
+    "figmaId": "17:1761",
+    "workItems": [
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "36",
+    "title": "الرحلة جارية",
+    "figmaId": "17:1773",
+    "workItems": [
+      "TRP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "37",
+    "title": "تقييم الرحلة",
+    "figmaId": "17:1802",
+    "workItems": [
+      "TRP-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "38",
+    "title": "إلغاء الحجز",
+    "figmaId": "17:1819",
+    "workItems": [
+      "TRP-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "39",
+    "title": "نبذة عن المحفظة",
+    "figmaId": "17:1833",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "40",
+    "title": "قسائمك — فارغة",
+    "figmaId": "17:1845",
+    "workItems": [
+      "ENG-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPromotions",
+      "createPromotion",
+      "updatePromotion",
+      "checkCoupon",
+      "getReferral",
+      "listIncentives"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "41",
+    "title": "الدعم والسلامة",
+    "figmaId": "17:1857",
+    "workItems": [
+      "SAF-01",
+      "ENG-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident",
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "30",
+    "title": "تفاصيل رحلة سابقة",
+    "figmaId": "17:1893",
+    "workItems": [
+      "TRP-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "31",
+    "title": "تأكيد عدم حضور الراكب",
+    "figmaId": "17:1943",
+    "workItems": [
+      "TRP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "32",
+    "title": "تفاصيل التسوية",
+    "figmaId": "17:1960",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "33",
+    "title": "المصروفات",
+    "figmaId": "17:2010",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "34",
+    "title": "تحديث الوثيقة",
+    "figmaId": "17:2030",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "35",
+    "title": "تفاصيل تذكرة الدعم",
+    "figmaId": "17:2047",
+    "workItems": [
+      "ENG-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "39",
+    "title": "مراجعة تعليق حساب",
+    "figmaId": "17:2083",
+    "workItems": [
+      "CUS-01",
+      "ADM-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "40",
+    "title": "إدارة حالة الرحلة",
+    "figmaId": "17:2103",
+    "workItems": [
+      "TRP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "41",
+    "title": "تفاصيل التذكرة",
+    "figmaId": "17:2139",
+    "workItems": [
+      "ENG-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "42",
+    "title": "مراجعة عملية مشبوهة",
+    "figmaId": "17:2189",
+    "workItems": [
+      "PAY-02",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "43",
+    "title": "تفاصيل المطابقة المالية",
+    "figmaId": "17:2232",
+    "workItems": [
+      "FIN-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "44",
+    "title": "الصلاحيات الدقيقة",
+    "figmaId": "17:2282",
+    "workItems": [
+      "ID-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "45",
+    "title": "تقرير الرحلات التفصيلي",
+    "figmaId": "17:2332",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "46",
+    "title": "تقرير الإيرادات التفصيلي",
+    "figmaId": "17:2379",
+    "workItems": [
+      "FIN-01",
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance",
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "47",
+    "title": "حالة النظام",
+    "figmaId": "17:2426",
+    "workItems": [
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "48",
+    "title": "اعتماد إجراء حساس",
+    "figmaId": "17:2474",
+    "workItems": [
+      "ID-02",
+      "ADM-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "42",
+    "title": "لا توجد سيارات",
+    "figmaId": "23:1974",
+    "workItems": [
+      "PRC-01",
+      "DSP-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions",
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "43",
+    "title": "فشل الدفع",
+    "figmaId": "23:1988",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "44",
+    "title": "نجاح الدفع",
+    "figmaId": "23:2004",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "45",
+    "title": "دفع قيد المعالجة",
+    "figmaId": "23:2020",
+    "workItems": [
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "46",
+    "title": "انقطاع الإنترنت",
+    "figmaId": "23:2036",
+    "workItems": [
+      "RID-02"
+    ],
+    "candidateOperationIds": [],
+    "integrationStatus": "planned",
+    "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance."
+  },
+  {
+    "app": "Rider",
+    "number": "47",
+    "title": "لا توجد أماكن محفوظة",
+    "figmaId": "23:2050",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "48",
+    "title": "لا توجد رحلات",
+    "figmaId": "23:2062",
+    "workItems": [
+      "TRP-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "49",
+    "title": "رمز تحقق غير صحيح",
+    "figmaId": "23:2074",
+    "workItems": [
+      "ID-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "50",
+    "title": "تأكيد إلغاء الرحلة",
+    "figmaId": "23:2088",
+    "workItems": [
+      "TRP-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "51",
+    "title": "لا توجد نتائج",
+    "figmaId": "23:2100",
+    "workItems": [
+      "CUS-02",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "listPlaces",
+      "savePlace",
+      "updatePlace",
+      "deletePlace",
+      "searchLocations",
+      "reverseGeocode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "36",
+    "title": "قيد مراجعة التسجيل",
+    "figmaId": "23:2114",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "37",
+    "title": "وثيقة مرفوضة",
+    "figmaId": "23:2128",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "38",
+    "title": "انتهت مهلة الطلب",
+    "figmaId": "23:2142",
+    "workItems": [
+      "DSP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "39",
+    "title": "سحب قيد المعالجة",
+    "figmaId": "23:2154",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "40",
+    "title": "سحب ناجح",
+    "figmaId": "23:2170",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "41",
+    "title": "سحب مرفوض",
+    "figmaId": "23:2184",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "42",
+    "title": "رفض بدء الرحلة",
+    "figmaId": "23:2198",
+    "workItems": [
+      "TRP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "43",
+    "title": "استراحة الكابتن",
+    "figmaId": "23:2212",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "49",
+    "title": "تم حفظ الإعدادات",
+    "figmaId": "23:2224",
+    "workItems": [
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "50",
+    "title": "صلاحية غير كافية",
+    "figmaId": "23:2236",
+    "workItems": [
+      "ID-02",
+      "ADM-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "51",
+    "title": "تعارض تعديل",
+    "figmaId": "23:2250",
+    "workItems": [
+      "ADM-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "52",
+    "title": "فشل التصدير",
+    "figmaId": "23:2264",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "53",
+    "title": "التصدير جاهز",
+    "figmaId": "23:2278",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "54",
+    "title": "لا توجد نتائج",
+    "figmaId": "23:2292",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "55",
+    "title": "اعتماد ناجح",
+    "figmaId": "23:2304",
+    "workItems": [
+      "ID-02",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "56",
+    "title": "عملية مالية معلقة",
+    "figmaId": "23:2316",
+    "workItems": [
+      "PAY-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "52",
+    "title": "حذف الحساب",
+    "figmaId": "23:2332",
+    "workItems": [
+      "CUS-01",
+      "RID-01"
+    ],
+    "candidateOperationIds": [
+      "getProfile",
+      "updateProfile",
+      "getPreferences",
+      "updatePreferences",
+      "requestDeletion",
+      "listRiders",
+      "getRider",
+      "suspendRider"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "53",
+    "title": "تحويل الرصيد",
+    "figmaId": "23:2349",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "54",
+    "title": "تذكرة دعم",
+    "figmaId": "23:2366",
+    "workItems": [
+      "ENG-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "55",
+    "title": "تأكيد تحويل الرصيد",
+    "figmaId": "23:2386",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "44",
+    "title": "تسجيل الدخول",
+    "figmaId": "23:2403",
+    "workItems": [
+      "ID-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "requestOtp",
+      "verifyOtp",
+      "adminLogin",
+      "refreshSession",
+      "logout"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "45",
+    "title": "البيانات الشخصية",
+    "figmaId": "23:2417",
+    "workItems": [
+      "CAP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "46",
+    "title": "رسالة للدعم",
+    "figmaId": "23:2437",
+    "workItems": [
+      "ENG-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "47",
+    "title": "إعدادات الاستراحة",
+    "figmaId": "23:2454",
+    "workItems": [
+      "CAP-02",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "57",
+    "title": "رفض التوثيق",
+    "figmaId": "23:2468",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "58",
+    "title": "تعديل العمولة",
+    "figmaId": "23:2488",
+    "workItems": [
+      "PRC-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "quoteFare",
+      "listPricing",
+      "updatePricing",
+      "quoteFareOptions"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "59",
+    "title": "إدارة فئة المركبات",
+    "figmaId": "23:2508",
+    "workItems": [
+      "CAP-02",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "60",
+    "title": "إرسال إشعار",
+    "figmaId": "23:2528",
+    "workItems": [
+      "ENG-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "61",
+    "title": "مراجعة الإشعار",
+    "figmaId": "23:2548",
+    "workItems": [
+      "ENG-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "62",
+    "title": "فلترة الرحلات",
+    "figmaId": "23:2568",
+    "workItems": [
+      "TRP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "bookTrip",
+      "getTrip",
+      "listTrips",
+      "transitionTrip",
+      "getTripStartCode"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "63",
+    "title": "قرار أمني",
+    "figmaId": "23:2591",
+    "workItems": [
+      "SAF-01",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "64",
+    "title": "إدارة تذكرة",
+    "figmaId": "23:2611",
+    "workItems": [
+      "ENG-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "65",
+    "title": "تصفية الكباتن",
+    "figmaId": "23:2631",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "66",
+    "title": "إعدادات الأمان",
+    "figmaId": "23:2651",
+    "workItems": [
+      "ID-02",
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listStaff",
+      "createStaff",
+      "updateStaff",
+      "listApprovals",
+      "decideApproval",
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "56",
+    "title": "فاتورة الرحلة",
+    "figmaId": "23:2671",
+    "workItems": [
+      "TRP-02",
+      "PAY-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt",
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "57",
+    "title": "مشاركة الرحلة",
+    "figmaId": "23:2714",
+    "workItems": [
+      "SAF-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "shareTrip",
+      "revokeShare",
+      "createIncident",
+      "listIncidents",
+      "getIncident",
+      "resolveIncident"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "58",
+    "title": "الإشعارات",
+    "figmaId": "23:2743",
+    "workItems": [
+      "ENG-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "59",
+    "title": "تذاكر الدعم",
+    "figmaId": "23:2770",
+    "workItems": [
+      "ENG-02",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "listNotifications",
+      "readNotification",
+      "sendNotification",
+      "createTicket",
+      "listTickets",
+      "getTicket",
+      "addTicketMessage",
+      "closeTicket"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Rider",
+    "number": "60",
+    "title": "إيصال الشحن",
+    "figmaId": "23:2792",
+    "workItems": [
+      "PAY-01",
+      "RID-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "48",
+    "title": "سجل المحفظة",
+    "figmaId": "23:2835",
+    "workItems": [
+      "PAY-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getWallet",
+      "listLedgerEntries",
+      "createTopUp",
+      "transferFunds"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "49",
+    "title": "كشف المصروفات",
+    "figmaId": "23:2869",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "50",
+    "title": "تقييمات الركاب",
+    "figmaId": "23:2905",
+    "workItems": [
+      "TRP-02",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "rateTrip",
+      "getReceipt"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "51",
+    "title": "طلبات السحب",
+    "figmaId": "23:2932",
+    "workItems": [
+      "FIN-01",
+      "DRV-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "52",
+    "title": "أسباب رفض الطلب",
+    "figmaId": "23:2961",
+    "workItems": [
+      "DSP-01",
+      "DRV-01"
+    ],
+    "candidateOperationIds": [
+      "listOffers",
+      "acceptOffer",
+      "rejectOffer",
+      "listDispatchRules",
+      "updateDispatch"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "67",
+    "title": "قائمة الكباتن النشطين",
+    "figmaId": "23:2990",
+    "workItems": [
+      "CAP-02",
+      "ADM-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "updateVehicle",
+      "setAvailability",
+      "listVehicles",
+      "reviewVehicle",
+      "listCategories",
+      "updateCategory",
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "68",
+    "title": "طلبات تسجيل الكباتن",
+    "figmaId": "23:3026",
+    "workItems": [
+      "CAP-01",
+      "CTL-01"
+    ],
+    "candidateOperationIds": [
+      "getCaptain",
+      "createDocumentUpload",
+      "submitDocument",
+      "listDocuments",
+      "listCaptains",
+      "getCaptainById",
+      "reviewDocument",
+      "reviewCaptain"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "69",
+    "title": "قائمة الأحداث",
+    "figmaId": "23:3053",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "70",
+    "title": "مستحقات الكابتن",
+    "figmaId": "23:3094",
+    "workItems": [
+      "FIN-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "71",
+    "title": "تقرير الكباتن",
+    "figmaId": "23:3130",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "72",
+    "title": "تقرير العملاء",
+    "figmaId": "23:3173",
+    "workItems": [
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "73",
+    "title": "تقرير المدفوعات",
+    "figmaId": "23:3216",
+    "workItems": [
+      "FIN-01",
+      "ADM-01",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "getEarnings",
+      "requestWithdrawal",
+      "listWithdrawals",
+      "decideWithdrawal",
+      "listSettlements",
+      "getSettlement",
+      "decideSettlement",
+      "listExpenses",
+      "addExpense",
+      "getCaptainPerformance",
+      "getDashboard",
+      "queryReport",
+      "createExport",
+      "getExport",
+      "listEvents"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "74",
+    "title": "مراجعة مزود الدفع",
+    "figmaId": "23:3259",
+    "workItems": [
+      "PAY-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listPaymentMethods",
+      "createPayment",
+      "getPayment",
+      "listPayments",
+      "createTip",
+      "createRefund",
+      "listRefunds",
+      "decideRefund"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Control",
+    "number": "75",
+    "title": "مراجعة سجل التدقيق",
+    "figmaId": "23:3302",
+    "workItems": [
+      "ADM-02",
+      "CTL-02"
+    ],
+    "candidateOperationIds": [
+      "listSettings",
+      "updateSetting",
+      "listAudit",
+      "systemStatus"
+    ],
+    "integrationStatus": "planned"
+  },
+  {
+    "app": "Captain",
+    "number": "53",
+    "title": "مركز الكابتن",
+    "figmaId": "27:2538",
+    "workItems": [
+      "DRV-01"
+    ],
+    "candidateOperationIds": [],
+    "integrationStatus": "planned",
+    "notes": "UI-only or cross-cutting state; confirm navigation and dependencies during feature acceptance."
+  }
+]

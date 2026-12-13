@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nuqla.Application\Nuqla.Application.csproj" />
+    <ProjectReference Include="..\Nuqla.Infrastructure\Nuqla.Infrastructure.csproj" />
+    <ProjectReference Include="..\Nuqla.Contracts\Nuqla.Contracts.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

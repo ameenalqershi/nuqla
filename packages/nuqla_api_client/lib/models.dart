@@ -1,0 +1,2220 @@
+// Generated from docs/contracts/openapi.v1.json. Do not hand-edit.
+final class Problem {
+  const Problem({required this.typeValue, required this.title, required this.status, this.detail, this.instance, required this.code, required this.traceId});
+  final String typeValue;
+  final String title;
+  final int status;
+  final String? detail;
+  final String? instance;
+  final String code;
+  final String traceId;
+  factory Problem.fromJson(Map<String, dynamic> json) => Problem(
+    typeValue: json["type"] as String,
+    title: json["title"] as String,
+    status: json["status"] as int,
+    detail: json["detail"] == null ? null : json["detail"] as String,
+    instance: json["instance"] == null ? null : json["instance"] as String,
+    code: json["code"] as String,
+    traceId: json["traceId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "type": typeValue,
+    "title": title,
+    "status": status,
+    if (detail != null) "detail": detail!,
+    if (instance != null) "instance": instance!,
+    "code": code,
+    "traceId": traceId,
+  };
+}
+
+final class PageRequest {
+  const PageRequest({this.cursor, required this.limit});
+  final String? cursor;
+  final int limit;
+  factory PageRequest.fromJson(Map<String, dynamic> json) => PageRequest(
+    cursor: json["cursor"] == null ? null : json["cursor"] as String,
+    limit: json["limit"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    if (cursor != null) "cursor": cursor!,
+    "limit": limit,
+  };
+}
+
+final class Money {
+  const Money({required this.minorUnits, required this.currency});
+  final int minorUnits;
+  final String currency;
+  factory Money.fromJson(Map<String, dynamic> json) => Money(
+    minorUnits: json["minorUnits"] as int,
+    currency: json["currency"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "minorUnits": minorUnits,
+    "currency": currency,
+  };
+}
+
+final class GeoPoint {
+  const GeoPoint({required this.latitude, required this.longitude});
+  final double latitude;
+  final double longitude;
+  factory GeoPoint.fromJson(Map<String, dynamic> json) => GeoPoint(
+    latitude: (json["latitude"] as num).toDouble(),
+    longitude: (json["longitude"] as num).toDouble(),
+  );
+  Map<String, dynamic> toJson() => {
+    "latitude": latitude,
+    "longitude": longitude,
+  };
+}
+
+final class LocationUpdate {
+  const LocationUpdate({required this.point, required this.recordedAt, required this.accuracyMeters, this.headingDegrees, this.speedMetersPerSecond, required this.sequence});
+  final GeoPoint point;
+  final DateTime recordedAt;
+  final double accuracyMeters;
+  final double? headingDegrees;
+  final double? speedMetersPerSecond;
+  final int sequence;
+  factory LocationUpdate.fromJson(Map<String, dynamic> json) => LocationUpdate(
+    point: GeoPoint.fromJson(json["point"] as Map<String, dynamic>),
+    recordedAt: DateTime.parse(json["recordedAt"] as String),
+    accuracyMeters: (json["accuracyMeters"] as num).toDouble(),
+    headingDegrees: json["headingDegrees"] == null ? null : (json["headingDegrees"] as num).toDouble(),
+    speedMetersPerSecond: json["speedMetersPerSecond"] == null ? null : (json["speedMetersPerSecond"] as num).toDouble(),
+    sequence: json["sequence"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "point": point.toJson(),
+    "recordedAt": recordedAt.toUtc().toIso8601String(),
+    "accuracyMeters": accuracyMeters,
+    if (headingDegrees != null) "headingDegrees": headingDegrees!,
+    if (speedMetersPerSecond != null) "speedMetersPerSecond": speedMetersPerSecond!,
+    "sequence": sequence,
+  };
+}
+
+final class Address {
+  const Address({required this.id, required this.label, required this.formattedAddress, required this.point});
+  final String id;
+  final String label;
+  final String formattedAddress;
+  final GeoPoint point;
+  factory Address.fromJson(Map<String, dynamic> json) => Address(
+    id: json["id"] as String,
+    label: json["label"] as String,
+    formattedAddress: json["formattedAddress"] as String,
+    point: GeoPoint.fromJson(json["point"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "label": label,
+    "formattedAddress": formattedAddress,
+    "point": point.toJson(),
+  };
+}
+
+final class PlaceQuery {
+  const PlaceQuery({required this.query, this.near});
+  final String query;
+  final GeoPoint? near;
+  factory PlaceQuery.fromJson(Map<String, dynamic> json) => PlaceQuery(
+    query: json["query"] as String,
+    near: json["near"] == null ? null : GeoPoint.fromJson(json["near"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "query": query,
+    if (near != null) "near": near!.toJson(),
+  };
+}
+
+final class SavePlace {
+  const SavePlace({required this.label, required this.kind, required this.address});
+  final String label;
+  final String kind;
+  final Address address;
+  factory SavePlace.fromJson(Map<String, dynamic> json) => SavePlace(
+    label: json["label"] as String,
+    kind: json["kind"] as String,
+    address: Address.fromJson(json["address"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "label": label,
+    "kind": kind,
+    "address": address.toJson(),
+  };
+}
+
+final class SavedPlace {
+  const SavedPlace({required this.id, required this.kind, required this.label, required this.address, required this.version});
+  final String id;
+  final String kind;
+  final String label;
+  final Address address;
+  final int version;
+  factory SavedPlace.fromJson(Map<String, dynamic> json) => SavedPlace(
+    id: json["id"] as String,
+    kind: json["kind"] as String,
+    label: json["label"] as String,
+    address: Address.fromJson(json["address"] as Map<String, dynamic>),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "kind": kind,
+    "label": label,
+    "address": address.toJson(),
+    "version": version,
+  };
+}
+
+final class OtpRequest {
+  const OtpRequest({required this.phone, required this.purpose});
+  final String phone;
+  final String purpose;
+  factory OtpRequest.fromJson(Map<String, dynamic> json) => OtpRequest(
+    phone: json["phone"] as String,
+    purpose: json["purpose"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "phone": phone,
+    "purpose": purpose,
+  };
+}
+
+final class OtpChallenge {
+  const OtpChallenge({required this.challengeId, required this.expiresAt, required this.resendAfter});
+  final String challengeId;
+  final DateTime expiresAt;
+  final DateTime resendAfter;
+  factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
+    challengeId: json["challengeId"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+    resendAfter: DateTime.parse(json["resendAfter"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "challengeId": challengeId,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+    "resendAfter": resendAfter.toUtc().toIso8601String(),
+  };
+}
+
+final class OtpVerify {
+  const OtpVerify({required this.challengeId, required this.code});
+  final String challengeId;
+  final String code;
+  factory OtpVerify.fromJson(Map<String, dynamic> json) => OtpVerify(
+    challengeId: json["challengeId"] as String,
+    code: json["code"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "challengeId": challengeId,
+    "code": code,
+  };
+}
+
+final class AdminLogin {
+  const AdminLogin({required this.username, required this.password, this.otpCode});
+  final String username;
+  final String password;
+  final String? otpCode;
+  factory AdminLogin.fromJson(Map<String, dynamic> json) => AdminLogin(
+    username: json["username"] as String,
+    password: json["password"] as String,
+    otpCode: json["otpCode"] == null ? null : json["otpCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "username": username,
+    "password": password,
+    if (otpCode != null) "otpCode": otpCode!,
+  };
+}
+
+final class RefreshRequest {
+  const RefreshRequest({required this.refreshToken});
+  final String refreshToken;
+  factory RefreshRequest.fromJson(Map<String, dynamic> json) => RefreshRequest(
+    refreshToken: json["refreshToken"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "refreshToken": refreshToken,
+  };
+}
+
+final class Session {
+  const Session({required this.accessToken, required this.refreshToken, required this.expiresAt, required this.actorId, required this.role, required this.permissions});
+  final String accessToken;
+  final String refreshToken;
+  final DateTime expiresAt;
+  final String actorId;
+  final String role;
+  final List<String> permissions;
+  factory Session.fromJson(Map<String, dynamic> json) => Session(
+    accessToken: json["accessToken"] as String,
+    refreshToken: json["refreshToken"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+    actorId: json["actorId"] as String,
+    role: json["role"] as String,
+    permissions: (json["permissions"] as List<dynamic>).map((e) => e as String).toList(growable: false),
+  );
+  Map<String, dynamic> toJson() => {
+    "accessToken": accessToken,
+    "refreshToken": refreshToken,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+    "actorId": actorId,
+    "role": role,
+    "permissions": permissions.map((e) => e).toList(growable: false),
+  };
+}
+
+final class Profile {
+  const Profile({required this.id, required this.fullName, required this.phone, this.email, this.emergencyPhone, required this.status, required this.version});
+  final String id;
+  final String fullName;
+  final String phone;
+  final String? email;
+  final String? emergencyPhone;
+  final String status;
+  final int version;
+  factory Profile.fromJson(Map<String, dynamic> json) => Profile(
+    id: json["id"] as String,
+    fullName: json["fullName"] as String,
+    phone: json["phone"] as String,
+    email: json["email"] == null ? null : json["email"] as String,
+    emergencyPhone: json["emergencyPhone"] == null ? null : json["emergencyPhone"] as String,
+    status: json["status"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "fullName": fullName,
+    "phone": phone,
+    if (email != null) "email": email!,
+    if (emergencyPhone != null) "emergencyPhone": emergencyPhone!,
+    "status": status,
+    "version": version,
+  };
+}
+
+final class UpdateProfile {
+  const UpdateProfile({required this.fullName, this.email, this.emergencyPhone});
+  final String fullName;
+  final String? email;
+  final String? emergencyPhone;
+  factory UpdateProfile.fromJson(Map<String, dynamic> json) => UpdateProfile(
+    fullName: json["fullName"] as String,
+    email: json["email"] == null ? null : json["email"] as String,
+    emergencyPhone: json["emergencyPhone"] == null ? null : json["emergencyPhone"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "fullName": fullName,
+    if (email != null) "email": email!,
+    if (emergencyPhone != null) "emergencyPhone": emergencyPhone!,
+  };
+}
+
+final class Preferences {
+  const Preferences({required this.language, required this.pushEnabled, required this.marketingEnabled});
+  final String language;
+  final bool pushEnabled;
+  final bool marketingEnabled;
+  factory Preferences.fromJson(Map<String, dynamic> json) => Preferences(
+    language: json["language"] as String,
+    pushEnabled: json["pushEnabled"] as bool,
+    marketingEnabled: json["marketingEnabled"] as bool,
+  );
+  Map<String, dynamic> toJson() => {
+    "language": language,
+    "pushEnabled": pushEnabled,
+    "marketingEnabled": marketingEnabled,
+  };
+}
+
+final class Reason {
+  const Reason({required this.reasonCode, this.notes});
+  final String reasonCode;
+  final String? notes;
+  factory Reason.fromJson(Map<String, dynamic> json) => Reason(
+    reasonCode: json["reasonCode"] as String,
+    notes: json["notes"] == null ? null : json["notes"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "reasonCode": reasonCode,
+    if (notes != null) "notes": notes!,
+  };
+}
+
+final class DeletionReceipt {
+  const DeletionReceipt({required this.requestId, required this.status, required this.requestedAt});
+  final String requestId;
+  final String status;
+  final DateTime requestedAt;
+  factory DeletionReceipt.fromJson(Map<String, dynamic> json) => DeletionReceipt(
+    requestId: json["requestId"] as String,
+    status: json["status"] as String,
+    requestedAt: DateTime.parse(json["requestedAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "requestId": requestId,
+    "status": status,
+    "requestedAt": requestedAt.toUtc().toIso8601String(),
+  };
+}
+
+final class Vehicle {
+  const Vehicle({required this.id, required this.captainId, required this.categoryId, required this.make, required this.model, required this.plate, required this.color, required this.seats, required this.status, required this.version});
+  final String id;
+  final String captainId;
+  final String categoryId;
+  final String make;
+  final String model;
+  final String plate;
+  final String color;
+  final int seats;
+  final String status;
+  final int version;
+  factory Vehicle.fromJson(Map<String, dynamic> json) => Vehicle(
+    id: json["id"] as String,
+    captainId: json["captainId"] as String,
+    categoryId: json["categoryId"] as String,
+    make: json["make"] as String,
+    model: json["model"] as String,
+    plate: json["plate"] as String,
+    color: json["color"] as String,
+    seats: json["seats"] as int,
+    status: json["status"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "captainId": captainId,
+    "categoryId": categoryId,
+    "make": make,
+    "model": model,
+    "plate": plate,
+    "color": color,
+    "seats": seats,
+    "status": status,
+    "version": version,
+  };
+}
+
+final class VehicleInput {
+  const VehicleInput({required this.categoryId, required this.make, required this.model, required this.plate, required this.color, required this.seats});
+  final String categoryId;
+  final String make;
+  final String model;
+  final String plate;
+  final String color;
+  final int seats;
+  factory VehicleInput.fromJson(Map<String, dynamic> json) => VehicleInput(
+    categoryId: json["categoryId"] as String,
+    make: json["make"] as String,
+    model: json["model"] as String,
+    plate: json["plate"] as String,
+    color: json["color"] as String,
+    seats: json["seats"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "categoryId": categoryId,
+    "make": make,
+    "model": model,
+    "plate": plate,
+    "color": color,
+    "seats": seats,
+  };
+}
+
+final class VehicleCategory {
+  const VehicleCategory({required this.id, required this.name, required this.seats, required this.enabled, required this.version});
+  final String id;
+  final String name;
+  final int seats;
+  final bool enabled;
+  final int version;
+  factory VehicleCategory.fromJson(Map<String, dynamic> json) => VehicleCategory(
+    id: json["id"] as String,
+    name: json["name"] as String,
+    seats: json["seats"] as int,
+    enabled: json["enabled"] as bool,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "name": name,
+    "seats": seats,
+    "enabled": enabled,
+    "version": version,
+  };
+}
+
+final class Document {
+  const Document({required this.id, required this.kind, required this.status, this.expiresAt, this.rejectionReason});
+  final String id;
+  final String kind;
+  final String status;
+  final DateTime? expiresAt;
+  final String? rejectionReason;
+  factory Document.fromJson(Map<String, dynamic> json) => Document(
+    id: json["id"] as String,
+    kind: json["kind"] as String,
+    status: json["status"] as String,
+    expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
+    rejectionReason: json["rejectionReason"] == null ? null : json["rejectionReason"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "kind": kind,
+    "status": status,
+    if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
+    if (rejectionReason != null) "rejectionReason": rejectionReason!,
+  };
+}
+
+final class UploadTicket {
+  const UploadTicket({required this.uploadId, required this.uploadUrl, required this.expiresAt});
+  final String uploadId;
+  final String uploadUrl;
+  final DateTime expiresAt;
+  factory UploadTicket.fromJson(Map<String, dynamic> json) => UploadTicket(
+    uploadId: json["uploadId"] as String,
+    uploadUrl: json["uploadUrl"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "uploadId": uploadId,
+    "uploadUrl": uploadUrl,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+  };
+}
+
+final class DocumentInput {
+  const DocumentInput({required this.kind, required this.uploadId, this.expiresAt});
+  final String kind;
+  final String uploadId;
+  final DateTime? expiresAt;
+  factory DocumentInput.fromJson(Map<String, dynamic> json) => DocumentInput(
+    kind: json["kind"] as String,
+    uploadId: json["uploadId"] as String,
+    expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "kind": kind,
+    "uploadId": uploadId,
+    if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
+  };
+}
+
+final class Captain {
+  const Captain({required this.id, required this.fullName, required this.phone, required this.status, required this.availability, this.vehicle, this.rating, required this.version});
+  final String id;
+  final String fullName;
+  final String phone;
+  final String status;
+  final String availability;
+  final Vehicle? vehicle;
+  final double? rating;
+  final int version;
+  factory Captain.fromJson(Map<String, dynamic> json) => Captain(
+    id: json["id"] as String,
+    fullName: json["fullName"] as String,
+    phone: json["phone"] as String,
+    status: json["status"] as String,
+    availability: json["availability"] as String,
+    vehicle: json["vehicle"] == null ? null : Vehicle.fromJson(json["vehicle"] as Map<String, dynamic>),
+    rating: json["rating"] == null ? null : (json["rating"] as num).toDouble(),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "fullName": fullName,
+    "phone": phone,
+    "status": status,
+    "availability": availability,
+    if (vehicle != null) "vehicle": vehicle!.toJson(),
+    if (rating != null) "rating": rating!,
+    "version": version,
+  };
+}
+
+final class Availability {
+  const Availability({required this.state, this.homeDestination, this.breakUntil});
+  final String state;
+  final GeoPoint? homeDestination;
+  final DateTime? breakUntil;
+  factory Availability.fromJson(Map<String, dynamic> json) => Availability(
+    state: json["state"] as String,
+    homeDestination: json["homeDestination"] == null ? null : GeoPoint.fromJson(json["homeDestination"] as Map<String, dynamic>),
+    breakUntil: json["breakUntil"] == null ? null : DateTime.parse(json["breakUntil"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "state": state,
+    if (homeDestination != null) "homeDestination": homeDestination!.toJson(),
+    if (breakUntil != null) "breakUntil": breakUntil!.toUtc().toIso8601String(),
+  };
+}
+
+final class Zone {
+  const Zone({required this.id, required this.name, required this.polygon, required this.enabled, required this.version});
+  final String id;
+  final String name;
+  final List<GeoPoint> polygon;
+  final bool enabled;
+  final int version;
+  factory Zone.fromJson(Map<String, dynamic> json) => Zone(
+    id: json["id"] as String,
+    name: json["name"] as String,
+    polygon: (json["polygon"] as List<dynamic>).map((e) => GeoPoint.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    enabled: json["enabled"] as bool,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "name": name,
+    "polygon": polygon.map((e) => e.toJson()).toList(growable: false),
+    "enabled": enabled,
+    "version": version,
+  };
+}
+
+final class FareRequest {
+  const FareRequest({required this.pickup, required this.destination, this.categoryId, this.couponCode});
+  final Address pickup;
+  final Address destination;
+  final String? categoryId;
+  final String? couponCode;
+  factory FareRequest.fromJson(Map<String, dynamic> json) => FareRequest(
+    pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
+    destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
+    categoryId: json["categoryId"] == null ? null : json["categoryId"] as String,
+    couponCode: json["couponCode"] == null ? null : json["couponCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "pickup": pickup.toJson(),
+    "destination": destination.toJson(),
+    if (categoryId != null) "categoryId": categoryId!,
+    if (couponCode != null) "couponCode": couponCode!,
+  };
+}
+
+final class FareQuote {
+  const FareQuote({required this.id, required this.categoryId, required this.amount, required this.distanceMeters, required this.durationSeconds, required this.expiresAt, required this.tariffVersion});
+  final String id;
+  final String categoryId;
+  final Money amount;
+  final int distanceMeters;
+  final int durationSeconds;
+  final DateTime expiresAt;
+  final int tariffVersion;
+  factory FareQuote.fromJson(Map<String, dynamic> json) => FareQuote(
+    id: json["id"] as String,
+    categoryId: json["categoryId"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    distanceMeters: json["distanceMeters"] as int,
+    durationSeconds: json["durationSeconds"] as int,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+    tariffVersion: json["tariffVersion"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "categoryId": categoryId,
+    "amount": amount.toJson(),
+    "distanceMeters": distanceMeters,
+    "durationSeconds": durationSeconds,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+    "tariffVersion": tariffVersion,
+  };
+}
+
+final class PricingRule {
+  const PricingRule({required this.id, required this.zoneId, required this.categoryId, required this.baseFare, required this.perKm, required this.perMinute, required this.minimumFare, required this.commissionBasisPoints, required this.enabled, required this.version});
+  final String id;
+  final String zoneId;
+  final String categoryId;
+  final Money baseFare;
+  final Money perKm;
+  final Money perMinute;
+  final Money minimumFare;
+  final int commissionBasisPoints;
+  final bool enabled;
+  final int version;
+  factory PricingRule.fromJson(Map<String, dynamic> json) => PricingRule(
+    id: json["id"] as String,
+    zoneId: json["zoneId"] as String,
+    categoryId: json["categoryId"] as String,
+    baseFare: Money.fromJson(json["baseFare"] as Map<String, dynamic>),
+    perKm: Money.fromJson(json["perKm"] as Map<String, dynamic>),
+    perMinute: Money.fromJson(json["perMinute"] as Map<String, dynamic>),
+    minimumFare: Money.fromJson(json["minimumFare"] as Map<String, dynamic>),
+    commissionBasisPoints: json["commissionBasisPoints"] as int,
+    enabled: json["enabled"] as bool,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "zoneId": zoneId,
+    "categoryId": categoryId,
+    "baseFare": baseFare.toJson(),
+    "perKm": perKm.toJson(),
+    "perMinute": perMinute.toJson(),
+    "minimumFare": minimumFare.toJson(),
+    "commissionBasisPoints": commissionBasisPoints,
+    "enabled": enabled,
+    "version": version,
+  };
+}
+
+final class DispatchRule {
+  const DispatchRule({required this.id, required this.radiusMeters, required this.offerTimeoutSeconds, required this.maxAttempts, required this.version});
+  final String id;
+  final int radiusMeters;
+  final int offerTimeoutSeconds;
+  final int maxAttempts;
+  final int version;
+  factory DispatchRule.fromJson(Map<String, dynamic> json) => DispatchRule(
+    id: json["id"] as String,
+    radiusMeters: json["radiusMeters"] as int,
+    offerTimeoutSeconds: json["offerTimeoutSeconds"] as int,
+    maxAttempts: json["maxAttempts"] as int,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "radiusMeters": radiusMeters,
+    "offerTimeoutSeconds": offerTimeoutSeconds,
+    "maxAttempts": maxAttempts,
+    "version": version,
+  };
+}
+
+final class BookingRequest {
+  const BookingRequest({required this.quoteId, required this.paymentMethodId, required this.pickup, required this.destination, this.couponCode});
+  final String quoteId;
+  final String paymentMethodId;
+  final Address pickup;
+  final Address destination;
+  final String? couponCode;
+  factory BookingRequest.fromJson(Map<String, dynamic> json) => BookingRequest(
+    quoteId: json["quoteId"] as String,
+    paymentMethodId: json["paymentMethodId"] as String,
+    pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
+    destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
+    couponCode: json["couponCode"] == null ? null : json["couponCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "quoteId": quoteId,
+    "paymentMethodId": paymentMethodId,
+    "pickup": pickup.toJson(),
+    "destination": destination.toJson(),
+    if (couponCode != null) "couponCode": couponCode!,
+  };
+}
+
+final class Trip {
+  const Trip({required this.id, required this.riderId, this.captainId, required this.status, required this.pickup, required this.destination, required this.quote, this.finalFare, required this.paymentStatus, required this.version, required this.updatedAt});
+  final String id;
+  final String riderId;
+  final String? captainId;
+  final String status;
+  final Address pickup;
+  final Address destination;
+  final FareQuote quote;
+  final Money? finalFare;
+  final String paymentStatus;
+  final int version;
+  final DateTime updatedAt;
+  factory Trip.fromJson(Map<String, dynamic> json) => Trip(
+    id: json["id"] as String,
+    riderId: json["riderId"] as String,
+    captainId: json["captainId"] == null ? null : json["captainId"] as String,
+    status: json["status"] as String,
+    pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
+    destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
+    quote: FareQuote.fromJson(json["quote"] as Map<String, dynamic>),
+    finalFare: json["finalFare"] == null ? null : Money.fromJson(json["finalFare"] as Map<String, dynamic>),
+    paymentStatus: json["paymentStatus"] as String,
+    version: json["version"] as int,
+    updatedAt: DateTime.parse(json["updatedAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "riderId": riderId,
+    if (captainId != null) "captainId": captainId!,
+    "status": status,
+    "pickup": pickup.toJson(),
+    "destination": destination.toJson(),
+    "quote": quote.toJson(),
+    if (finalFare != null) "finalFare": finalFare!.toJson(),
+    "paymentStatus": paymentStatus,
+    "version": version,
+    "updatedAt": updatedAt.toUtc().toIso8601String(),
+  };
+}
+
+final class TripAction {
+  const TripAction({required this.action, this.reasonCode, this.startCode, this.captainId});
+  final String action;
+  final String? reasonCode;
+  final String? startCode;
+  final String? captainId;
+  factory TripAction.fromJson(Map<String, dynamic> json) => TripAction(
+    action: json["action"] as String,
+    reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
+    startCode: json["startCode"] == null ? null : json["startCode"] as String,
+    captainId: json["captainId"] == null ? null : json["captainId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "action": action,
+    if (reasonCode != null) "reasonCode": reasonCode!,
+    if (startCode != null) "startCode": startCode!,
+    if (captainId != null) "captainId": captainId!,
+  };
+}
+
+final class TripOffer {
+  const TripOffer({required this.id, required this.tripId, required this.pickup, required this.destination, required this.estimatedEarnings, required this.expiresAt, required this.version});
+  final String id;
+  final String tripId;
+  final Address pickup;
+  final Address destination;
+  final Money estimatedEarnings;
+  final DateTime expiresAt;
+  final int version;
+  factory TripOffer.fromJson(Map<String, dynamic> json) => TripOffer(
+    id: json["id"] as String,
+    tripId: json["tripId"] as String,
+    pickup: Address.fromJson(json["pickup"] as Map<String, dynamic>),
+    destination: Address.fromJson(json["destination"] as Map<String, dynamic>),
+    estimatedEarnings: Money.fromJson(json["estimatedEarnings"] as Map<String, dynamic>),
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "tripId": tripId,
+    "pickup": pickup.toJson(),
+    "destination": destination.toJson(),
+    "estimatedEarnings": estimatedEarnings.toJson(),
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+    "version": version,
+  };
+}
+
+final class TripRating {
+  const TripRating({required this.score, this.comment});
+  final int score;
+  final String? comment;
+  factory TripRating.fromJson(Map<String, dynamic> json) => TripRating(
+    score: json["score"] as int,
+    comment: json["comment"] == null ? null : json["comment"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "score": score,
+    if (comment != null) "comment": comment!,
+  };
+}
+
+final class TripReceipt {
+  const TripReceipt({required this.tripId, required this.receiptNumber, required this.fare, this.tip, required this.paid, required this.issuedAt});
+  final String tripId;
+  final String receiptNumber;
+  final Money fare;
+  final Money? tip;
+  final Money paid;
+  final DateTime issuedAt;
+  factory TripReceipt.fromJson(Map<String, dynamic> json) => TripReceipt(
+    tripId: json["tripId"] as String,
+    receiptNumber: json["receiptNumber"] as String,
+    fare: Money.fromJson(json["fare"] as Map<String, dynamic>),
+    tip: json["tip"] == null ? null : Money.fromJson(json["tip"] as Map<String, dynamic>),
+    paid: Money.fromJson(json["paid"] as Map<String, dynamic>),
+    issuedAt: DateTime.parse(json["issuedAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "tripId": tripId,
+    "receiptNumber": receiptNumber,
+    "fare": fare.toJson(),
+    if (tip != null) "tip": tip!.toJson(),
+    "paid": paid.toJson(),
+    "issuedAt": issuedAt.toUtc().toIso8601String(),
+  };
+}
+
+final class ShareLink {
+  const ShareLink({required this.url, required this.expiresAt});
+  final String url;
+  final DateTime expiresAt;
+  factory ShareLink.fromJson(Map<String, dynamic> json) => ShareLink(
+    url: json["url"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "url": url,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+  };
+}
+
+final class IncidentInput {
+  const IncidentInput({this.tripId, required this.category, required this.description, this.location});
+  final String? tripId;
+  final String category;
+  final String description;
+  final GeoPoint? location;
+  factory IncidentInput.fromJson(Map<String, dynamic> json) => IncidentInput(
+    tripId: json["tripId"] == null ? null : json["tripId"] as String,
+    category: json["category"] as String,
+    description: json["description"] as String,
+    location: json["location"] == null ? null : GeoPoint.fromJson(json["location"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    if (tripId != null) "tripId": tripId!,
+    "category": category,
+    "description": description,
+    if (location != null) "location": location!.toJson(),
+  };
+}
+
+final class Incident {
+  const Incident({required this.id, this.tripId, required this.status, required this.category, required this.createdAt, required this.version});
+  final String id;
+  final String? tripId;
+  final String status;
+  final String category;
+  final DateTime createdAt;
+  final int version;
+  factory Incident.fromJson(Map<String, dynamic> json) => Incident(
+    id: json["id"] as String,
+    tripId: json["tripId"] == null ? null : json["tripId"] as String,
+    status: json["status"] as String,
+    category: json["category"] as String,
+    createdAt: DateTime.parse(json["createdAt"] as String),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    if (tripId != null) "tripId": tripId!,
+    "status": status,
+    "category": category,
+    "createdAt": createdAt.toUtc().toIso8601String(),
+    "version": version,
+  };
+}
+
+final class Wallet {
+  const Wallet({required this.id, required this.available, required this.held, required this.version});
+  final String id;
+  final Money available;
+  final Money held;
+  final int version;
+  factory Wallet.fromJson(Map<String, dynamic> json) => Wallet(
+    id: json["id"] as String,
+    available: Money.fromJson(json["available"] as Map<String, dynamic>),
+    held: Money.fromJson(json["held"] as Map<String, dynamic>),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "available": available.toJson(),
+    "held": held.toJson(),
+    "version": version,
+  };
+}
+
+final class LedgerEntry {
+  const LedgerEntry({required this.id, required this.amount, required this.direction, required this.kind, required this.referenceId, required this.occurredAt});
+  final String id;
+  final Money amount;
+  final String direction;
+  final String kind;
+  final String referenceId;
+  final DateTime occurredAt;
+  factory LedgerEntry.fromJson(Map<String, dynamic> json) => LedgerEntry(
+    id: json["id"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    direction: json["direction"] as String,
+    kind: json["kind"] as String,
+    referenceId: json["referenceId"] as String,
+    occurredAt: DateTime.parse(json["occurredAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "amount": amount.toJson(),
+    "direction": direction,
+    "kind": kind,
+    "referenceId": referenceId,
+    "occurredAt": occurredAt.toUtc().toIso8601String(),
+  };
+}
+
+final class TopUpRequest {
+  const TopUpRequest({required this.amount, required this.paymentMethodId});
+  final Money amount;
+  final String paymentMethodId;
+  factory TopUpRequest.fromJson(Map<String, dynamic> json) => TopUpRequest(
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    paymentMethodId: json["paymentMethodId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "amount": amount.toJson(),
+    "paymentMethodId": paymentMethodId,
+  };
+}
+
+final class TransferRequest {
+  const TransferRequest({required this.recipientPhone, required this.amount});
+  final String recipientPhone;
+  final Money amount;
+  factory TransferRequest.fromJson(Map<String, dynamic> json) => TransferRequest(
+    recipientPhone: json["recipientPhone"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "recipientPhone": recipientPhone,
+    "amount": amount.toJson(),
+  };
+}
+
+final class TransferReceipt {
+  const TransferReceipt({required this.id, required this.amount, required this.status, required this.createdAt});
+  final String id;
+  final Money amount;
+  final String status;
+  final DateTime createdAt;
+  factory TransferReceipt.fromJson(Map<String, dynamic> json) => TransferReceipt(
+    id: json["id"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    status: json["status"] as String,
+    createdAt: DateTime.parse(json["createdAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "amount": amount.toJson(),
+    "status": status,
+    "createdAt": createdAt.toUtc().toIso8601String(),
+  };
+}
+
+final class PaymentMethod {
+  const PaymentMethod({required this.id, required this.kind, required this.label, required this.enabled});
+  final String id;
+  final String kind;
+  final String label;
+  final bool enabled;
+  factory PaymentMethod.fromJson(Map<String, dynamic> json) => PaymentMethod(
+    id: json["id"] as String,
+    kind: json["kind"] as String,
+    label: json["label"] as String,
+    enabled: json["enabled"] as bool,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "kind": kind,
+    "label": label,
+    "enabled": enabled,
+  };
+}
+
+final class PaymentIntent {
+  const PaymentIntent({required this.id, required this.reference, required this.amount, required this.status, this.checkoutUrl, this.failureCode, required this.updatedAt, required this.version});
+  final String id;
+  final String reference;
+  final Money amount;
+  final String status;
+  final String? checkoutUrl;
+  final String? failureCode;
+  final DateTime updatedAt;
+  final int version;
+  factory PaymentIntent.fromJson(Map<String, dynamic> json) => PaymentIntent(
+    id: json["id"] as String,
+    reference: json["reference"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    status: json["status"] as String,
+    checkoutUrl: json["checkoutUrl"] == null ? null : json["checkoutUrl"] as String,
+    failureCode: json["failureCode"] == null ? null : json["failureCode"] as String,
+    updatedAt: DateTime.parse(json["updatedAt"] as String),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "reference": reference,
+    "amount": amount.toJson(),
+    "status": status,
+    if (checkoutUrl != null) "checkoutUrl": checkoutUrl!,
+    if (failureCode != null) "failureCode": failureCode!,
+    "updatedAt": updatedAt.toUtc().toIso8601String(),
+    "version": version,
+  };
+}
+
+final class PaymentRequest {
+  const PaymentRequest({required this.tripId, required this.paymentMethodId, required this.amount});
+  final String tripId;
+  final String paymentMethodId;
+  final Money amount;
+  factory PaymentRequest.fromJson(Map<String, dynamic> json) => PaymentRequest(
+    tripId: json["tripId"] as String,
+    paymentMethodId: json["paymentMethodId"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "tripId": tripId,
+    "paymentMethodId": paymentMethodId,
+    "amount": amount.toJson(),
+  };
+}
+
+final class TipRequest {
+  const TipRequest({required this.tripId, required this.amount});
+  final String tripId;
+  final Money amount;
+  factory TipRequest.fromJson(Map<String, dynamic> json) => TipRequest(
+    tripId: json["tripId"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+  );
+  Map<String, dynamic> toJson() => {
+    "tripId": tripId,
+    "amount": amount.toJson(),
+  };
+}
+
+final class RefundRequest {
+  const RefundRequest({required this.paymentId, required this.amount, required this.reasonCode});
+  final String paymentId;
+  final Money amount;
+  final String reasonCode;
+  factory RefundRequest.fromJson(Map<String, dynamic> json) => RefundRequest(
+    paymentId: json["paymentId"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    reasonCode: json["reasonCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "paymentId": paymentId,
+    "amount": amount.toJson(),
+    "reasonCode": reasonCode,
+  };
+}
+
+final class Refund {
+  const Refund({required this.id, required this.paymentId, required this.amount, required this.status, required this.version});
+  final String id;
+  final String paymentId;
+  final Money amount;
+  final String status;
+  final int version;
+  factory Refund.fromJson(Map<String, dynamic> json) => Refund(
+    id: json["id"] as String,
+    paymentId: json["paymentId"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    status: json["status"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "paymentId": paymentId,
+    "amount": amount.toJson(),
+    "status": status,
+    "version": version,
+  };
+}
+
+final class Earnings {
+  const Earnings({required this.gross, required this.commission, required this.net, required this.trips, required this.from, required this.to});
+  final Money gross;
+  final Money commission;
+  final Money net;
+  final int trips;
+  final DateTime from;
+  final DateTime to;
+  factory Earnings.fromJson(Map<String, dynamic> json) => Earnings(
+    gross: Money.fromJson(json["gross"] as Map<String, dynamic>),
+    commission: Money.fromJson(json["commission"] as Map<String, dynamic>),
+    net: Money.fromJson(json["net"] as Map<String, dynamic>),
+    trips: json["trips"] as int,
+    from: DateTime.parse(json["from"] as String),
+    to: DateTime.parse(json["to"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "gross": gross.toJson(),
+    "commission": commission.toJson(),
+    "net": net.toJson(),
+    "trips": trips,
+    "from": from.toUtc().toIso8601String(),
+    "to": to.toUtc().toIso8601String(),
+  };
+}
+
+final class WithdrawalRequest {
+  const WithdrawalRequest({required this.amount, required this.payoutMethodId});
+  final Money amount;
+  final String payoutMethodId;
+  factory WithdrawalRequest.fromJson(Map<String, dynamic> json) => WithdrawalRequest(
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    payoutMethodId: json["payoutMethodId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "amount": amount.toJson(),
+    "payoutMethodId": payoutMethodId,
+  };
+}
+
+final class Withdrawal {
+  const Withdrawal({required this.id, required this.amount, required this.status, this.reasonCode, required this.version});
+  final String id;
+  final Money amount;
+  final String status;
+  final String? reasonCode;
+  final int version;
+  factory Withdrawal.fromJson(Map<String, dynamic> json) => Withdrawal(
+    id: json["id"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    status: json["status"] as String,
+    reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "amount": amount.toJson(),
+    "status": status,
+    if (reasonCode != null) "reasonCode": reasonCode!,
+    "version": version,
+  };
+}
+
+final class Settlement {
+  const Settlement({required this.id, required this.captainId, required this.gross, required this.commission, required this.net, required this.status, required this.version});
+  final String id;
+  final String captainId;
+  final Money gross;
+  final Money commission;
+  final Money net;
+  final String status;
+  final int version;
+  factory Settlement.fromJson(Map<String, dynamic> json) => Settlement(
+    id: json["id"] as String,
+    captainId: json["captainId"] as String,
+    gross: Money.fromJson(json["gross"] as Map<String, dynamic>),
+    commission: Money.fromJson(json["commission"] as Map<String, dynamic>),
+    net: Money.fromJson(json["net"] as Map<String, dynamic>),
+    status: json["status"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "captainId": captainId,
+    "gross": gross.toJson(),
+    "commission": commission.toJson(),
+    "net": net.toJson(),
+    "status": status,
+    "version": version,
+  };
+}
+
+final class Expense {
+  const Expense({required this.id, required this.amount, required this.category, required this.incurredAt, this.notes});
+  final String id;
+  final Money amount;
+  final String category;
+  final DateTime incurredAt;
+  final String? notes;
+  factory Expense.fromJson(Map<String, dynamic> json) => Expense(
+    id: json["id"] as String,
+    amount: Money.fromJson(json["amount"] as Map<String, dynamic>),
+    category: json["category"] as String,
+    incurredAt: DateTime.parse(json["incurredAt"] as String),
+    notes: json["notes"] == null ? null : json["notes"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "amount": amount.toJson(),
+    "category": category,
+    "incurredAt": incurredAt.toUtc().toIso8601String(),
+    if (notes != null) "notes": notes!,
+  };
+}
+
+final class Promotion {
+  const Promotion({required this.id, required this.code, required this.title, this.discountBasisPoints, this.discountAmount, required this.validFrom, required this.validTo, required this.enabled, required this.version});
+  final String id;
+  final String code;
+  final String title;
+  final int? discountBasisPoints;
+  final Money? discountAmount;
+  final DateTime validFrom;
+  final DateTime validTo;
+  final bool enabled;
+  final int version;
+  factory Promotion.fromJson(Map<String, dynamic> json) => Promotion(
+    id: json["id"] as String,
+    code: json["code"] as String,
+    title: json["title"] as String,
+    discountBasisPoints: json["discountBasisPoints"] == null ? null : json["discountBasisPoints"] as int,
+    discountAmount: json["discountAmount"] == null ? null : Money.fromJson(json["discountAmount"] as Map<String, dynamic>),
+    validFrom: DateTime.parse(json["validFrom"] as String),
+    validTo: DateTime.parse(json["validTo"] as String),
+    enabled: json["enabled"] as bool,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "code": code,
+    "title": title,
+    if (discountBasisPoints != null) "discountBasisPoints": discountBasisPoints!,
+    if (discountAmount != null) "discountAmount": discountAmount!.toJson(),
+    "validFrom": validFrom.toUtc().toIso8601String(),
+    "validTo": validTo.toUtc().toIso8601String(),
+    "enabled": enabled,
+    "version": version,
+  };
+}
+
+final class CouponCheck {
+  const CouponCheck({required this.code, this.quoteId});
+  final String code;
+  final String? quoteId;
+  factory CouponCheck.fromJson(Map<String, dynamic> json) => CouponCheck(
+    code: json["code"] as String,
+    quoteId: json["quoteId"] == null ? null : json["quoteId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "code": code,
+    if (quoteId != null) "quoteId": quoteId!,
+  };
+}
+
+final class CouponResult {
+  const CouponResult({required this.eligible, this.discount, this.reasonCode});
+  final bool eligible;
+  final Money? discount;
+  final String? reasonCode;
+  factory CouponResult.fromJson(Map<String, dynamic> json) => CouponResult(
+    eligible: json["eligible"] as bool,
+    discount: json["discount"] == null ? null : Money.fromJson(json["discount"] as Map<String, dynamic>),
+    reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "eligible": eligible,
+    if (discount != null) "discount": discount!.toJson(),
+    if (reasonCode != null) "reasonCode": reasonCode!,
+  };
+}
+
+final class Referral {
+  const Referral({required this.code, required this.shareUrl});
+  final String code;
+  final String shareUrl;
+  factory Referral.fromJson(Map<String, dynamic> json) => Referral(
+    code: json["code"] as String,
+    shareUrl: json["shareUrl"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "code": code,
+    "shareUrl": shareUrl,
+  };
+}
+
+final class Incentive {
+  const Incentive({required this.id, required this.title, required this.reward, required this.progress, required this.target, required this.expiresAt});
+  final String id;
+  final String title;
+  final Money reward;
+  final int progress;
+  final int target;
+  final DateTime expiresAt;
+  factory Incentive.fromJson(Map<String, dynamic> json) => Incentive(
+    id: json["id"] as String,
+    title: json["title"] as String,
+    reward: Money.fromJson(json["reward"] as Map<String, dynamic>),
+    progress: json["progress"] as int,
+    target: json["target"] as int,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "title": title,
+    "reward": reward.toJson(),
+    "progress": progress,
+    "target": target,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+  };
+}
+
+final class Notice {
+  const Notice({required this.id, required this.title, required this.body, required this.kind, this.readAt, required this.createdAt});
+  final String id;
+  final String title;
+  final String body;
+  final String kind;
+  final DateTime? readAt;
+  final DateTime createdAt;
+  factory Notice.fromJson(Map<String, dynamic> json) => Notice(
+    id: json["id"] as String,
+    title: json["title"] as String,
+    body: json["body"] as String,
+    kind: json["kind"] as String,
+    readAt: json["readAt"] == null ? null : DateTime.parse(json["readAt"] as String),
+    createdAt: DateTime.parse(json["createdAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "title": title,
+    "body": body,
+    "kind": kind,
+    if (readAt != null) "readAt": readAt!.toUtc().toIso8601String(),
+    "createdAt": createdAt.toUtc().toIso8601String(),
+  };
+}
+
+final class NoticeInput {
+  const NoticeInput({required this.title, required this.body, required this.audience});
+  final String title;
+  final String body;
+  final String audience;
+  factory NoticeInput.fromJson(Map<String, dynamic> json) => NoticeInput(
+    title: json["title"] as String,
+    body: json["body"] as String,
+    audience: json["audience"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "title": title,
+    "body": body,
+    "audience": audience,
+  };
+}
+
+final class TicketInput {
+  const TicketInput({required this.subject, required this.category, required this.message, this.tripId});
+  final String subject;
+  final String category;
+  final String message;
+  final String? tripId;
+  factory TicketInput.fromJson(Map<String, dynamic> json) => TicketInput(
+    subject: json["subject"] as String,
+    category: json["category"] as String,
+    message: json["message"] as String,
+    tripId: json["tripId"] == null ? null : json["tripId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "subject": subject,
+    "category": category,
+    "message": message,
+    if (tripId != null) "tripId": tripId!,
+  };
+}
+
+final class TicketMessage {
+  const TicketMessage({required this.id, required this.senderId, required this.body, required this.createdAt});
+  final String id;
+  final String senderId;
+  final String body;
+  final DateTime createdAt;
+  factory TicketMessage.fromJson(Map<String, dynamic> json) => TicketMessage(
+    id: json["id"] as String,
+    senderId: json["senderId"] as String,
+    body: json["body"] as String,
+    createdAt: DateTime.parse(json["createdAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "senderId": senderId,
+    "body": body,
+    "createdAt": createdAt.toUtc().toIso8601String(),
+  };
+}
+
+final class MessageInput {
+  const MessageInput({required this.body});
+  final String body;
+  factory MessageInput.fromJson(Map<String, dynamic> json) => MessageInput(
+    body: json["body"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "body": body,
+  };
+}
+
+final class Ticket {
+  const Ticket({required this.id, required this.subject, required this.status, required this.category, required this.messages, required this.version});
+  final String id;
+  final String subject;
+  final String status;
+  final String category;
+  final List<TicketMessage> messages;
+  final int version;
+  factory Ticket.fromJson(Map<String, dynamic> json) => Ticket(
+    id: json["id"] as String,
+    subject: json["subject"] as String,
+    status: json["status"] as String,
+    category: json["category"] as String,
+    messages: (json["messages"] as List<dynamic>).map((e) => TicketMessage.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "subject": subject,
+    "status": status,
+    "category": category,
+    "messages": messages.map((e) => e.toJson()).toList(growable: false),
+    "version": version,
+  };
+}
+
+final class Staff {
+  const Staff({required this.id, required this.name, required this.username, required this.permissions, required this.active, required this.version});
+  final String id;
+  final String name;
+  final String username;
+  final List<String> permissions;
+  final bool active;
+  final int version;
+  factory Staff.fromJson(Map<String, dynamic> json) => Staff(
+    id: json["id"] as String,
+    name: json["name"] as String,
+    username: json["username"] as String,
+    permissions: (json["permissions"] as List<dynamic>).map((e) => e as String).toList(growable: false),
+    active: json["active"] as bool,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "name": name,
+    "username": username,
+    "permissions": permissions.map((e) => e).toList(growable: false),
+    "active": active,
+    "version": version,
+  };
+}
+
+final class StaffInput {
+  const StaffInput({required this.name, required this.username, required this.permissions});
+  final String name;
+  final String username;
+  final List<String> permissions;
+  factory StaffInput.fromJson(Map<String, dynamic> json) => StaffInput(
+    name: json["name"] as String,
+    username: json["username"] as String,
+    permissions: (json["permissions"] as List<dynamic>).map((e) => e as String).toList(growable: false),
+  );
+  Map<String, dynamic> toJson() => {
+    "name": name,
+    "username": username,
+    "permissions": permissions.map((e) => e).toList(growable: false),
+  };
+}
+
+final class Approval {
+  const Approval({required this.id, required this.actionType, required this.resourceId, required this.requesterId, required this.status, required this.version});
+  final String id;
+  final String actionType;
+  final String resourceId;
+  final String requesterId;
+  final String status;
+  final int version;
+  factory Approval.fromJson(Map<String, dynamic> json) => Approval(
+    id: json["id"] as String,
+    actionType: json["actionType"] as String,
+    resourceId: json["resourceId"] as String,
+    requesterId: json["requesterId"] as String,
+    status: json["status"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "actionType": actionType,
+    "resourceId": resourceId,
+    "requesterId": requesterId,
+    "status": status,
+    "version": version,
+  };
+}
+
+final class Decision {
+  const Decision({required this.decision, this.reasonCode});
+  final String decision;
+  final String? reasonCode;
+  factory Decision.fromJson(Map<String, dynamic> json) => Decision(
+    decision: json["decision"] as String,
+    reasonCode: json["reasonCode"] == null ? null : json["reasonCode"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "decision": decision,
+    if (reasonCode != null) "reasonCode": reasonCode!,
+  };
+}
+
+final class Metric {
+  const Metric({required this.key, required this.value, required this.unit});
+  final String key;
+  final double value;
+  final String unit;
+  factory Metric.fromJson(Map<String, dynamic> json) => Metric(
+    key: json["key"] as String,
+    value: (json["value"] as num).toDouble(),
+    unit: json["unit"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "key": key,
+    "value": value,
+    "unit": unit,
+  };
+}
+
+final class Dashboard {
+  const Dashboard({required this.metrics, required this.generatedAt});
+  final List<Metric> metrics;
+  final DateTime generatedAt;
+  factory Dashboard.fromJson(Map<String, dynamic> json) => Dashboard(
+    metrics: (json["metrics"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    generatedAt: DateTime.parse(json["generatedAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "metrics": metrics.map((e) => e.toJson()).toList(growable: false),
+    "generatedAt": generatedAt.toUtc().toIso8601String(),
+  };
+}
+
+final class ReportRequest {
+  const ReportRequest({required this.kind, required this.from, required this.to, this.zoneId, this.status});
+  final String kind;
+  final DateTime from;
+  final DateTime to;
+  final String? zoneId;
+  final String? status;
+  factory ReportRequest.fromJson(Map<String, dynamic> json) => ReportRequest(
+    kind: json["kind"] as String,
+    from: DateTime.parse(json["from"] as String),
+    to: DateTime.parse(json["to"] as String),
+    zoneId: json["zoneId"] == null ? null : json["zoneId"] as String,
+    status: json["status"] == null ? null : json["status"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "kind": kind,
+    "from": from.toUtc().toIso8601String(),
+    "to": to.toUtc().toIso8601String(),
+    if (zoneId != null) "zoneId": zoneId!,
+    if (status != null) "status": status!,
+  };
+}
+
+final class ReportRow {
+  const ReportRow({required this.id, required this.label, required this.metrics});
+  final String id;
+  final String label;
+  final List<Metric> metrics;
+  factory ReportRow.fromJson(Map<String, dynamic> json) => ReportRow(
+    id: json["id"] as String,
+    label: json["label"] as String,
+    metrics: (json["metrics"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "label": label,
+    "metrics": metrics.map((e) => e.toJson()).toList(growable: false),
+  };
+}
+
+final class ExportJob {
+  const ExportJob({required this.id, required this.status, this.downloadUrl, this.expiresAt});
+  final String id;
+  final String status;
+  final String? downloadUrl;
+  final DateTime? expiresAt;
+  factory ExportJob.fromJson(Map<String, dynamic> json) => ExportJob(
+    id: json["id"] as String,
+    status: json["status"] as String,
+    downloadUrl: json["downloadUrl"] == null ? null : json["downloadUrl"] as String,
+    expiresAt: json["expiresAt"] == null ? null : DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "status": status,
+    if (downloadUrl != null) "downloadUrl": downloadUrl!,
+    if (expiresAt != null) "expiresAt": expiresAt!.toUtc().toIso8601String(),
+  };
+}
+
+final class Setting {
+  const Setting({required this.key, required this.value, required this.version});
+  final String key;
+  final String value;
+  final int version;
+  factory Setting.fromJson(Map<String, dynamic> json) => Setting(
+    key: json["key"] as String,
+    value: json["value"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "key": key,
+    "value": value,
+    "version": version,
+  };
+}
+
+final class SettingInput {
+  const SettingInput({required this.value});
+  final String value;
+  factory SettingInput.fromJson(Map<String, dynamic> json) => SettingInput(
+    value: json["value"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "value": value,
+  };
+}
+
+final class AuditEvent {
+  const AuditEvent({required this.id, required this.actorId, required this.action, required this.resourceType, this.resourceId, required this.occurredAt, required this.correlationId});
+  final String id;
+  final String actorId;
+  final String action;
+  final String resourceType;
+  final String? resourceId;
+  final DateTime occurredAt;
+  final String correlationId;
+  factory AuditEvent.fromJson(Map<String, dynamic> json) => AuditEvent(
+    id: json["id"] as String,
+    actorId: json["actorId"] as String,
+    action: json["action"] as String,
+    resourceType: json["resourceType"] as String,
+    resourceId: json["resourceId"] == null ? null : json["resourceId"] as String,
+    occurredAt: DateTime.parse(json["occurredAt"] as String),
+    correlationId: json["correlationId"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "actorId": actorId,
+    "action": action,
+    "resourceType": resourceType,
+    if (resourceId != null) "resourceId": resourceId!,
+    "occurredAt": occurredAt.toUtc().toIso8601String(),
+    "correlationId": correlationId,
+  };
+}
+
+final class SystemStatus {
+  const SystemStatus({required this.status, required this.checkedAt});
+  final String status;
+  final DateTime checkedAt;
+  factory SystemStatus.fromJson(Map<String, dynamic> json) => SystemStatus(
+    status: json["status"] as String,
+    checkedAt: DateTime.parse(json["checkedAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "status": status,
+    "checkedAt": checkedAt.toUtc().toIso8601String(),
+  };
+}
+
+final class LiveEvent {
+  const LiveEvent({required this.eventId, required this.sequence, required this.occurredAt, required this.typeValue, required this.resourceId, required this.version});
+  final String eventId;
+  final int sequence;
+  final DateTime occurredAt;
+  final String typeValue;
+  final String resourceId;
+  final int version;
+  factory LiveEvent.fromJson(Map<String, dynamic> json) => LiveEvent(
+    eventId: json["eventId"] as String,
+    sequence: json["sequence"] as int,
+    occurredAt: DateTime.parse(json["occurredAt"] as String),
+    typeValue: json["type"] as String,
+    resourceId: json["resourceId"] as String,
+    version: json["version"] as int,
+  );
+  Map<String, dynamic> toJson() => {
+    "eventId": eventId,
+    "sequence": sequence,
+    "occurredAt": occurredAt.toUtc().toIso8601String(),
+    "type": typeValue,
+    "resourceId": resourceId,
+    "version": version,
+  };
+}
+
+final class TripStartCode {
+  const TripStartCode({required this.code, required this.expiresAt});
+  final String code;
+  final DateTime expiresAt;
+  factory TripStartCode.fromJson(Map<String, dynamic> json) => TripStartCode(
+    code: json["code"] as String,
+    expiresAt: DateTime.parse(json["expiresAt"] as String),
+  );
+  Map<String, dynamic> toJson() => {
+    "code": code,
+    "expiresAt": expiresAt.toUtc().toIso8601String(),
+  };
+}
+
+final class FareOptions {
+  const FareOptions({required this.quotes});
+  final List<FareQuote> quotes;
+  factory FareOptions.fromJson(Map<String, dynamic> json) => FareOptions(
+    quotes: (json["quotes"] as List<dynamic>).map((e) => FareQuote.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+  );
+  Map<String, dynamic> toJson() => {
+    "quotes": quotes.map((e) => e.toJson()).toList(growable: false),
+  };
+}
+
+final class CaptainLocation {
+  const CaptainLocation({required this.captainId, required this.location, required this.availability});
+  final String captainId;
+  final LocationUpdate location;
+  final String availability;
+  factory CaptainLocation.fromJson(Map<String, dynamic> json) => CaptainLocation(
+    captainId: json["captainId"] as String,
+    location: LocationUpdate.fromJson(json["location"] as Map<String, dynamic>),
+    availability: json["availability"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "captainId": captainId,
+    "location": location.toJson(),
+    "availability": availability,
+  };
+}
+
+final class Health {
+  const Health({required this.status});
+  final String status;
+  factory Health.fromJson(Map<String, dynamic> json) => Health(
+    status: json["status"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "status": status,
+  };
+}
+
+final class StaffPage {
+  const StaffPage({required this.items, this.nextCursor});
+  final List<Staff> items;
+  final String? nextCursor;
+  factory StaffPage.fromJson(Map<String, dynamic> json) => StaffPage(
+    items: (json["items"] as List<dynamic>).map((e) => Staff.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class ApprovalPage {
+  const ApprovalPage({required this.items, this.nextCursor});
+  final List<Approval> items;
+  final String? nextCursor;
+  factory ApprovalPage.fromJson(Map<String, dynamic> json) => ApprovalPage(
+    items: (json["items"] as List<dynamic>).map((e) => Approval.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class ProfilePage {
+  const ProfilePage({required this.items, this.nextCursor});
+  final List<Profile> items;
+  final String? nextCursor;
+  factory ProfilePage.fromJson(Map<String, dynamic> json) => ProfilePage(
+    items: (json["items"] as List<dynamic>).map((e) => Profile.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class SavedPlacePage {
+  const SavedPlacePage({required this.items, this.nextCursor});
+  final List<SavedPlace> items;
+  final String? nextCursor;
+  factory SavedPlacePage.fromJson(Map<String, dynamic> json) => SavedPlacePage(
+    items: (json["items"] as List<dynamic>).map((e) => SavedPlace.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class AddressPage {
+  const AddressPage({required this.items, this.nextCursor});
+  final List<Address> items;
+  final String? nextCursor;
+  factory AddressPage.fromJson(Map<String, dynamic> json) => AddressPage(
+    items: (json["items"] as List<dynamic>).map((e) => Address.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class DocumentPage {
+  const DocumentPage({required this.items, this.nextCursor});
+  final List<Document> items;
+  final String? nextCursor;
+  factory DocumentPage.fromJson(Map<String, dynamic> json) => DocumentPage(
+    items: (json["items"] as List<dynamic>).map((e) => Document.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class CaptainPage {
+  const CaptainPage({required this.items, this.nextCursor});
+  final List<Captain> items;
+  final String? nextCursor;
+  factory CaptainPage.fromJson(Map<String, dynamic> json) => CaptainPage(
+    items: (json["items"] as List<dynamic>).map((e) => Captain.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class VehiclePage {
+  const VehiclePage({required this.items, this.nextCursor});
+  final List<Vehicle> items;
+  final String? nextCursor;
+  factory VehiclePage.fromJson(Map<String, dynamic> json) => VehiclePage(
+    items: (json["items"] as List<dynamic>).map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class VehicleCategoryPage {
+  const VehicleCategoryPage({required this.items, this.nextCursor});
+  final List<VehicleCategory> items;
+  final String? nextCursor;
+  factory VehicleCategoryPage.fromJson(Map<String, dynamic> json) => VehicleCategoryPage(
+    items: (json["items"] as List<dynamic>).map((e) => VehicleCategory.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class ZonePage {
+  const ZonePage({required this.items, this.nextCursor});
+  final List<Zone> items;
+  final String? nextCursor;
+  factory ZonePage.fromJson(Map<String, dynamic> json) => ZonePage(
+    items: (json["items"] as List<dynamic>).map((e) => Zone.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class PricingRulePage {
+  const PricingRulePage({required this.items, this.nextCursor});
+  final List<PricingRule> items;
+  final String? nextCursor;
+  factory PricingRulePage.fromJson(Map<String, dynamic> json) => PricingRulePage(
+    items: (json["items"] as List<dynamic>).map((e) => PricingRule.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class TripOfferPage {
+  const TripOfferPage({required this.items, this.nextCursor});
+  final List<TripOffer> items;
+  final String? nextCursor;
+  factory TripOfferPage.fromJson(Map<String, dynamic> json) => TripOfferPage(
+    items: (json["items"] as List<dynamic>).map((e) => TripOffer.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class DispatchRulePage {
+  const DispatchRulePage({required this.items, this.nextCursor});
+  final List<DispatchRule> items;
+  final String? nextCursor;
+  factory DispatchRulePage.fromJson(Map<String, dynamic> json) => DispatchRulePage(
+    items: (json["items"] as List<dynamic>).map((e) => DispatchRule.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class TripPage {
+  const TripPage({required this.items, this.nextCursor});
+  final List<Trip> items;
+  final String? nextCursor;
+  factory TripPage.fromJson(Map<String, dynamic> json) => TripPage(
+    items: (json["items"] as List<dynamic>).map((e) => Trip.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class IncidentPage {
+  const IncidentPage({required this.items, this.nextCursor});
+  final List<Incident> items;
+  final String? nextCursor;
+  factory IncidentPage.fromJson(Map<String, dynamic> json) => IncidentPage(
+    items: (json["items"] as List<dynamic>).map((e) => Incident.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class LedgerEntryPage {
+  const LedgerEntryPage({required this.items, this.nextCursor});
+  final List<LedgerEntry> items;
+  final String? nextCursor;
+  factory LedgerEntryPage.fromJson(Map<String, dynamic> json) => LedgerEntryPage(
+    items: (json["items"] as List<dynamic>).map((e) => LedgerEntry.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class PaymentMethodPage {
+  const PaymentMethodPage({required this.items, this.nextCursor});
+  final List<PaymentMethod> items;
+  final String? nextCursor;
+  factory PaymentMethodPage.fromJson(Map<String, dynamic> json) => PaymentMethodPage(
+    items: (json["items"] as List<dynamic>).map((e) => PaymentMethod.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class PaymentIntentPage {
+  const PaymentIntentPage({required this.items, this.nextCursor});
+  final List<PaymentIntent> items;
+  final String? nextCursor;
+  factory PaymentIntentPage.fromJson(Map<String, dynamic> json) => PaymentIntentPage(
+    items: (json["items"] as List<dynamic>).map((e) => PaymentIntent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class RefundPage {
+  const RefundPage({required this.items, this.nextCursor});
+  final List<Refund> items;
+  final String? nextCursor;
+  factory RefundPage.fromJson(Map<String, dynamic> json) => RefundPage(
+    items: (json["items"] as List<dynamic>).map((e) => Refund.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class WithdrawalPage {
+  const WithdrawalPage({required this.items, this.nextCursor});
+  final List<Withdrawal> items;
+  final String? nextCursor;
+  factory WithdrawalPage.fromJson(Map<String, dynamic> json) => WithdrawalPage(
+    items: (json["items"] as List<dynamic>).map((e) => Withdrawal.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class SettlementPage {
+  const SettlementPage({required this.items, this.nextCursor});
+  final List<Settlement> items;
+  final String? nextCursor;
+  factory SettlementPage.fromJson(Map<String, dynamic> json) => SettlementPage(
+    items: (json["items"] as List<dynamic>).map((e) => Settlement.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class ExpensePage {
+  const ExpensePage({required this.items, this.nextCursor});
+  final List<Expense> items;
+  final String? nextCursor;
+  factory ExpensePage.fromJson(Map<String, dynamic> json) => ExpensePage(
+    items: (json["items"] as List<dynamic>).map((e) => Expense.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class PromotionPage {
+  const PromotionPage({required this.items, this.nextCursor});
+  final List<Promotion> items;
+  final String? nextCursor;
+  factory PromotionPage.fromJson(Map<String, dynamic> json) => PromotionPage(
+    items: (json["items"] as List<dynamic>).map((e) => Promotion.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class IncentivePage {
+  const IncentivePage({required this.items, this.nextCursor});
+  final List<Incentive> items;
+  final String? nextCursor;
+  factory IncentivePage.fromJson(Map<String, dynamic> json) => IncentivePage(
+    items: (json["items"] as List<dynamic>).map((e) => Incentive.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class NoticePage {
+  const NoticePage({required this.items, this.nextCursor});
+  final List<Notice> items;
+  final String? nextCursor;
+  factory NoticePage.fromJson(Map<String, dynamic> json) => NoticePage(
+    items: (json["items"] as List<dynamic>).map((e) => Notice.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class TicketPage {
+  const TicketPage({required this.items, this.nextCursor});
+  final List<Ticket> items;
+  final String? nextCursor;
+  factory TicketPage.fromJson(Map<String, dynamic> json) => TicketPage(
+    items: (json["items"] as List<dynamic>).map((e) => Ticket.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class ReportRowPage {
+  const ReportRowPage({required this.items, this.nextCursor});
+  final List<ReportRow> items;
+  final String? nextCursor;
+  factory ReportRowPage.fromJson(Map<String, dynamic> json) => ReportRowPage(
+    items: (json["items"] as List<dynamic>).map((e) => ReportRow.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class LiveEventPage {
+  const LiveEventPage({required this.items, this.nextCursor});
+  final List<LiveEvent> items;
+  final String? nextCursor;
+  factory LiveEventPage.fromJson(Map<String, dynamic> json) => LiveEventPage(
+    items: (json["items"] as List<dynamic>).map((e) => LiveEvent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class SettingPage {
+  const SettingPage({required this.items, this.nextCursor});
+  final List<Setting> items;
+  final String? nextCursor;
+  factory SettingPage.fromJson(Map<String, dynamic> json) => SettingPage(
+    items: (json["items"] as List<dynamic>).map((e) => Setting.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class AuditEventPage {
+  const AuditEventPage({required this.items, this.nextCursor});
+  final List<AuditEvent> items;
+  final String? nextCursor;
+  factory AuditEventPage.fromJson(Map<String, dynamic> json) => AuditEventPage(
+    items: (json["items"] as List<dynamic>).map((e) => AuditEvent.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
+final class CaptainLocationPage {
+  const CaptainLocationPage({required this.items, this.nextCursor});
+  final List<CaptainLocation> items;
+  final String? nextCursor;
+  factory CaptainLocationPage.fromJson(Map<String, dynamic> json) => CaptainLocationPage(
+    items: (json["items"] as List<dynamic>).map((e) => CaptainLocation.fromJson(e as Map<String, dynamic>)).toList(growable: false),
+    nextCursor: json["nextCursor"] == null ? null : json["nextCursor"] as String,
+  );
+  Map<String, dynamic> toJson() => {
+    "items": items.map((e) => e.toJson()).toList(growable: false),
+    if (nextCursor != null) "nextCursor": nextCursor!,
+  };
+}
+
