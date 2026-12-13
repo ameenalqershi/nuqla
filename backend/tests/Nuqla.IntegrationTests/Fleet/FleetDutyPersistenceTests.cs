@@ -591,16 +591,30 @@ public sealed class FleetDutyPersistenceTests
                     new SweepEligibility(vehicles, captains[0]), clock);
                 return new(store, dispatch, new TestWork(db), clock);
             }
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetEligibilitySource>(_ => new SweepEligibility(vehicles, captains[0]));
+            services.AddScoped<FleetDispatchService>();
+            services.AddSingleton<TimeProvider>(clock);
+            var schedule = new FleetAutoResumeSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1, Limit);
+            services.AddFleetAutoResumeMaintenance(schedule);
+            var descriptors = services.ToArray();
+            Assert.Throws<InvalidOperationException>(() => services.AddFleetAutoResumeMaintenance(schedule));
+            Assert.Equal(descriptors, services.ToArray());
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            using var scheduler = new FleetAutoResumeScheduler(provider.GetRequiredService<IServiceScopeFactory>(),
+                schedule, clock, NullLogger<FleetAutoResumeScheduler>.Instance);
+            var first = await scheduler.RunPageAsync(null, ct);
+            Assert.Equal(new AutoResumePage(1, 0, captains[0]), first);
+            var second = await scheduler.RunPageAsync(first.NextCursor, ct);
+            Assert.Equal(new AutoResumePage(1, 1, captains[1]), second);
+            var third = await scheduler.RunPageAsync(second.NextCursor, ct);
+            Assert.Equal(new AutoResumePage(1, 1, null), third);
             await using (var db = Open(connection))
-            {
-                var first = await Batch(db).RunAsync(null, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 0, captains[0]), first);
-                var second = await Batch(db).RunAsync(first.NextCursor, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 1, captains[1]), second);
-                var third = await Batch(db).RunAsync(second.NextCursor, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 1, null), third);
                 Assert.Equal(new AutoResumePage(1, 0, null), await Batch(db).RunAsync(null, 10, Limit, ct));
-            }
             // Reset only the two eligible captains into another due break. Two
             // real independent contexts may discover the same candidates, but
             // the lock and in-transaction recheck allow exactly two resumes.
