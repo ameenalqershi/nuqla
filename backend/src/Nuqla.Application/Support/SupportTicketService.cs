@@ -8,7 +8,7 @@ using WireMessage = Nuqla.Contracts.V1.TicketMessage;
 namespace Nuqla.Application.Support;
 
 public sealed class SupportTicketService(ISupportRepository repository, ISupportResourcePolicy policy,
-    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices)
+    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices, IUnitOfWork work)
 {
     public async Task<Ticket> CreateAsync(AuthenticatedActor actor, TicketInput request,
         string key, CancellationToken ct)
@@ -61,7 +61,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             if (role is { } r ? ticket.RequesterId != actor.Id || ticket.RequesterRole != r
                 : ticket.AssignedStaffId != actor.Id || !await policy.CanAccessTicketAsync(actor, ticket, "listTickets", ct))
                 throw AppFault.Forbidden();
-            items.Add(await MapAsync(actor, ticket, ct));
+            items.Add(await MapAsync(actor, ticket, "listTickets", ct));
         }
         return new TicketPage(items, rows.Count > limit ? rows[limit - 1].Id.ToString("N") : null);
     }
@@ -69,7 +69,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
     public async Task<Ticket> GetAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
     {
         var ticket = await AuthorizedTicket(actor, id, "getTicket", false, ct);
-        return await MapAsync(actor, ticket, ct);
+        return await MapAsync(actor, ticket, "getTicket", ct);
     }
 
     public async Task<WireMessage> AddMessageAsync(AuthenticatedActor actor, Guid id,
@@ -113,8 +113,50 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 return true;
             });
             await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, clock.GetUtcNow(), ct);
-            return await MapAsync(actor, ticket, ct);
+            return await MapAsync(actor, ticket, "closeTicket", ct);
         }, ct);
+    }
+
+    public async Task<Ticket> UpdateAsync(AuthenticatedActor actor, Guid id, TicketUpdate request,
+        long version, CancellationToken ct)
+    {
+        var status = request.Status switch
+        {
+            "open" => TicketStatus.Open, "inProgress" => TicketStatus.InProgress,
+            "closed" => TicketStatus.Closed, _ => throw AppFault.Invalid("حالة التذكرة غير صالحة")
+        };
+        await AuthorizedTicket(actor, id, "updateTicket", true, ct);
+        await using var tx = await work.BeginAsync("ticket:" + id, ct);
+        var ticket = await AuthorizedTicket(actor, id, "updateTicket", true, ct, forUpdate: true);
+        if (ticket.Version != version) throw AppFault.Version();
+        var target = status == TicketStatus.Open ? null : request.AssignedStaffId ?? ticket.AssignedStaffId;
+        if (status == TicketStatus.Open && request.AssignedStaffId is not null)
+            throw AppFault.Invalid("التذكرة المفتوحة لا تعين لموظف");
+        if (target != ticket.AssignedStaffId && !await policy.CanChangeAssignmentAsync(actor, ticket, target, ct))
+            throw AppFault.Forbidden();
+        if (status == TicketStatus.Closed && (!actor.Permissions.Contains("eng-02.closeTicket", StringComparer.Ordinal) ||
+            !await policy.CanAccessTicketAsync(actor, ticket, "closeTicket", ct)))
+            throw AppFault.Forbidden();
+        if (request.Message is not null && (!actor.Permissions.Contains("eng-02.addTicketMessage", StringComparer.Ordinal) ||
+            !await policy.CanAccessTicketAsync(actor, ticket, "addTicketMessage", ct)))
+            throw AppFault.Forbidden();
+        var verified = await AuthorizeAttachments(actor, request.AttachmentIds, ct);
+        var previous = await MapAsync(actor, ticket, "updateTicket", ct);
+        var now = clock.GetUtcNow();
+        Mutate(() => { ticket.Update(actor.Id, true, status, target, request.Message, now, version,
+            verified.Select(a => a.Id)); return true; });
+        await policy.LinkAttachmentsAsync(actor, id, verified.Select(a => a.Id).ToArray(), ct);
+        if (status == TicketStatus.Closed)
+            await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, now, ct);
+        else if (request.Message is not null)
+            await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, now, ct);
+        var messages = request.Message is null ? previous.Messages :
+            previous.Messages.Concat([MapMessage(ticket.Messages[^1], verified)]).ToArray();
+        // The response is limited to the previously authorized ticket snapshot plus
+        // this mutation; reassignment cannot grant subsequent reads to the old assignee.
+        var result = Map(ticket, messages);
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     private async Task<SupportTicket> AuthorizedTicket(AuthenticatedActor actor, Guid id,
@@ -145,13 +187,13 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         return result;
     }
 
-    private async Task<Ticket> MapAsync(AuthenticatedActor actor, SupportTicket ticket, CancellationToken ct)
+    private async Task<Ticket> MapAsync(AuthenticatedActor actor, SupportTicket ticket, string operation, CancellationToken ct)
     {
         var messages = new List<WireMessage>();
         foreach (var message in ticket.Messages)
         {
             IReadOnlyList<Attachment> attachments = message.AttachmentIds.Count == 0 ? [] :
-                await policy.ReadTicketAttachmentsAsync(actor, ticket, message.AttachmentIds, ct);
+                await policy.ReadTicketAttachmentsAsync(actor, ticket, message.AttachmentIds, operation, ct);
             if (attachments.Count != message.AttachmentIds.Count ||
                 !attachments.Select(x => x.Id).ToHashSet().SetEquals(message.AttachmentIds))
                 throw AppFault.Missing();

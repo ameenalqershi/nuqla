@@ -100,4 +100,26 @@ public sealed class SupportTicketTests
             ticket.AddMessage(_owner, false, "Empty", Now, 2, new[] { Guid.Empty }));
         Assert.Equal(2, ticket.Version);
     }
+    [Fact]
+    public void AdministrativeUpdateValidatesBeforeMutationAndIncrementsOnce()
+    {
+        var ticket = NewTicket();
+        Assert.Throws<ArgumentException>(() => ticket.Update(_staff, true, TicketStatus.InProgress,
+            _staff, " ", Now, 1));
+        Assert.Throws<ArgumentException>(() => ticket.Update(_staff, true, TicketStatus.InProgress,
+            _staff, null, Now, 1, [Guid.NewGuid()]));
+        Assert.Equal(TicketStatus.Open, ticket.Status);
+        Assert.Equal(1, ticket.Version);
+        ticket.Update(_staff, true, TicketStatus.InProgress, _staff, "Accepted", Now, 1);
+        Assert.Equal(2, ticket.Version);
+        Assert.Equal(_staff, ticket.AssignedStaffId);
+        Assert.Equal(2, ticket.Messages.Count);
+        Assert.Throws<InvalidOperationException>(() => ticket.Update(_staff, true, TicketStatus.Open,
+            null, null, Now, 1));
+        ticket.Update(_staff, true, TicketStatus.Closed, _staff, "Resolved", Now, 2);
+        Assert.Equal(3, ticket.Version);
+        Assert.Equal("Resolved", ticket.ClosureReason);
+        Assert.Throws<InvalidOperationException>(() => ticket.Update(_staff, true, TicketStatus.Open,
+            null, null, Now, 3));
+    }
 }

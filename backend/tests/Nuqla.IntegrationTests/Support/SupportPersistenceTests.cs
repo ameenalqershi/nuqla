@@ -389,6 +389,68 @@ public sealed class SupportPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task AssignmentPolicyChecksFreshStaffScopeAndActiveTarget()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>().UseNpgsql(builder.ConnectionString).Options;
+        var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
+        const string permission = "eng-02.updateTicket";
+        var account = new UserAccount(Guid.NewGuid(), "+10000000001", "control", now);
+        account.SetPermissions([permission]);
+        var target = new UserAccount(Guid.NewGuid(), "+10000000002", "control", now);
+        var actor = new Nuqla.Application.Identity.AuthenticatedActor(account.Id, Guid.NewGuid(), "control", [permission]);
+        var ticket = new SupportTicket(Guid.NewGuid(), TicketRequesterRole.Rider, "Help", "trip", "Details", now);
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await CreateSchemaAsync(setup, builder.ConnectionString);
+            setup.AddRange(account, target, ticket);
+            await setup.SaveChangesAsync();
+            await using var db = new SupportTestContext(options);
+            var scope = new TestAssignmentAuthority();
+            var policy = new SupportResourcePolicy(db, new DeniedTripAuthority(), new SupportAttachmentAuthority(db), scope);
+            Assert.False(await policy.CanAccessTicketAsync(actor, ticket, "updateTicket", default));
+            scope.Triage = true;
+            Assert.True(await policy.CanAccessTicketAsync(actor, ticket, "updateTicket", default));
+            Assert.False(await policy.CanChangeAssignmentAsync(actor, ticket, target.Id, default));
+            scope.Assign = true;
+            Assert.True(await policy.CanChangeAssignmentAsync(actor, ticket, target.Id, default));
+            Assert.False(await policy.CanChangeAssignmentAsync(actor, ticket, Guid.NewGuid(), default));
+            target.Suspend();
+            await setup.SaveChangesAsync();
+            Assert.False(await policy.CanChangeAssignmentAsync(actor, ticket, target.Id, default));
+            account.SetPermissions([]);
+            await setup.SaveChangesAsync();
+            Assert.False(await policy.CanAccessTicketAsync(actor, ticket, "updateTicket", default));
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    private sealed class TestAssignmentAuthority : ISupportAssignmentAuthority
+    {
+        public bool Triage { get; set; }
+        public bool Assign { get; set; }
+        public Task<bool> CanTriageAsync(Nuqla.Application.Identity.AuthenticatedActor actor, SupportTicket ticket, CancellationToken ct) => Task.FromResult(Triage);
+        public Task<bool> CanAssignAsync(Nuqla.Application.Identity.AuthenticatedActor actor, SupportTicket ticket, Guid? targetStaffId, CancellationToken ct) => Task.FromResult(Assign);
+    }
+
+    private sealed class DeniedTripAuthority : ISupportTripAuthority
+    {
+        public Task<bool> IsParticipantAsync(Guid actorId, string role, Guid tripId, CancellationToken ct) => Task.FromResult(false);
+    }
+
     // Generated DDL contains regex quantifiers such as {64}. Execute directly via
     // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
     private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)

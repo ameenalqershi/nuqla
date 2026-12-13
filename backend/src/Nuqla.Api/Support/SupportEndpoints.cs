@@ -26,6 +26,11 @@ public static class SupportEndpoints
             SupportTicketService s, CancellationToken ct) =>
             Versioned(c, await s.GetAsync(Actor(c), id, ct))).ForOperation("getTicket");
 
+        app.MapPut("/api/v1/tickets/{id:guid}", async (Guid id, JsonElement body, HttpContext c,
+            SupportTicketService s, CancellationToken ct) =>
+            Versioned(c, await s.UpdateAsync(Actor(c), id, RequestContracts.Decode<TicketUpdate>(body),
+                c.Version(), ct))).ForOperation("updateTicket");
+
         app.MapPost("/api/v1/tickets/{id:guid}/messages", async (Guid id, JsonElement body,
             HttpContext c, SupportTicketService s, CancellationToken ct) =>
             Results.Ok(await s.AddMessageAsync(Actor(c), id,
