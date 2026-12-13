@@ -69,6 +69,23 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync(TariffLock, ct);
+        var quote = await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+        await tx.CommitAsync(ct);
+        return quote;
+    }
+
+    // Used by the idempotent command; the caller owns the transaction and replay record.
+    internal async Task<DomainQuote> StageVerifiedIssueAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, TimeSpan maximumRouteAge, CancellationToken ct)
+    {
+        await repository.AcquireTariffLockAsync(ct);
+        return await StageIssueAsync(actor, context, lifetime, maximumRouteAge, ct);
+    }
+
+    private async Task<DomainQuote> StageIssueAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, TimeSpan? maximumRouteAge, CancellationToken ct)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
         var now = clock.GetUtcNow();
         if (maximumRouteAge is { } age)
             ValidateEvidence(context, now, age);
@@ -88,7 +105,6 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         catch (OverflowException) { throw AppFault.Invalid("قيمة الأجرة خارج النطاق"); }
         if (context.Evidence is { } evidence) quote.BindRouteEvidence(evidence);
         repository.AddQuote(quote);
-        await tx.CommitAsync(ct);
         return quote;
     }
 
