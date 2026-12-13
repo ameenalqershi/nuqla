@@ -5,6 +5,8 @@ public enum ReportExportStatus { Queued, Running, Ready, Failed }
 /// <summary>Private artifact identity; public URLs are never persisted in the aggregate.</summary>
 public sealed class ReportExport
 {
+    private ReportExport() { }
+
     public ReportExport(Guid ownerId, ReportSelection selection, string format)
     {
         if (ownerId == Guid.Empty) throw new ArgumentException("Owner required.", nameof(ownerId));
@@ -16,10 +18,10 @@ public sealed class ReportExport
         Format = format;
     }
 
-    public Guid Id { get; }
-    public Guid OwnerId { get; }
-    public ReportSelection Selection { get; }
-    public string Format { get; }
+    public Guid Id { get; private set; }
+    public Guid OwnerId { get; private set; }
+    public ReportSelection Selection { get; private set; } = null!;
+    public string Format { get; private set; } = null!;
     public ReportExportStatus Status { get; private set; } = ReportExportStatus.Queued;
     public DateTimeOffset? ExpiresAt { get; private set; }
     public string? ArtifactKey { get; private set; }
@@ -33,6 +35,9 @@ public sealed class ReportExport
     public void Complete(DateTimeOffset now, DateTimeOffset expiresAt)
     {
         Require(ReportExportStatus.Running);
+        // PostgreSQL timestamptz precision is one microsecond; never extend an expiry on reload.
+        expiresAt = expiresAt.ToUniversalTime();
+        expiresAt = expiresAt.AddTicks(-(expiresAt.Ticks % 10));
         if (expiresAt <= now) throw new ArgumentException("Expiry must be in the future.", nameof(expiresAt));
         ArtifactKey = $"report-exports/{OwnerId:N}/{Id:N}.{Format}";
         ExpiresAt = expiresAt.ToUniversalTime();
