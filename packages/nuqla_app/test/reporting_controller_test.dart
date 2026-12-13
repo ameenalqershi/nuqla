@@ -187,4 +187,85 @@ void main() {
     expect(c.exportReady, isFalse);
     expect(c.exportBusy, isFalse);
   });
+  test('generic and typed summaries have independent permissions and exact filters', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      calls++;
+      final body = jsonDecode(r.body) as Map<String, dynamic>;
+      if (r.url.path == '/api/v1/reports/summary') {
+        expect(body, selection().toJson());
+        return http.Response(jsonEncode(ReportSummary(kind: 'trips',
+          metrics: [], series: [], from: selection().from, to: selection().to).toJson()), 200);
+      }
+      expect(r.url.path, '/api/v1/reports/trips/summary');
+      expect(body, ReportFilter(from: selection().from, to: selection().to, cityId: cityId).toJson());
+      return http.Response(jsonEncode(const TripReportSummary(totalTrips: 2,
+        completedTrips: 1, completedBasisPoints: 5000, cancelledTrips: 0,
+        cancelledBasisPoints: 0, averagePickupSeconds: 30,
+        averageFare: Money(minorUnits: 100, currency: 'YER')).toJson()), 200);
+    }), sessions.stream, initial: admin(permissions: ['adm-01.getReportSummary','adm-01.getTripReport']));
+    await c.load(selection());
+    expect(calls, 0);
+    await c.loadSummary();
+    expect(c.summary?.kind, 'trips');
+    await c.loadDetails();
+    expect(c.tripSummary?.totalTrips, 2);
+    expect(c.revenueSummary, isNull);
+    expect(calls, 2);
+    await c.load(ReportRequest(kind: 'trips', from: selection().from,
+      to: selection().to, cityId: cityId, zoneId: secondId));
+    await c.loadDetails();
+    expect(calls, 2);
+    expect(c.tripSummary, isNull);
+    expect(c.detailError, isNotNull);
+  });
+
+  test('mismatched summary and late detail after session reset are never displayed', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    final pending = Completer<http.Response>();
+    final c = makeController(MockClient((r) {
+      if (r.url.path == '/api/v1/reports/summary') {
+        return Future.value(http.Response(jsonEncode(ReportSummary(kind: 'revenue',
+          metrics: [], series: [], from: selection().from, to: selection().to).toJson()), 200));
+      }
+      return pending.future;
+    }), sessions.stream, initial: admin(permissions: ['adm-01.getReportSummary','adm-01.getTripReport']));
+    await c.load(selection());
+    await c.loadSummary();
+    expect(c.summary, isNull);
+    expect(c.summaryError, isNotNull);
+    final reading = c.loadDetails();
+    await Future<void>.delayed(Duration.zero);
+    sessions.add(null);
+    pending.complete(http.Response(jsonEncode(const TripReportSummary(totalTrips: 2,
+      completedTrips: 1, completedBasisPoints: 5000, cancelledTrips: 0,
+      cancelledBasisPoints: 0, averagePickupSeconds: 30,
+      averageFare: Money(minorUnits: 100, currency: 'YER')).toJson()), 200));
+    await reading;
+    expect(c.tripSummary, isNull);
+    expect(c.detailBusy, isFalse);
+  });
+
+  test('synchronous reset during notification does not send abandoned request', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      calls++;
+      return page([]);
+    }), sessions.stream);
+    void listener() {
+      if (c.queryBusy) c.reset();
+    }
+    c.addListener(listener);
+    await c.load(selection());
+    c.removeListener(listener);
+    expect(calls, 0);
+    expect(c.queryBusy, isFalse);
+    expect(c.rows, isEmpty);
+  });
+
 }
