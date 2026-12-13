@@ -384,7 +384,7 @@ public sealed class PromotionHttpTests
         Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
         var riderId = Guid.NewGuid();
         var captainId = Guid.NewGuid();
-        Guid quoteId, unverifiedId, consumedId;
+        Guid quoteId, unverifiedId, consumedId, expiredId;
         var campaignId = Guid.NewGuid();
         var otherCampaignId = Guid.NewGuid();
 
@@ -437,24 +437,28 @@ public sealed class PromotionHttpTests
                 captain = Seed(captainId, "captain");
                 otherCaptain = Seed(Guid.NewGuid(), "captain");
                 var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
-                    1001, 0, 0, 0, 0, 10000, 1250, Now.AddMinutes(-1), true);
-                StoredFareQuote Quote(bool verified)
+                    1001, 0, 0, 0, 0, 10000, 1250, Now.AddMinutes(-10), true);
+                StoredFareQuote Quote(bool verified, DateTimeOffset? issuedAt = null)
                 {
+                    var issued = issuedAt ?? Now;
                     var q = FareCalculator.Issue(riderId, Guid.NewGuid(), Guid.NewGuid(),
-                        tariff.ZoneId, tariff.CategoryId, 1, 1000, 60, false, tariff, Now, TimeSpan.FromMinutes(5));
+                        tariff.ZoneId, tariff.CategoryId, 1, 1000, 60, false, tariff, issued, TimeSpan.FromMinutes(5));
                     if (verified) q.BindRouteEvidence(new FareRouteEvidence(tariff.ZoneId, 1, 10000,
-                        tariff.ZoneId, 1, 10000, 1, 15.3, 44.2, 15.4, 44.3, Now));
+                        tariff.ZoneId, 1, 10000, 1, 15.3, 44.2, 15.4, 44.3, issued));
                     return q;
                 }
                 var price = Quote(true);
                 var unverified = Quote(false);
                 var consumed = Quote(true);
+                var expired = Quote(true, Now.AddMinutes(-5));
+                expiredId = expired.Id;
+                Assert.Equal(Now, expired.ExpiresAt);
                 consumed.MarkConsumed(Guid.NewGuid(), Now);
                 quoteId = price.Id;
                 unverifiedId = unverified.Id;
                 consumedId = consumed.Id;
                 Assert.Equal(1001L, price.AmountMinorUnits);
-                db.AddRange(tariff, price, unverified, consumed);
+                db.AddRange(tariff, price, unverified, consumed, expired);
 
                 db.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "ACTUALREAD", "Offer",
                     Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
@@ -491,7 +495,7 @@ public sealed class PromotionHttpTests
             var denied = (await foreign.Content.ReadFromJsonAsync<CouponResult>())!;
             Assert.False(denied.Eligible);
             Assert.Equal("quote_not_found", denied.ReasonCode);
-            foreach (var unavailableId in new[] { Guid.NewGuid(), unverifiedId, consumedId })
+            foreach (var unavailableId in new[] { Guid.NewGuid(), unverifiedId, consumedId, expiredId })
             {
                 using var unavailable = await Send(HttpMethod.Post, couponPath, rider,
                     input with { QuoteId = unavailableId });
@@ -554,6 +558,36 @@ public sealed class PromotionHttpTests
             using var afterRollback = await Send(HttpMethod.Post, couponPath, rider, input);
             afterRollback.EnsureSuccessStatusCode();
             Assert.Equal(result, await afterRollback.Content.ReadFromJsonAsync<CouponResult>());
+            // A new committed tariff revision invalidates the old preview even though its
+            // time window remains open. Seed isolated pricing evidence under the tariff lock;
+            // this is not a substitute for the production tariff approval workflow.
+            Guid revisedQuoteId;
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var sp = scope.ServiceProvider;
+                var db = sp.GetRequiredService<NuqlaDbContext>();
+                await using var tx = await sp.GetRequiredService<IUnitOfWork>()
+                    .BeginAsync(PricingService.TariffLock, default);
+                var oldPrice = await db.Set<StoredFareQuote>().AsNoTracking().SingleAsync(x => x.Id == quoteId);
+                var revisedTariff = new FareTariff(oldPrice.TariffId, oldPrice.ZoneId, oldPrice.CategoryId,
+                    oldPrice.TariffVersion + 1, 1003, 0, 0, 0, 0, 10000, 1250, Now, true);
+                var revisedQuote = FareCalculator.Issue(riderId, oldPrice.PickupId, oldPrice.DestinationId,
+                    revisedTariff.ZoneId, revisedTariff.CategoryId, 1, 1000, 60, false,
+                    revisedTariff, Now, TimeSpan.FromMinutes(5));
+                revisedQuote.BindRouteEvidence(oldPrice.RouteEvidence!);
+                Assert.Equal(1003L, revisedQuote.AmountMinorUnits);
+                revisedQuoteId = revisedQuote.Id;
+                db.AddRange(revisedTariff, revisedQuote);
+                await tx.CommitAsync(default);
+            }
+            using var stale = await Send(HttpMethod.Post, couponPath, rider, input);
+            stale.EnsureSuccessStatusCode();
+            Assert.Equal(denied, await stale.Content.ReadFromJsonAsync<CouponResult>());
+            using var revised = await Send(HttpMethod.Post, couponPath, rider, input with { QuoteId = revisedQuoteId });
+            revised.EnsureSuccessStatusCode();
+            var revisedResult = (await revised.Content.ReadFromJsonAsync<CouponResult>())!;
+            Assert.True(revisedResult.Eligible);
+            Assert.Equal(501L, revisedResult.Discount!.MinorUnits);
             using var riderDenied = await Send(HttpMethod.Get, incentivePath, rider);
             Assert.Equal(HttpStatusCode.Forbidden, riderDenied.StatusCode);
             await using (var scope = app.Services.CreateAsyncScope())
