@@ -22,6 +22,119 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Nuqla.Domain.Fleet.FleetCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Requirements")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("vehicle_categories", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_category_name", "length(btrim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("ck_category_seats", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_category_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Approval")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long?>("ApprovedCategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("DetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("ManufactureYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Plate")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId")
+                        .IsUnique();
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("vehicles", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_vehicle_approval_revision", "(\"Approval\" = 'Approved') = (\"ApprovedCategoryVersion\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_vehicle_capacity", "\"Seats\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_category_revision", "\"ApprovedCategoryVersion\" IS NULL OR \"ApprovedCategoryVersion\" > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_required_text", "length(btrim(\"Make\")) > 0 AND length(btrim(\"Model\")) > 0 AND length(btrim(\"Plate\")) > 0 AND length(btrim(\"Color\")) > 0");
+
+                            t.HasCheckConstraint("ck_vehicle_status", "\"Approval\" IN ('Pending','Approved','Rejected','Disabled')");
+
+                            t.HasCheckConstraint("ck_vehicle_version", "\"DetailsVersion\" BETWEEN 1 AND \"Version\"");
+
+                            t.HasCheckConstraint("ck_vehicle_year", "\"ManufactureYear\" BETWEEN 1900 AND 2100");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -277,6 +390,294 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CommissionMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConsumedBookingId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DestinationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("DistanceMeters")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PickupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TariffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TariffVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumedBookingId")
+                        .IsUnique()
+                        .HasFilter("\"ConsumedBookingId\" IS NOT NULL");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("RiderId", "Id");
+
+                    b.HasIndex("TariffId", "TariffVersion");
+
+                    b.ToTable("fare_quotes", "pricing", t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_amount", "\"AmountMinorUnits\" >= 0 AND \"CommissionMinorUnits\" BETWEEN 0 AND \"AmountMinorUnits\"");
+
+                            t.HasCheckConstraint("ck_quote_consumption", "(\"ConsumedBookingId\" IS NULL AND \"ConsumedAt\" IS NULL) OR (\"ConsumedBookingId\" IS NOT NULL AND \"ConsumedAt\" IS NOT NULL AND \"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\")");
+
+                            t.HasCheckConstraint("ck_quote_expiration", "\"ExpiresAt\" > \"IssuedAt\"");
+
+                            t.HasCheckConstraint("ck_quote_measurements", "\"Seats\" > 0 AND \"DistanceMeters\" >= 0 AND \"DurationSeconds\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareTariff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BaseFare")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CommissionBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("MinimumFare")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PeakMultiplierBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PerKilometer")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PerMinute")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("WaitingPerMinute")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id", "Version");
+
+                    b.HasIndex("ZoneId", "CategoryId", "EffectiveFrom");
+
+                    b.ToTable("tariff_revisions", "pricing", t =>
+                        {
+                            t.HasCheckConstraint("ck_tariff_bps", "\"PeakMultiplierBasisPoints\" BETWEEN 1 AND 100000 AND \"CommissionBasisPoints\" BETWEEN 0 AND 10000");
+
+                            t.HasCheckConstraint("ck_tariff_rates", "\"BaseFare\" >= 0 AND \"PerKilometer\" >= 0 AND \"PerMinute\" >= 0 AND \"MinimumFare\" >= 0 AND \"WaitingPerMinute\" >= 0");
+
+                            t.HasCheckConstraint("ck_tariff_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedTrip")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("BreakUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("HomeLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("HomeUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResumeMode")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("AssignedTrip")
+                        .IsUnique()
+                        .HasFilter("\"AssignedTrip\" IS NOT NULL");
+
+                    b.ToTable("captain_duty", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_duty_break", "(\"State\" = 'Break' AND \"BreakUntil\" IS NOT NULL AND \"ResumeMode\" IN ('Manual','Automatic') AND \"ResumeMode\" IS NOT NULL) OR (\"State\" <> 'Break' AND \"BreakUntil\" IS NULL AND \"ResumeMode\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_home", "(\"HomeLatitude\" IS NULL AND \"HomeLongitude\" IS NULL AND \"HomeUntil\" IS NULL) OR (\"State\" = 'Online' AND \"HomeLatitude\" IS NOT NULL AND \"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" IS NOT NULL AND \"HomeLongitude\" BETWEEN -180 AND 180 AND \"HomeUntil\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_presence", "(\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_state", "\"State\" IN ('Offline','Online','Break','Busy')");
+
+                            t.HasCheckConstraint("ck_duty_trip", "(\"State\" = 'Busy') = (\"AssignedTrip\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_duty_vehicle", "(\"State\" = 'Offline') = (\"VehicleId\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("AccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HeadingDegrees")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Sequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("SpeedMetersPerSecond")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.ToTable("captain_locations", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_captain_location_accuracy", "\"AccuracyMeters\" >= 0 AND \"AccuracyMeters\" < 'Infinity'::float8");
+
+                            t.HasCheckConstraint("ck_captain_location_heading", "\"HeadingDegrees\" IS NULL OR (\"HeadingDegrees\" >= 0 AND \"HeadingDegrees\" < 360)");
+
+                            t.HasCheckConstraint("ck_captain_location_lat", "\"Latitude\" BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("ck_captain_location_lon", "\"Longitude\" BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_captain_location_sequence", "\"Sequence\" >= 0");
+
+                            t.HasCheckConstraint("ck_captain_location_speed", "\"SpeedMetersPerSecond\" IS NULL OR (\"SpeedMetersPerSecond\" >= 0 AND \"SpeedMetersPerSecond\" < 'Infinity'::float8)");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.ServiceZoneRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PolygonJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("PriceMultiplierBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CityId", "Id");
+
+                    b.ToTable("service_zones", "geography", t =>
+                        {
+                            t.HasCheckConstraint("ck_service_zone_city", "\"CityId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_service_zone_multiplier", "\"PriceMultiplierBasisPoints\" BETWEEN 1 AND 100000");
+
+                            t.HasCheckConstraint("ck_service_zone_name", "length(btrim(\"Name\")) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("ck_service_zone_polygon", "CASE WHEN jsonb_typeof(\"PolygonJson\") = 'array' THEN jsonb_array_length(\"PolygonJson\") BETWEEN 3 AND 512 ELSE FALSE END");
+
+                            t.HasCheckConstraint("ck_service_zone_version", "\"Version\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -365,6 +766,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", "foundation");
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Fleet.FleetCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
                 {
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
@@ -389,6 +799,82 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuote", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Pricing.FareTariff", null)
+                        .WithMany()
+                        .HasForeignKey("TariffId", "TariffVersion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Nuqla.Domain.Pricing.FareRouteEvidence", "RouteEvidence", b1 =>
+                        {
+                            b1.Property<Guid>("FareQuoteId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset>("CalculatedAt")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.Property<long>("CategoryVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("DestinationLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("DestinationLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("DestinationMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("DestinationZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("DestinationZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.Property<double>("PickupLatitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double>("PickupLongitude")
+                                .HasColumnType("double precision");
+
+                            b1.Property<int>("PickupMultiplier")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("PickupZoneId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<long>("PickupZoneVersion")
+                                .HasColumnType("bigint");
+
+                            b1.HasKey("FareQuoteId");
+
+                            b1.ToTable("fare_quote_route_evidence", "pricing", t =>
+                                {
+                                    t.HasCheckConstraint("ck_route_evidence_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180");
+
+                                    t.HasCheckConstraint("ck_route_evidence_policy", "\"PickupZoneId\" = \"DestinationZoneId\" AND \"PickupZoneVersion\" = \"DestinationZoneVersion\" AND \"PickupMultiplier\" = 10000 AND \"DestinationMultiplier\" = 10000");
+
+                                    t.HasCheckConstraint("ck_route_evidence_versions", "\"PickupZoneVersion\" > 0 AND \"DestinationZoneVersion\" > 0 AND \"CategoryVersion\" > 0");
+                                });
+
+                            b1.WithOwner()
+                                .HasForeignKey("FareQuoteId");
+                        });
+
+                    b.Navigation("RouteEvidence");
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618
