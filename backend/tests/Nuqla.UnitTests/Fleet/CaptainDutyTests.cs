@@ -156,7 +156,7 @@ public sealed class CaptainDutyTests
             try { duty.Assign(2, Guid.NewGuid(), true, Vehicle(), category, 1, Now, Limit); return true; }
             catch (InvalidOperationException) { return false; }
         }));
-        Assert.Single((await Task.WhenAll(attempts)).Where(x => x));
+        Assert.Single(await Task.WhenAll(attempts), x => x);
         Assert.Equal(3, duty.Snapshot.Version);
         Assert.Equal(DutyState.Busy, duty.Snapshot.State);
         Assert.NotNull(duty.Snapshot.AssignedTrip);
