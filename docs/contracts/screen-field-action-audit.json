@@ -20,8 +20,8 @@
     },
     "implementedBusinessOperations": 0,
     "implementedHealthOperations": 1,
-    "operationCount": 176,
-    "uniquePaths": 155
+    "operationCount": 188,
+    "uniquePaths": 167
   },
   "fieldChecks": [
     {
@@ -2071,7 +2071,7 @@
         "9:21"
       ],
       "refs": [
-        "Decision.notes"
+        "ApprovalConfirmation.notes"
       ],
       "status": "schema-field-exists; UI binding unimplemented"
     },
@@ -6683,7 +6683,8 @@
         "getTripLocation",
         "createTripContact",
         "shareTrip",
-        "transitionTrip"
+        "transitionTrip",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -6792,7 +6793,8 @@
         "getTripLocation",
         "createTripContact",
         "shareTrip",
-        "getTripStartCode"
+        "getTripStartCode",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -6980,7 +6982,8 @@
         "getTrip",
         "getTripLocation",
         "createTripContact",
-        "shareTrip"
+        "shareTrip",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -7104,8 +7107,7 @@
           "label": "إرسال التقييم",
           "target": "rider-09",
           "operations": [
-            "rateTrip",
-            "createTip"
+            "rateTrip"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -7454,7 +7456,8 @@
       "screenOperationIds": [
         "createIncident",
         "listTickets",
-        "createAttachmentUpload"
+        "createAttachmentUpload",
+        "getSupportContact"
       ],
       "reviewNote": "Support navigation; incident and ticket created on subsequent screen",
       "actions": [
@@ -8757,7 +8760,9 @@
         "createTicket",
         "createAttachmentUpload",
         "listTrips",
-        "getTrip"
+        "getTrip",
+        "completeAttachmentUpload",
+        "getAttachmentUploadState"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -8767,6 +8772,8 @@
           "target": "rider-59",
           "operations": [
             "createAttachmentUpload",
+            "completeAttachmentUpload",
+            "getAttachmentUploadState",
             "createTicket"
           ],
           "status": "command-contract-mapped",
@@ -10040,7 +10047,8 @@
         "updateLocation",
         "transitionTrip",
         "createTripContact",
-        "getMapContext"
+        "getMapContext",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -10149,7 +10157,8 @@
         "getTrip",
         "transitionTrip",
         "createTripContact",
-        "getMapContext"
+        "getMapContext",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -10347,7 +10356,8 @@
         "updateLocation",
         "transitionTrip",
         "createTripContact",
-        "getMapContext"
+        "getMapContext",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -12609,7 +12619,9 @@
       "screenOperationIds": [
         "createDocumentUpload",
         "submitDocument",
-        "submitCaptainIdentity"
+        "submitCaptainIdentity",
+        "completeDocumentUpload",
+        "getDocumentUploadState"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -12619,6 +12631,8 @@
           "target": "captain-25",
           "operations": [
             "createDocumentUpload",
+            "completeDocumentUpload",
+            "getDocumentUploadState",
             "submitCaptainIdentity"
           ],
           "status": "command-contract-mapped",
@@ -12954,7 +12968,9 @@
       "title": "إبلاغ عن مشكلة",
       "screenOperationIds": [
         "createIncident",
-        "createAttachmentUpload"
+        "createAttachmentUpload",
+        "completeAttachmentUpload",
+        "getAttachmentUploadState"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -12964,6 +12980,8 @@
           "target": "captain-35",
           "operations": [
             "createAttachmentUpload",
+            "completeAttachmentUpload",
+            "getAttachmentUploadState",
             "createIncident"
           ],
           "status": "command-contract-mapped",
@@ -13896,7 +13914,9 @@
       "screenOperationIds": [
         "createDocumentUpload",
         "submitDocument",
-        "createAttachmentUpload"
+        "createAttachmentUpload",
+        "completeDocumentUpload",
+        "getDocumentUploadState"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -13906,6 +13926,8 @@
           "target": "captain-16",
           "operations": [
             "createDocumentUpload",
+            "completeDocumentUpload",
+            "getDocumentUploadState",
             "submitDocument"
           ],
           "status": "command-contract-mapped",
@@ -15140,7 +15162,9 @@
       "screenOperationIds": [
         "createTicket",
         "addTicketMessage",
-        "createAttachmentUpload"
+        "createAttachmentUpload",
+        "completeAttachmentUpload",
+        "getAttachmentUploadState"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -15150,6 +15174,8 @@
           "target": "captain-35",
           "operations": [
             "createAttachmentUpload",
+            "completeAttachmentUpload",
+            "getAttachmentUploadState",
             "addTicketMessage"
           ],
           "status": "command-contract-mapped",
@@ -16881,7 +16907,8 @@
       "title": "تفاصيل الرحلة",
       "screenOperationIds": [
         "getTrip",
-        "getMapContext"
+        "getMapContext",
+        "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -21465,7 +21492,8 @@
       "screenOperationIds": [
         "decideSettlement",
         "getCaptainById",
-        "getSettlement"
+        "getSettlement",
+        "requestSettlementApproval"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -21474,7 +21502,7 @@
           "label": "اعتماد التسوية",
           "target": "control-48",
           "operations": [
-            "decideSettlement"
+            "requestSettlementApproval"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -21592,7 +21620,8 @@
       "screenOperationIds": [
         "createRefund",
         "decideRefund",
-        "getTrip"
+        "getTrip",
+        "requestRefundApproval"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -21601,7 +21630,7 @@
           "label": "مراجعة الاسترداد",
           "target": "control-48",
           "operations": [
-            "createRefund"
+            "requestRefundApproval"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -22196,7 +22225,9 @@
         "suspendRider",
         "changeCaptainAccount",
         "changeRiderAccount",
-        "getCaptainById"
+        "getCaptainById",
+        "requestCaptainAccountApproval",
+        "requestRiderAccountApproval"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -22213,8 +22244,8 @@
           "label": "مراجعة الإجراء",
           "target": "control-48",
           "operations": [
-            "changeCaptainAccount",
-            "changeRiderAccount"
+            "requestCaptainAccountApproval",
+            "requestRiderAccountApproval"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -22876,7 +22907,8 @@
       "screenOperationIds": [
         "listReconciliations",
         "getReconciliation",
-        "decideReconciliation"
+        "decideReconciliation",
+        "requestReconciliationApproval"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -22893,7 +22925,7 @@
           "label": "اعتماد المطابقة",
           "target": "control-48",
           "operations": [
-            "decideReconciliation"
+            "requestReconciliationApproval"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -23845,7 +23877,8 @@
       "title": "اعتماد إجراء حساس",
       "screenOperationIds": [
         "listApprovals",
-        "decideApproval"
+        "decideApproval",
+        "getApproval"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -23948,7 +23981,7 @@
           "nodeId": "9:21",
           "textHash": "4146ea1b3b26e78899f26486e19635d123afb4c4f0e0152c07b1b22fdd088ec1",
           "fields": [
-            "Decision.notes"
+            "ApprovalConfirmation.notes"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -23957,7 +23990,7 @@
           "nodeId": "9:22",
           "textHash": "7a2179d906872376319cad449e3e1b9f8d1798c6fc5483d2685041a8b19a8e19",
           "fields": [
-            "Decision.notes"
+            "ApprovalConfirmation.notes"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"

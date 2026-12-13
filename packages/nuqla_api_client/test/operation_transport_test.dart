@@ -163,11 +163,11 @@ void main() {
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
    expect(r.headers["If-Match"], "\"v1\"");
-   expect(jsonDecode(r.body), full("Decision"));
+   expect(jsonDecode(r.body), full("ApprovalConfirmation"));
    return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.decideApproval(body: Decision.fromJson(full("Decision")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  final result=await client.decideApproval(body: ApprovalConfirmation.fromJson(full("ApprovalConfirmation")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
   expect(result.toJson(),full("Approval"));
   expect(called,1);
  });
@@ -928,10 +928,11 @@ void main() {
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
    expect(jsonDecode(r.body), full("TripRating"));
-   return http.Response('', 204, headers: {'content-type':'application/json'});
+   return http.Response(jsonEncode(full("RatingReceipt")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  await client.rateTrip(body: TripRating.fromJson(full("TripRating")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890");
+  final result=await client.rateTrip(body: TripRating.fromJson(full("TripRating")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890");
+  expect(result.toJson(),full("RatingReceipt"));
   expect(called,1);
  });
  test("getReceipt HTTP contract", () async {
@@ -1521,11 +1522,11 @@ void main() {
    expect(r.url.queryParameters, {});
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(jsonDecode(r.body), full("NoticeInput"));
+   expect(jsonDecode(r.body), full("NoticeConfirmation"));
    return http.Response(jsonEncode(full("Notice")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.sendNotification(body: NoticeInput.fromJson(full("NoticeInput")), idempotencyKey: "fixture-key-1234567890");
+  final result=await client.sendNotification(body: NoticeConfirmation.fromJson(full("NoticeConfirmation")), idempotencyKey: "fixture-key-1234567890");
   expect(result.toJson(),full("Notice"));
   expect(called,1);
  });
@@ -2907,6 +2908,209 @@ void main() {
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
   final result=await client.getSupportContact();
   expect(result.toJson(),full("SupportContact"));
+  expect(called,1);
+ });
+ test("getTripRoute HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/trips/12345678-1234-4234-8234-123456789abc/route");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("TripRoute")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.getTripRoute(id: "12345678-1234-4234-8234-123456789abc");
+  expect(result.toJson(),full("TripRoute"));
+  expect(called,1);
+ });
+ test("completeAttachmentUpload HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/attachments/uploads/12345678-1234-4234-8234-123456789abc/complete");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("UploadState")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.completeAttachmentUpload(id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890");
+  expect(result.toJson(),full("UploadState"));
+  expect(called,1);
+ });
+ test("getAttachmentUploadState HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/attachments/uploads/12345678-1234-4234-8234-123456789abc");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("UploadState")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.getAttachmentUploadState(id: "12345678-1234-4234-8234-123456789abc");
+  expect(result.toJson(),full("UploadState"));
+  expect(called,1);
+ });
+ test("completeDocumentUpload HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/captains/me/documents/uploads/12345678-1234-4234-8234-123456789abc/complete");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("UploadState")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.completeDocumentUpload(id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890");
+  expect(result.toJson(),full("UploadState"));
+  expect(called,1);
+ });
+ test("getDocumentUploadState HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/captains/me/documents/uploads/12345678-1234-4234-8234-123456789abc");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("UploadState")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.getDocumentUploadState(id: "12345678-1234-4234-8234-123456789abc");
+  expect(result.toJson(),full("UploadState"));
+  expect(called,1);
+ });
+ test("resolveSharedTrip HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/shared-trip");
+   expect(r.url.queryParameters, {"token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});
+   expect(r.headers['Authorization'], isNull);
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("SharedTripSnapshot")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.resolveSharedTrip(token: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  expect(result.toJson(),full("SharedTripSnapshot"));
+  expect(called,1);
+ });
+ test("getApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/approvals/12345678-1234-4234-8234-123456789abc");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.getApproval(id: "12345678-1234-4234-8234-123456789abc");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
+ test("requestSettlementApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/settlements/12345678-1234-4234-8234-123456789abc/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.headers["If-Match"], "\"v1\"");
+   expect(jsonDecode(r.body), full("SettlementDecision"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestSettlementApproval(body: SettlementDecision.fromJson(full("SettlementDecision")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
+ test("requestRefundApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/refunds/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(jsonDecode(r.body), full("RefundRequest"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestRefundApproval(body: RefundRequest.fromJson(full("RefundRequest")), idempotencyKey: "fixture-key-1234567890");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
+ test("requestCaptainAccountApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/captains/12345678-1234-4234-8234-123456789abc/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.headers["If-Match"], "\"v1\"");
+   expect(jsonDecode(r.body), full("AccountAction"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestCaptainAccountApproval(body: AccountAction.fromJson(full("AccountAction")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
+ test("requestRiderAccountApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/riders/12345678-1234-4234-8234-123456789abc/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.headers["If-Match"], "\"v1\"");
+   expect(jsonDecode(r.body), full("AccountAction"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestRiderAccountApproval(body: AccountAction.fromJson(full("AccountAction")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
+ test("requestReconciliationApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/reconciliations/12345678-1234-4234-8234-123456789abc/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.headers["If-Match"], "\"v1\"");
+   expect(jsonDecode(r.body), full("Decision"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestReconciliationApproval(body: Decision.fromJson(full("Decision")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  expect(result.toJson(),full("Approval"));
   expect(called,1);
  });
 }

@@ -24,3 +24,6 @@
 | Operations | Test actual API routes, methods, statuses, content types, auth, payloads, state changes, concurrency, failures and full journeys against real database; then verify on all three Flutter applications. |
 
 The acceptance target is zero unresolved functional fields and controls, zero unsupported state transitions, zero undocumented public API routes, and passing end-to-end acceptance for each supported journey. No percentage of production integration is asserted based on fixture or navigation tests.
+
+## Scope correction
+At the owner's direction, the implementation tasks above are handoff requirements, not blockers to completing the contract-only phase. Contract acceptance is specified separately in contract-acceptance.md. No implementation claim follows from acceptance of a specification.

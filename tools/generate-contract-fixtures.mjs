@@ -12,7 +12,7 @@ const fixture=(s,full,key='')=>{
  if(s.format==='uri')return 'https://example.invalid/fixture';
  if(key==='currency')return 'YER';
  if(['phone','newPhone','accountPhone','recipientPhone'].includes(key))return '+967700000000';
- if(key==='sha256')return 'a'.repeat(64);
+ if(['sha256','commandDigest'].includes(key))return 'a'.repeat(64);
  if(key==='code'&&s.pattern)return '123456';
  return 'اختبار NUQLA';
 };
