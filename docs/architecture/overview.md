@@ -32,7 +32,7 @@ flowchart LR
 | Nuqla.Infrastructure | EF Core, PostgreSQL and provider adapters implementing application ports | Application, Domain |
 | Nuqla.Contracts | Generated transport records, wire validation and embedded OpenAPI schema | None |
 
-A normal build evaluates these rules for the selected configuration, including project references introduced by imports. An invalid edge reports `NUQLA001` with the source project and rejected path. Run `dotnet test backend/Nuqla.sln` to exercise the production graph and regression cases. [Build rules](../../backend/Directory.Build.targets) · [Architecture tests](../../backend/tests/Nuqla.IntegrationTests/ProjectBoundaryTests.cs)
+A normal build evaluates these rules for the selected configuration, including project references introduced by imports. The boundary check reports `NUQLA001` with the source project and rejected path. MSBuild can report dependency cycles earlier during restore. Run `dotnet test backend/Nuqla.sln` to exercise the production graph and regression cases. [Build rules](../../backend/Directory.Build.targets) · [Architecture tests](../../backend/tests/Nuqla.IntegrationTests/ProjectBoundaryTests.cs)
 
 Features own their state and expose application commands, queries or events to other features. The main boundaries are Identity, Riders and Places, Captains and Fleet, Geography, Pricing, Dispatch, Trips, Safety, Wallet, Payments, Settlements, Promotions, Support and Notifications, Control and Reporting, and Audit. A command that spans features must name the participating writes and test their commit and rollback together.
 
