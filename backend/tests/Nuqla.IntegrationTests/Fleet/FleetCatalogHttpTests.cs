@@ -1,0 +1,161 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Fleet;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Identity;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Npgsql;
+
+namespace Nuqla.IntegrationTests.Fleet;
+
+public sealed class FleetCatalogHttpTests
+{
+    private static readonly WireValidator Wire = WireValidator.FromEmbeddedContract();
+
+    public sealed class FleetModelCustomizer(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            FleetCatalogConfiguration.Configure(modelBuilder);
+            FleetDutyConfiguration.Configure(modelBuilder.Entity<FleetDutyRecord>());
+        }
+    }
+
+    private static void Configure(DbContextOptionsBuilder options, string connection)
+    {
+        NuqlaDbContext.Configure(options, connection);
+        options.ReplaceService<IModelCustomizer, FleetModelCustomizer>();
+    }
+
+    [PostgresFact]
+    public async Task RealHttpCatalogEnforcesPermissionOwnershipAndInitialVersionRace()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        connection.Database = "nuqla_fleet_" + Guid.NewGuid().ToString("N") + "_test";
+        var cs = connection.ConnectionString;
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        Configure(options, cs);
+        await using var setup = new NuqlaDbContext(options.Options);
+        var created = false;
+        try
+        {
+            created = await setup.Database.EnsureCreatedAsync();
+            Assert.True(created);
+            var enabled = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+            var disabled = new FleetCategory(Guid.NewGuid(), "Disabled", 4, false, null);
+            setup.AddRange(enabled, disabled);
+            await setup.SaveChangesAsync();
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+            builder.WebHost.UseTestServer();
+            builder.Configuration["ConnectionStrings:Nuqla"] = cs;
+            builder.AddNuqla();
+            builder.Services.AddDbContext<NuqlaDbContext>(o => Configure(o, cs));
+            builder.Services.AddFleetCatalog();
+            await using var app = builder.Build();
+            app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();
+            app.UseRateLimiter(); app.UseAuthorization();
+            app.MapFleetCatalog();
+            await app.StartAsync();
+            var captain = await Seed(app, "captain");
+            var other = await Seed(app, "captain");
+            var rider = await Seed(app, "rider");
+            var control = await Seed(app, "control", "cap-02.listCategories");
+            var restricted = await Seed(app, "control");
+            using var client = app.GetTestClient();
+            const string categories = "/api/v1/vehicle-categories";
+            const string vehicle = "/api/v1/captains/me/vehicle";
+            var input = new VehicleInput(enabled.Id, "Make", "Model", "1234", "White", 4, 2020);
+            using var anonymous = await Send(client, HttpMethod.Get, categories, null);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using var denied = await Send(client, HttpMethod.Get, categories, restricted.AccessToken);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            using var listed = await Send(client, HttpMethod.Get, categories, rider.AccessToken);
+            Assert.Equal(enabled.Id, Assert.Single((await Read<VehicleCategoryPage>(listed)).Items).Id);
+            using var all = await Send(client, HttpMethod.Get, categories, control.AccessToken);
+            Assert.Equal(2, (await Read<VehicleCategoryPage>(all)).Items.Count);
+            using var forbidden = await Send(client, HttpMethod.Put, vehicle, rider.AccessToken, input, "1");
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+            using var invalidVersion = await Send(client, HttpMethod.Put, vehicle, captain.AccessToken, input);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidVersion.StatusCode);
+            using var inactive = await Send(client, HttpMethod.Put, vehicle, captain.AccessToken,
+                input with { CategoryId = disabled.Id }, "1");
+            Assert.Equal(HttpStatusCode.BadRequest, inactive.StatusCode);
+            var races = await Task.WhenAll(
+                Send(client, HttpMethod.Put, vehicle, captain.AccessToken, input, "1"),
+                Send(client, HttpMethod.Put, vehicle, captain.AccessToken, input with { Plate = "9876" }, "1"));
+            Vehicle registered;
+            try
+            {
+                var winner = Assert.Single(races, r => r.StatusCode == HttpStatusCode.OK);
+                Assert.Single(races, r => r.StatusCode == HttpStatusCode.PreconditionFailed);
+                registered = await Read<Vehicle>(winner);
+                Assert.Equal("\"2\"", winner.Headers.ETag?.Tag);
+                Assert.Equal(captain.ActorId, registered.CaptainId);
+                Assert.Equal("pending", registered.Status);
+            }
+            finally { foreach (var response in races) response.Dispose(); }
+
+            using var otherVehicle = await Send(client, HttpMethod.Put, vehicle, other.AccessToken, input, "1");
+            var second = await Read<Vehicle>(otherVehicle);
+            Assert.NotEqual(registered.Id, second.Id);
+            Assert.Equal(other.ActorId, second.CaptainId);
+            using var updatedResponse = await Send(client, HttpMethod.Put, vehicle, captain.AccessToken,
+                input with { Plate = "5555" }, "2");
+            var updated = await Read<Vehicle>(updatedResponse);
+            Assert.Equal(registered.Id, updated.Id);
+            Assert.Equal(3L, updated.Version);
+            await using var verify = new NuqlaDbContext(options.Options);
+            Assert.Equal("5555", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == captain.ActorId)).Plate);
+            Assert.Equal("1234", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == other.ActorId)).Plate);
+        }
+        finally
+        {
+            if (created) await setup.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static async Task<Session> Seed(WebApplication app, string role, params string[] permissions)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+        var account = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), role, DateTimeOffset.UtcNow);
+        if (role == "control") account.SetPermissions(permissions);
+        db.Add(account);
+        var session = scope.ServiceProvider.GetRequiredService<SessionService>().Create(account);
+        await db.SaveChangesAsync();
+        return session;
+    }
+
+    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method,
+        string path, string? token, object? body = null, string? version = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        if (version is not null) request.Headers.TryAddWithoutValidation("If-Match", version);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task<T> Read<T>(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        return Wire.Decode<T>(await response.Content.ReadAsStringAsync());
+    }
+}
