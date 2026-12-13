@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+
+// The only permitted source normalization is a nonvisual DesignText binding
+// with the original preview text and unchanged remaining widget properties.
+function canonical(source) {
+  return source
+    .replace(/^import 'package:nuqla_core\/nuqla_core.dart';\r?\n/gm, '')
+    .replace(/IgnorePointer\(child: (Container\(\s*width: 350,\s*height: 57,\s*decoration: BoxDecoration\(\s*color: Colors.white.withValues\(alpha: 0\),\s*\),\s*\))\)/g, '$1')
+    .replace(/\bDesignText\(\s*"[a-z0-9-]+",\s*/g, 'Text(\n')
+    .replace(/Text\(\s*"/g, 'Text("')
+    .replace(/\r\n/g, '\n');
+}
+const sha = (source) => crypto.createHash('sha256').update(canonical(source)).digest('hex');
+const baseline = JSON.parse(fs.readFileSync('docs/design/original-screen-baseline.json', 'utf8'));
+const actual = [];
+for (const role of ['rider','captain','control']) {
+  const dir = `apps/${role}/lib/features/design/generated`;
+  for (const f of fs.readdirSync(dir).filter(f => /^screen_\d+\.dart$/.test(f))) actual.push(path.posix.join(dir,f));
+  const main = fs.readFileSync(`apps/${role}/lib/main.dart`, 'utf8');
+  assert.match(main, /navigation_registry\.dart/, role + ' must use original registry');
+  assert.match(main, /screens:\s*nuqlaScreens/, role + ' must use original screens');
+  assert.doesNotMatch(main, /home_page\.dart|homeBuilder\s*:/, role + ' uses replacement UI');
+}
+assert.deepEqual(actual.sort(), Object.keys(baseline.screens).sort(), 'Original screen inventory changed');
+assert.equal(actual.length,188);
+for (const p of actual) assert.equal(sha(fs.readFileSync(p,'utf8')),baseline.screens[p],p+' differs from approved design; approval required');
+for (const p of baseline.forbiddenReplacementPages) assert.ok(!fs.existsSync(p),'Replacement page is forbidden: '+p);
+console.log('PASS: 188 original screen sources preserved; production entry points use original registry; known replacement pages absent.');
