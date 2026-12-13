@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Fleet;
@@ -13,7 +14,10 @@ using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Geography;
 using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Npgsql;
@@ -24,21 +28,19 @@ public sealed class FleetCatalogHttpTests
 {
     private static readonly WireValidator Wire = WireValidator.FromEmbeddedContract();
 
-    public sealed class FleetModelCustomizer(ModelCustomizerDependencies dependencies)
-        : RelationalModelCustomizer(dependencies)
+    [Fact]
+    public void ProductionFleetMappingMatchesMigrationSnapshot()
     {
-        public override void Customize(ModelBuilder modelBuilder, DbContext context)
-        {
-            base.Customize(modelBuilder, context);
-            FleetCatalogConfiguration.Configure(modelBuilder);
-            FleetDutyConfiguration.Configure(modelBuilder.Entity<FleetDutyRecord>());
-        }
-    }
-
-    private static void Configure(DbContextOptionsBuilder options, string connection)
-    {
-        NuqlaDbContext.Configure(options, connection);
-        options.ReplaceService<IModelCustomizer, FleetModelCustomizer>();
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
+        using var db = new NuqlaDbContext(options.Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+        var script = db.Database.GenerateCreateScript();
+        Assert.Contains("fleet.vehicle_categories", script);
+        Assert.Contains("fleet.vehicles", script);
+        Assert.Contains("fleet.captain_duty", script);
+        Assert.Contains("ck_duty_trip", script);
+        Assert.Contains("geography.captain_locations", script);
     }
 
     [PostgresFact]
@@ -51,13 +53,42 @@ public sealed class FleetCatalogHttpTests
         connection.Database = "nuqla_fleet_" + Guid.NewGuid().ToString("N") + "_test";
         var cs = connection.ConnectionString;
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
-        Configure(options, cs);
+        NuqlaDbContext.Configure(options, cs);
         await using var setup = new NuqlaDbContext(options.Options);
         var created = false;
         try
         {
-            created = await setup.Database.EnsureCreatedAsync();
-            Assert.True(created);
+            // Start at the exact serial donor migration, not EnsureCreated:
+            // qualify upgrades of an existing pricing/geography/identity database.
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            await setup.GetService<IMigrator>().MigrateAsync("20261213042816_GeographyStorage");
+            var account = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", DateTimeOffset.UtcNow);
+            var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
+                100, 200, 60, 0, 30, 10000, 1250, DateTimeOffset.UtcNow, true);
+            var zone = new ServiceZone(Guid.NewGuid(), Guid.NewGuid(), "Upgrade zone",
+                [new(15,44), new(15,45), new(16,45), new(16,44)], true, 10000);
+            await using (var tx = await new EfUnitOfWork(setup).BeginAsync("fleet:upgrade-fixture", default))
+            {
+                setup.AddRange(account, tariff);
+                new ZoneRepository(setup).Add(zone);
+                await tx.CommitAsync(default);
+            }
+            await DatabaseMigrator.MigrateAsync(setup);
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            Assert.Equal(setup.Database.GetMigrations().ToArray(), (await setup.Database.GetAppliedMigrationsAsync()).ToArray());
+            await using (var upgraded = new NuqlaDbContext(options.Options))
+            {
+                Assert.NotNull(await upgraded.Set<UserAccount>().FindAsync(account.Id));
+                var storedTariff = await upgraded.Set<FareTariff>().FindAsync(tariff.Id, tariff.Version);
+                Assert.NotNull(storedTariff);
+                Assert.Equal(tariff.PerKilometer, storedTariff.PerKilometer);
+                var storedZone = await new ZoneRepository(upgraded).GetAsync(zone.Id, default);
+                Assert.NotNull(storedZone);
+                Assert.Equal(zone.Version, storedZone.Version);
+                Assert.True(storedZone.Contains(new(15.5,44.5)));
+            }
             var enabled = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
             var disabled = new FleetCategory(Guid.NewGuid(), "Disabled", 4, false, null);
             setup.AddRange(enabled, disabled);
@@ -66,7 +97,6 @@ public sealed class FleetCatalogHttpTests
             builder.WebHost.UseTestServer();
             builder.Configuration["ConnectionStrings:Nuqla"] = cs;
             builder.AddNuqla();
-            builder.Services.AddDbContext<NuqlaDbContext>(o => Configure(o, cs));
             builder.Services.AddFleetCatalog();
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();

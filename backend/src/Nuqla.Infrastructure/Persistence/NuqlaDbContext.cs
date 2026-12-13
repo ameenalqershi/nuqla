@@ -14,6 +14,8 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NuqlaDbContext).Assembly);
         Configurations.GeographyConfiguration.Apply(modelBuilder);
+        Configurations.FleetCatalogConfiguration.Configure(modelBuilder);
+        Configurations.FleetDutyConfiguration.Configure(modelBuilder.Entity<Nuqla.Infrastructure.Fleet.FleetDutyRecord>());
         var outbox = modelBuilder.Entity<OutboxMessage>();
         outbox.ToTable("outbox_messages", "foundation");
         outbox.HasKey(x => x.Id);
