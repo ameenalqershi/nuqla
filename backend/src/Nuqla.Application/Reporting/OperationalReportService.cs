@@ -13,10 +13,12 @@ namespace Nuqla.Application.Reporting;
 /// Definitions in OperationalMetrics are proposed until policy acceptance.</summary>
 public interface IOperationalReportSource
 {
-    Task<RevenueFacts?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
-    Task<PaymentFacts?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
-    Task<CaptainFacts?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
-    Task<RiderFacts?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    Task<OperationalReportSnapshot<RevenueFacts>?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    Task<OperationalReportSnapshot<PaymentFacts>?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    Task<OperationalReportSnapshot<CaptainFacts>?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    Task<OperationalReportSnapshot<RiderFacts>?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    // Revalidate all exact source evidence and current resource/session authority.
+    Task<bool> IsOperationalSnapshotCurrentAsync(AuthenticatedActor actor, OperationalReportFence fence, CancellationToken ct);
 }
 
 public sealed class OperationalReportService(IOperationalReportSource source, IReportScope scope)
@@ -24,9 +26,12 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
     public async Task<RevenueReportSummary> RevenueAsync(AuthenticatedActor actor, ReportFilter filter, CancellationToken ct)
     {
         var selection = await SelectAsync(actor, "getRevenueReport", "revenue", filter, ct);
-        var f = await source.RevenueAsync(actor, selection, ct) ?? throw Unavailable();
+        var snapshot = await source.RevenueAsync(actor, selection, ct) ?? throw Unavailable();
+        var f = snapshot.Facts ?? throw Unavailable();
+        var fence = snapshot.Fence?.Validate(actor, "getRevenueReport", selection) ?? throw Unavailable();
         var shares = OperationalMetrics.Revenue(f);
         await RecheckAsync(actor, "getRevenueReport", selection, ct);
+        if (!await source.IsOperationalSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
         return new(new(f.GrossMinor, f.Currency), new(f.CommissionMinor, f.Currency),
             new(f.CaptainPayableMinor, f.Currency), shares.Electronic, shares.Cash, new(f.RefundMinor, f.Currency));
     }
@@ -34,27 +39,36 @@ public sealed class OperationalReportService(IOperationalReportSource source, IR
     public async Task<PaymentReportSummary> PaymentsAsync(AuthenticatedActor actor, ReportFilter filter, CancellationToken ct)
     {
         var selection = await SelectAsync(actor, "getPaymentReport", "payments", filter, ct);
-        var f = await source.PaymentsAsync(actor, selection, ct) ?? throw Unavailable();
+        var snapshot = await source.PaymentsAsync(actor, selection, ct) ?? throw Unavailable();
+        var f = snapshot.Facts ?? throw Unavailable();
+        var fence = snapshot.Fence?.Validate(actor, "getPaymentReport", selection) ?? throw Unavailable();
         var rate = OperationalMetrics.Payments(f);
         await RecheckAsync(actor, "getPaymentReport", selection, ct);
+        if (!await source.IsOperationalSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
         return new(rate, f.Pending, f.Failed, new(f.RefundMinor, f.Currency), f.ReconciliationMismatches);
     }
 
     public async Task<CaptainReportSummary> CaptainsAsync(AuthenticatedActor actor, ReportFilter filter, CancellationToken ct)
     {
         var selection = await SelectAsync(actor, "getCaptainReport", "captains", filter, ct);
-        var f = await source.CaptainsAsync(actor, selection, ct) ?? throw Unavailable();
+        var snapshot = await source.CaptainsAsync(actor, selection, ct) ?? throw Unavailable();
+        var f = snapshot.Facts ?? throw Unavailable();
+        var fence = snapshot.Fence?.Validate(actor, "getCaptainReport", selection) ?? throw Unavailable();
         var m = OperationalMetrics.Captains(f);
         await RecheckAsync(actor, "getCaptainReport", selection, ct);
+        if (!await source.IsOperationalSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
         return new(f.Active, m.Acceptance, m.Cancellation, m.Rating, m.OnlineMinutes);
     }
 
     public async Task<RiderReportSummary> RidersAsync(AuthenticatedActor actor, ReportFilter filter, CancellationToken ct)
     {
         var selection = await SelectAsync(actor, "getRiderReport", "riders", filter, ct);
-        var f = await source.RidersAsync(actor, selection, ct) ?? throw Unavailable();
+        var snapshot = await source.RidersAsync(actor, selection, ct) ?? throw Unavailable();
+        var f = snapshot.Facts ?? throw Unavailable();
+        var fence = snapshot.Fence?.Validate(actor, "getRiderReport", selection) ?? throw Unavailable();
         var m = OperationalMetrics.Riders(f);
         await RecheckAsync(actor, "getRiderReport", selection, ct);
+        if (!await source.IsOperationalSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
         return new(f.Active, f.New, m.Retention, m.AverageTrips, f.Complaints);
     }
 

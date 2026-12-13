@@ -24,4 +24,11 @@ public interface IFleetReportingAggregateAuthority
 public sealed record FleetReportingSelection(string Operation,Guid CityId,
     IReadOnlyList<Guid>? ZoneIds);
 public sealed record FleetReportingAggregate(Guid CityId,long Revision,DateTimeOffset ObservedAt,
-    bool Complete,int AvailableCaptains,int PendingTrips,IReadOnlyList<ZoneDemandFacts> Zones);
+    bool Complete,int AvailableCaptains,int PendingTrips,IReadOnlyList<ZoneDemandFacts> Zones)
+{
+    // In-process evidence only, never part of the public wire or authority input.
+    internal FleetReportingReadStamp? ReadStamp { get; init; }
+}
+
+internal sealed record FleetReportingReadStamp(Guid ActorId,Guid SessionId,
+    FleetReportingSelection Selection,FleetReportingAggregate Original);
