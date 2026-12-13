@@ -59,15 +59,18 @@ public sealed class SupportHttpTests
         builder.AddNuqla();
         builder.Services.AddDbContext<NuqlaDbContext>(o => o.ReplaceService<IModelCustomizer, TestModelCustomizer>());
         builder.Services.RemoveAll<TimeProvider>();
-        builder.Services.AddSingleton<TimeProvider>(new TestClock { Now = Now });
+        var clock = new TestClock { Now = Now };
+        builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddSingleton<ISupportTripAuthority, NoTrips>();
         builder.Services.AddSingleton<ISupportAssignmentAuthority, TestAssignment>();
         builder.Services.AddSingleton(new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, "https://support.example.invalid/contact"));
         var audience = new TestAudience();
+        var dispatchScope = new TestPublicationAuthority();
+        builder.Services.AddSingleton<INoticePublicationAuthority>(dispatchScope);
         var storage = new TestStorage();
         builder.Services.AddSingleton<INoticeAudienceAuthority>(audience);
         builder.Services.AddSingleton<IPrivateAttachmentStorage>(storage);
-        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments();
+        builder.Services.AddSupportCore().AddSupportInformation().AddSupportBroadcast().AddSupportAttachments().AddSupportPublicationDispatch();
         await using var app = builder.Build();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
@@ -198,6 +201,35 @@ public sealed class SupportHttpTests
             Assert.Equal(storedTicket.Id, storedAttachment.TicketId);
             var uploadRecord = Assert.Single(await verify.IdempotencyRecords.Where(r => r.OperationId == "createAttachmentUpload").ToListAsync());
             Assert.DoesNotContain("https://", uploadRecord.ResponseJson);
+            async Task<PublicationDispatchResult> Dispatch()
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<NoticePublicationDispatcher>().DispatchAsync(preview.Id, default);
+            }
+            Assert.Equal(PublicationDispatchResult.NotDue, await Dispatch());
+            clock.Now = Now.AddMinutes(5);
+            Assert.Equal(PublicationDispatchResult.ScopeBlocked, await Dispatch());
+            dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, Guid.NewGuid()], true);
+            await Assert.ThrowsAsync<InvalidOperationException>(Dispatch);
+            // Only the rider opts into marketing. A fresh account read must
+            // exclude the stranger even though both were in the confirmed set.
+            var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
+            recipient.UpdatePreferences("ar", false, true);
+            await verify.SaveChangesAsync();
+            dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);
+            var dispatchResults = await Task.WhenAll(Dispatch(), Dispatch());
+            Assert.Contains(PublicationDispatchResult.Processed, dispatchResults);
+            Assert.Contains(PublicationDispatchResult.AlreadyProcessed, dispatchResults);
+            Assert.Equal(PublicationDispatchResult.AlreadyProcessed, await Dispatch());
+            var publicationInbox = await Read<NoticePage>(await rider.GetAsync(Notices));
+            Assert.Equal(3, publicationInbox.Items.Count);
+            var materialized = Assert.Single(publicationInbox.Items, n => n.ResourceId == preview.Id);
+            Assert.Equal("broadcast", materialized.Kind);
+            Assert.Equal("Service notice", materialized.Title);
+            Assert.Empty((await Read<NoticePage>(await stranger.GetAsync(Notices))).Items);
+            Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
+            Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == preview.Id)).PublishedAt);
+
         }
         finally
         {
@@ -265,5 +297,10 @@ public sealed class SupportHttpTests
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
+    }
+    private sealed class TestPublicationAuthority : INoticePublicationAuthority
+    {
+        public PublicationEligibility? Eligibility { get; set; }
+        public Task<PublicationEligibility?> ReauthorizeAsync(NoticeDraft draft, IReadOnlyCollection<Guid> confirmedRecipients, CancellationToken ct) => Task.FromResult(Eligibility);
     }
 }
