@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Nuqla.Application.Common;
@@ -29,7 +30,7 @@ public sealed class QuoteConsumptionTests
         var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
             100, 200, 60, 0, 30, 15000, 1250, clock.Now, true);
         var route = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId, 4, 1500, 90, false);
-        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock);
+        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard());
         Guid quoteId;
         await using (var db = Context())
         {
@@ -40,10 +41,22 @@ public sealed class QuoteConsumptionTests
         }
         await using (var db = Context())
         {
+            await using var wrongIsolation = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Service(db).ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            await wrongIsolation.RollbackAsync();
+        }
+        await using (var db = Context())
+        {
             var service = Service(db);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
             await using var tx = await new EfUnitOfWork(db).BeginAsync("test-rollback:" + quoteId, default);
+            var unconfigured = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock);
+            var unavailable = await Assert.ThrowsAsync<AppFault>(() =>
+                unconfigured.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            Assert.Equal(503, unavailable.Status);
+            Assert.Null((await service.GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
             var wrongRoute = await Assert.ThrowsAsync<AppFault>(() =>
                 service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route with { DestinationId = Guid.NewGuid() }, 1, default));
             Assert.Equal(409, wrongRoute.Status);
@@ -56,6 +69,22 @@ public sealed class QuoteConsumptionTests
         }
         await using (var db = Context())
             Assert.Null((await Service(db).GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
+
+        // The promotion authority may block while waiting for its catalog lock.
+        // Simulate elapsed time at that boundary while using real pricing storage.
+        await using (var db = Context())
+        {
+            var original = clock.Now;
+            await using var tx = await new EfUnitOfWork(db).BeginAsync("test-expiry:" + quoteId, default);
+            var service = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock,
+                new DelayGuard(() => clock.Now = original.AddMinutes(5)));
+            var expired = await Assert.ThrowsAsync<AppFault>(() =>
+                service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            Assert.Equal(409, expired.Status);
+            Assert.Null((await service.GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
+            await tx.CommitAsync(default);
+            clock.Now = original;
+        }
 
         async Task<(int Status, Guid Booking)> Attempt()
         {
@@ -78,5 +107,14 @@ public sealed class QuoteConsumptionTests
         Assert.Equal(clock.Now, consumed.ConsumedAt);
         Assert.False(consumed.CanBook(rider.Id, route.PickupId, route.DestinationId, route.ZoneId, route.CategoryId,
             1, 4, tariff, clock.Now));
+    }
+    private sealed class DelayGuard(Action delay) : IPricingBookingCouponGuard
+    {
+        public Task<CouponConsumptionReceipt?> StageAsync(AuthenticatedActor actor, FareQuote quote,
+            Guid bookingId, bool requireCoupon, CancellationToken ct)
+        {
+            delay();
+            return Task.FromResult<CouponConsumptionReceipt?>(null);
+        }
     }
 }

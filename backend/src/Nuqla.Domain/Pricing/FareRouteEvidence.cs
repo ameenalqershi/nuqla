@@ -36,6 +36,11 @@ public sealed class FareRouteEvidence
     public double DestinationLongitude { get; private set; }
     public DateTimeOffset CalculatedAt { get; private set; }
 
+    internal FareRouteEvidence ForPersistence() => new(PickupZoneId, PickupZoneVersion, PickupMultiplier,
+        DestinationZoneId, DestinationZoneVersion, DestinationMultiplier, CategoryVersion,
+        PickupLatitude, PickupLongitude, DestinationLatitude, DestinationLongitude,
+        FareTimestamp.Persisted(CalculatedAt));
+
     public bool IsFresh(DateTimeOffset now, TimeSpan maximumAge) =>
         maximumAge > TimeSpan.Zero && CalculatedAt <= now && now - CalculatedAt <= maximumAge;
 
