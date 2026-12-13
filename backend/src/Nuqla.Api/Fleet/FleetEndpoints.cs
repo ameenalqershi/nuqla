@@ -41,6 +41,23 @@ public static class FleetEndpoints
         }).ForOperation("updateVehicle");
     }
 
+    // Explicit opt-in: caller must register a durable IFleetVehicleReadAuthority.
+    // Keep separate from public category/own vehicle catalog registration.
+    public static IServiceCollection AddScopedFleetVehicleReader(this IServiceCollection services)
+    {
+        services.AddScoped<ScopedFleetVehicleReader>();
+        return services;
+    }
+
+    public static void MapScopedFleetVehicleReader(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/vehicles", async (HttpContext c, ScopedFleetVehicleReader service,
+            string? cursor, int? limit, Guid? cityId, Guid? categoryId, string? documentStatus,
+            CancellationToken ct) => Results.Ok(await service.ListAsync(Actor(c),
+                new FleetVehicleFilter(cityId, categoryId, documentStatus), cursor, limit ?? 25, ct)))
+            .ForOperation("listVehicles");
+    }
+
     private static AuthenticatedActor Actor(HttpContext c)
     {
         var user = c.User;
