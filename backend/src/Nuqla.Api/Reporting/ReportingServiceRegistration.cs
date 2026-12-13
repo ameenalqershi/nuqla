@@ -83,6 +83,42 @@ public static class ReportingServiceRegistration
         return services;
     }
 
+    // Register only the independently qualified read family. No implicit
+    // projection or authority is supplied for the other report families.
+    public static IServiceCollection AddReportingQuery(this IServiceCollection services)
+    {
+        Require(services, typeof(IReportScope), typeof(IReportRows));
+        Absent(services, typeof(ReportQueryService));
+        services.AddScoped<ReportQueryService>();
+        return services;
+    }
+
+    public static IServiceCollection AddReportingTripSummary(this IServiceCollection services)
+    {
+        Require(services, typeof(IReportScope), typeof(ITripReportSource));
+        Absent(services, typeof(TripReportService));
+        services.AddScoped<TripReportService>();
+        return services;
+    }
+
+    public static IServiceCollection AddReportingOperationalSummaries(this IServiceCollection services)
+    {
+        Require(services, typeof(IReportScope), typeof(IOperationalReportSource));
+        Absent(services, typeof(OperationalReportService));
+        services.AddScoped<OperationalReportService>();
+        return services;
+    }
+
+    public static IServiceCollection AddReportingDashboardReads(this IServiceCollection services, ForecastPolicy? policy = null)
+    {
+        if (policy is not null && !policy.IsValid) throw new ArgumentException("Invalid reporting forecast policy.", nameof(policy));
+        Require(services, typeof(TimeProvider), typeof(IReportScope), typeof(IDashboardReportSource));
+        Absent(services, typeof(ForecastPolicy), typeof(DashboardReportService));
+        if (policy is not null) services.AddSingleton(policy);
+        services.AddScoped<DashboardReportService>();
+        return services;
+    }
+
     public static IServiceCollection AddReportingReads(this IServiceCollection services, ForecastPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
