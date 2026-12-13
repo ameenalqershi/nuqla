@@ -68,7 +68,12 @@ public sealed class SupportPersistenceTests
         finally
         {
             // Schema is generated locally from a GUID, never from request input.
-            await setup.Database.ExecuteSqlRawAsync("DROP SCHEMA IF EXISTS " + Schema + " CASCADE");
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
         }
     }
 
