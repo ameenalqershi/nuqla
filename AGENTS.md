@@ -15,3 +15,10 @@ These are owner-mandated requirements for every human and AI contributor and eve
 - Every UI PR must identify original screen IDs, field/action mappings, original visual reference, before/after evidence (390×844 and representative devices; RTL; keyboard; accessibility), positive/negative interaction tests, real API integration when available, and explicitly list remaining gaps. Tests against an alternate page do not count. Do not remove or weaken existing tests merely to pass CI.
 - Run `node tools/verify-original-design.mjs`, the relevant Flutter tests, contract audit and applicable integration tests. All 188 original screen files must be retained. The baseline guard is necessary but not sufficient: review actual rendered screens and action routing.
 - The approved design baseline is locked. Never regenerate/update its manifest merely to silence CI; a genuine design change requires explicit owner approval and a reviewed baseline update. Do not disable or bypass the guard.
+
+## Mandatory atomic reservations for parallel agents
+- Before editing any file, follow [the shared reservation protocol](docs/architecture/parallel-agent-coordination.md). Run `node tools/agent-claims.mjs list` then successfully claim the issue and exact file/directory scope with your own unique session ID. A comment/assignment alone is not an exclusive reservation.
+- Extend the reservation before editing additional files. A rejected claim means stop and coordinate or choose another task. Do not overwrite the coordination registry, claim another agent's ID, or delete its branch.
+- Release only your own claim after verifying the merge or a documented handoff. Preserve existing unregistered work; coordinate with active agents before adopting this protocol. Use a separate worktree and retain ordinary review and CI gates.
+
+- Shared EF migration/snapshot, API composition and implemented-contract files must be serialized. Use the documented atomic `handoff` or `release-paths` command after a pinned and acknowledged handoff; preserve the feature issue reservation. Never generate competing migrations or activate unqualified endpoints from an older snapshot.
