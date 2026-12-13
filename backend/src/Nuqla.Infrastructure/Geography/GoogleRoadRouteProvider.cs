@@ -45,9 +45,7 @@ public sealed class GoogleRoadRouteProvider(HttpClient http, IConfiguration conf
             : "routes.distanceMeters,routes.duration");
         try
         {
-            using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode) throw Unavailable();
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            using var document = await BoundedMapsResponse.ReadAsync(http, request, ct);
             if (!document.RootElement.TryGetProperty("routes", out var routes) ||
                 routes.ValueKind != JsonValueKind.Array || routes.GetArrayLength() != 1)
                 throw Unavailable();
@@ -70,6 +68,7 @@ public sealed class GoogleRoadRouteProvider(HttpClient http, IConfiguration conf
         catch (HttpRequestException) { throw Unavailable(); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
         catch (JsonException) { throw Unavailable(); }
+        catch (IOException) { throw Unavailable(); }
         catch (InvalidOperationException) { throw Unavailable(); }
         catch (ArgumentException) { throw Unavailable(); }
     }

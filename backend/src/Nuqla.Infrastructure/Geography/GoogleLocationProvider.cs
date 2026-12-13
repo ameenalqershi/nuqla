@@ -132,13 +132,12 @@ public sealed class GoogleLocationProvider(HttpClient http, IConfiguration confi
     {
         try
         {
-            using var response = await http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode) throw Unavailable();
-            return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return await BoundedMapsResponse.ReadAsync(http, request, ct);
         }
         catch (HttpRequestException) { throw Unavailable(); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
         catch (JsonException) { throw Unavailable(); }
+        catch (IOException) { throw Unavailable(); }
     }
     private static bool InYemen(JsonElement place, string components, string shortName)
     {
