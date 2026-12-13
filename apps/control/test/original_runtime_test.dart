@@ -173,6 +173,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('screen-1')), findsOneWidget);
     expect(dashboardCalls, 1);
+    // pumpAndSettle only waits for frames; it does not wait for the HTTP
+    // response body/stream to finish. Await the rendered result with a
+    // bounded real-async interval, then keep the original exact assertions.
+    for (var attempt = 0; attempt < 50 && find.text('17').evaluate().isEmpty; attempt++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
     expect(find.text('17'), findsOneWidget);
     expect(find.text('123.45 ر.ي'), findsOneWidget);
     expect(find.text('+2.50%'), findsOneWidget);
