@@ -12,6 +12,8 @@ public sealed class EfFleetCatalogStore(DbContext db) : IFleetCatalogStore
         db.Set<RegisteredVehicle>().AsNoTracking().SingleOrDefaultAsync(v => v.CaptainId == captainId, ct);
     public Task<FleetCategory?> CategoryAsync(Guid id, CancellationToken ct) =>
         db.Set<FleetCategory>().SingleOrDefaultAsync(c => c.Id == id, ct);
+    public Task<RegisteredVehicle?> VehicleByIdAsync(Guid vehicleId, CancellationToken ct) =>
+        db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.Id == vehicleId, ct);
     public Task<RegisteredVehicle?> VehicleForCaptainAsync(Guid captainId, CancellationToken ct) =>
         db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.CaptainId == captainId, ct);
     public async Task<IReadOnlyList<FleetCategory>> CategoriesAsync(Guid? after, int take, bool enabledOnly, CancellationToken ct) =>
