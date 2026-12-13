@@ -119,7 +119,8 @@ public sealed class SupportHttpTests
             var closed = await Read<Ticket>(await Send(staff, HttpMethod.Post, path + "/close", new Reason("resolved"), Guid.NewGuid().ToString(), 3));
             Assert.Equal("closed", closed.Status);
             Assert.Equal(4, closed.Version);
-            Assert.Equal(3, closed.Messages.Count);
+            Assert.Equal(2, closed.Messages.Count);
+            Assert.Equal(reply.Id, closed.Messages[^1].Id);
             Assert.Equal(1, (await Read<SupportSummary>(await staff.GetAsync(Tickets + "/summary"))).ClosedThisWeek);
             Assert.Equal(HttpStatusCode.Forbidden, (await rider.GetAsync(Tickets + "/summary")).StatusCode);
             var inbox = await Read<NoticePage>(await rider.GetAsync(Notices));
@@ -134,7 +135,9 @@ public sealed class SupportHttpTests
             Assert.Equal("https://support.example.invalid/contact", (await Read<SupportContact>(await rider.GetAsync("/api/v1/support/contact"))).Uri);
             await using var final = app.Services.CreateAsyncScope();
             var verify = final.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-            Assert.Single(await verify.Set<SupportTicket>().ToListAsync());
+            var storedTicket = Assert.Single(await verify.Set<SupportTicket>().ToListAsync());
+            Assert.Equal("resolved", storedTicket.ClosureReason);
+            Assert.Equal(2, storedTicket.Messages.Count);
             Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync(n => n.RecipientId == riderSession.ActorId));
             Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
         }
