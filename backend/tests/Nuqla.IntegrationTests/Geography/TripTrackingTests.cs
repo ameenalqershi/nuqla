@@ -157,6 +157,7 @@ public sealed class TripTrackingTests
         public int Reads {get;private set;}
         public Task<LocationObservation?> GetLatestAsync(Guid id,CancellationToken ct)
         {Reads++;return Task.FromResult(id == captainId ? Current : null);}
+        public Task RequireWriteTransactionAsync(Guid captainId, CancellationToken ct) => Task.CompletedTask;
         public Task StoreLatestAsync(Guid id,LocationObservation observation,CancellationToken ct) => throw new NotSupportedException();
     }
     private sealed class Roads : IRoadGeometryProvider
