@@ -51,6 +51,24 @@ public static class TrackingEndpoints
             .ForOperation("updateZone");
     }
 
+    // Explicit activation only after approved city data and current resource scope exist.
+    public static IServiceCollection AddMapContext<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, ICityGeographyAuthority
+    {
+        services.AddScoped<ICityGeographyAuthority, TAuthority>();
+        services.AddScoped<MapContextService>();
+        return services;
+    }
+
+    public static void MapGeographyContext(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/locations/context", async (JsonElement body, HttpContext c, MapContextService service, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ResolveAsync(Actor(c), RequestContracts.Decode<GeoPoint>(body), ct));
+        }).ForOperation("getMapContext").RequireRateLimiting("maps");
+    }
+
     // Explicit activation only after TRP-01/ID-02 supply the durable scoped authority.
     public static IServiceCollection AddTripTracking<TAuthority>(this IServiceCollection services)
         where TAuthority : class, ITripTrackingAuthority
