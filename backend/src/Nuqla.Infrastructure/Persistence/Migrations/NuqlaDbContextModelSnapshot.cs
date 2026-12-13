@@ -835,6 +835,72 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Reporting.ReportExport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArtifactDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("artifact_deleted_at");
+
+                    b.Property<string>("ArtifactKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("artifact_key");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("format");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Selection")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("selection");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt", "Id")
+                        .HasFilter("status = 'Ready' AND artifact_deleted_at IS NULL");
+
+                    b.HasIndex("OwnerId", "Id");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.ToTable("exports", "reporting", t =>
+                        {
+                            t.HasCheckConstraint("ck_report_export_artifact", "artifact_key IS NULL OR artifact_key = 'report-exports/' || replace(owner_id::text, '-', '') || '/' || replace(id::text, '-', '') || '.' || format");
+
+                            t.HasCheckConstraint("ck_report_export_deleted", "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
+
+                            t.HasCheckConstraint("ck_report_export_format", "format IN ('csv','pdf')");
+
+                            t.HasCheckConstraint("ck_report_export_owner", "owner_id <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_report_export_ready", "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL)");
+
+                            t.HasCheckConstraint("ck_report_export_status", "status IN ('Queued','Running','Ready','Failed')");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Support.NoticeDraft", b =>
                 {
                     b.Property<Guid>("Id")
