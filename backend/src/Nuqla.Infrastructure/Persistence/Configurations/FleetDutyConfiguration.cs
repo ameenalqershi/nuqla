@@ -1,0 +1,30 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Nuqla.Infrastructure.Fleet;
+
+namespace Nuqla.Infrastructure.Persistence.Configurations;
+
+/// <summary>Explicit registration pending coordinated migration. Not automatically
+/// discovered by NuqlaDbContext until the migration/snapshot can be committed together.</summary>
+public static class FleetDutyConfiguration
+{
+    public static void Configure(EntityTypeBuilder<FleetDutyRecord> b, string schema = "fleet")
+    {
+        b.ToTable("captain_duty", schema, t =>
+        {
+            t.HasCheckConstraint("ck_duty_version", "\"Version\" > 0");
+            t.HasCheckConstraint("ck_duty_state", "\"State\" IN ('Offline','Online','Break','Busy')");
+            t.HasCheckConstraint("ck_duty_trip", "(\"State\" = 'Busy') = (\"AssignedTrip\" IS NOT NULL)");
+            t.HasCheckConstraint("ck_duty_presence", "(\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL)");
+            t.HasCheckConstraint("ck_duty_vehicle", "(\"State\" = 'Offline') = (\"VehicleId\" IS NULL)");
+            t.HasCheckConstraint("ck_duty_break", "(\"State\" = 'Break' AND \"BreakUntil\" IS NOT NULL AND \"ResumeMode\" IN ('Manual','Automatic') AND \"ResumeMode\" IS NOT NULL) OR (\"State\" <> 'Break' AND \"BreakUntil\" IS NULL AND \"ResumeMode\" IS NULL)");
+            t.HasCheckConstraint("ck_duty_home", "(\"HomeLatitude\" IS NULL AND \"HomeLongitude\" IS NULL AND \"HomeUntil\" IS NULL) OR (\"State\" = 'Online' AND \"HomeLatitude\" IS NOT NULL AND \"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" IS NOT NULL AND \"HomeLongitude\" BETWEEN -180 AND 180 AND \"HomeUntil\" IS NOT NULL)");
+        });
+        b.HasKey(x => x.CaptainId);
+        b.Property(x => x.CaptainId).ValueGeneratedNever();
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.Property(x => x.State).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.ResumeMode).HasConversion<string>().HasMaxLength(16);
+        b.HasIndex(x => x.AssignedTrip).IsUnique().HasFilter("\"AssignedTrip\" IS NOT NULL");
+    }
+}
