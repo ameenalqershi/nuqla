@@ -5,7 +5,7 @@ namespace Nuqla.Infrastructure.Reporting;
 /// <summary>Filesystem adapter for a trusted, dedicated, private root outside
 /// all static-file roots. Never exposes a URL. Deployment must protect the
 /// root against other writers and provision an authorized download provider.</summary>
-public sealed class PrivateFileReportArtifacts : IPrivateReportArtifacts, IPrivateReportArtifactReader
+public sealed class PrivateFileReportArtifacts : IPrivateReportArtifacts, IPrivateReportArtifactReader, IPrivateReportArtifactDeletion
 {
     private readonly string root;
     public PrivateFileReportArtifacts(string privateRoot)
@@ -60,6 +60,18 @@ public sealed class PrivateFileReportArtifacts : IPrivateReportArtifacts, IPriva
         }
         catch (FileNotFoundException) { return Task.FromResult<Stream?>(null); }
         catch (DirectoryNotFoundException) { return Task.FromResult<Stream?>(null); }
+    }
+
+    public Task DeleteAsync(string key, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var target = Resolve(key);
+        RejectLinks(Path.Combine(root, "report-exports"));
+        RejectLinks(Path.GetDirectoryName(target)!);
+        RejectLinks(target);
+        try { File.Delete(target); }
+        catch (DirectoryNotFoundException) { } // Missing is already clean.
+        return Task.CompletedTask;
     }
 
     private string Resolve(string key)

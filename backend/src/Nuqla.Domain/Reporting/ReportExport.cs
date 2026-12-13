@@ -25,6 +25,7 @@ public sealed class ReportExport
     public ReportExportStatus Status { get; private set; } = ReportExportStatus.Queued;
     public DateTimeOffset? ExpiresAt { get; private set; }
     public string? ArtifactKey { get; private set; }
+    public DateTimeOffset? ArtifactDeletedAt { get; private set; }
 
     public void Start()
     {
@@ -52,7 +53,7 @@ public sealed class ReportExport
 
     public bool CanDownload(Guid actorId, DateTimeOffset now) =>
         actorId == OwnerId && Status == ReportExportStatus.Ready &&
-        ExpiresAt is { } expiry && now < expiry && ArtifactKey is not null;
+        ExpiresAt is { } expiry && now < expiry && ArtifactKey is not null && ArtifactDeletedAt is null;
 
     private void Require(ReportExportStatus expected)
     {
