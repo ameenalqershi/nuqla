@@ -1,0 +1,126 @@
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Pricing;
+using DomainQuote = Nuqla.Domain.Pricing.FareQuote;
+
+namespace Nuqla.Application.Pricing;
+
+/// <summary>Internal trusted context from routing, service zone and fleet services, never a public DTO.</summary>
+public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
+    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies);
+
+public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock)
+{
+    // Serialize tariff selection, revisions and quote persistence on the same lock.
+    // Booking must independently lock its trip/quote and revalidate against the current tariff.
+    public const string TariffLock = "pricing:tariffs";
+
+    public async Task<PricingRulePage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
+    {
+        RequireControl(actor, "prc-01.listPricing");
+        if (limit is < 1 or > 100) throw AppFault.Invalid("حجم الصفحة غير صحيح");
+        Guid? after = null;
+        if (cursor is not null)
+        {
+            if (!Guid.TryParseExact(cursor, "N", out var id)) throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
+            after = id;
+        }
+        var rules = await repository.ListLatestAsync(after, limit + 1, ct);
+        return new(rules.Take(limit).Select(Map).ToArray(), rules.Count > limit ? rules[limit - 1].Id.ToString("N") : null);
+    }
+
+    public async Task<PricingRule> ReviseAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
+        PricingRuleInput input, CancellationToken ct)
+    {
+        RequireControl(actor, "prc-01.updatePricing");
+        await using var tx = await work.BeginAsync(TariffLock, ct);
+        var previous = await repository.LatestAsync(id, ct) ?? throw AppFault.Missing();
+        if (previous.Version != expectedVersion) throw AppFault.Version();
+        // An effective revision cannot be backdated or precede the prior revision.
+        var now = clock.GetUtcNow();
+        if (input.EffectiveFrom < now || input.EffectiveFrom < previous.EffectiveFrom)
+            throw AppFault.Invalid("تاريخ سريان التعرفة غير صحيح");
+        FareTariff next;
+        try
+        {
+            next = new(id, previous.ZoneId, previous.CategoryId, checked(previous.Version + 1),
+                Minor(input.BaseFare), Minor(input.PerKm), Minor(input.PerMinute), Minor(input.MinimumFare),
+                Minor(input.WaitingPerMinute), input.PeakMultiplierBasisPoints, input.CommissionBasisPoints,
+                input.EffectiveFrom, input.Enabled);
+        }
+        catch (ArgumentException) { throw AppFault.Invalid("قيم التعرفة غير صحيحة"); }
+        catch (OverflowException) { throw AppFault.Version(); }
+        repository.AddTariff(next);
+        await tx.CommitAsync(ct);
+        return Map(next);
+    }
+
+    public async Task<DomainQuote> IssueResolvedAsync(AuthenticatedActor actor, ResolvedFareContext context,
+        TimeSpan lifetime, CancellationToken ct)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        await using var tx = await work.BeginAsync(TariffLock, ct);
+        var now = clock.GetUtcNow();
+        var tariff = await repository.EffectiveAsync(context.ZoneId, context.CategoryId, now, ct);
+        if (tariff is null || !tariff.Enabled)
+            throw new AppFault(409, "state_conflict", "لا تتوفر تعرفة سارية لهذه الفئة");
+        DomainQuote quote;
+        try
+        {
+            quote = FareCalculator.Issue(actor.Id, context.PickupId, context.DestinationId, context.ZoneId,
+                context.CategoryId, context.Seats, context.DistanceMeters, context.DurationSeconds,
+                context.PeakApplies, tariff, now, lifetime);
+        }
+        catch (ArgumentException) { throw AppFault.Invalid("بيانات تقدير الأجرة غير صحيحة"); }
+        catch (OverflowException) { throw AppFault.Invalid("قيمة الأجرة خارج النطاق"); }
+        repository.AddQuote(quote);
+        await tx.CommitAsync(ct);
+        return quote;
+    }
+
+    public async Task<DomainQuote> GetOwnedQuoteAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        return await repository.FindQuoteAsync(actor.Id, id, ct) ?? throw AppFault.Missing();
+    }
+
+    /// <summary>
+    /// Booking module integration boundary. The caller must own a database transaction and commit
+    /// the real booking and quote consumption together; this method never creates a trip or commits.
+    /// Context must be re-resolved by authoritative route/zone/fleet services, not copied from the request.
+    /// </summary>
+    public async Task<DomainQuote> ConsumeForBookingAsync(AuthenticatedActor actor, Guid quoteId,
+        Guid bookingId, ResolvedFareContext current, int requestedSeats, CancellationToken ct)
+    {
+        if (actor.Role != "rider" || actor.Id == Guid.Empty) throw AppFault.Forbidden();
+        if (bookingId == Guid.Empty) throw AppFault.Invalid("معرف الحجز غير صحيح");
+        var quote = await repository.LockOwnedQuoteForBookingAsync(actor.Id, quoteId, ct) ?? throw AppFault.Missing();
+        var now = clock.GetUtcNow();
+        var tariff = await repository.EffectiveAsync(current.ZoneId, current.CategoryId, now, ct);
+        if (tariff is null || !quote.CanBook(actor.Id, current.PickupId, current.DestinationId,
+                current.ZoneId, current.CategoryId, requestedSeats, current.Seats, tariff, now))
+            throw new AppFault(409, "state_conflict", "عرض السعر لم يعد صالحًا؛ اطلب عرضًا جديدًا");
+        quote.MarkConsumed(bookingId, now);
+        return quote;
+    }
+
+    private static void RequireControl(AuthenticatedActor actor, string permission)
+    {
+        if (actor.Id == Guid.Empty || actor.Role != "control" || !actor.Permissions.Contains(permission, StringComparer.Ordinal))
+            throw AppFault.Forbidden();
+    }
+
+    private static long Minor(Money value)
+    {
+        if (value.Currency != FareTariff.Currency || value.MinorUnits < 0)
+            throw AppFault.Invalid("يجب أن تكون مبالغ التعرفة بوحدات الريال اليمني الصغرى");
+        return value.MinorUnits;
+    }
+
+    private static Money MoneyFor(long value) => new(value, FareTariff.Currency);
+    private static PricingRule Map(FareTariff t) => new(t.Id, t.ZoneId, t.CategoryId,
+        MoneyFor(t.BaseFare), MoneyFor(t.PerKilometer), MoneyFor(t.PerMinute), MoneyFor(t.MinimumFare),
+        t.CommissionBasisPoints, t.Enabled, t.Version, MoneyFor(t.WaitingPerMinute),
+        t.PeakMultiplierBasisPoints, t.EffectiveFrom);
+}
