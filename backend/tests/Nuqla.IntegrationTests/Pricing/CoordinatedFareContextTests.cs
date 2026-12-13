@@ -93,7 +93,7 @@ public sealed class CoordinatedFareContextTests
             Task.FromResult<IReadOnlyList<Guid>>([duty.CaptainId]);
         public Task<CaptainDuty> LoadAsync(Guid captainId, CancellationToken ct) => Task.FromResult(duty);
         public Task StageAsync(CaptainDuty d, long version, CancellationToken ct) => throw new NotSupportedException();
-        public Task<FleetEligibility?> GetAsync(Guid captainId, CancellationToken ct) =>
+        Task<FleetEligibility?> IFleetEligibilitySource.GetAsync(Guid captainId, CancellationToken ct) =>
             Task.FromResult<FleetEligibility?>(new(Approved, vehicle));
     }
 }
