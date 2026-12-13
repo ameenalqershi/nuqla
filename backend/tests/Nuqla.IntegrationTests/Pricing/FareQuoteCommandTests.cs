@@ -47,7 +47,7 @@ public sealed class FareQuoteCommandTests
         FareQuoteCommand Command(NuqlaDbContext db)
         {
             var work = new EfUnitOfWork(db);
-            return new(new PricingService(new PricingRepository(db), work, clock), new IdempotentCommand(db, work, clock));
+            return new(new PricingService(new PricingRepository(db), work, clock, zoneGuard: new TestZoneCommitGuard()), new IdempotentCommand(db, work, clock));
         }
         async Task<ResponseQuote> Execute(FareRequest payload, string token, bool fail = false)
         {

@@ -35,7 +35,7 @@ public sealed class VerifiedFareEvidenceTests
                 categoryVersion, pickupLatitude, 44.2, 15.4, 44.3, calculatedAt ?? clock.Now);
         var context = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
             4, 1500, 90, false, Evidence());
-        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard());
+        PricingService Service(NuqlaDbContext db) => new(new PricingRepository(db), new EfUnitOfWork(db), clock, new TestNoCouponBookingGuard(), new TestZoneCommitGuard());
         Guid id;
         await using (var db = Context())
         {
@@ -51,7 +51,13 @@ public sealed class VerifiedFareEvidenceTests
                     service.IssueVerifiedAsync(rider, context with { Evidence = invalid }, lifetime, maxAge, default));
                 Assert.Equal(409, fault.Status);
             }
-            id = (await service.IssueVerifiedAsync(rider, context, lifetime, maxAge, default)).Id;
+            var unconfigured = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock);
+            var denied = await Assert.ThrowsAsync<AppFault>(() =>
+                unconfigured.IssueVerifiedAsync(rider, context, lifetime, maxAge, default));
+            Assert.Equal(503, denied.Status);
+            // Use a fresh scope after the rejected staged transaction.
+            await using var fresh = Context();
+            id = (await Service(fresh).IssueVerifiedAsync(rider, context, lifetime, maxAge, default)).Id;
         }
 
         await using (var db = Context())
