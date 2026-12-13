@@ -9,6 +9,16 @@ namespace Nuqla.Infrastructure.Fleet;
 /// registered. The version concurrency token protects independent DbContexts.</summary>
 public sealed class EfFleetDutyStore(DbContext db) : IFleetDutyStore
 {
+    public async Task<IReadOnlyList<Guid>> OnlineCaptainIdsAsync(Guid categoryId, Guid? after, int take, CancellationToken ct) =>
+        await (from duty in db.Set<FleetDutyRecord>().AsNoTracking()
+               join vehicle in db.Set<RegisteredVehicle>().AsNoTracking() on duty.VehicleId equals (Guid?)vehicle.Id
+               where duty.State == DutyState.Online && duty.AssignedTrip == null &&
+                   duty.CaptainId == vehicle.CaptainId && vehicle.CategoryId == categoryId &&
+                   vehicle.Approval == VehicleApproval.Approved &&
+                   (after == null || duty.CaptainId.CompareTo(after.Value) > 0)
+               orderby duty.CaptainId
+               select duty.CaptainId).Take(take).ToListAsync(ct);
+
     public async Task<CaptainDuty> LoadAsync(Guid captainId, CancellationToken ct)
     {
         var record = await db.Set<FleetDutyRecord>().SingleOrDefaultAsync(x => x.CaptainId == captainId, ct);

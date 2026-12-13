@@ -162,7 +162,7 @@ public sealed class CaptainDuty
         }
     }
 
-    public void CompleteAssignment(long expectedVersion, Guid tripId, bool captainApproved, FleetVehicle vehicle,
+    public void CompleteAssignment(long expectedVersion, Guid tripId, bool captainApproved, FleetVehicle? vehicle,
         DateTimeOffset now, TimeSpan presenceLimit)
     {
         lock (gate)
@@ -171,7 +171,7 @@ public sealed class CaptainDuty
             ValidatePresenceLimit(presenceLimit);
             if (tripId == Guid.Empty || state.State != DutyState.Busy || state.AssignedTrip != tripId)
                 throw new InvalidOperationException("Only the current trip can release the assignment.");
-            var online = Approved(captainApproved, vehicle) && state.VehicleId == vehicle.Id && Fresh(now, presenceLimit);
+            var online = vehicle is not null && Approved(captainApproved, vehicle) && state.VehicleId == vehicle.Id && Fresh(now, presenceLimit);
             Set(state with { State = online ? DutyState.Online : DutyState.Offline,
                 AssignedTrip = null, LastHeartbeat = online ? state.LastHeartbeat : null, VehicleId = online ? state.VehicleId : null });
         }

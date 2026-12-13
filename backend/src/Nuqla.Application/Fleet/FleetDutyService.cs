@@ -70,7 +70,7 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
         Func<CaptainDuty, DateTimeOffset, Task> command, CancellationToken ct)
     {
         if (version < 1) throw AppFault.Invalid("إصدار البيانات غير صالح");
-        await using var tx = await work.BeginAsync("fleet:" + captainId.ToString("N"), ct);
+        await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
         var duty = await store.LoadAsync(captainId, ct);
         if (duty.Snapshot.Version != version) throw AppFault.Version();
         try { await command(duty, clock.GetUtcNow()); }
