@@ -26,6 +26,19 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         return new(category.Id, category.Name, category.Seats, category.Version);
     }
 
+    /// <summary>Transaction-only category fence for pricing and booking. A quote
+    /// does not reserve a captain; this verifies only the quoted category revision
+    /// and capacity under the shared fleet lock, held until the caller commits.</summary>
+    public async Task<FleetCategoryCapacity> RequireCurrentCategoryAsync(Guid categoryId, int passengers,
+        long expectedCategoryVersion, CancellationToken ct)
+    {
+        if (expectedCategoryVersion < 1) throw AppFault.Invalid("إصدار الفئة غير صالح");
+        await duties.RequireDispatchTransactionAsync(ct);
+        var current = await ResolveCategoryAsync(categoryId, passengers, ct);
+        if (current.Version != expectedCategoryVersion) throw AppFault.Version();
+        return current;
+    }
+
     public async Task<FleetCandidatePage> FindCandidatesAsync(Guid categoryId, int passengers,
         Guid? after, int scanLimit, TimeSpan presenceLimit, CancellationToken ct)
     {
@@ -94,8 +107,10 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         if (captainId == Guid.Empty || tripId == Guid.Empty || expectedVersion < 1)
             throw AppFault.Invalid("بيانات الإسناد غير صالحة");
         await duties.RequireDispatchTransactionAsync(ct);
-        var category = await ResolveCategoryAsync(categoryId, passengers, ct);
-        if (evidence is not null && category.Version != evidence.CategoryVersion) throw AppFault.Version();
+        if (evidence is not null)
+            await RequireCurrentCategoryAsync(categoryId, passengers, evidence.CategoryVersion, ct);
+        else
+            await ResolveCategoryAsync(categoryId, passengers, ct);
         var duty = await duties.ReadAsync(captainId, ct);
         if (duty.Snapshot.Version != expectedVersion) throw AppFault.Version();
         var current = await eligibility.GetAsync(captainId, ct);

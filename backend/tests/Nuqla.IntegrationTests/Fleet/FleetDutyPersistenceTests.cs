@@ -360,6 +360,17 @@ public sealed class FleetDutyPersistenceTests
                 var refreshed = await Service(reader).ResolveCategoryAsync(categoryId, 4, ct);
                 Assert.Equal(2L, refreshed.Version);
                 Assert.Equal("Economy revised", refreshed.Name);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    Service(reader).RequireCurrentCategoryAsync(categoryId, 4, 2, ct));
+                await using var fence = await new TestWork(reader).BeginAsync(FleetTransaction.LockKey, ct);
+                var stale = await Assert.ThrowsAsync<AppFault>(() =>
+                    Service(reader).RequireCurrentCategoryAsync(categoryId, 4, 1, ct));
+                Assert.Equal(412, stale.Status);
+                Assert.Equal(2L, (await Service(reader).RequireCurrentCategoryAsync(categoryId, 4, 2, ct)).Version);
+                var capacityDenied = await Assert.ThrowsAsync<AppFault>(() =>
+                    Service(reader).RequireCurrentCategoryAsync(categoryId, 5, 2, ct));
+                Assert.Equal(409, capacityDenied.Status);
+                await fence.CommitAsync(ct);
             }
         }
         finally
