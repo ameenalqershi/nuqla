@@ -1,0 +1,190 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/src/reporting/application/reporting_controller.dart';
+
+final now = DateTime.utc(2026, 12, 13);
+const firstId = '11111111-1111-4111-8111-111111111111';
+const secondId = '22222222-2222-4222-8222-222222222222';
+const jobId = '33333333-3333-4333-8333-333333333333';
+const cityId = '44444444-4444-4444-8444-444444444444';
+
+Session admin({List<String> permissions = const [
+  'adm-01.queryReport', 'adm-01.createExport', 'adm-01.getExport',
+]}) => Session(
+  accessToken: 'test-token', refreshToken: 'test-refresh', actorId: firstId,
+  role: 'control', expiresAt: now.add(const Duration(hours: 1)), permissions: permissions,
+);
+ReportRequest selection({String kind = 'trips'}) => ReportRequest(
+  kind: kind, from: now.subtract(const Duration(days: 1)), to: now, cityId: cityId,
+);
+ReportRow row(String id) => ReportRow(id: id, label: 'Row', metrics: []);
+http.Response page(List<ReportRow> rows, [String? cursor]) => http.Response(
+  jsonEncode(ReportRowPage(items: rows, nextCursor: cursor).toJson()), 200,
+);
+http.Response job(String status, {String id = jobId}) => http.Response(jsonEncode(
+  ExportJob(id: id, status: status,
+    downloadUrl: status == 'ready' ? 'https://api.test/private/report-exports/$id' : null,
+    expiresAt: status == 'ready' ? now.add(const Duration(minutes: 5)) : null,
+  ).toJson()), 200);
+
+ReportingController makeController(MockClient client, Stream<Session?> sessions,
+    {Session? initial, String Function()? key, DateTime Function()? clock}) {
+  final controller = ReportingController(
+    NuqlaClient(baseUri: Uri.parse('https://api.test'), transport: client,
+      accessToken: () async => 'test-token'),
+    sessionChanges: sessions, initialSession: initial ?? admin(), newKey: key,
+    now: clock ?? () => now,
+  );
+  addTearDown(controller.dispose);
+  return controller;
+}
+
+void main() {
+  test('generated query transport preserves filters and pages; cyclic cursor rejected', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      expect(r.method, 'POST');
+      expect(r.url.path, '/api/v1/reports/query');
+      expect(r.headers['authorization'], 'Bearer test-token');
+      expect(jsonDecode(r.body), selection().toJson());
+      expect(r.url.queryParameters['limit'], '25');
+      calls++;
+      if (calls == 1) {
+        expect(r.url.queryParameters['cursor'], isNull);
+        return page([row(firstId)], 'cursor-one');
+      }
+      expect(r.url.queryParameters['cursor'], 'cursor-one');
+      if (calls == 2) return page([row(secondId)], 'cursor-one');
+      return page([row(secondId)]);
+    }), sessions.stream);
+    await c.load(selection());
+    expect(c.rows.map((r) => r.id), [firstId]);
+    expect(c.hasMore, isTrue);
+    await c.nextPage();
+    expect(c.queryError, isNotNull);
+    expect(c.rows.map((r) => r.id), [firstId]);
+    await c.retryQuery();
+    expect(c.rows.map((r) => r.id), [firstId, secondId]);
+    expect(c.hasMore, isFalse);
+    expect(c.queryError, isNull);
+  });
+
+  test('new selection and session changes invalidate in-flight responses', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    final pending = <Completer<http.Response>>[];
+    final c = makeController(MockClient((_) {
+      final response = Completer<http.Response>();
+      pending.add(response);
+      return response.future;
+    }), sessions.stream);
+    final first = c.load(selection());
+    await Future<void>.delayed(Duration.zero);
+    final second = c.load(selection(kind: 'revenue'));
+    await Future<void>.delayed(Duration.zero);
+    pending[1].complete(page([]));
+    await second;
+    pending[0].complete(page([row(firstId)]));
+    await first;
+    expect(c.empty, isTrue);
+    final third = c.load(selection());
+    await Future<void>.delayed(Duration.zero);
+    sessions.add(null);
+    pending[2].complete(page([row(firstId)]));
+    await third;
+    expect(c.rows, isEmpty);
+    expect(c.loaded, isFalse);
+    expect(c.queryBusy, isFalse);
+  });
+
+  test('permissions are independent and denial on next page clears private data', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var calls = 0;
+    final c = makeController(MockClient((r) async {
+      calls++;
+      expect(r.url.path, '/api/v1/reports/query');
+      return calls == 1 ? page([row(firstId)], 'next') : http.Response('', 403);
+    }), sessions.stream, initial: admin(permissions: ['adm-01.queryReport']));
+    await c.load(selection());
+    await c.createExport('csv');
+    expect(calls, 1);
+    await c.nextPage();
+    expect(c.rows, isEmpty);
+    expect(c.queryError, isNotNull);
+    sessions.add(admin(permissions: ['adm-01.createExport']));
+    await c.load(selection());
+    expect(calls, 2);
+    expect(c.rows, isEmpty);
+  });
+
+  test('ambiguous export retry uses same key and exact filters; ready expires', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    var keys = 0;
+    var creates = 0;
+    var polls = 0;
+    var clock = now;
+    final c = makeController(MockClient((r) async {
+      if (r.url.path == '/api/v1/reports/query') return page([]);
+      if (r.url.path == '/api/v1/reports/exports') {
+        expect(r.method, 'POST');
+        expect(r.headers['idempotency-key'], 'test-export-key-0001');
+        expect(jsonDecode(r.body), {...selection().toJson(), 'exportFormat': 'csv'});
+        creates++;
+        return creates == 1 ? http.Response('', 503) : job('queued');
+      }
+      expect(r.method, 'GET');
+      expect(r.url.path, '/api/v1/reports/exports/$jobId');
+      polls++;
+      return polls == 1 ? job('ready') : http.Response('', 503);
+    }), sessions.stream, key: () { keys++; return 'test-export-key-0001'; }, clock: () => clock);
+    await c.load(selection());
+    await c.createExport('csv');
+    expect(c.canRetryExport, isTrue);
+    await c.createExport('csv');
+    expect(creates, 1);
+    await c.retryExport();
+    expect(keys, 1);
+    expect(creates, 2);
+    expect(c.exportStatus, 'queued');
+    await c.refreshExport();
+    expect(c.exportReady, isTrue);
+    clock = now.add(const Duration(minutes: 5));
+    expect(c.exportReady, isFalse);
+    clock = now;
+    await c.refreshExport();
+    expect(c.exportReady, isFalse);
+    expect(c.exportError, isNotNull);
+    sessions.add(null);
+    expect(c.exportId, isNull);
+    expect(c.rows, isEmpty);
+    expect(c.canRetryExport, isFalse);
+  });
+
+  test('late export response cannot survive logout', () async {
+    final sessions = StreamController<Session?>.broadcast(sync: true);
+    addTearDown(sessions.close);
+    final pending = Completer<http.Response>();
+    final c = makeController(MockClient((r) {
+      if (r.url.path == '/api/v1/reports/query') return Future.value(page([]));
+      return pending.future;
+    }), sessions.stream, key: () => 'test-export-key-0001');
+    await c.load(selection());
+    final creating = c.createExport('csv');
+    await Future<void>.delayed(Duration.zero);
+    sessions.add(null);
+    pending.complete(job('ready'));
+    await creating;
+    expect(c.exportId, isNull);
+    expect(c.exportReady, isFalse);
+    expect(c.exportBusy, isFalse);
+  });
+}

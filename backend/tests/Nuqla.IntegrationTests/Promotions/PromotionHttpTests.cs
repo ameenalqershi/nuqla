@@ -523,17 +523,37 @@ public sealed class PromotionHttpTests
                 Assert.NotNull(actor);
                 await using var tx = await sp.GetRequiredService<IUnitOfWork>().BeginAsync(PricingService.TariffLock, default);
                 var price = await db.Set<StoredFareQuote>().SingleAsync(x => x.Id == quoteId);
+                var guard = sp.GetRequiredService<IPricingBookingCouponGuard>();
+                var bookingId = Guid.NewGuid();
+                var missingBinding = await Assert.ThrowsAsync<AppFault>(() =>
+                    guard.StageAsync(actor, price, bookingId, true, default));
+                Assert.Equal(409, missingBinding.Status);
+                Assert.Null(await guard.StageAsync(actor, price, bookingId, false, default));
                 var binding = await sp.GetRequiredService<PersistedCouponBookingParticipant>().BindForIssueAsync(
                     actor, new TrustedCouponQuote(price.Id, price.RiderId, price.AmountMinorUnits,
                         price.Currency, price.ExpiresAt), input.Code, default);
                 Assert.Equal(500, binding.DiscountMinor);
                 await db.SaveChangesAsync();
-                var guard = sp.GetRequiredService<IPricingBookingCouponGuard>();
                 var error = await Assert.ThrowsAsync<AppFault>(() =>
-                    guard.StageAsync(actor, price, Guid.NewGuid(), false, default));
+                    guard.StageAsync(actor, price, bookingId, false, default));
                 Assert.Equal(409, error.Status);
-                // Disposal without commit rolls the staged binding back.
+                var receipt = await guard.StageAsync(actor, price, bookingId, true, default);
+                Assert.NotNull(receipt);
+                Assert.Equal(quoteId, receipt.QuoteId);
+                Assert.Equal(riderId, receipt.RiderId);
+                Assert.Equal(bookingId, receipt.BookingId);
+                Assert.Equal(1001L, receipt.GrossFareMinor);
+                Assert.Equal(500L, receipt.DiscountMinor);
+                await db.SaveChangesAsync();
+                var redemption = await db.Set<CouponRedemption>().AsNoTracking()
+                    .SingleAsync(x => x.QuoteId == quoteId);
+                Assert.Equal(bookingId, redemption.BookingId);
+                Assert.Equal(500L, redemption.DiscountMinor);
+                // Caller owns the booking; disposal without commit rolls both writes back.
             }
+            using var afterRollback = await Send(HttpMethod.Post, couponPath, rider, input);
+            afterRollback.EnsureSuccessStatusCode();
+            Assert.Equal(result, await afterRollback.Content.ReadFromJsonAsync<CouponResult>());
             using var riderDenied = await Send(HttpMethod.Get, incentivePath, rider);
             Assert.Equal(HttpStatusCode.Forbidden, riderDenied.StatusCode);
             await using (var scope = app.Services.CreateAsyncScope())
