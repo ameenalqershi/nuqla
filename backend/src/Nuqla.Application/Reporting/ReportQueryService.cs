@@ -20,7 +20,7 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
     public async Task<ReportRowPage> QueryAsync(AuthenticatedActor actor, ReportRequest request,
         string? cursor, int limit, CancellationToken ct)
     {
-        if (actor.Id == Guid.Empty || actor.Role != "control" ||
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role != "control" ||
             !actor.Permissions.Contains("adm-01.queryReport", StringComparer.Ordinal))
             throw AppFault.Forbidden();
         if (limit is < 1 or > 100) throw AppFault.Invalid("حجم الصفحة غير صحيح");
@@ -32,8 +32,8 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
         }
         catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير غير صحيحة"); }
 
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
-        var binding = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { actor.Id, Selection = selection })));
+        if (!await scope.AllowsAsync(actor, "queryReport", selection, ct)) throw AppFault.Forbidden();
+        var binding = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { actor.Id, actor.SessionId, Selection = selection })));
         Guid? after = null;
         if (cursor is not null)
         {
@@ -56,6 +56,7 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
             previous = row.Id;
         }
 
+        if (!await scope.AllowsAsync(actor, "queryReport", selection, ct)) throw AppFault.Forbidden();
         var items = page.Take(limit).ToArray();
         return new ReportRowPage(items, page.Count > limit ? items[^1].Id.ToString("N") + "." + binding : null);
     }

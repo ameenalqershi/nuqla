@@ -106,7 +106,7 @@ public sealed class ReportExportWorkerTests
     }
     private sealed class Scope : IReportScope
     {
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(true);
     }
     private sealed class Rows : IReportRows
     {

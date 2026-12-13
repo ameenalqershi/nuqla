@@ -62,6 +62,6 @@ public sealed class ReportDownloadTests
         // Deliberately ignores owner: application must reject the wrong owner.
         public Task<ReportExport?> FindOwnedAsync(Guid ownerId, Guid id, CancellationToken ct) =>
             Task.FromResult<ReportExport?>(id == job.Id ? job : null);
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
     }
 }

@@ -90,11 +90,11 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         try { selection = new(request.Kind, request.From, request.To, request.ZoneId,
             request.CityId, request.CategoryId, request.PaymentMethodId, request.Status); }
         catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير غير صحيحة"); }
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, op, selection, ct)) throw AppFault.Forbidden();
         var f = await source.SummaryAsync(actor, selection, ct) ?? throw Unavailable();
         if (f.Kind != selection.Kind || f.From != selection.From || f.To != selection.To) throw Unavailable();
         ValidateMetrics(f.Metrics); ValidateMetrics(f.Series);
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, op, selection, ct)) throw AppFault.Forbidden();
         return f;
     }
 

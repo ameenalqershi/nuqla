@@ -114,7 +114,7 @@ public sealed class ReportExportSchedulerTests
     private sealed class NoWork : IReportExportAuthority, IReportScope, IReportRows, IPrivateReportArtifacts
     {
         public Task<AuthenticatedActor?> ResolveAsync(Guid ownerId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection, Guid? after, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task WriteAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => throw new NotSupportedException();
     }

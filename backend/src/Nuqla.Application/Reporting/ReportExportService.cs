@@ -14,7 +14,7 @@ public interface IReportExportRepository
 /// <summary>Implementations must authorize the full data scope, including unfiltered queries.</summary>
 public interface IReportScope
 {
-    Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
+    Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct);
 }
 
 /// <summary>Signs only private artifacts, with a validity no longer than expiresAt.</summary>
@@ -38,7 +38,7 @@ public sealed class ReportExportService(IReportExportRepository repository, IRep
                 throw new ArgumentException("Export format required.");
         }
         catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير أو صيغة التصدير غير صحيحة"); }
-        if (!await scope.AllowsAsync(actor, selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, "createExport", selection, ct)) throw AppFault.Forbidden();
         return await commands.ExecuteAsync(actor.Id, "createExport", key, request, "report-export:" + actor.Id,
             () =>
             {
@@ -53,13 +53,14 @@ public sealed class ReportExportService(IReportExportRepository repository, IRep
         Require(actor, "adm-01.getExport");
         var export = await repository.FindOwnedAsync(actor.Id, id, ct);
         if (export is null || export.OwnerId != actor.Id) throw AppFault.Missing();
-        if (!await scope.AllowsAsync(actor, export.Selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
         string? url = null;
         if (export.CanDownload(actor.Id, clock.GetUtcNow()))
         {
             var link = await links.CreateReadLinkAsync(export.ArtifactKey!, export.ExpiresAt!.Value, ct);
             if (!link.IsAbsoluteUri || link.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(link.UserInfo))
                 throw new InvalidOperationException("Private artifact link must be HTTPS.");
+            if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
             if (export.CanDownload(actor.Id, clock.GetUtcNow())) url = link.AbsoluteUri;
         }
         return Map(export, url);
@@ -67,7 +68,7 @@ public sealed class ReportExportService(IReportExportRepository repository, IRep
 
     private static void Require(AuthenticatedActor actor, string permission)
     {
-        if (actor.Id == Guid.Empty || actor.Role != "control" ||
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || actor.Role != "control" ||
             !actor.Permissions.Contains(permission, StringComparer.Ordinal))
             throw AppFault.Forbidden();
     }

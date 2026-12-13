@@ -219,7 +219,7 @@ public sealed class ReportingHttpTests
         public int Commands { get; private set; }
         public int LinkCalls { get; private set; }
         private readonly List<ReportExport> jobs = [];
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
         public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
             Guid? after, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<ReportRow>>([]);
         public Task<TripReportData> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) =>

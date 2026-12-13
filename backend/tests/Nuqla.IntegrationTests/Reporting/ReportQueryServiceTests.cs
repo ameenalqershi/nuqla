@@ -34,6 +34,8 @@ public sealed class ReportQueryServiceTests
         Assert.Equal(400, fault.Status);
         fault = await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(Actor(), Request, first.NextCursor, 2, Ct));
         Assert.Equal(400, fault.Status);
+        fault = await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor with { SessionId = Guid.NewGuid() }, Request, first.NextCursor, 2, Ct));
+        Assert.Equal(400, fault.Status);
         Assert.Equal(2, rows.Calls);
     }
 
@@ -86,7 +88,7 @@ public sealed class ReportQueryServiceTests
     private sealed class Scope : IReportScope
     {
         public bool Allowed { get; set; } = true;
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
     }
 
     private sealed class Rows : IReportRows

@@ -94,7 +94,7 @@ public sealed class ReportExportServiceTests
     private sealed class ScopeStub : IReportScope
     {
         public bool Allowed { get; set; } = true;
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
     }
     private sealed class LinkStub : IReportArtifactLinks
     {
