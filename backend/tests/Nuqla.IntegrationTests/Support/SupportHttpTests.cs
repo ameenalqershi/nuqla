@@ -13,6 +13,7 @@ using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Promotions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Support;
@@ -260,9 +261,23 @@ public sealed class SupportHttpTests
                 await using var scope = app.Services.CreateAsyncScope();
                 return await scope.ServiceProvider.GetRequiredService<NoticePublicationDispatcher>().DispatchAsync(preview.Id, default);
             }
+            async Task<IReadOnlyList<Guid>> Due(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<INoticePublicationQueue>().ReadDueAsync(clock.GetUtcNow(), after, 10, default);
+            }
+            using var worker = new NoticePublicationWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new NoticePublicationWorkerOptions(10, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<NoticePublicationWorker>.Instance);
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
             Assert.Equal(PublicationDispatchResult.NotDue, await Dispatch());
             clock.Now = Now.AddMinutes(5);
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
+            Assert.Empty(await Due(preview.Id));
             Assert.Equal(PublicationDispatchResult.ScopeBlocked, await Dispatch());
+            Assert.Equal(1, await worker.RunBatchAsync(default));
+            Assert.Equal(preview.Id, Assert.Single(await Due()));
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, Guid.NewGuid()], true);
             await Assert.ThrowsAsync<InvalidOperationException>(Dispatch);
             // Only the rider opts into marketing. A fresh account read must
@@ -275,6 +290,8 @@ public sealed class SupportHttpTests
             Assert.Contains(PublicationDispatchResult.Processed, dispatchResults);
             Assert.Contains(PublicationDispatchResult.AlreadyProcessed, dispatchResults);
             Assert.Equal(PublicationDispatchResult.AlreadyProcessed, await Dispatch());
+            Assert.Empty(await Due());
+            Assert.Equal(0, await worker.RunBatchAsync(default));
             var publicationInbox = await Read<NoticePage>(await rider.GetAsync(Notices));
             Assert.Equal(3, publicationInbox.Items.Count);
             var materialized = Assert.Single(publicationInbox.Items, n => n.ResourceId == preview.Id);
