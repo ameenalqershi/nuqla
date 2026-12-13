@@ -13,6 +13,7 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NuqlaDbContext).Assembly);
+        Configurations.GeographyConfiguration.Apply(modelBuilder);
         var outbox = modelBuilder.Entity<OutboxMessage>();
         outbox.ToTable("outbox_messages", "foundation");
         outbox.HasKey(x => x.Id);
