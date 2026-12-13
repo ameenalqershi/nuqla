@@ -13,3 +13,6 @@ assert.equal(trace.length,188);assert.equal(new Set(trace.map(x=>x.app+x.number)
 for(const [app,count] of Object.entries({Rider:60,Captain:53,Control:75}))assert.equal(trace.filter(x=>x.app===app).length,count);
 for(const row of trace){assert(row.workItems.length);for(const t of row.workItems)assert(ids.has(t));for(const id of row.candidateOperationIds)assert(operations.has(id),id);assert(Array.isArray(row.screenOperationIds));for(const id of row.screenOperationIds){assert(operations.has(id));const op=operations.get(id);assert(op['x-roles'].includes(row.app.toLowerCase())||op['x-roles'].includes('anonymous'));}assert(row.screenBindingType===(row.screenOperationIds.length?'proposed-api':'local-ui-state'));}
 console.log('PASS: '+operations.size+' operations, '+Object.keys(schemas).length+' schemas, '+trace.length+' screens, '+ids.size+' work items');
+
+const rt=spec['x-realtime'];assert(rt && rt.implementationStatus==='planned');assert.equal(new Set(rt.events.map(e=>e.name)).size,rt.events.length);for(const e of rt.events){assert(schemas[e.schema]);for(const id of e.snapshotOperationIds){const op=operations.get(id);assert(op,id);for(const role of e.audience)assert(op['x-roles'].includes(role),e.name+' snapshot role '+role);}}
+console.log('Realtime contract:',rt.events.length,'planned event types');

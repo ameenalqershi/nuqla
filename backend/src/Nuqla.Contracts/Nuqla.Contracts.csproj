@@ -6,4 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../../docs/contracts/openapi.v1.json" LogicalName="Nuqla.OpenApi.V1" />
+  </ItemGroup>
 </Project>
