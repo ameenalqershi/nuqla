@@ -103,6 +103,7 @@
       "issue": 21,
       "agent": "adm01-reporting-agent-20261213-0738",
       "paths": [
+        "backend/src/Nuqla.Api/Reporting",
         "backend/src/Nuqla.Application/Reporting",
         "backend/src/Nuqla.Domain/Reporting",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
