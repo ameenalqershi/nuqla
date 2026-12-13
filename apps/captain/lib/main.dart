@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import 'navigation_registry.dart';
 import 'package:nuqla_app/nuqla_app.dart';
-import 'features/home/presentation/home_page.dart';
 
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
-    : NuqlaRuntimeApp(role: 'captain', homeBuilder: (dependencies) => HomePage(dependencies: dependencies)));
+    : NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 53));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

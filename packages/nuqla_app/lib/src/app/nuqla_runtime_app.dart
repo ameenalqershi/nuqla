@@ -1,36 +1,88 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import '../authentication/presentation/login_page.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import 'app_dependencies.dart';
+import 'original_design_runtime.dart';
 
+/// Normal execution uses the same generated Figma screens as design review.
 class NuqlaRuntimeApp extends StatefulWidget {
-  const NuqlaRuntimeApp({super.key, required this.role, required this.homeBuilder, this.dependencies});
+  const NuqlaRuntimeApp({
+    super.key,
+    required this.role,
+    required this.screens,
+    required this.start,
+    required this.home,
+    this.dependencies,
+  });
   final String role;
-  final Widget Function(AppDependencies dependencies) homeBuilder;
+  final Map<int, ScreenSpec> screens;
+  final int start;
+  final int home;
   final AppDependencies? dependencies;
   @override
   State<NuqlaRuntimeApp> createState() => _NuqlaRuntimeAppState();
 }
+
 class _NuqlaRuntimeAppState extends State<NuqlaRuntimeApp> {
   late final AppDependencies dependencies;
   @override
-  void initState() { super.initState(); dependencies = widget.dependencies ?? AppDependencies(role: widget.role); dependencies.auth.restore(); }
+  void initState() {
+    super.initState();
+    dependencies = widget.dependencies ?? AppDependencies(role: widget.role);
+    dependencies.auth.restore();
+  }
+
   @override
-  void dispose() { if (widget.dependencies == null) dependencies.dispose(); super.dispose(); }
+  void dispose() {
+    if (widget.dependencies == null) dependencies.dispose();
+    super.dispose();
+  }
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: dependencies.auth, builder: (_, _) => MaterialApp(
-    key: ValueKey(dependencies.auth.session?.actorId ?? 'signed-out'),
-    title: 'نُقلة', debugShowCheckedModeBanner: false, locale: const Locale('ar'),
-    supportedLocales: const [Locale('ar'), Locale('en')], localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(useMaterial3: true, fontFamily: 'Tajawal', scaffoldBackgroundColor: const Color(0xFFF4F8FA),
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF006F79)),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)))),
-    home: ListenableBuilder(listenable: dependencies.auth, builder: (_, _) {
-      final auth = dependencies.auth;
-      if (auth.restoring) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-      if (auth.session == null) return LoginPage(controller: auth, role: widget.role);
-      return KeyedSubtree(key: ValueKey(auth.session!.actorId), child: widget.homeBuilder(dependencies));
-    }),
-  ));
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: dependencies.auth,
+    builder: (_, _) {
+      final session = dependencies.auth.session;
+      return _SessionDesignApp(
+        key: ValueKey(session?.actorId ?? 'signed-out'),
+        dependencies: dependencies,
+        role: widget.role,
+        screens: widget.screens,
+        start: session == null ? widget.start : widget.home,
+      );
+    },
+  );
+}
+
+class _SessionDesignApp extends StatefulWidget {
+  const _SessionDesignApp({
+    super.key,
+    required this.dependencies,
+    required this.role,
+    required this.screens,
+    required this.start,
+  });
+  final AppDependencies dependencies;
+  final String role;
+  final Map<int, ScreenSpec> screens;
+  final int start;
+  @override
+  State<_SessionDesignApp> createState() => _SessionDesignAppState();
+}
+
+class _SessionDesignAppState extends State<_SessionDesignApp> {
+  late final runtime = OriginalDesignRuntime(widget.role, widget.dependencies);
+  @override
+  void dispose() {
+    runtime.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => NuqlaNavigationApp(
+    role: widget.role,
+    screens: widget.screens,
+    start: widget.start,
+    reviewMode: false,
+    runtime: runtime,
+  );
 }

@@ -1,0 +1,10 @@
+# Original UI runtime integration — qualification
+The original generated Figma screens are the normal runtime route tree for all three apps; review remains independent. Existing controllers, repositories, transport and backend services are preserved. Eight alternate production pages are removed. All 188 source files remain; the guard validates original geometry/style source, allowing only DesignText bindings and the original transparent search hotspot to ignore pointer events.
+
+Implemented bindings: rider 01/11/12/49 authentication, 02/03/08/10/13/14/15/16/21/29/31/47/51 account/preferences/places/search; captain 44 authentication, 45 profile, 20 settings; control 38 authentication and 01 dashboard shell (no fake metric values). The implemented API set is inherited from the connected-workflows branch. New feature modules must reuse the original screen registry and extend runtime binding by screen/action ID.
+
+Open design/qualification gaps (not approval or completed business functionality):
+- Admin TOTP has no dedicated approved slot: the existing password slot is reused as a second step; rider/captain resend uses long-press. Rider/control logout and saved-place deletion currently use existing action regions/confirmation dialogs. These interaction choices are provisional and need owner/design review; no separate replacement pages.
+- The original map-selection canvas is static. A real map/GPS provider, reverse-geocoding UI and map confirmation need further qualification. Saved places use coordinates returned by the real search API, not fixture map coordinates.
+- Booking, pricing, fleet, finance and dashboard APIs remain unimplemented; runtime blocks unsupported action transitions rather than pretending success. Data-dependent graphics on unimplemented pages need real binding before release.
+- Visual regression screenshots, accessibility, keyboard behavior on physical devices, real Google/SMS sandbox and live end-to-end PostgreSQL/Flutter checks remain separate acceptance gates.
