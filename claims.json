@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "claims": [
+    {
+      "issue": 11,
+      "agent": "prc01-agent-20261213-0649",
+      "paths": [
+        "backend/src/Nuqla.Domain/Pricing",
+        "backend/tests/Nuqla.UnitTests/Pricing"
+      ],
+      "claimedAt": "2026-12-13T03:50:12.269Z"
+    }
+  ]
+}
