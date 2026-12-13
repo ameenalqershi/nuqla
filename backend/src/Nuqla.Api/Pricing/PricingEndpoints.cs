@@ -31,7 +31,7 @@ public static class PricingEndpoints
         }).ForOperation("updatePricing");
     }
 
-    private static AuthenticatedActor Actor(HttpContext context) => new(context.ActorId(),
+    internal static AuthenticatedActor Actor(HttpContext context) => new(context.ActorId(),
         Guid.Parse(context.User.FindFirstValue("sid")!),
         context.User.FindFirstValue(ClaimTypes.Role)!,
         context.User.FindAll("permission").Select(c => c.Value).ToArray());
