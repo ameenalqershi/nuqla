@@ -106,7 +106,7 @@ public sealed class ReportingCompositionTests
     private sealed class Ports:IReportDataScope,IReportRows,IReportArtifactLinks,ITripReportSource,IOperationalReportSource,IDashboardReportSource
     {
         public Task<bool> AllowsAsync(AuthenticatedActor current,string operation,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,ReportSelection selection,Guid? after,int take,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,string operation, ReportSelection selection,Guid? after,int take,CancellationToken ct)=>throw new NotSupportedException();
         public Task<Uri> CreateReadLinkAsync(string artifactKey,DateTimeOffset expiresAt,CancellationToken ct)=>throw new NotSupportedException();
         public Task<TripReportData> ReadAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<OperationalReportSnapshot<RevenueFacts>?> RevenueAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();

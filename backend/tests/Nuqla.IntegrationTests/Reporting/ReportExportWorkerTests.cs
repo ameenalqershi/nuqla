@@ -30,6 +30,7 @@ public sealed class ReportExportWorkerTests
             Assert.Equal(ReportExportStatus.Ready, job.Status);
             Assert.Equal(Now.AddHours(1), job.ExpiresAt);
             Assert.Equal(2, auth.Calls);
+            Assert.Equal("createExport", rows.LastOperation);
             var path = Path.Combine(root, job.ArtifactKey!);
             var csv = await File.ReadAllTextAsync(path);
             Assert.Contains("id,label,metric,value,unit", csv);
@@ -62,6 +63,21 @@ public sealed class ReportExportWorkerTests
             Assert.Equal(0, store.Calls);
             Assert.Equal(wrongOwner ? 0 : 1, rows.Calls);
         }
+    }
+
+    [Fact]
+    public async Task Query_permission_does_not_grant_export_or_read_rows()
+    {
+        var job = Job();
+        var work = new Work(job);
+        var rows = new Rows();
+        var store = new Store();
+        var worker = new ReportExportWorker(new Queue(work), new Authority(job.OwnerId) { QueryOnly = true },
+            new Scope(), rows, store, new Clock());
+        Assert.True(await worker.RunNextCsvAsync(default));
+        Assert.Equal(ReportExportStatus.Failed, job.Status);
+        Assert.Equal(0, rows.Calls);
+        Assert.Equal(0, store.Calls);
     }
 
     [Fact]
@@ -149,7 +165,7 @@ public sealed class ReportExportWorkerTests
 
     private sealed class OversizedRows : IReportRows
     {
-        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection,
             Guid? after, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<ReportRow>>(
             [new(Guid.NewGuid(),new string('x',ReportExportWorker.MaxCellChars+1),[])]);
     }
@@ -176,12 +192,13 @@ public sealed class ReportExportWorkerTests
         public int Calls { get; private set; }
         public bool RevokeAfterFirst { get; init; }
         public bool ReplaceSession { get; init; }
+        public bool QueryOnly { get; init; }
         private readonly Guid session = Guid.NewGuid();
         public Task<AuthenticatedActor?> ResolveAsync(Guid ownerId, CancellationToken ct)
         {
             Calls++;
             return Task.FromResult<AuthenticatedActor?>(RevokeAfterFirst && Calls > 1 ? null :
-                new(owner, ReplaceSession && Calls > 1 ? Guid.NewGuid() : session, "control", ["adm-01.createExport"]));
+                new(owner, ReplaceSession && Calls > 1 ? Guid.NewGuid() : session, "control", [QueryOnly ? "adm-01.queryReport" : "adm-01.createExport"]));
         }
     }
     private sealed class Scope : IReportScope
@@ -191,9 +208,12 @@ public sealed class ReportExportWorkerTests
     private sealed class Rows : IReportRows
     {
         public int Calls { get; private set; }
-        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection, Guid? after, int take, CancellationToken ct)
+        public string? LastOperation { get; private set; }
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection, Guid? after, int take, CancellationToken ct)
         {
             Calls++;
+            LastOperation = operation;
+            Assert.Equal("createExport", operation);
             return Task.FromResult<IReadOnlyList<ReportRow>>([new(Guid.NewGuid(), "  =1+1", [new("quote\"key", 12.5, "@unit")])]);
         }
     }
