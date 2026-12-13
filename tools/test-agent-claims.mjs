@@ -85,3 +85,32 @@ test('ten simultaneous claimants cannot reserve one task twice',async()=>{
     assert.equal(git(remote,'rev-list','--count','refs/heads/coordination/claims'),'1');
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('shared paths can be handed off atomically without relinquishing either issue',async()=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nuqla-handoff-'));
+  try {
+    const remote=path.join(tmp,'remote.git');
+    git(tmp,'init','--bare',remote);
+    const a=path.join(tmp,'a'), b=path.join(tmp,'b');
+    for(const p of [a,b]){
+      git(tmp,'clone',remote,p);
+      git(p,'config','user.name','Local coordination test');
+      git(p,'config','user.email','local-test@example.invalid');
+    }
+    success(call(a,'claim','11','agent-one','backend/pricing','backend/migrations','backend/Program.cs'));
+    success(call(b,'claim','10','agent-two','backend/geography'));
+    fail(call(b,'handoff','11','agent-two','10','agent-two','backend/migrations'),/recorded claimant/);
+    fail(call(a,'handoff','11','agent-one','10','agent-bad','backend/migrations'),/Target claimant/);
+    fail(call(a,'release-paths','11','agent-one','backend/migrations/file.cs'),/exact paths/);
+    fail(call(a,'release-paths','11','agent-one','backend/pricing','backend/migrations','backend/Program.cs'),/Retain at least one/);
+    const result=success(call(a,'handoff','11','agent-one','10','agent-two','backend/migrations'));
+    assert.deepEqual(result.claims.find(c=>c.issue===11).paths,['backend/Program.cs','backend/pricing']);
+    assert.deepEqual(result.claims.find(c=>c.issue===10).paths,['backend/geography','backend/migrations']);
+    fail(call(a,'extend','11','agent-one','backend/migrations/file.cs'),/Path conflict/);
+    success(call(a,'release-paths','11','agent-one','backend/Program.cs'));
+    success(call(b,'extend','10','agent-two','backend/Program.cs'));
+    assert.deepEqual(success(call(a,'list')).claims.find(c=>c.issue===11).paths,['backend/pricing']);
+    success(call(b,'extend','10','agent-two','backend/migrations/child'));
+    fail(call(b,'release-paths','10','agent-two','backend/migrations'),/overlap retained/);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
