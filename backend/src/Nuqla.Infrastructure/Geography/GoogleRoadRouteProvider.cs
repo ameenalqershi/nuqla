@@ -5,14 +5,25 @@ using Microsoft.Extensions.Configuration;
 using Nuqla.Application.Common;
 using Nuqla.Application.Geography;
 using Nuqla.Domain.Geography;
+using Nuqla.Contracts.V1;
 
 namespace Nuqla.Infrastructure.Geography;
 
 /// <summary>Google Routes API v2. No synthetic or straight-line fallback for fares.</summary>
 public sealed class GoogleRoadRouteProvider(HttpClient http, IConfiguration config, TimeProvider clock)
-    : IRoadRouteProvider
+    : IRoadRouteProvider, IRoadGeometryProvider
 {
     public async Task<RoadRouteMetrics> ComputeAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct)
+    {
+        var result = await ComputeCoreAsync(origin, destination, false, ct);
+        return new(result.DistanceMeters, result.DurationSeconds, result.CalculatedAt);
+    }
+
+    public Task<RouteGeometry> ComputeGeometryAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct) =>
+        ComputeCoreAsync(origin, destination, true, ct);
+
+    private async Task<RouteGeometry> ComputeCoreAsync(GeoCoordinate origin, GeoCoordinate destination,
+        bool includeGeometry, CancellationToken ct)
     {
         var key = config["Maps:GoogleApiKey"];
         if (string.IsNullOrWhiteSpace(key)) throw Unavailable();
@@ -24,11 +35,14 @@ public sealed class GoogleRoadRouteProvider(HttpClient http, IConfiguration conf
                 destination = Waypoint(destination),
                 travelMode = "DRIVE",
                 routingPreference = "TRAFFIC_UNAWARE",
-                computeAlternativeRoutes = false
+                computeAlternativeRoutes = false,
+                polylineEncoding = "GEO_JSON_LINESTRING"
             })
         };
         request.Headers.Add("X-Goog-Api-Key", key);
-        request.Headers.Add("X-Goog-FieldMask", "routes.distanceMeters,routes.duration");
+        request.Headers.Add("X-Goog-FieldMask", includeGeometry
+            ? "routes.distanceMeters,routes.duration,routes.polyline.geoJsonLinestring"
+            : "routes.distanceMeters,routes.duration");
         try
         {
             using var response = await http.SendAsync(request, ct);
@@ -50,12 +64,37 @@ public sealed class GoogleRoadRouteProvider(HttpClient http, IConfiguration conf
                     CultureInfo.InvariantCulture, out var seconds) ||
                 seconds <= 0 || seconds > int.MaxValue)
                 throw Unavailable();
-            return new(distance, checked((int)Math.Ceiling(seconds)), clock.GetUtcNow());
+            var points = includeGeometry ? ReadGeometry(route) : Array.Empty<GeoPoint>();
+            return new(points, distance, checked((int)Math.Ceiling(seconds)), clock.GetUtcNow());
         }
         catch (HttpRequestException) { throw Unavailable(); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
         catch (JsonException) { throw Unavailable(); }
         catch (InvalidOperationException) { throw Unavailable(); }
+        catch (ArgumentException) { throw Unavailable(); }
+    }
+
+    private static GeoPoint[] ReadGeometry(JsonElement route)
+    {
+        if (!route.TryGetProperty("polyline", out var polyline) ||
+            !polyline.TryGetProperty("geoJsonLinestring", out var line) ||
+            !line.TryGetProperty("type", out var type) || type.GetString() != "LineString" ||
+            !line.TryGetProperty("coordinates", out var coordinates) ||
+            coordinates.ValueKind != JsonValueKind.Array ||
+            coordinates.GetArrayLength() is < 2 or > 10000)
+            throw Unavailable();
+        var points = new List<GeoPoint>(coordinates.GetArrayLength());
+        foreach (var pair in coordinates.EnumerateArray())
+        {
+            if (pair.ValueKind != JsonValueKind.Array || pair.GetArrayLength() != 2 ||
+                pair[0].ValueKind != JsonValueKind.Number || pair[1].ValueKind != JsonValueKind.Number)
+                throw Unavailable();
+            // GeoJSON order is longitude then latitude; NUQLA contract is latitude then longitude.
+            var point = new GeoCoordinate(pair[1].GetDouble(), pair[0].GetDouble());
+            points.Add(new(point.Latitude, point.Longitude));
+        }
+        if (points.All(p => p == points[0])) throw Unavailable();
+        return points.ToArray();
     }
 
     private static object Waypoint(GeoCoordinate p) =>

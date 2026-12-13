@@ -26,6 +26,8 @@ public static class TrackingEndpoints
         services.AddScoped<IFleetGeography, FleetGeographyService>();
         services.AddHttpClient<IRoadRouteProvider, GoogleRoadRouteProvider>(client =>
             client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
+        services.AddHttpClient<IRoadGeometryProvider, GoogleRoadRouteProvider>(client =>
+            client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
         return services;
     }
 
@@ -47,6 +49,32 @@ public static class TrackingEndpoints
         app.MapPut("/api/v1/zones/{id}", async (Guid id, JsonElement body, HttpContext c, ZoneService service, CancellationToken ct) =>
             Versioned(c, await service.UpdateAsync(Actor(c), id, RequestContracts.Decode<ZoneInput>(body), c.Version(), ct)))
             .ForOperation("updateZone");
+    }
+
+    // Explicit activation only after TRP-01/ID-02 supply the durable scoped authority.
+    public static IServiceCollection AddTripTracking<TAuthority>(this IServiceCollection services)
+        where TAuthority : class, ITripTrackingAuthority
+    {
+        services.AddScoped<ITripTrackingAuthority, TAuthority>();
+        services.AddScoped<TripTrackingService>();
+        return services;
+    }
+
+    public static void MapTripTracking(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/trips/{id}/location", async (Guid id, HttpContext c, TripTrackingService service, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.GetLocationAsync(Actor(c), id, ct));
+        }).ForOperation("getTripLocation");
+
+        app.MapGet("/api/v1/trips/{id}/route", async (Guid id, HttpContext c, TripTrackingService service, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            var route = await service.GetRouteAsync(Actor(c), id, ct);
+            c.Response.Headers.ETag = string.Concat((char)34, route.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), (char)34);
+            return Results.Ok(route);
+        }).ForOperation("getTripRoute").RequireRateLimiting("maps");
     }
 
     private static AuthenticatedActor Actor(HttpContext c)
