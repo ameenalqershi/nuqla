@@ -276,24 +276,39 @@ public sealed class SupportHttpTests
                 await using var scope = app.Services.CreateAsyncScope();
                 return await scope.ServiceProvider.GetRequiredService<NoticePushConsumer>().ConsumeAsync(eventId, default);
             }
+            async Task<IReadOnlyList<Guid>> PendingPush(Guid? after = null)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<INoticePushQueue>().ReadPendingAsync(after, 10, default);
+            }
+            using var pushWorker = new NoticePushWorker(app.Services.GetRequiredService<IServiceScopeFactory>(), clock,
+                new NoticePushWorkerOptions(1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30)),
+                NullLogger<NoticePushWorker>.Instance);
+            Assert.Equal(pushEvents, await PendingPush());
+            Assert.Equal(pushEvents[1], Assert.Single(await PendingPush(pushEvents[0])));
             Assert.Equal(PushConsumptionResult.Missing, await ConsumePush(verificationEvent));
             push.Outcome = PushProviderOutcome.Retry;
             Assert.Equal(PushConsumptionResult.Retry, await ConsumePush(pushEvents[0]));
+            Assert.Equal(1, await pushWorker.RunBatchAsync(default));
+            Assert.Equal(2, push.Calls);
+            Assert.Equal(pushEvents, await PendingPush());
             Assert.Null((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[0])).PublishedAt);
             Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             push.Outcome = PushProviderOutcome.ConfirmedDelivery;
             var pushResults = await Task.WhenAll(ConsumePush(pushEvents[0]), ConsumePush(pushEvents[0]));
             Assert.Contains(PushConsumptionResult.Processed, pushResults);
             Assert.Contains(PushConsumptionResult.AlreadyProcessed, pushResults);
-            Assert.Equal(2, push.Calls);
+            Assert.Equal(3, push.Calls);
             Assert.Equal((pushEvents[0], riderSession.ActorId, pushEvents[0]), push.LastRequest);
             Assert.Equal(NoticeDeliveryStatus.Delivered, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[0])).DeliveryStatus);
             var recipient = await verify.Set<UserAccount>().SingleAsync(a => a.Id == riderSession.ActorId);
             recipient.UpdatePreferences("ar", false, true);
             await verify.SaveChangesAsync();
-            Assert.Equal(PushConsumptionResult.Suppressed, await ConsumePush(pushEvents[1]));
+            Assert.Equal(1, await pushWorker.RunBatchAsync(default));
+            Assert.Empty(await PendingPush());
+            Assert.Equal(0, await pushWorker.RunBatchAsync(default));
             Assert.Equal(PushConsumptionResult.AlreadyProcessed, await ConsumePush(pushEvents[1]));
-            Assert.Equal(2, push.Calls);
+            Assert.Equal(3, push.Calls);
             Assert.NotNull((await verify.OutboxMessages.AsNoTracking().SingleAsync(o => o.Id == pushEvents[1])).PublishedAt);
             Assert.Equal(NoticeDeliveryStatus.Pending, (await verify.Set<RecipientNotice>().AsNoTracking().SingleAsync(n => n.Id == pushEvents[1])).DeliveryStatus);
             dispatchScope.Eligibility = new PublicationEligibility([riderSession.ActorId, strangerSession.ActorId], true);

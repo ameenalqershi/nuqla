@@ -58,8 +58,19 @@ public static class SupportServiceRegistration
 
     public static IServiceCollection AddSupportPushConsumption(this IServiceCollection services)
     {
-        services.AddScoped<INoticePushStore>(s => new NoticePushStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<NoticePushStore>(s => new NoticePushStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<INoticePushStore>(s => s.GetRequiredService<NoticePushStore>());
+        services.AddScoped<INoticePushQueue>(s => s.GetRequiredService<NoticePushStore>());
         services.AddScoped<NoticePushConsumer>();
+        return services;
+    }
+
+    public static IServiceCollection AddSupportPushWorker(this IServiceCollection services, NoticePushWorkerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        services.AddSingleton(options);
+        services.AddHostedService<NoticePushWorker>();
         return services;
     }
 
