@@ -35,8 +35,18 @@ public sealed class MapContextService(IZoneRepository zones, ICityGeographyAutho
         // An external lookup can take time. Never return a context for a zone
         // which changed city, version or membership while that lookup ran.
         var current = (await ServiceZoneResolver.FindUniqueAsync(zones, [point], ct))[0];
-        if (current is null || current.Id != zone.Id || current.Version != zone.Version ||
-            current.CityId != zone.CityId)
+        if (!ServiceZoneResolver.SameEvidence(zone, current))
+            throw new AppFault(409, "state_conflict", "تغيرت منطقة الخدمة؛ أعد المحاولة");
+
+        // A city/session scope may be revoked during the catalog scan. Recheck
+        // the exact authoritative facts, then reject zone changes during that
+        // recheck too. No cross-source atomic snapshot is implied.
+        var confirmed = await cities.ResolveAsync(actor, zone.CityId, point, ct)
+            ?? throw AppFault.Missing();
+        if (confirmed != city)
+            throw new AppFault(409, "state_conflict", "تغيرت بيانات المدينة؛ أعد المحاولة");
+        var finalZone = (await ServiceZoneResolver.FindUniqueAsync(zones, [point], ct))[0];
+        if (!ServiceZoneResolver.SameEvidence(zone, finalZone))
             throw new AppFault(409, "state_conflict", "تغيرت منطقة الخدمة؛ أعد المحاولة");
 
         return new(city.CityId, city.CityName, new GeoPoint(point.Latitude, point.Longitude),
