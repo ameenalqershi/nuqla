@@ -170,6 +170,11 @@ public sealed record Availability(
     [property: JsonPropertyName("homeDestination")] GeoPoint? HomeDestination = null,
     [property: JsonPropertyName("breakUntil")] DateTimeOffset? BreakUntil = null);
 
+public sealed record ZoneInput(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("polygon")] IReadOnlyList<GeoPoint> Polygon,
+    [property: JsonPropertyName("enabled")] bool Enabled);
+
 public sealed record Zone(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("name")] string Name,
@@ -186,9 +191,14 @@ public sealed record FareRequest(
 public sealed record FareQuote(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("categoryId")] Guid CategoryId,
+    [property: JsonPropertyName("categoryName")] string CategoryName,
+    [property: JsonPropertyName("seats")] int Seats,
     [property: JsonPropertyName("amount")] Money Amount,
     [property: JsonPropertyName("distanceMeters")] long DistanceMeters,
     [property: JsonPropertyName("durationSeconds")] int DurationSeconds,
+    [property: JsonPropertyName("pickupEtaMinSeconds")] int PickupEtaMinSeconds,
+    [property: JsonPropertyName("pickupEtaMaxSeconds")] int PickupEtaMaxSeconds,
+    [property: JsonPropertyName("available")] bool Available,
     [property: JsonPropertyName("expiresAt")] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("tariffVersion")] long TariffVersion);
 
@@ -218,9 +228,31 @@ public sealed record BookingRequest(
     [property: JsonPropertyName("destination")] Address Destination,
     [property: JsonPropertyName("couponCode")] string? CouponCode = null);
 
+public sealed record TripParty(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("displayName")] string DisplayName,
+    [property: JsonPropertyName("rating")] double? Rating = null);
+
+public sealed record TripVehicle(
+    [property: JsonPropertyName("make")] string Make,
+    [property: JsonPropertyName("model")] string Model,
+    [property: JsonPropertyName("color")] string Color,
+    [property: JsonPropertyName("plate")] string Plate,
+    [property: JsonPropertyName("categoryName")] string CategoryName,
+    [property: JsonPropertyName("seats")] int Seats);
+
+public sealed record TripStatusEvent(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("occurredAt")] DateTimeOffset OccurredAt);
+
 public sealed record Trip(
     [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("referenceNumber")] string ReferenceNumber,
     [property: JsonPropertyName("riderId")] Guid RiderId,
+    [property: JsonPropertyName("rider")] TripParty Rider,
+    [property: JsonPropertyName("paymentMethod")] PaymentMethod PaymentMethod,
+    [property: JsonPropertyName("timeline")] IReadOnlyList<TripStatusEvent> Timeline,
+    [property: JsonPropertyName("bookedAt")] DateTimeOffset BookedAt,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("pickup")] Address Pickup,
     [property: JsonPropertyName("destination")] Address Destination,
@@ -229,6 +261,11 @@ public sealed record Trip(
     [property: JsonPropertyName("version")] long Version,
     [property: JsonPropertyName("updatedAt")] DateTimeOffset UpdatedAt,
     [property: JsonPropertyName("captainId")] Guid? CaptainId = null,
+    [property: JsonPropertyName("captain")] TripParty? Captain = null,
+    [property: JsonPropertyName("vehicle")] TripVehicle? Vehicle = null,
+    [property: JsonPropertyName("pickupEtaSeconds")] int? PickupEtaSeconds = null,
+    [property: JsonPropertyName("dropoffEtaSeconds")] int? DropoffEtaSeconds = null,
+    [property: JsonPropertyName("completedAt")] DateTimeOffset? CompletedAt = null,
     [property: JsonPropertyName("finalFare")] Money? FinalFare = null);
 
 public sealed record TripAction(
@@ -242,6 +279,9 @@ public sealed record TripOffer(
     [property: JsonPropertyName("tripId")] Guid TripId,
     [property: JsonPropertyName("pickup")] Address Pickup,
     [property: JsonPropertyName("destination")] Address Destination,
+    [property: JsonPropertyName("categoryName")] string CategoryName,
+    [property: JsonPropertyName("pickupDistanceMeters")] long PickupDistanceMeters,
+    [property: JsonPropertyName("pickupEtaSeconds")] int PickupEtaSeconds,
     [property: JsonPropertyName("estimatedEarnings")] Money EstimatedEarnings,
     [property: JsonPropertyName("expiresAt")] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("version")] long Version);
@@ -254,9 +294,12 @@ public sealed record TripReceipt(
     [property: JsonPropertyName("tripId")] Guid TripId,
     [property: JsonPropertyName("receiptNumber")] string ReceiptNumber,
     [property: JsonPropertyName("fare")] Money Fare,
+    [property: JsonPropertyName("waitingFee")] Money WaitingFee,
+    [property: JsonPropertyName("tip")] Money Tip,
+    [property: JsonPropertyName("discount")] Money Discount,
     [property: JsonPropertyName("paid")] Money Paid,
-    [property: JsonPropertyName("issuedAt")] DateTimeOffset IssuedAt,
-    [property: JsonPropertyName("tip")] Money? Tip = null);
+    [property: JsonPropertyName("paymentMethod")] PaymentMethod PaymentMethod,
+    [property: JsonPropertyName("issuedAt")] DateTimeOffset IssuedAt);
 
 public sealed record ShareLink(
     [property: JsonPropertyName("url")] string Url,
@@ -341,13 +384,41 @@ public sealed record Refund(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("version")] long Version);
 
+public sealed record DailyEarnings(
+    [property: JsonPropertyName("day")] string Day,
+    [property: JsonPropertyName("amount")] Money Amount,
+    [property: JsonPropertyName("trips")] int Trips,
+    [property: JsonPropertyName("onlineMinutes")] int OnlineMinutes);
+
 public sealed record Earnings(
     [property: JsonPropertyName("gross")] Money Gross,
     [property: JsonPropertyName("commission")] Money Commission,
     [property: JsonPropertyName("net")] Money Net,
     [property: JsonPropertyName("trips")] int Trips,
+    [property: JsonPropertyName("onlineMinutes")] int OnlineMinutes,
+    [property: JsonPropertyName("daily")] IReadOnlyList<DailyEarnings> Daily,
     [property: JsonPropertyName("from")] DateTimeOffset From,
-    [property: JsonPropertyName("to")] DateTimeOffset To);
+    [property: JsonPropertyName("to")] DateTimeOffset To,
+    [property: JsonPropertyName("netChangeBasisPoints")] int? NetChangeBasisPoints = null,
+    [property: JsonPropertyName("tripsChangeBasisPoints")] int? TripsChangeBasisPoints = null);
+
+public sealed record CaptainPerformance(
+    [property: JsonPropertyName("rating")] double Rating,
+    [property: JsonPropertyName("acceptanceBasisPoints")] int AcceptanceBasisPoints,
+    [property: JsonPropertyName("cancellationBasisPoints")] int CancellationBasisPoints,
+    [property: JsonPropertyName("completionBasisPoints")] int CompletionBasisPoints,
+    [property: JsonPropertyName("daily")] IReadOnlyList<Metric> Daily,
+    [property: JsonPropertyName("from")] DateTimeOffset From,
+    [property: JsonPropertyName("to")] DateTimeOffset To,
+    [property: JsonPropertyName("acceptanceChangeBasisPoints")] int? AcceptanceChangeBasisPoints = null,
+    [property: JsonPropertyName("cancellationChangeBasisPoints")] int? CancellationChangeBasisPoints = null);
+
+public sealed record ReceivedRating(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("tripId")] Guid TripId,
+    [property: JsonPropertyName("score")] int Score,
+    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("comment")] string? Comment = null);
 
 public sealed record WithdrawalRequest(
     [property: JsonPropertyName("amount")] Money Amount,
@@ -375,6 +446,15 @@ public sealed record Expense(
     [property: JsonPropertyName("category")] string Category,
     [property: JsonPropertyName("incurredAt")] DateTimeOffset IncurredAt,
     [property: JsonPropertyName("notes")] string? Notes = null);
+
+public sealed record PromotionInput(
+    [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("validFrom")] DateTimeOffset ValidFrom,
+    [property: JsonPropertyName("validTo")] DateTimeOffset ValidTo,
+    [property: JsonPropertyName("enabled")] bool Enabled,
+    [property: JsonPropertyName("discountBasisPoints")] int? DiscountBasisPoints = null,
+    [property: JsonPropertyName("discountAmount")] Money? DiscountAmount = null);
 
 public sealed record Promotion(
     [property: JsonPropertyName("id")] Guid Id,
@@ -516,6 +596,54 @@ public sealed record AuditEvent(
 public sealed record SystemStatus(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("checkedAt")] DateTimeOffset CheckedAt);
+
+public sealed record ZoneDemand(
+    [property: JsonPropertyName("zoneId")] Guid ZoneId,
+    [property: JsonPropertyName("zoneName")] string ZoneName,
+    [property: JsonPropertyName("demand")] string Demand,
+    [property: JsonPropertyName("availableCaptains")] int AvailableCaptains,
+    [property: JsonPropertyName("pendingTrips")] int PendingTrips);
+
+public sealed record FleetSnapshot(
+    [property: JsonPropertyName("available")] int Available,
+    [property: JsonPropertyName("busy")] int Busy,
+    [property: JsonPropertyName("offline")] int Offline,
+    [property: JsonPropertyName("zones")] IReadOnlyList<ZoneDemand> Zones,
+    [property: JsonPropertyName("observedAt")] DateTimeOffset ObservedAt);
+
+public sealed record FraudReview(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("reference")] string Reference,
+    [property: JsonPropertyName("alertType")] string AlertType,
+    [property: JsonPropertyName("paymentId")] Guid PaymentId,
+    [property: JsonPropertyName("amount")] Money Amount,
+    [property: JsonPropertyName("accountReference")] string AccountReference,
+    [property: JsonPropertyName("evidenceSummary")] string EvidenceSummary,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("version")] long Version);
+
+public sealed record Reconciliation(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("providerName")] string ProviderName,
+    [property: JsonPropertyName("internalReference")] string InternalReference,
+    [property: JsonPropertyName("providerReference")] string ProviderReference,
+    [property: JsonPropertyName("internalAmount")] Money InternalAmount,
+    [property: JsonPropertyName("providerAmount")] Money ProviderAmount,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("version")] long Version);
+
+public sealed record PaymentProviderStatus(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("mode")] string Mode,
+    [property: JsonPropertyName("successBasisPoints")] int SuccessBasisPoints,
+    [property: JsonPropertyName("version")] long Version,
+    [property: JsonPropertyName("lastReconciledAt")] DateTimeOffset? LastReconciledAt = null);
+
+public sealed record ContactSession(
+    [property: JsonPropertyName("contactUri")] string ContactUri,
+    [property: JsonPropertyName("expiresAt")] DateTimeOffset ExpiresAt);
 
 public sealed record LiveEvent(
     [property: JsonPropertyName("eventId")] Guid EventId,
@@ -662,5 +790,17 @@ public sealed record AuditEventPage(
 
 public sealed record CaptainLocationPage(
     [property: JsonPropertyName("items")] IReadOnlyList<CaptainLocation> Items,
+    [property: JsonPropertyName("nextCursor")] string? NextCursor = null);
+
+public sealed record ReceivedRatingPage(
+    [property: JsonPropertyName("items")] IReadOnlyList<ReceivedRating> Items,
+    [property: JsonPropertyName("nextCursor")] string? NextCursor = null);
+
+public sealed record ReconciliationPage(
+    [property: JsonPropertyName("items")] IReadOnlyList<Reconciliation> Items,
+    [property: JsonPropertyName("nextCursor")] string? NextCursor = null);
+
+public sealed record PaymentProviderStatusPage(
+    [property: JsonPropertyName("items")] IReadOnlyList<PaymentProviderStatus> Items,
     [property: JsonPropertyName("nextCursor")] string? NextCursor = null);
 
