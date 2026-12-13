@@ -85,19 +85,13 @@
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
-        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
-        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Support",
         "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SupportConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
-        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Support",
         "backend/tests/Nuqla.IntegrationTests/Support",
-        "backend/tests/Nuqla.UnitTests/Support",
-        "docs/contracts/implemented-operations.json",
-        "docs/contracts/openapi.v1.json"
+        "backend/tests/Nuqla.UnitTests/Support"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z"
     },
@@ -105,13 +99,19 @@
       "issue": 21,
       "agent": "adm01-reporting-agent-20261213-0738",
       "paths": [
+        "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
+        "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Reporting",
         "backend/src/Nuqla.Application/Reporting",
         "backend/src/Nuqla.Domain/Reporting",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
+        "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
-        "backend/tests/Nuqla.UnitTests/Reporting"
+        "backend/tests/Nuqla.UnitTests/Reporting",
+        "docs/contracts/implemented-operations.json",
+        "docs/contracts/openapi.v1.json"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
     }
