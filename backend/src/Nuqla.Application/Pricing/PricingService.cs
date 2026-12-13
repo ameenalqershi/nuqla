@@ -166,7 +166,18 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
                 receipt.BookingId != bookingId || receipt.GrossFareMinor != quote.AmountMinorUnits ||
                 receipt.DiscountMinor < 0 || receipt.DiscountMinor > quote.AmountMinorUnits)))
             throw new AppFault(409, "state_conflict", "ارتباط القسيمة غير صالح");
-        // Caller must roll back the entire transaction on any participant failure.
+        // The promotions lock/provider may have delayed the operation across expiry,
+        // route freshness or a scheduled tariff revision. Re-read at the new instant
+        // under the still-held pricing lock before marking the quote consumed.
+        now = clock.GetUtcNow();
+        if (maximumRouteAge is { } finalAge)
+            ValidateEvidence(current, now, finalAge);
+        tariff = await repository.EffectiveAsync(current.ZoneId, current.CategoryId, now, ct);
+        if (tariff is null || !quote.CanBook(actor.Id, current.PickupId, current.DestinationId,
+                current.ZoneId, current.CategoryId, requestedSeats, current.Seats, tariff, now))
+            throw new AppFault(409, "state_conflict", "انتهت صلاحية العرض أثناء التحقق؛ اطلب عرضًا جديدًا");
+        // Caller must roll back the entire transaction on any participant failure,
+        // including any staged redemption if this final validation fails.
         quote.MarkConsumed(bookingId, now);
         return (quote, receipt);
     }

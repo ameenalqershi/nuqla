@@ -70,6 +70,22 @@ public sealed class QuoteConsumptionTests
         await using (var db = Context())
             Assert.Null((await Service(db).GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
 
+        // The promotion authority may block while waiting for its catalog lock.
+        // Simulate elapsed time at that boundary while using real pricing storage.
+        await using (var db = Context())
+        {
+            var original = clock.Now;
+            await using var tx = await new EfUnitOfWork(db).BeginAsync("test-expiry:" + quoteId, default);
+            var service = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock,
+                new DelayGuard(() => clock.Now = original.AddMinutes(5)));
+            var expired = await Assert.ThrowsAsync<AppFault>(() =>
+                service.ConsumeForBookingAsync(rider, quoteId, Guid.NewGuid(), route, 1, default));
+            Assert.Equal(409, expired.Status);
+            Assert.Null((await service.GetOwnedQuoteAsync(rider, quoteId, default)).ConsumedBookingId);
+            await tx.CommitAsync(default);
+            clock.Now = original;
+        }
+
         async Task<(int Status, Guid Booking)> Attempt()
         {
             var booking = Guid.NewGuid();
@@ -91,5 +107,14 @@ public sealed class QuoteConsumptionTests
         Assert.Equal(clock.Now, consumed.ConsumedAt);
         Assert.False(consumed.CanBook(rider.Id, route.PickupId, route.DestinationId, route.ZoneId, route.CategoryId,
             1, 4, tariff, clock.Now));
+    }
+    private sealed class DelayGuard(Action delay) : IPricingBookingCouponGuard
+    {
+        public Task<CouponConsumptionReceipt?> StageAsync(AuthenticatedActor actor, FareQuote quote,
+            Guid bookingId, bool requireCoupon, CancellationToken ct)
+        {
+            delay();
+            return Task.FromResult<CouponConsumptionReceipt?>(null);
+        }
     }
 }
