@@ -11,7 +11,7 @@ namespace Nuqla.Infrastructure.Pricing;
 
 /// <summary>Qualification-only read fence; no external eligibility or provider I/O.
 /// Protects category rows even from writers outside the fleet advisory protocol.</summary>
-public sealed class PricingFleetCommitGuard(NuqlaDbContext db, IFleetCatalogStore catalog)
+public sealed class PricingFleetCommitGuard(NuqlaDbContext db, FleetDispatchService fleet)
     : IPricingFleetCommitGuard
 {
     public async Task RequireCurrentAsync(Guid categoryId, long categoryVersion, int seats, CancellationToken ct)
@@ -25,8 +25,8 @@ public sealed class PricingFleetCommitGuard(NuqlaDbContext db, IFleetCatalogStor
             e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Do not stage category changes in a quote transaction.");
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE fleet.vehicle_categories IN SHARE MODE", ct);
-        var current = await catalog.ReadCategoryAsync(categoryId, ct);
-        if (current is null || !current.Enabled || current.Version != categoryVersion || current.Seats != seats)
+        var current = await fleet.RequireCurrentCategoryAsync(categoryId, seats, categoryVersion, ct);
+        if (current.Seats != seats)
             throw new AppFault(409, "state_conflict", "تغيرت فئة المركبة أو سعتها");
     }
 }

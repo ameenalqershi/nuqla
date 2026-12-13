@@ -26,6 +26,18 @@ public sealed class CoordinatedCouponFareParticipant(PricingService pricing,
             passengers, maximumRouteAge, ct);
     }
 
+    // Application integration boundary, not a public HTTP operation.
+    // Keeps the underlying pricing staging method internal.
+    public async Task<(FareQuote Quote, CouponConsumptionReceipt Redemption)> StageAssignedBookingAsync(
+        AuthenticatedActor actor, Guid quoteId, Guid bookingId, ResolvedFareContext current,
+        int passengers, TimeSpan maximumRouteAge,
+        Func<FareQuote, CancellationToken, Task> stageAssignment, CancellationToken ct)
+    {
+        var result = await pricing.StageVerifiedAssignmentAsync(actor, quoteId, bookingId, current,
+            passengers, maximumRouteAge, true, stageAssignment, ct);
+        return (result.Quote, result.Coupon!);
+    }
+
     private static TrustedCouponQuote Facts(FareQuote quote) =>
         new(quote.Id, quote.RiderId, quote.AmountMinorUnits, quote.Currency, quote.ExpiresAt);
 }

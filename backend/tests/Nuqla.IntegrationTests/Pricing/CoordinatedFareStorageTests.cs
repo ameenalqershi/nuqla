@@ -82,7 +82,7 @@ public sealed class CoordinatedFareStorageTests
             var estimates = new FleetGeographyService(new TrackingRepository(db), zones, io,
                 new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50), clock);
             var resolver = new CoordinatedFareContextResolver(maps, fleet, estimates, clock);
-            var pricing = new PricingService(new PricingRepository(db), work, clock, zoneGuard: ZoneGuard(db), fleetGuard: new PricingFleetCommitGuard(db, catalog));
+            var pricing = new PricingService(new PricingRepository(db), work, clock, zoneGuard: ZoneGuard(db), fleetGuard: new PricingFleetCommitGuard(db, fleet));
             var command = new FareQuoteCommand(pricing, new IdempotentCommand(db, work, clock));
             return await command.ExecuteAsync(rider, key, request, async ct =>
             {
@@ -177,7 +177,7 @@ public sealed class CoordinatedFareStorageTests
                 var resolver = new CoordinatedFareContextResolver(new FareGeographyService(io, zones, io), fleet,
                     new FleetGeographyService(new TrackingRepository(db), zones, io,
                         new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50), clock), clock);
-                var pricing = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock, zoneGuard: ZoneGuard(db), fleetGuard: new PricingFleetCommitGuard(db, catalog));
+                var pricing = new PricingService(new PricingRepository(db), new EfUnitOfWork(db), clock, zoneGuard: ZoneGuard(db), fleetGuard: new PricingFleetCommitGuard(db, fleet));
                 return await new FareOptionsService(pricing).IssueAsync(rider, payload, ct =>
                     resolver.ResolveOptionsAsync(rider, payload, catalog, 2, false, 10,
                         TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, ct),

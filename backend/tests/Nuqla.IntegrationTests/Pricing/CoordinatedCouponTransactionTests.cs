@@ -115,8 +115,11 @@ public sealed class CoordinatedCouponTransactionTests
             IPricingZoneCommitGuard guard = proposedConstraints ? new TestZoneCommitGuard() :
                 new PricingZoneCommitGuard(db, new ZoneEvidenceGuard(new ZoneRepository(db),
                     new PostgresZoneCatalogReadFence(db)));
+            var catalog = new EfFleetCatalogStore(db);
+            var dispatch = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+                new CatalogEligibilitySource(catalog, new Approval(captain, vehicle.Id)), clock);
             IPricingFleetCommitGuard fleetGuard = proposedConstraints ? new TestZoneCommitGuard() :
-                new PricingFleetCommitGuard(db, new EfFleetCatalogStore(db));
+                new PricingFleetCommitGuard(db, dispatch);
             var pricing = new PricingService(repo, work, clock, new PromotionBookingCouponGuard(bindings, coupons), guard, fleetGuard);
             return (pricing, new(pricing, coupons));
         }
@@ -274,8 +277,8 @@ public sealed class CoordinatedCouponTransactionTests
                     var booking = Guid.NewGuid();
                     var (quote, redemption) = proposedConstraints
                         ? await Participant(db).StageBookingAsync(actor, id, booking, route, 1, TimeSpan.FromMinutes(1), default)
-                        : await Services(db).Pricing.StageVerifiedAssignmentAsync(actor, id, booking, route, 1,
-                            TimeSpan.FromMinutes(1), true, async (q, ct) =>
+                        : await Participant(db).StageAssignedBookingAsync(actor, id, booking, route, 1,
+                            TimeSpan.FromMinutes(1), async (q, ct) =>
                             {
                                 var catalog = new EfFleetCatalogStore(db);
                                 var dispatch = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
@@ -339,6 +342,24 @@ public sealed class CoordinatedCouponTransactionTests
                 }
                 await using var verify = Context();
                 Assert.Null((await verify.Set<FareQuote>().SingleAsync(q => q.Id == ordinary)).ConsumedBookingId);
+                await using (var writer = Context())
+                {
+                    await using var tx = await new EfUnitOfWork(writer).BeginAsync(FleetTransaction.LockKey, default);
+                    var changed = await new EfFleetCatalogStore(writer).CategoryAsync(category.Id, default);
+                    Assert.NotNull(changed);
+                    changed.Update(changed.Version, changed.Name, changed.Seats, true, changed.Requirements);
+                    await tx.CommitAsync(default);
+                }
+                await using (var staleCategory = Context())
+                {
+                    var catalog = new EfFleetCatalogStore(staleCategory);
+                    var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(staleCategory),
+                        new CatalogEligibilitySource(catalog, new Approval(captain, vehicle.Id)), clock);
+                    await using var tx = await new EfUnitOfWork(staleCategory).BeginAsync(PricingService.TariffLock, default);
+                    var fault = await Assert.ThrowsAsync<AppFault>(() =>
+                        new PricingFleetCommitGuard(staleCategory, fleet).RequireCurrentAsync(category.Id, 1, 4, default));
+                    Assert.Equal(412, fault.Status);
+                }
             }
         }
         finally
