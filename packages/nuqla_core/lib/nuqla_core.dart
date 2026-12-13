@@ -1,5 +1,56 @@
 import 'package:flutter/material.dart';
 
+/// Runtime adapter for the original generated design, not a replacement screen.
+abstract class DesignRuntime extends ChangeNotifier {
+  Widget value(String key, Text original);
+  Future<bool> activate(BuildContext context, int screen, ScreenAction action);
+  void enter(BuildContext context, int screen) {}
+  void longPress(BuildContext context, int screen, ScreenAction action) {}
+  void swipe(BuildContext context, int screen, double velocity) {}
+  List<ScreenAction> actions(ScreenSpec screen) => screen.actions;
+}
+
+class _DesignScope extends InheritedWidget {
+  const _DesignScope({required this.runtime, required super.child});
+  final DesignRuntime runtime;
+  static DesignRuntime? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_DesignScope>()?.runtime;
+  @override
+  bool updateShouldNotify(_DesignScope oldWidget) => true;
+}
+
+/// Retains exactly the Figma text widget in preview; runtime can supply a
+/// value or editable control in the same bounds and typography.
+class DesignText extends StatelessWidget {
+  const DesignText(
+    this.binding,
+    this.data, {
+    super.key,
+    this.textDirection,
+    this.textAlign,
+    this.textHeightBehavior,
+    this.style,
+  });
+  final String binding;
+  final String data;
+  final TextDirection? textDirection;
+  final TextAlign? textAlign;
+  final TextHeightBehavior? textHeightBehavior;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) {
+    final original = Text(
+      data,
+      textDirection: textDirection,
+      textAlign: textAlign,
+      textHeightBehavior: textHeightBehavior,
+      style: style,
+    );
+    final runtime = _DesignScope.of(context);
+    return runtime == null ? original : runtime.value(binding, original);
+  }
+}
+
 /// Design-space navigation, independent of the generated Figma widgets.
 class ScreenAction {
   const ScreenAction(
@@ -37,6 +88,7 @@ class NuqlaNavigationApp extends StatelessWidget {
     required this.screens,
     required this.start,
     this.initialScreen,
+    this.runtime,
     this.reviewMode = const bool.fromEnvironment(
       'NUQLA_REVIEW_MODE',
       defaultValue: false,
@@ -46,6 +98,7 @@ class NuqlaNavigationApp extends StatelessWidget {
   final Map<int, ScreenSpec> screens;
   final int start;
   final int? initialScreen;
+  final DesignRuntime? runtime;
   final bool reviewMode;
 
   @override
@@ -78,6 +131,7 @@ class NuqlaNavigationApp extends StatelessWidget {
         role: role,
         start: start,
         reviewMode: reviewMode,
+        runtime: runtime,
       ),
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
@@ -92,12 +146,14 @@ class _ScreenView extends StatefulWidget {
     required this.role,
     required this.start,
     required this.reviewMode,
+    required this.runtime,
   });
   final ScreenSpec screen;
   final Map<int, ScreenSpec> screens;
   final String role;
   final int start;
   final bool reviewMode;
+  final DesignRuntime? runtime;
 
   @override
   State<_ScreenView> createState() => _ScreenViewState();
@@ -109,7 +165,20 @@ class _ScreenViewState extends State<_ScreenView> {
   int get start => widget.start;
   bool get reviewMode => widget.reviewMode;
   final Map<String, String> _selected = {};
-  void _activate(BuildContext context, ScreenAction action) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.runtime?.enter(context, screen.number);
+    });
+  }
+
+  Future<void> _activate(BuildContext context, ScreenAction action) async {
+    final runtime = widget.runtime;
+    if (runtime != null &&
+        await runtime.activate(context, screen.number, action))
+      return;
+    if (!context.mounted) return;
     if (action.selection != null) {
       setState(() => _selected[action.selection!] = action.id);
       return;
@@ -178,7 +247,17 @@ class _ScreenViewState extends State<_ScreenView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final runtime = widget.runtime;
+    if (runtime == null) return _build(context);
+    return ListenableBuilder(
+      listenable: runtime,
+      builder: (_, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) => Scaffold(
+    resizeToAvoidBottomInset: widget.runtime != null,
     key: ValueKey('screen-${screen.number}'),
     backgroundColor: const Color(0xFFF4F8FA),
     body: SafeArea(
@@ -188,82 +267,109 @@ class _ScreenViewState extends State<_ScreenView> {
           child: SizedBox(
             width: 390,
             height: 844,
-            child: Stack(
-              children: [
-                Positioned.fill(child: IgnorePointer(child: screen.builder())),
-                for (final action in screen.actions)
-                  Positioned.fromRect(
-                    rect: action.rect,
-                    child: Semantics(
-                      button: true,
-                      label: action.label,
-                      child: GestureDetector(
-                        key: ValueKey(action.id),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _activate(context, action),
-                        child: action.visible
-                            ? DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE6FAF7),
-                                  borderRadius: BorderRadius.circular(14),
+            child: GestureDetector(
+              onVerticalDragEnd: widget.runtime == null
+                  ? null
+                  : (details) => widget.runtime!.swipe(
+                      context,
+                      screen.number,
+                      details.primaryVelocity ?? 0,
+                    ),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: widget.runtime == null
+                        ? IgnorePointer(child: screen.builder())
+                        : _DesignScope(
+                            runtime: widget.runtime!,
+                            child: screen.builder(),
+                          ),
+                  ),
+                  for (final action
+                      in widget.runtime?.actions(screen) ?? screen.actions)
+                    Positioned.fromRect(
+                      rect: action.rect,
+                      child: Semantics(
+                        button: true,
+                        label: action.label,
+                        child: GestureDetector(
+                          key: ValueKey(action.id),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _activate(context, action),
+                          onLongPress: widget.runtime == null
+                              ? null
+                              : () => widget.runtime!.longPress(
+                                  context,
+                                  screen.number,
+                                  action,
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    action.label,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontFamily: 'Tajawal',
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF006F79),
+                          child: action.visible
+                              ? DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE6FAF7),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      action.label,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontFamily: 'Tajawal',
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF006F79),
+                                      ),
                                     ),
                                   ),
+                                )
+                              : DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border:
+                                        _selected[action.selection] == action.id
+                                        ? Border.all(
+                                            color: const Color(0xFF00B59E),
+                                            width: 2,
+                                          )
+                                        : null,
+                                  ),
+                                  child: const SizedBox.expand(),
                                 ),
-                              )
-                            : DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border:
-                                      _selected[action.selection] == action.id
-                                      ? Border.all(
-                                          color: const Color(0xFF00B59E),
-                                          width: 2,
-                                        )
-                                      : null,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
+                        ),
                       ),
                     ),
-                  ),
-                if (reviewMode)
-                  Positioned(
-                    left: 12,
-                    top: 4,
-                    child: Semantics(
-                      button: true,
-                      label: 'فهرس المعاينة',
-                      child: GestureDetector(
-                        key: const ValueKey('review-index'),
-                        onTap: () => _review(context),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0B1B3B),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'QA',
-                            style: TextStyle(color: Colors.white, fontSize: 12),
+                  if (reviewMode)
+                    Positioned(
+                      left: 12,
+                      top: 4,
+                      child: Semantics(
+                        button: true,
+                        label: 'فهرس المعاينة',
+                        child: GestureDetector(
+                          key: const ValueKey('review-index'),
+                          onTap: () => _review(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0B1B3B),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'QA',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

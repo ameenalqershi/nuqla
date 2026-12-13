@@ -3,7 +3,7 @@
   "info": {
     "title": "NUQLA API — proposed v1 contract",
     "version": "0.1.0",
-    "description": "Contract-first design; only health endpoint is currently implemented. Operations require implementation and acceptance tests. Role scopes, transitions and provider rules are provisional."
+    "description": "Versioned transport specification. See x-implementation-status for tested runtime endpoints; other operations are planned."
   },
   "servers": [
     {
@@ -128,7 +128,7 @@
           "anonymous"
         ],
         "x-work-item": "ID-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "parameters": [],
         "responses": {
@@ -260,7 +260,7 @@
           "anonymous"
         ],
         "x-work-item": "ID-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "parameters": [],
         "responses": {
@@ -394,7 +394,7 @@
           "anonymous"
         ],
         "x-work-item": "ID-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "parameters": [],
         "responses": {
@@ -527,7 +527,7 @@
           "anonymous"
         ],
         "x-work-item": "ID-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "parameters": [],
         "responses": {
@@ -661,7 +661,7 @@
           "control"
         ],
         "x-work-item": "ID-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "id-01.logout",
         "security": [
           {
@@ -1548,7 +1548,7 @@
           "captain"
         ],
         "x-work-item": "CUS-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -1673,7 +1673,7 @@
           "captain"
         ],
         "x-work-item": "CUS-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -1821,7 +1821,7 @@
           "captain"
         ],
         "x-work-item": "CUS-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -1946,7 +1946,7 @@
           "captain"
         ],
         "x-work-item": "CUS-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -2705,7 +2705,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -2847,7 +2847,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -2994,7 +2994,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3148,7 +3148,7 @@
           "rider"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3288,7 +3288,7 @@
           "captain"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -3443,7 +3443,7 @@
           "captain"
         ],
         "x-work-item": "CUS-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -27811,7 +27811,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "bearerFormat": "Opaque session token"
       }
     },
     "schemas": {

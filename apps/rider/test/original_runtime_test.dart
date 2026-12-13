@@ -1,0 +1,266 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_rider/navigation_registry.dart';
+import 'package:nuqla_rider/features/design/generated/screen_01.dart';
+
+class MemoryVault implements SessionVault {
+  Session? value;
+  @override
+  Future<Session?> read() async => value;
+  @override
+  Future<void> write(Session session) async {
+    value = session;
+  }
+
+  @override
+  Future<void> clear() async {
+    value = null;
+  }
+}
+
+const actor = '11111111-1111-4111-8111-111111111111';
+const challenge = '22222222-2222-4222-8222-222222222222';
+const addressId = '33333333-3333-4333-8333-333333333333';
+const placeId = '44444444-4444-4444-8444-444444444444';
+final address = Address(
+  id: addressId,
+  label: 'صنعاء',
+  formattedAddress: 'شارع حدة، صنعاء',
+  point: const GeoPoint(latitude: 15.33, longitude: 44.2),
+);
+Session session() => Session(
+  accessToken: 'access-token-verified',
+  refreshToken: 'refresh-token-verified',
+  expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 15)),
+  actorId: actor,
+  role: 'rider',
+  permissions: [],
+);
+http.Response jsonResponse(Object value) => http.Response(
+  jsonEncode(value),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+Future<void> tapKey(WidgetTester t, String id) async {
+  await t.pumpAndSettle();
+  final button = find.byKey(ValueKey(id));
+  final c = t.element(button);
+  ScaffoldMessenger.maybeOf(c)?.clearSnackBars();
+  await t.pumpAndSettle();
+  await t.runAsync(() async {
+    await t.tap(button);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  });
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'original rider screens drive real client authentication, not a substitute page',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final requests = <http.Request>[];
+      final vault = MemoryVault();
+      final savedPlaces = <SavedPlace>[];
+      var userProfile = Profile(
+        id: actor,
+        fullName: 'اسم العميل',
+        phone: '+967777123456',
+        email: 'rider@example.com',
+        status: 'active',
+        version: 1,
+      );
+      final deps = AppDependencies(
+        role: 'rider',
+        baseUri: Uri.parse('https://api.test'),
+        vault: vault,
+        transport: MockClient((r) async {
+          requests.add(r);
+          switch (r.url.path) {
+            case '/api/v1/auth/otp':
+              expect(jsonDecode(r.body)['phone'], '+967777123456');
+              return jsonResponse({
+                'challengeId': challenge,
+                'expiresAt': DateTime.now()
+                    .toUtc()
+                    .add(const Duration(minutes: 5))
+                    .toIso8601String(),
+                'resendAfter': DateTime.now()
+                    .toUtc()
+                    .add(const Duration(seconds: 60))
+                    .toIso8601String(),
+              });
+            case '/api/v1/auth/otp/verify':
+              expect(jsonDecode(r.body)['code'], '123456');
+              expect(jsonDecode(r.body)['challengeId'], challenge);
+              return jsonResponse(session().toJson());
+            case '/api/v1/auth/admin':
+              expect(jsonDecode(r.body), {
+                'email': 'admin@example.com',
+                'password': 'strong-password',
+                'otpCode': '123456',
+              });
+              return jsonResponse(session().toJson());
+            case '/api/v1/me':
+              if (r.method == 'PUT') {
+                final body = jsonDecode(r.body);
+                expect(body['fullName'], 'اسم محدث');
+                expect(r.headers['If-Match'], '1');
+                userProfile = Profile(
+                  id: actor,
+                  fullName: 'اسم محدث',
+                  phone: '+967777123456',
+                  email: 'rider@example.com',
+                  status: 'active',
+                  version: 2,
+                );
+              }
+              return jsonResponse(userProfile.toJson());
+            case '/api/v1/me/places':
+              if (r.method == 'POST') {
+                final body = jsonDecode(r.body);
+                expect(body['label'], 'مكان الاختبار');
+                expect(body['address']['point']['latitude'], 15.33);
+                expect(r.headers['Idempotency-Key'], isNotEmpty);
+                savedPlaces.add(
+                  SavedPlace(
+                    id: placeId,
+                    kind: 'other',
+                    label: 'مكان الاختبار',
+                    address: address,
+                    version: 1,
+                  ),
+                );
+                return jsonResponse(savedPlaces.single.toJson());
+              }
+              return jsonResponse({
+                'items': savedPlaces.map((p) => p.toJson()).toList(),
+              });
+            case '/api/v1/locations/search':
+              expect(jsonDecode(r.body)['query'], 'صنعاء');
+              return jsonResponse(AddressPage(items: [address]).toJson());
+            default:
+              throw StateError(r.url.path);
+          }
+        }),
+      );
+      addTearDown(deps.dispose);
+      await tester.pumpWidget(
+        NuqlaRuntimeApp(
+          role: 'rider',
+          screens: nuqlaScreens,
+          start: 1,
+          home: 2,
+          dependencies: deps,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(RiderScreen01), findsOneWidget);
+      await tapKey(tester, 'rider-01-fig-19:1974');
+      expect(find.byKey(const ValueKey('screen-11')), findsOneWidget);
+      await tapKey(tester, 'rider-11-fig-19:1976');
+      expect(requests, isEmpty);
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-phone')),
+        '777123456',
+      );
+      await tapKey(tester, 'rider-11-fig-19:1976');
+      expect(
+        deps.auth.error,
+        isNull,
+        reason: 'requests: ${requests.map((r) => r.url.path).toList()}',
+      );
+      expect(
+        deps.auth.challenge,
+        isNotNull,
+        reason:
+            'requests: ${requests.map((r) => r.url.path).toList()}, busy: ${deps.auth.busy}, errors: ${find.byType(SnackBar).evaluate().map((e) => e.widget).toList()}',
+      );
+      expect(find.byKey(const ValueKey('screen-12')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-otp')),
+        '123456',
+      );
+      await tapKey(tester, 'rider-12-fig-19:1978');
+      expect(find.byKey(const ValueKey('screen-2')), findsOneWidget);
+      expect(vault.value?.actorId, actor);
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'rider-02-fig-19:1980');
+      await tapKey(tester, 'rider-31-fig-19:1988');
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'rider-08-fig-32:2540');
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('screen-13')),
+        findsOneWidget,
+        reason: 'requests: ${requests.map((r) => r.url.path).toList()}',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('design-field-name')))
+            .controller!
+            .text,
+        'اسم العميل',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-name')),
+        'اسم محدث',
+      );
+      await tapKey(tester, 'rider-13-fig-32:2548');
+      expect(userProfile.fullName, 'اسم محدث');
+      expect(find.byKey(const ValueKey('screen-8')), findsOneWidget);
+      await tapKey(tester, 'rider-08-fig-19:2002');
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('screen-47')),
+        findsOneWidget,
+        reason:
+            'requests: ${requests.map((r) => r.url.path).toList()}, screens: ${tester.widgetList<Scaffold>(find.byType(Scaffold)).map((s) => s.key).toList()}',
+      );
+      await tapKey(tester, 'rider-47-fig-32:2586');
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-place-label')),
+        'مكان الاختبار',
+      );
+      await tapKey(tester, 'design-select-address');
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-query')),
+        'صنعاء',
+      );
+      await tapKey(tester, 'design-search-submit');
+      expect(find.byKey(const ValueKey('screen-29')), findsOneWidget);
+      await tapKey(tester, 'rider-29-fig-19:2046');
+      expect(find.byKey(const ValueKey('screen-16')), findsOneWidget);
+      await tapKey(tester, 'rider-16-fig-19:2042');
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(savedPlaces, hasLength(1));
+      expect(find.byKey(const ValueKey('screen-21')), findsOneWidget);
+      expect(find.text('مكان الاختبار'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+}

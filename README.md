@@ -8,7 +8,7 @@ Monorepo for Rider (60 screens), Captain (53 screens), Control (75 screens), and
 - docs/backlog.json: 32 planned work items corresponding to GitHub issues
 - infra/: deployment scaffolding
 - tools/: contract generators and verification
-Current status: initial foundation and proposed contract; only health API is implemented. Business workflows, persistence, external providers and end-to-end integration are pending. Private original Figma archives and visual evidence remain on the development server.
+Current status: PostgreSQL foundation, OTP/session/admin authentication and profile/preferences APIs are implemented. Flutter runtime authentication and profile integration are being qualified. Trip, fleet, maps, cash and other business workflows remain in progress; see docs/development.md and the operation implementation manifest. Private original Figma archives and visual evidence remain on the development server.
 Run backend: cd backend && dotnet test Nuqla.sln
 Run client: cd packages/nuqla_api_client && dart pub get && dart test
 Run app: cd apps/rider && flutter pub get && flutter test

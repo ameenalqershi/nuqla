@@ -1,0 +1,18 @@
+[
+  "health",
+  "requestOtp",
+  "verifyOtp",
+  "adminLogin",
+  "refreshSession",
+  "logout",
+  "getProfile",
+  "updateProfile",
+  "getPreferences",
+  "updatePreferences",
+  "listPlaces",
+  "savePlace",
+  "updatePlace",
+  "deletePlace",
+  "searchLocations",
+  "reverseGeocode"
+]

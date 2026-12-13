@@ -37,7 +37,7 @@ public sealed class PostgresFoundationTests
     public void MigrationSnapshotMatchesCurrentModel()
     {
         using var db = Context("Host=localhost;Database=nuqla_test;Username=nuqla_test");
-        Assert.Single(db.Database.GetMigrations());
+        Assert.NotEmpty(db.Database.GetMigrations());
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
@@ -57,10 +57,10 @@ public sealed class PostgresFoundationTests
     {
         var connection = Connection();
         await using var db = Context(connection);
-        await db.Database.MigrateAsync();
-        await db.Database.MigrateAsync();
+        await DatabaseMigrator.MigrateAsync(db);
+        await DatabaseMigrator.MigrateAsync(db);
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
                 new Dictionary<string, string?> { ["ConnectionStrings:Nuqla"] = connection })));
@@ -76,7 +76,7 @@ public sealed class PostgresFoundationTests
         var actor = Guid.NewGuid();
         await using (var db = Context(connection))
         {
-            await db.Database.MigrateAsync();
+            await DatabaseMigrator.MigrateAsync(db);
             await using var transaction = await db.Database.BeginTransactionAsync();
             db.OutboxMessages.Add(new OutboxMessage(eventId, "trip.changed", """{"version":1}""", DateTimeOffset.UtcNow));
             db.IdempotencyRecords.Add(Record(actor, "bookTrip"));
@@ -96,7 +96,7 @@ public sealed class PostgresFoundationTests
         var eventId = Guid.NewGuid();
         await using (var db = Context(connection))
         {
-            await db.Database.MigrateAsync();
+            await DatabaseMigrator.MigrateAsync(db);
             await using var tx = await db.Database.BeginTransactionAsync();
             db.OutboxMessages.Add(new OutboxMessage(eventId, "trip.changed", """{"version":1}""", DateTimeOffset.UtcNow));
             db.IdempotencyRecords.Add(Record(actor, "bookTrip"));
@@ -124,7 +124,7 @@ public sealed class PostgresFoundationTests
     {
         var connection = Connection();
         await using var db = Context(connection);
-        await db.Database.MigrateAsync();
+        await DatabaseMigrator.MigrateAsync(db);
         var actor = Guid.NewGuid();
         var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($$"""
             INSERT INTO foundation.idempotency_records

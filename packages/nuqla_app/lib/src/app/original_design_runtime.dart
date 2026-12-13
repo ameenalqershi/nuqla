@@ -1,0 +1,925 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nuqla_core/nuqla_core.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../authentication/application/auth_controller.dart';
+import '../profiles/application/profile_controller.dart';
+import '../profiles/data/profile_repository.dart';
+import '../places/application/places_controller.dart';
+import '../places/data/api_places_repository.dart';
+import '../geography/application/location_search_controller.dart';
+import '../shared/error_message.dart';
+import 'app_dependencies.dart';
+
+/// Binds existing Figma-generated screens to actual use cases. The generated
+/// geometry and the preview navigation registry remain the source of truth.
+final class OriginalDesignRuntime extends DesignRuntime {
+  OriginalDesignRuntime(this.role, this.dependencies) {
+    _actor = auth.session?.actorId;
+    profile = ProfileController(ProfileRepository(dependencies.api));
+    places = PlacesController(ApiPlacesRepository(dependencies.api));
+    locations = LocationSearchController(dependencies.api);
+    for (final c in [auth, profile, places, locations]) {
+      c.addListener(_changed);
+    }
+  }
+  final String role;
+  final AppDependencies dependencies;
+  AuthController get auth => dependencies.auth;
+  late final ProfileController profile;
+  late final PlacesController places;
+  late final LocationSearchController locations;
+  final _fields = <String, TextEditingController>{};
+  TextEditingController field(String id) =>
+      _fields.putIfAbsent(id, TextEditingController.new);
+  String _text(String id) => field(id).text.trim();
+  bool _disposed = false;
+  String? _actor;
+  bool _adminOtp = false;
+  String? _adminPassword;
+  String? _requestedPhone;
+  bool _operation = false;
+  bool _placesLoaded = false;
+  int _savedOffset = 0;
+  int _resultOffset = 0;
+  String? _placeKind;
+  SavedPlace? _editing;
+  Address? _address;
+  int? _editor;
+  bool _profileLoaded = false;
+  Preferences? _preferences;
+  int _epoch = 0;
+
+  void _changed() {
+    if (_disposed) return;
+    final actor = auth.session?.actorId;
+    if (_actor != actor) {
+      _epoch++;
+      return;
+    }
+    notifyListeners();
+  }
+
+  Widget _replacement(Text original, String text) => Text(
+    text,
+    style: original.style,
+    textDirection: original.textDirection,
+    textAlign: original.textAlign,
+    textHeightBehavior: original.textHeightBehavior,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
+
+  Widget _input(
+    String key,
+    Text original, {
+    bool secret = false,
+    TextInputType? keyboard,
+    int? length,
+    bool digits = false,
+    String? hint,
+    bool enabled = true,
+  }) => TextField(
+    key: ValueKey('design-field-$key'),
+    controller: field(key),
+    enabled:
+        enabled && !auth.busy && !_operation && !profile.busy && !places.busy,
+    obscureText: secret,
+    maxLines: 1,
+    keyboardType: keyboard,
+    textInputAction: key == 'query'
+        ? TextInputAction.search
+        : TextInputAction.done,
+    textDirection: original.textDirection,
+    textAlign: original.textAlign ?? TextAlign.start,
+    style: original.style,
+    cursorHeight: 18,
+    inputFormatters: [
+      if (digits) FilteringTextInputFormatter.digitsOnly,
+      if (length != null) LengthLimitingTextInputFormatter(length),
+    ],
+    decoration: InputDecoration.collapsed(
+      hintText: hint ?? '',
+      hintStyle: original.style,
+    ),
+    onSubmitted: key == 'query' ? (_) => _submitSearch?.call() : null,
+  );
+
+  VoidCallback? _submitSearch;
+  SavedPlace? _saved(int row) => _savedOffset + row < places.items.length
+      ? places.items[_savedOffset + row]
+      : null;
+  Address? _result(int row) => _resultOffset + row < locations.items.length
+      ? locations.items[_resultOffset + row]
+      : null;
+  String _savedKind(String kind) =>
+      places.items
+          .where((p) => p.kind == kind)
+          .map((p) => p.address.label)
+          .firstOrNull ??
+      'غير محفوظ';
+
+  @override
+  Widget value(String key, Text original) {
+    switch (key) {
+      case 'phone':
+        return _input(
+          key,
+          original,
+          keyboard: TextInputType.phone,
+          hint: '+967 7XX XXX XXX',
+          length: 16,
+          enabled: auth.challenge == null,
+        );
+      case 'otp':
+        return _input(
+          key,
+          original,
+          keyboard: TextInputType.number,
+          length: 6,
+          digits: true,
+          secret: true,
+          hint: '••••••',
+        );
+      case 'admin-email':
+        return _input(
+          key,
+          original,
+          keyboard: TextInputType.emailAddress,
+          hint: 'admin@nuqla.example',
+          enabled: !_adminOtp,
+        );
+      case 'admin-secret-label':
+        return _replacement(
+          original,
+          _adminOtp ? 'رمز تطبيق المصادقة' : 'كلمة المرور',
+        );
+      case 'admin-secret':
+        return _input(
+          key,
+          original,
+          secret: true,
+          keyboard: _adminOtp
+              ? TextInputType.number
+              : TextInputType.visiblePassword,
+          length: _adminOtp ? 6 : 256,
+          digits: _adminOtp,
+          hint: '••••••',
+        );
+      case 'name':
+        return _input(
+          key,
+          original,
+          length: 100,
+          hint: 'الاسم',
+          enabled: _profileLoaded && profile.profile != null,
+        );
+      case 'email':
+        return _input(
+          key,
+          original,
+          keyboard: TextInputType.emailAddress,
+          length: 254,
+          enabled: _profileLoaded && profile.profile != null,
+        );
+      case 'emergency':
+        return _input(
+          key,
+          original,
+          keyboard: TextInputType.phone,
+          length: 16,
+          hint: '+967',
+          enabled: _profileLoaded && profile.profile != null,
+        );
+      case 'profile-name':
+        return _replacement(original, profile.profile?.fullName ?? '—');
+      case 'profile-phone':
+        return _replacement(original, profile.profile?.phone ?? '—');
+      case 'place-label':
+        return _input(key, original, length: 100, hint: 'اسم المكان');
+      case 'place-address':
+        return _replacement(
+          original,
+          _address?.formattedAddress ?? 'اختر الموقع',
+        );
+      case 'query':
+        return _input(key, original, hint: original.data, length: 200);
+      case 'language':
+        return _replacement(
+          original,
+          _preferences == null
+              ? '—'
+              : _preferences!.language == 'ar'
+              ? 'العربية'
+              : 'English',
+        );
+      case 'push':
+        return _replacement(
+          original,
+          _preferences == null
+              ? '—'
+              : _preferences!.pushEnabled
+              ? 'مفعلة'
+              : 'متوقفة',
+        );
+      case 'home-address':
+        return _replacement(original, _savedKind('home'));
+      case 'work-address':
+        return _replacement(original, _savedKind('work'));
+      case 'dashboard-chart-label':
+        return _replacement(original, 'الأداء — غير متاح');
+      case 'unavailable':
+      case 'current-location':
+      case 'recent-0':
+      case 'recent-1':
+      case 'recent-address-0':
+      case 'recent-address-1':
+        return _replacement(original, '—');
+    }
+    if (key.startsWith('saved-title-'))
+      return _replacement(
+        original,
+        _saved(int.parse(key.split('-').last))?.label ?? '—',
+      );
+    if (key.startsWith('saved-address-'))
+      return _replacement(
+        original,
+        _saved(int.parse(key.split('-').last))?.address.formattedAddress ?? '—',
+      );
+    if (key.startsWith('result-title-'))
+      return _replacement(
+        original,
+        _result(int.parse(key.split('-').last))?.label ?? '—',
+      );
+    if (key.startsWith('result-address-'))
+      return _replacement(
+        original,
+        _result(int.parse(key.split('-').last))?.formattedAddress ?? '—',
+      );
+    return original;
+  }
+
+  bool _live(BuildContext c, int epoch) =>
+      !_disposed && c.mounted && epoch == _epoch;
+  void _notice(BuildContext c, String text) {
+    if (c.mounted)
+      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _go(BuildContext c, int id, {bool replace = false}) {
+    if (!c.mounted) return;
+    FocusScope.of(c).unfocus();
+    if (replace) {
+      Navigator.of(c).pushReplacementNamed('/screen/$id');
+    } else {
+      Navigator.of(c).pushNamed('/screen/$id');
+    }
+  }
+
+  String? _normalizePhone(String value) {
+    var s = value.replaceAll(RegExp(r'[\s-]'), '');
+    if (RegExp(r'^7[0-9]{8}$').hasMatch(s)) s = '+967$s';
+    return RegExp(r'^\+9677[0-9]{8}$').hasMatch(s) ? s : null;
+  }
+
+  Future<void> _request(BuildContext c, {bool resend = false}) async {
+    final phone = resend ? _requestedPhone : _normalizePhone(_text('phone'));
+    if (phone == null) {
+      _notice(c, 'أدخل رقم هاتف يمني صحيح');
+      return;
+    }
+    final current = auth.challenge;
+    if (resend &&
+        current != null &&
+        current.resendAfter.isAfter(DateTime.now().toUtc())) {
+      _notice(c, 'لم ينته وقت انتظار إعادة الإرسال');
+      return;
+    }
+    await auth.request(phone);
+    if (!c.mounted) return;
+    if (auth.error != null || auth.challenge == null) {
+      _notice(c, auth.error ?? 'تعذر إرسال الرمز');
+      return;
+    }
+    _requestedPhone = phone;
+    field('otp').clear();
+    if (role == 'rider')
+      _go(c, 12, replace: resend);
+    else
+      _notice(c, 'أدخل رمز التحقق المرسل');
+  }
+
+  Future<void> _verify(BuildContext c) async {
+    final code = _text('otp');
+    if (auth.challenge == null || !RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      _notice(c, 'أدخل رمز التحقق المكوّن من 6 أرقام');
+      return;
+    }
+    await auth.verify(code);
+    if (!c.mounted) return;
+    if (auth.session == null) {
+      if (role == 'rider')
+        _go(c, 49);
+      else
+        _notice(c, auth.error ?? 'رمز غير صحيح');
+    }
+  }
+
+  Future<void> _loadProfile(BuildContext c, {bool edit = false}) async {
+    final epoch = _epoch;
+    if (profile.busy) return;
+    _profileLoaded = false;
+    if (await profile.load() && (c.mounted && _live(c, epoch))) {
+      _profileLoaded = true;
+      if (edit) {
+        final p = profile.profile!;
+        field('name').text = p.fullName;
+        field('email').text = p.email ?? '';
+        field('emergency').text = p.emergencyPhone ?? '';
+      }
+      notifyListeners();
+    } else if ((c.mounted && _live(c, epoch)) && profile.error != null) {
+      _notice(c, profile.error!);
+    }
+  }
+
+  Future<void> _loadPlaces(BuildContext c) async {
+    final epoch = _epoch;
+    await places.load();
+    if (!(c.mounted && _live(c, epoch))) return;
+    if (places.error != null) {
+      _notice(c, places.error!);
+      return;
+    }
+    _placesLoaded = true;
+    _savedOffset = 0;
+    notifyListeners();
+    if (ModalRoute.of(c)?.settings.name == '/screen/21' &&
+        places.items.isEmpty) {
+      _go(c, 47, replace: true);
+    }
+  }
+
+  Future<void> _loadPreferences(BuildContext c) async {
+    final epoch = _epoch;
+    try {
+      final p = await dependencies.api.getPreferences();
+      if ((c.mounted && _live(c, epoch))) {
+        _preferences = p;
+        notifyListeners();
+      }
+    } catch (e) {
+      if ((c.mounted && _live(c, epoch))) _notice(c, errorMessage(e));
+    }
+  }
+
+  Future<void> _preference(BuildContext c, {bool language = false}) async {
+    final p = _preferences;
+    if (p == null || _operation) return;
+    final epoch = _epoch;
+    _operation = true;
+    notifyListeners();
+    try {
+      final result = await dependencies.api.updatePreferences(
+        body: Preferences(
+          language: language ? (p.language == 'ar' ? 'en' : 'ar') : p.language,
+          pushEnabled: language ? p.pushEnabled : !p.pushEnabled,
+          marketingEnabled: p.marketingEnabled,
+          autoTipBasisPoints: p.autoTipBasisPoints,
+        ),
+      );
+      if ((c.mounted && _live(c, epoch))) {
+        _preferences = result;
+        _notice(c, 'تم حفظ التفضيلات');
+      }
+    } catch (e) {
+      if ((c.mounted && _live(c, epoch))) _notice(c, errorMessage(e));
+    } finally {
+      _operation = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  @override
+  void enter(BuildContext context, int screen) {
+    if (auth.session == null) return;
+    if (role == 'rider') {
+      if (screen == 8 || screen == 13)
+        _loadProfile(context, edit: screen == 13);
+      if (screen == 21 || ([2, 3].contains(screen) && !_placesLoaded))
+        _loadPlaces(context);
+      if (screen == 10) _loadPreferences(context);
+      if (screen == 3) _submitSearch = () => _search(context);
+    } else if (role == 'captain') {
+      if (screen == 45) _loadProfile(context, edit: true);
+      if (screen == 20) _loadPreferences(context);
+    }
+  }
+
+  void _editPlace(BuildContext c, int screen, SavedPlace? previous) {
+    _editing = previous;
+    _editor = screen;
+    _placeKind =
+        previous?.kind ??
+        (screen == 14
+            ? 'home'
+            : screen == 15
+            ? 'work'
+            : 'other');
+    _address = previous?.address;
+    field('place-label').text =
+        previous?.label ??
+        (screen == 14
+            ? 'المنزل'
+            : screen == 15
+            ? 'العمل'
+            : '');
+    field('query').clear();
+    notifyListeners();
+    _go(c, screen);
+  }
+
+  Future<void> _search(BuildContext c) async {
+    if (!c.mounted || locations.busy) return;
+    final query = _text('query');
+    if (query.length < 2) {
+      _notice(c, 'أدخل حرفين على الأقل للبحث');
+      return;
+    }
+    final epoch = _epoch;
+    FocusScope.of(c).unfocus();
+    await locations.search(query);
+    if (!(c.mounted && _live(c, epoch))) return;
+    if (locations.error != null) {
+      _notice(c, locations.error!);
+      return;
+    }
+    _resultOffset = 0;
+    notifyListeners();
+    _go(c, locations.items.isEmpty ? 51 : 29);
+  }
+
+  Future<void> _savePlace(BuildContext c) async {
+    if (places.busy) return;
+    if (_address == null) {
+      _go(c, 3);
+      return;
+    }
+    if (_text('place-label').isEmpty || _placeKind == null) {
+      _notice(c, 'أدخل اسم المكان');
+      return;
+    }
+    final epoch = _epoch;
+    final ok = await places.save(
+      SavePlace(
+        label: _text('place-label'),
+        kind: _placeKind!,
+        address: _address!,
+      ),
+      previous: _editing,
+    );
+    if (!(c.mounted && _live(c, epoch))) return;
+    if (!ok) {
+      _notice(c, places.error ?? 'تعذر حفظ المكان');
+      return;
+    }
+    _editing = null;
+    _editor = null;
+    _address = null;
+    _placeKind = null;
+    _notice(c, 'تم حفظ المكان');
+    _go(c, 21, replace: true);
+  }
+
+  Future<void> _deletePlace(BuildContext c, SavedPlace p) async {
+    final yes = await showDialog<bool>(
+      context: c,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف المكان؟'),
+        content: Text(p.label),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (!c.mounted || yes != true) return;
+    final epoch = _epoch;
+    if (await places.delete(p) && (c.mounted && _live(c, epoch))) {
+      _savedOffset = 0;
+      notifyListeners();
+      if (places.items.isEmpty) _go(c, 47, replace: true);
+    } else if ((c.mounted && _live(c, epoch))) {
+      _notice(c, places.error ?? 'تعذر الحذف');
+    }
+  }
+
+  @override
+  List<ScreenAction> actions(ScreenSpec screen) {
+    final list = [...screen.actions];
+    if (role == 'rider') {
+      if (screen.number == 3) {
+        // The real editable Figma text slot receives keyboard input.
+        list.removeWhere((a) => a.target == 29);
+        list.add(
+          const ScreenAction(
+            'design-search-submit',
+            'بحث',
+            Rect.fromLTWH(324, 110, 46, 57),
+            29,
+          ),
+        );
+      }
+      if ([14, 15, 16].contains(screen.number)) {
+        list.add(
+          const ScreenAction(
+            'design-select-address',
+            'اختر الموقع',
+            Rect.fromLTWH(20, 216, 350, 70),
+            3,
+          ),
+        );
+      }
+      if (screen.number == 21) {
+        // The original design has two saved-place rows and an add-place row.
+        list.removeWhere((a) => a.target == 14 || a.target == 15);
+        for (var i = 0; i < 2; i++) {
+          list.add(
+            ScreenAction(
+              'design-saved-$i',
+              _saved(i)?.label ?? 'مكان غير محفوظ',
+              Rect.fromLTWH(20, 115.0 + 76 * i, 350, 65),
+              null,
+            ),
+          );
+        }
+      }
+      if (screen.number == 10) {
+        list.add(
+          const ScreenAction(
+            'design-language',
+            'اللغة',
+            Rect.fromLTWH(20, 373, 350, 65),
+            null,
+          ),
+        );
+        list.add(
+          const ScreenAction(
+            'design-push',
+            'إشعارات الرحلات',
+            Rect.fromLTWH(20, 449, 350, 65),
+            null,
+          ),
+        );
+        list.add(
+          const ScreenAction(
+            'design-logout',
+            'الخصوصية والأمان — تسجيل الخروج',
+            Rect.fromLTWH(20, 525, 350, 65),
+            null,
+          ),
+        );
+      }
+    } else if (role == 'captain' && screen.number == 20) {
+      list.addAll(const [
+        ScreenAction(
+          'design-language',
+          'اللغة',
+          Rect.fromLTWH(20, 115, 350, 65),
+          null,
+        ),
+        ScreenAction(
+          'design-push',
+          'الإشعارات',
+          Rect.fromLTWH(20, 191, 350, 65),
+          null,
+        ),
+        ScreenAction(
+          'design-logout',
+          'تسجيل الخروج',
+          Rect.fromLTWH(20, 343, 350, 65),
+          null,
+        ),
+      ]);
+    }
+    if (role == 'control' && screen.number == 1) {
+      list.add(
+        const ScreenAction(
+          'design-logout',
+          'إدارة الجلسة وتسجيل الخروج',
+          Rect.fromLTWH(20, 52, 350, 44),
+          null,
+        ),
+      );
+    }
+    return list;
+  }
+
+  @override
+  void longPress(BuildContext c, int screen, ScreenAction action) {
+    if (role == 'rider' &&
+        screen == 21 &&
+        action.id.startsWith('design-saved-')) {
+      final p = _saved(int.parse(action.id.split('-').last));
+      if (p != null) _deletePlace(c, p);
+    } else if ((role == 'rider' && screen == 12 && action.target == 2) ||
+        (role == 'captain' &&
+            screen == 44 &&
+            auth.challenge != null &&
+            action.target == 1)) {
+      _request(c, resend: true);
+    } else if (auth.session != null &&
+        ((role == 'rider' && screen == 31 && action.target == 8) ||
+            (role == 'control' && screen == 1))) {
+      _confirmLogout(c);
+    }
+  }
+
+  Future<void> _confirmLogout(BuildContext c) async {
+    final yes = await showDialog<bool>(
+      context: c,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تسجيل الخروج؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تسجيل الخروج'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await auth.logout();
+  }
+
+  @override
+  void swipe(BuildContext c, int screen, double velocity) async {
+    if (role != 'rider' || velocity.abs() < 100) return;
+    if (screen == 21) {
+      if (velocity < 0) {
+        if (_savedOffset + 2 >= places.items.length &&
+            places.nextCursor != null)
+          await places.load(more: true);
+        if (_savedOffset + 2 < places.items.length) _savedOffset += 2;
+      } else {
+        _savedOffset = (_savedOffset - 2).clamp(0, places.items.length);
+      }
+    } else if (screen == 29) {
+      if (velocity < 0) {
+        if (_resultOffset + 3 >= locations.items.length &&
+            locations.nextCursor != null)
+          await locations.search(_text('query'), more: true);
+        if (_resultOffset + 3 < locations.items.length) _resultOffset += 3;
+      } else {
+        _resultOffset = (_resultOffset - 3).clamp(0, locations.items.length);
+      }
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  Future<bool> activate(BuildContext c, int screen, ScreenAction action) async {
+    if (auth.restoring || auth.busy || _operation) return true;
+    final t = action.target;
+    if (auth.session == null) {
+      if (role == 'rider') {
+        if (screen == 1 && t == 11) return false;
+        if (screen == 11 && t == 12) {
+          await _request(c);
+          return true;
+        }
+        if (screen == 12 && t == 2) {
+          await _verify(c);
+          return true;
+        }
+        if (screen == 12 && t == null) {
+          auth.changePhone();
+          field('otp').clear();
+          return false;
+        }
+        if (screen == 49 && t == 12) {
+          _go(c, 12, replace: true);
+          return true;
+        }
+        if (screen == 49 && t == 11) {
+          auth.changePhone();
+          _go(c, 11, replace: true);
+          return true;
+        }
+      } else if (role == 'captain' && screen == 44 && t == 1) {
+        if (auth.challenge == null) {
+          await _request(c);
+        } else {
+          await _verify(c);
+        }
+        return true;
+      } else if (role == 'control' && screen == 38 && t == 1) {
+        if (!_adminOtp) {
+          if (!_text('admin-email').contains('@') ||
+              field('admin-secret').text.isEmpty) {
+            _notice(c, 'أدخل البريد وكلمة المرور');
+            return true;
+          }
+          _adminPassword = field('admin-secret').text;
+          field('admin-secret').clear();
+          _adminOtp = true;
+          notifyListeners();
+          return true;
+        }
+        if (!RegExp(r'^[0-9]{6}$').hasMatch(_text('admin-secret'))) {
+          _notice(c, 'أدخل رمز المصادقة');
+          return true;
+        }
+        await auth.adminLogin(
+          _text('admin-email'),
+          _adminPassword!,
+          _text('admin-secret'),
+        );
+        if (c.mounted && auth.session == null) {
+          _adminOtp = false;
+          _adminPassword = null;
+          field('admin-secret').clear();
+          notifyListeners();
+          _notice(c, auth.error ?? 'تعذّر تسجيل الدخول');
+        }
+        return true;
+      }
+      if (t == null) {
+        if (role == 'control' && _adminOtp) {
+          _adminOtp = false;
+          _adminPassword = null;
+          field('admin-secret').clear();
+          notifyListeners();
+          return true;
+        }
+        return false;
+      }
+      _notice(c, 'هذه العملية غير متاحة بعد');
+      return true;
+    }
+    if (action.id == 'design-logout') {
+      await _confirmLogout(c);
+      return true;
+    }
+    if (action.id == 'design-language' || action.id == 'design-push') {
+      await _preference(c, language: action.id == 'design-language');
+      return true;
+    }
+    if (role == 'rider') {
+      if (screen == 13 && t == 8) {
+        await _saveProfile(c, 8);
+        return true;
+      }
+      if ([14, 15, 16].contains(screen) && t == null) {
+        _editor = null;
+        _editing = null;
+        _address = null;
+        _placeKind = null;
+        return false;
+      }
+      if (screen == 3 && t == null && _editor != null) {
+        return false;
+      }
+      if (screen == 3 && t == 29) {
+        await _search(c);
+        return true;
+      }
+      if (screen == 29 && t == 4) {
+        final row = screen == 29 ? ((action.rect.top - 115) / 76).round() : 0;
+        final selected = _result(row);
+        if (selected == null) return true;
+        if (_editor != null) {
+          // Use provider-selected coordinates, never the static Figma map.
+          _address = selected;
+          notifyListeners();
+          Navigator.of(
+            c,
+          ).popUntil((r) => r.settings.name == '/screen/$_editor' || r.isFirst);
+        } else {
+          _notice(c, 'تم تحديد الوجهة، الحجز غير متاح بعد');
+        }
+        return true;
+      }
+      if (screen == 21 && action.id.startsWith('design-saved-')) {
+        final p = _saved(int.parse(action.id.split('-').last));
+        if (p != null)
+          _editPlace(
+            c,
+            p.kind == 'home'
+                ? 14
+                : p.kind == 'work'
+                ? 15
+                : 16,
+            p,
+          );
+        return true;
+      }
+      if ([14, 15, 16].contains(screen) &&
+          (t == 20 || action.id == 'design-select-address')) {
+        if (action.id == 'design-select-address') {
+          _go(c, 3);
+          return true;
+        }
+        await _savePlace(c);
+        return true;
+      }
+      if (screen == 3 && _editor != null && [14, 15].contains(t)) {
+        final kind = t == 14 ? 'home' : 'work';
+        final place = places.items.where((p) => p.kind == kind).firstOrNull;
+        if (place != null) {
+          _address = place.address;
+          notifyListeners();
+          Navigator.of(
+            c,
+          ).popUntil((r) => r.settings.name == '/screen/$_editor' || r.isFirst);
+        } else {
+          _notice(c, 'لا يوجد عنوان محفوظ');
+        }
+        return true;
+      }
+      if ([14, 15, 16].contains(t)) {
+        final kind = t == 14
+            ? 'home'
+            : t == 15
+            ? 'work'
+            : 'other';
+        final previous = kind == 'other'
+            ? null
+            : places.items.where((p) => p.kind == kind).firstOrNull;
+        _editPlace(c, t!, previous);
+        return true;
+      }
+      if (t == null) return false;
+      if ([2, 3, 8, 10, 13, 21, 31, 47, 51].contains(t)) return false;
+    } else if (role == 'captain') {
+      if (screen == 45 && t == 15) {
+        await _saveProfile(c, 15);
+        return true;
+      }
+      if (t == null || [15, 20, 21, 45, 53].contains(t)) return false;
+    } else if (role == 'control' && t == null) {
+      return false;
+    }
+    // Never allow a preview button to fake a booking, payment, approval or
+    // availability mutation while the corresponding backend is unfinished.
+    _notice(c, 'هذه العملية غير متاحة بعد');
+    return true;
+  }
+
+  Future<void> _saveProfile(BuildContext c, int target) async {
+    if (profile.busy) return;
+    if (!_profileLoaded ||
+        profile.profile == null ||
+        _text('name').length < 2) {
+      _notice(c, 'أدخل الاسم بعد تحميل البيانات');
+      return;
+    }
+    final epoch = _epoch;
+    final email = _text('email');
+    final emergency = _text('emergency');
+    if (email.isNotEmpty && !email.contains('@')) {
+      _notice(c, 'أدخل بريدًا صحيحًا');
+      return;
+    }
+    final normalized = emergency.isEmpty ? null : _normalizePhone(emergency);
+    if (emergency.isNotEmpty && normalized == null) {
+      _notice(c, 'أدخل رقم طوارئ صحيح');
+      return;
+    }
+    if (await profile.save(
+          _text('name'),
+          email.isEmpty ? null : email,
+          normalized,
+        ) &&
+        _live(c, epoch)) {
+      _notice(c, 'تم حفظ البيانات');
+      _go(c, target, replace: true);
+    } else if (_live(c, epoch)) {
+      _notice(c, profile.error ?? 'تعذّر الحفظ');
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final c in [auth, profile, places, locations]) {
+      c.removeListener(_changed);
+    }
+    for (final c in _fields.values) {
+      c.dispose();
+    }
+    profile.dispose();
+    places.dispose();
+    locations.dispose();
+    super.dispose();
+  }
+}

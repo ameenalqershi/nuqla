@@ -1,0 +1,17 @@
+namespace Nuqla.Domain.Identity;
+
+public sealed class AdminCredential
+{
+    private AdminCredential() { }
+    public AdminCredential(Guid actorId, string email, string passwordHash, string totpSecret)
+    { ActorId = actorId; Email = email; PasswordHash = passwordHash; TotpSecret = totpSecret; }
+    public Guid ActorId { get; private set; }
+    public string Email { get; private set; } = "";
+    public string PasswordHash { get; private set; } = "";
+    public string TotpSecret { get; private set; } = "";
+    public long LastTotpStep { get; private set; } = -1;
+    public int FailedAttempts { get; private set; }
+    public DateTimeOffset? LockedUntil { get; private set; }
+    public void Fail(DateTimeOffset now) { FailedAttempts++; if (FailedAttempts >= 5) { LockedUntil = now.AddMinutes(15); FailedAttempts = 0; } }
+    public void Succeed(long step) { FailedAttempts = 0; LockedUntil = null; LastTotpStep = step; }
+}
