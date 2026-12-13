@@ -11,6 +11,11 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Npgsql;
 using Nuqla.Api.Http;
 using Nuqla.Api.Promotions;
 using Nuqla.Application.Common;
@@ -45,6 +50,7 @@ public sealed class PromotionHttpTests
             var (id, role, permissions) = token switch
             {
                 "Bearer rider" => (Rider, "rider", Array.Empty<string>()),
+                "Bearer bad-session" => (Rider, "rider", Array.Empty<string>()),
                 "Bearer captain" => (Captain, "captain", Array.Empty<string>()),
                 "Bearer staff-read" => (Staff, "control", new[] { "eng-01.listPromotions" }),
                 "Bearer staff-write" => (Staff, "control", new[] { "eng-01.listPromotions", "eng-01.createPromotion", "eng-01.updatePromotion" }),
@@ -52,7 +58,7 @@ public sealed class PromotionHttpTests
             };
             if (id == Guid.Empty) return Task.FromResult(AuthenticateResult.NoResult());
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id.ToString()),
-                new(ClaimTypes.Role, role), new("sid", Session.ToString()) };
+                new(ClaimTypes.Role, role), new("sid", token == "Bearer bad-session" ? "invalid" : Session.ToString()) };
             claims.AddRange(permissions.Select(p => new Claim("permission", p)));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(
                 new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
@@ -162,6 +168,8 @@ public sealed class PromotionHttpTests
         await using var host = await Host.StartAsync();
         const string path = "/api/v1/promotions";
         Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client.GetAsync(path)).StatusCode);
+        host.Login("bad-session");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.GetAsync(path)).StatusCode);
         host.Login("rider");
         Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await host.Write(HttpMethod.Post, path, Input, "valid-test-key-0001")).StatusCode);
@@ -223,5 +231,126 @@ public sealed class PromotionHttpTests
         Assert.Equal(2, campaign.Target);
         Assert.Equal(1000, campaign.Reward.MinorUnits);
         Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.GetAsync("/api/v1/incentives?cursor=bad")).StatusCode);
+    }
+    private static readonly string IsolatedSchema = "promo_http_test_" + Guid.NewGuid().ToString("N");
+
+    // Same sealed NuqlaDbContext and real foundation transaction/idempotency implementations,
+    // but test-only model customizer relocates every table into a disposable schema.
+    // No shared migration or production model change.
+    public sealed class IsolatedModelCustomizer(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            PromotionConfiguration.Configure(modelBuilder, IsolatedSchema);
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+                if (entity.GetTableName() is not null) entity.SetSchema(IsolatedSchema);
+        }
+    }
+
+    [Fact]
+    public void IsolatedHttpDatabaseModelDoesNotUseProductionSchemas()
+    {
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, "Host=localhost;Database=nuqla_test;Username=nuqla_test");
+        options.ReplaceService<IModelCustomizer, IsolatedModelCustomizer>();
+        using var db = new NuqlaDbContext(options.Options);
+        Assert.All(db.Model.GetEntityTypes().Where(x => x.GetTableName() is not null),
+            x => Assert.Equal(IsolatedSchema, x.GetSchema()));
+        var sql = db.Database.GenerateCreateScript();
+        Assert.Contains("idempotency_records", sql);
+        Assert.Contains("ck_idempotency_hash", sql);
+        Assert.Contains("ck_promotion_discount", sql);
+    }
+
+    [PostgresFact]
+    public async Task RealHttpCatalogAndIdempotencyCommitTogetherAndRejectReplayMismatch()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddDbContext<NuqlaDbContext>(options =>
+        {
+            NuqlaDbContext.Configure(options, cs.ConnectionString);
+            options.ReplaceService<IModelCustomizer, IsolatedModelCustomizer>();
+        });
+        builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        builder.Services.AddScoped<IIdempotentCommand, IdempotentCommand>();
+        builder.Services.AddSingleton<TimeProvider>(new Clock());
+        builder.Services.AddPromotionCatalog(new PromotionQuotaPolicy(10, 1));
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
+        builder.Services.AddAuthorization();
+        builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+        builder.Services.AddProblemDetails();
+        await using var app = builder.Build();
+        app.UseExceptionHandler();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapPromotionCatalog();
+
+        // Use native Npgsql for generated DDL; EF ExecuteSqlRaw interprets regex braces as format placeholders.
+        await using var connection = new NpgsqlConnection(cs.ConnectionString);
+        await connection.OpenAsync();
+        try
+        {
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
+                await ddl.ExecuteNonQueryAsync();
+            }
+            await app.StartAsync();
+            using var client = app.GetTestClient();
+            client.DefaultRequestHeaders.Authorization = new("Bearer", "staff-write");
+            const string path = "/api/v1/promotions";
+            const string key = "postgres-replay-key-0001";
+
+            async Task<HttpResponseMessage> Send(HttpMethod method, string uri, PromotionInput payload,
+                string? idempotency = null, string? version = null)
+            {
+                using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(payload) };
+                if (idempotency is not null) request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotency);
+                if (version is not null) request.Headers.TryAddWithoutValidation("If-Match", version);
+                return await client.SendAsync(request);
+            }
+
+            var responses = await Task.WhenAll(Send(HttpMethod.Post, path, Input, key),
+                Send(HttpMethod.Post, path, Input, key));
+            Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            var a = (await responses[0].Content.ReadFromJsonAsync<Promotion>())!;
+            var b = (await responses[1].Content.ReadFromJsonAsync<Promotion>())!;
+            Assert.Equal(a, b);
+            Assert.Equal("\"1\"", responses[0].Headers.ETag?.Tag);
+            using var mismatch = await Send(HttpMethod.Post, path, Input with { Title = "changed" }, key);
+            Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
+            using var duplicate = await Send(HttpMethod.Post, path, Input, "different-replay-key-001");
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            var resource = path + "/" + a.Id;
+            using var update = await Send(HttpMethod.Put, resource, Input with { Enabled = false }, version: "\"1\"");
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+            Assert.Equal("\"2\"", update.Headers.ETag?.Tag);
+            using var stale = await Send(HttpMethod.Put, resource, Input, version: "\"1\"");
+            Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+
+            await using var fresh = app.Services.CreateAsyncScope();
+            var verify = fresh.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+            var row = Assert.Single(await verify.Set<VersionedPromotion>().AsNoTracking().ToListAsync());
+            Assert.False(row.Enabled);
+            Assert.Equal(2, row.Version);
+            Assert.Equal(10, row.Terms.TotalQuota);
+            Assert.Equal(1, row.Terms.PerActorQuota);
+            Assert.Single(await verify.IdempotencyRecords.AsNoTracking().ToListAsync());
+        }
+        finally
+        {
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var cleanup = new NpgsqlCommand("DROP SCHEMA IF EXISTS " +
+                identifiers.QuoteIdentifier(IsolatedSchema) + " CASCADE", connection);
+            await cleanup.ExecuteNonQueryAsync();
+        }
     }
 }
