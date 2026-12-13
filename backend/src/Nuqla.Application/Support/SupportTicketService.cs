@@ -8,7 +8,7 @@ using WireMessage = Nuqla.Contracts.V1.TicketMessage;
 namespace Nuqla.Application.Support;
 
 public sealed class SupportTicketService(ISupportRepository repository, ISupportResourcePolicy policy,
-    IIdempotentCommand commands, TimeProvider clock)
+    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices)
 {
     public async Task<Ticket> CreateAsync(AuthenticatedActor actor, TicketInput request,
         string key, CancellationToken ct)
@@ -55,6 +55,8 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                     clock.GetUtcNow(), ticket.Version, verified.Select(x => x.Id));
                 return true;
             });
+            if (actor.Role == "control")
+                await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, clock.GetUtcNow(), ct);
             return MapMessage(ticket.Messages[^1], verified);
         }, ct);
     }
@@ -76,6 +78,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 ticket.Close(actor.Id, true, reason, version, clock.GetUtcNow());
                 return true;
             });
+            await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, clock.GetUtcNow(), ct);
             return await MapAsync(actor, ticket, ct);
         }, ct);
     }
