@@ -173,6 +173,32 @@ void main() {
     expect(c.loaded, isFalse);
   });
 
+  test('expired fares never reappear after the wall clock moves backwards', () async {
+    var clock = initial;
+    final c = controller(MockClient((_) async => response([quote()])), () => clock);
+    addTearDown(c.dispose);
+    await c.load(request);
+    expect(c.select(quoteId), isTrue);
+    clock = initial.add(const Duration(minutes: 5));
+    expect(c.selected, isNull);
+    expect(c.quotes, isEmpty);
+    clock = initial;
+    expect(c.quotes, isEmpty);
+    expect(c.select(quoteId), isFalse);
+  });
+
+  test('synchronous route reset cannot report successful selection', () async {
+    final c = controller(MockClient((_) async => response([quote()])), () => initial);
+    addTearDown(c.dispose);
+    await c.load(request);
+    c.addListener(() {
+      if (c.selected != null) c.reset();
+    });
+    expect(c.select(quoteId), isFalse);
+    expect(c.selected, isNull);
+    expect(c.loaded, isFalse);
+  });
+
   test('actual repository restore, refresh and logout invalidate private fare state', () async {
     var clock = initial;
     Session session(String token) => Session(
