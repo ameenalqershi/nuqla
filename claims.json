@@ -8,6 +8,7 @@
         "backend/src/Nuqla.Application/Fleet",
         "backend/src/Nuqla.Domain/Fleet",
         "backend/src/Nuqla.Infrastructure/Fleet",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetCatalogConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetDutyConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Fleet",
         "backend/tests/Nuqla.UnitTests/Fleet"
