@@ -46,7 +46,7 @@ function publish(head,claims,message) {
 }
 try {
   const [cmd,rawIssue,agent,...rawPaths]=process.argv.slice(2);
-  if(!['list','claim','extend','release'].includes(cmd)) throw new Error('Usage: node tools/agent-claims.mjs list | claim ISSUE AGENT PATH... | extend ISSUE AGENT PATH... | release ISSUE AGENT');
+  if(!['list','claim','extend','release','release-paths','handoff'].includes(cmd)) throw new Error('Usage: node tools/agent-claims.mjs list | claim ISSUE AGENT PATH... | extend ISSUE AGENT PATH... | release ISSUE AGENT | release-paths ISSUE AGENT PATH... | handoff ISSUE AGENT TARGET_ISSUE TARGET_AGENT PATH...');
   git(['rev-parse','--git-dir']);
   const {head,claims}=read();
   if(cmd==='list') { console.log(JSON.stringify({head,claims},null,2)); }
@@ -57,6 +57,31 @@ try {
     if(cmd==='release') {
       if(rawPaths.length||!own||own.agent!==agent) throw new Error('Only the recorded claimant may release its issue.');
       publish(head,claims.filter(c=>c.issue!==issue),'Release issue #'+issue+' by '+agent);
+    } else if(cmd==='release-paths'||cmd==='handoff') {
+      if(!own||own.agent!==agent) throw new Error('Only the recorded claimant may relinquish its paths.');
+      let recipient;
+      let selected=rawPaths;
+      if(cmd==='handoff') {
+        const [targetId,targetAgent,...paths]=rawPaths;
+        const targetIssue=Number(targetId);
+        if(!/^[1-9]\d*$/.test(targetId??'')||!Number.isSafeInteger(targetIssue)||targetIssue===issue)
+          throw new Error('Handoff requires a different, existing target issue.');
+        recipient=claims.find(c=>c.issue===targetIssue);
+        if(!recipient||recipient.agent!==targetAgent) throw new Error('Target claimant does not match the registry.');
+        selected=paths;
+      }
+      const paths=[...new Set(selected.map(validPath))];
+      if(!paths.length||paths.some(p=>!own.paths.includes(p)))
+        throw new Error('Relinquish only exact paths in your recorded reservation.');
+      const remaining=own.paths.filter(p=>!paths.includes(p));
+      if(!remaining.length) throw new Error('Retain at least one path; use release for the entire issue.');
+      // Do not partially release a child while retaining a covering directory, or
+      // transfer a parent while retaining a child. Explicitly narrow scope first.
+      if(paths.some(p=>remaining.some(q=>overlap(p,q))))
+        throw new Error('Selected paths overlap retained scope; resolve covering paths first.');
+      const next=claims.map(c=>c.issue===issue?{...c,paths:remaining}:
+        recipient&&c.issue===recipient.issue?{...c,paths:[...new Set([...c.paths,...paths])].sort()}:c);
+      publish(head,next,cmd+' from #'+issue+' by '+agent+(recipient?' to #'+recipient.issue+' by '+recipient.agent:''));
     } else {
       const paths=[...new Set(rawPaths.map(validPath))];
       if(!paths.length) throw new Error('At least one file/directory required.');
