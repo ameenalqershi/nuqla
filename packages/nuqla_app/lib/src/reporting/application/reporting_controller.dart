@@ -36,6 +36,12 @@ final class ReportingController extends ChangeNotifier {
   String? _exportKey;
   ExportJob? _job;
   bool _jobVerified = false;
+  ReportSummary? _summary;
+  Object? _detail;
+  bool summaryBusy = false;
+  bool detailBusy = false;
+  String? summaryError;
+  String? detailError;
   bool queryBusy = false;
   bool exportBusy = false;
   bool loaded = false;
@@ -43,11 +49,17 @@ final class ReportingController extends ChangeNotifier {
   String? exportError;
 
   List<ReportRow> get rows => _rows;
+  ReportSummary? get summary => _summary;
+  TripReportSummary? get tripSummary => _detail is TripReportSummary ? _detail as TripReportSummary : null;
+  RevenueReportSummary? get revenueSummary => _detail is RevenueReportSummary ? _detail as RevenueReportSummary : null;
+  CaptainReportSummary? get captainSummary => _detail is CaptainReportSummary ? _detail as CaptainReportSummary : null;
+  RiderReportSummary? get riderSummary => _detail is RiderReportSummary ? _detail as RiderReportSummary : null;
+  PaymentReportSummary? get paymentSummary => _detail is PaymentReportSummary ? _detail as PaymentReportSummary : null;
   bool get hasMore => _cursor != null;
   bool get empty => loaded && !queryBusy && queryError == null && _rows.isEmpty;
   String? get exportStatus => _job?.status;
   String? get exportId => _job?.id;
-  bool get exportReady => _jobVerified && _job?.status == 'ready' &&
+  bool get exportReady => _allows('getExport') && !exportBusy && _jobVerified && _job?.status == 'ready' &&
       (_job?.expiresAt?.isAfter(_now()) ?? false) &&
       (_job?.downloadUrl?.isNotEmpty ?? false);
   // The private locator is intentionally not exposed or launched. An approved
@@ -76,11 +88,25 @@ final class ReportingController extends ChangeNotifier {
 
   void reset() {
     if (_disposed) return;
+    _resetState();
+    notifyListeners();
+  }
+
+  void _resetState() {
     ++_generation;
     _selection = null;
     _clearQuery();
+    _clearSummaries();
     _clearExport();
-    notifyListeners();
+  }
+
+  void _clearSummaries() {
+    _summary = null;
+    _detail = null;
+    summaryBusy = false;
+    detailBusy = false;
+    summaryError = null;
+    detailError = null;
   }
 
   void _clearQuery() {
@@ -111,7 +137,7 @@ final class ReportingController extends ChangeNotifier {
   /// The selection can be set even when the actor only has export permission.
   Future<void> load(ReportRequest selection) async {
     if (_disposed) return;
-    reset();
+    _resetState();
     _selection = _request(selection);
     if (!_allows('queryReport')) {
       queryError = 'لا توجد صلاحية لقراءة التقرير.';
@@ -138,6 +164,7 @@ final class ReportingController extends ChangeNotifier {
     queryBusy = true;
     queryError = null;
     notifyListeners();
+    if (!_current(generation)) return;
     try {
       final page = await api.queryReport(body: selection, cursor: cursor, limit: 25);
       if (!_current(generation)) return;
@@ -159,12 +186,95 @@ final class ReportingController extends ChangeNotifier {
       if (_denied(e)) {
         // Do not retain previously disclosed private data after denial.
         _clearQuery();
+        _clearSummaries();
         _clearExport();
         ++_generation;
       }
       queryError = _message(e);
     } finally {
       if (_current(generation)) queryBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// General summary preserves every ReportRequest filter, including zone.
+  Future<void> loadSummary() async {
+    final selection = _selection;
+    if (selection == null || !_allows('getReportSummary') || summaryBusy) return;
+    final generation = _generation;
+    _summary = null;
+    summaryBusy = true;
+    summaryError = null;
+    notifyListeners();
+    if (!_current(generation)) return;
+    try {
+      final result = await api.getReportSummary(body: selection);
+      if (!_current(generation)) return;
+      if (result.kind != selection.kind ||
+          !result.from.isAtSameMomentAs(selection.from) ||
+          !result.to.isAtSameMomentAs(selection.to)) {
+        throw const FormatException('Mismatched summary');
+      }
+      _summary = ReportSummary(kind: result.kind, from: result.from, to: result.to,
+        metrics: List.unmodifiable(result.metrics), series: List.unmodifiable(result.series));
+    } catch (e) {
+      if (!_current(generation)) return;
+      if (_denied(e)) _resetState();
+      summaryError = _message(e);
+    } finally {
+      if (_current(generation)) summaryBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Specific summaries use ReportFilter, which has no zoneId. Never broaden
+  /// a zone-filtered request just to satisfy that narrower wire contract.
+  Future<void> loadDetails() async {
+    final selection = _selection;
+    if (selection == null || detailBusy || _disposed) return;
+    final operation = switch (selection.kind) {
+      'trips' => 'getTripReport',
+      'revenue' => 'getRevenueReport',
+      'captains' => 'getCaptainReport',
+      'riders' => 'getRiderReport',
+      'payments' => 'getPaymentReport',
+      _ => null,
+    };
+    _detail = null;
+    if (operation == null || !_allows(operation)) {
+      detailError = 'لا توجد صلاحية أو عملية مطابقة للتقرير التفصيلي.';
+      notifyListeners();
+      return;
+    }
+    if (selection.zoneId != null) {
+      detailError = 'التقرير التفصيلي لا يدعم مرشح المنطقة حاليًا.';
+      notifyListeners();
+      return;
+    }
+    final filter = ReportFilter(from: selection.from, to: selection.to,
+      cityId: selection.cityId, categoryId: selection.categoryId,
+      paymentMethodId: selection.paymentMethodId, status: selection.status);
+    final generation = _generation;
+    detailBusy = true;
+    detailError = null;
+    notifyListeners();
+    if (!_current(generation)) return;
+    try {
+      final Object result = switch (operation) {
+        'getTripReport' => await api.getTripReport(body: filter),
+        'getRevenueReport' => await api.getRevenueReport(body: filter),
+        'getCaptainReport' => await api.getCaptainReport(body: filter),
+        'getRiderReport' => await api.getRiderReport(body: filter),
+        'getPaymentReport' => await api.getPaymentReport(body: filter),
+        _ => throw StateError('Unknown report operation'),
+      };
+      if (_current(generation)) _detail = result;
+    } catch (e) {
+      if (!_current(generation)) return;
+      if (_denied(e)) _resetState();
+      detailError = _message(e);
+    } finally {
+      if (_current(generation)) detailBusy = false;
       if (!_disposed) notifyListeners();
     }
   }
@@ -189,11 +299,14 @@ final class ReportingController extends ChangeNotifier {
   Future<void> _submitExport() async {
     if (!_allows('createExport') || _exportRequest == null || _exportKey == null || exportBusy) return;
     final generation = _generation;
+    final request = _exportRequest!;
+    final key = _exportKey!;
     exportBusy = true;
     exportError = null;
     notifyListeners();
+    if (!_current(generation)) return;
     try {
-      final job = await api.createExport(body: _exportRequest!, idempotencyKey: _exportKey!);
+      final job = await api.createExport(body: request, idempotencyKey: key);
       if (!_current(generation)) return;
       _acceptJob(job);
     } catch (e) {
@@ -213,6 +326,7 @@ final class ReportingController extends ChangeNotifier {
     exportBusy = true;
     exportError = null;
     notifyListeners();
+    if (!_current(generation)) return;
     try {
       final result = await api.getExport(id: job.id);
       if (!_current(generation)) return;
@@ -239,6 +353,7 @@ final class ReportingController extends ChangeNotifier {
   void _exportFailure(Object error) {
     if (_denied(error)) {
       _clearQuery();
+      _clearSummaries();
       _clearExport();
       ++_generation;
     } else if (_job != null) {
@@ -267,6 +382,7 @@ final class ReportingController extends ChangeNotifier {
     ++_generation;
     _subscription.cancel();
     _clearQuery();
+    _clearSummaries();
     _clearExport();
     _permissions = const {};
     _selection = null;
