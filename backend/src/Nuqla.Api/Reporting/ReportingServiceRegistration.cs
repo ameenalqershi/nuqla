@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Nuqla.Application.Common;
+using Nuqla.Application.Geography;
+using Nuqla.Application.Support;
 using Nuqla.Application.Reporting;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Reporting;
@@ -66,6 +68,18 @@ public static class ReportingServiceRegistration
         services.AddScoped<ReportExportWorker>();
         services.AddScoped<ReportDownloadService>();
         services.AddScoped<ReportArtifactRetention>();
+        return services;
+    }
+
+    // Explicit internal bridges to the qualified MAP/ENG-02 contracts. These do
+    // not constitute complete dashboard or operational sources.
+    public static IServiceCollection AddReportingModuleReads(this IServiceCollection services)
+    {
+        Require(services, typeof(FleetReportingAggregateService), typeof(ISupportReportingReader),
+            typeof(IReportScope), typeof(TimeProvider));
+        Absent(services, typeof(ReportingFleetReader), typeof(ReportingComplaintReader));
+        services.AddScoped<ReportingFleetReader>();
+        services.AddScoped<ReportingComplaintReader>();
         return services;
     }
 

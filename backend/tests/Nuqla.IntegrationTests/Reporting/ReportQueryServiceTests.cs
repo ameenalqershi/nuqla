@@ -29,6 +29,7 @@ public sealed class ReportQueryServiceTests
         Assert.Equal(rows.Data.Skip(2), second.Items);
         Assert.Null(second.NextCursor);
         Assert.Equal(3, rows.LastTake);
+        Assert.Equal("queryReport", rows.LastOperation);
         var changed = Request with { CityId = Guid.NewGuid() };
         var fault = await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor, changed, first.NextCursor, 2, Ct));
         Assert.Equal(400, fault.Status);
@@ -48,6 +49,7 @@ public sealed class ReportQueryServiceTests
         var actor = Actor();
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor with { Role = "rider" }, Request, null, 1, Ct))).Status);
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor with { Permissions = [] }, Request, null, 1, Ct))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor with { Permissions = ["adm-01.createExport"] }, Request, null, 1, Ct))).Status);
         Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor, Request, null, 101, Ct))).Status);
         Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor, Request, "invalid", 1, Ct))).Status);
         scope.Allowed = false;
@@ -63,6 +65,9 @@ public sealed class ReportQueryServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.QueryAsync(Actor(), Request, null, 2, Ct));
         rows.Broken = false;
         rows.Nonfinite = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.QueryAsync(Actor(), Request, null, 2, Ct));
+        rows.Nonfinite = false;
+        rows.Oversized = true;
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.QueryAsync(Actor(), Request, null, 2, Ct));
     }
 
@@ -97,14 +102,18 @@ public sealed class ReportQueryServiceTests
             new ReportRow(new Guid(i, 0, 0, new byte[8]), $"Row {i}", [new Metric("count", i, "count")])).ToArray();
         public int Calls { get; private set; }
         public int LastTake { get; private set; }
+        public string? LastOperation { get; private set; }
+        public bool Oversized { get; set; }
         public bool Broken { get; set; }
         public bool Nonfinite { get; set; }
-        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection,
             Guid? after, int take, CancellationToken ct)
         {
             Calls++;
             LastTake = take;
-            IReadOnlyList<ReportRow> result = Broken ? [Data[0], Data[0]] :
+            LastOperation = operation;
+            Assert.Equal("queryReport", operation);
+            IReadOnlyList<ReportRow> result = Oversized ? [Data[0] with { Label = new string('x', ReportExportWorker.MaxCellChars + 1) }] : Broken ? [Data[0], Data[0]] :
                 Nonfinite ? [Data[0] with { Metrics = [new Metric("bad", double.NaN, "count")] }] :
                 Data.Where(x => after is null || x.Id.CompareTo(after.Value) > 0).Take(take).ToArray();
             return Task.FromResult(result);
