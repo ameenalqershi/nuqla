@@ -46,7 +46,9 @@
       "issue": 19,
       "agent": "eng01-promotions-agent-0654",
       "paths": [
+        "backend/src/Nuqla.Application/Promotions",
         "backend/src/Nuqla.Domain/Promotions",
+        "backend/tests/Nuqla.IntegrationTests/Promotions",
         "backend/tests/Nuqla.UnitTests/Promotions"
       ],
       "claimedAt": "2026-12-13T03:53:50.403Z"
