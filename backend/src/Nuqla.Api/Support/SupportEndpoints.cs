@@ -48,6 +48,19 @@ public static class SupportEndpoints
         }).ForOperation("readNotification");
     }
 
+    // Broadcast requires scoped audience authority and a qualified dispatch consumer.
+    public static void MapSupportBroadcast(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/notifications/preview", async (JsonElement body, HttpContext c,
+            NoticeBroadcastService s, CancellationToken ct) =>
+            Results.Ok(await s.PreviewAsync(Actor(c), RequestContracts.Decode<NoticeInput>(body), ct)))
+            .ForOperation("previewNotification");
+        app.MapPost("/api/v1/notifications", async (JsonElement body, HttpContext c,
+            NoticeBroadcastService s, CancellationToken ct) =>
+            Results.Ok(await s.ConfirmAsync(Actor(c), RequestContracts.Decode<NoticeConfirmation>(body), Key(c), ct)))
+            .ForOperation("sendNotification");
+    }
+
     // Separate activation gate: storage provider and scan consumer must be qualified first.
     public static void MapSupportAttachments(this IEndpointRouteBuilder app)
     {

@@ -268,6 +268,71 @@ public sealed class SupportPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task BroadcastConfirmationAndExactAudienceOutboxAreAtomic()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>().UseNpgsql(builder.ConnectionString).Options;
+        var owner = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var draft = new NoticeDraft(owner, "Title", "Body", "riders", ids, now, scheduledAt: now.AddMinutes(5));
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await CreateSchemaAsync(setup, builder.ConnectionString);
+            setup.Add(draft);
+            await setup.SaveChangesAsync();
+            await using (var db = new SupportTestContext(options))
+            {
+                var store = new NoticeBroadcastStore(db);
+                var loaded = (await store.FindAsync(draft.Id, true, default))!;
+                Assert.Equal(draft.RecipientFingerprint, loaded.RecipientFingerprint);
+                Assert.Throws<InvalidOperationException>(() => loaded.Confirm(owner, [ids[0], Guid.NewGuid()], now));
+                loaded.Confirm(owner, ids, now);
+                Assert.Throws<InvalidOperationException>(() => store.StagePublication(loaded, ids, now));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                Assert.Throws<InvalidOperationException>(() => store.StagePublication(loaded, [ids[0], Guid.NewGuid()], now));
+                store.StagePublication(loaded, ids, now);
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+            }
+            await using (var db = new SupportTestContext(options))
+            {
+                var store = new NoticeBroadcastStore(db);
+                Assert.Empty(await db.Set<OutboxMessage>().ToListAsync());
+                await using var tx = await db.Database.BeginTransactionAsync();
+                var loaded = (await store.FindAsync(draft.Id, true, default))!;
+                Assert.Null(loaded.ConfirmedAt);
+                loaded.Confirm(owner, ids.Reverse().ToArray(), now);
+                store.StagePublication(loaded, ids, now);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            await using var verify = new SupportTestContext(options);
+            var confirmed = (await new NoticeBroadcastStore(verify).FindAsync(draft.Id, false, default))!;
+            Assert.NotNull(confirmed.ConfirmedAt);
+            var message = Assert.Single(await verify.Set<OutboxMessage>().ToListAsync());
+            Assert.Equal(draft.Id, message.Id);
+            Assert.Equal("support.notice.broadcast.requested", message.EventType);
+            using var payload = System.Text.Json.JsonDocument.Parse(message.Payload);
+            Assert.Equal(ids.OrderBy(x => x), payload.RootElement.GetProperty("recipientIds").EnumerateArray().Select(x => x.GetGuid()).OrderBy(x => x));
+            Assert.Equal(draft.ScheduledAt!.Value, payload.RootElement.GetProperty("notBefore").GetDateTimeOffset());
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
     // Generated DDL contains regex quantifiers such as {64}. Execute directly via
     // Npgsql so EF RawSqlCommandBuilder cannot interpret braces as format placeholders.
     private static async Task CreateSchemaAsync(SupportTestContext db, string connectionString)

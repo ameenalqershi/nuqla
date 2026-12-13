@@ -228,8 +228,49 @@ public sealed class SupportApplicationTests
         Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Uploads.GetAccessAsync(owner, upload.UploadId, default))).Status);
     }
 
-    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage
+    private NoticeBroadcastService Broadcast => new(_ports, _ports, _ports, _ports, new FixedClock());
+
+    [Fact]
+    public async Task BroadcastRejectsChangedSameCountAudienceAndDeniesForeignPreview()
     {
+        var staff = Actor(_owner, "control", "eng-02.previewNotification", "eng-02.sendNotification");
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        _ports.AudienceIds = ids;
+        var preview = await Broadcast.PreviewAsync(staff, new NoticeInput("Title", "Body", "riders"), default);
+        Assert.Equal(2, preview.RecipientCount);
+        var request = new NoticeConfirmation(preview.Id);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Broadcast.ConfirmAsync(
+            Actor(Guid.NewGuid(), "control", "eng-02.sendNotification"), request, "broadcast-other-001", default))).Status);
+        _ports.AudienceIds = [ids[0], Guid.NewGuid()];
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Broadcast.ConfirmAsync(staff, request, "broadcast-changed-001", default))).Status);
+        Assert.Empty(_ports.Publications);
+        _ports.AudienceIds = ids.Reverse().ToArray();
+        var receipt = await Broadcast.ConfirmAsync(staff, request, "broadcast-confirm-001", default);
+        Assert.Equal(preview.Id, receipt.Id);
+        Assert.Equal(preview.Id, Assert.Single(_ports.Publications));
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Broadcast.ConfirmAsync(staff, request, "broadcast-repeat-001", default))).Status);
+    }
+
+    [Fact]
+    public async Task BroadcastRequiresExplicitAudienceAuthorityBeyondPermission()
+    {
+        var staff = Actor(_owner, "control", "eng-02.previewNotification");
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => Broadcast.PreviewAsync(staff,
+            new NoticeInput("Title", "Body", "all"), default))).Status);
+        Assert.Empty(_ports.Drafts);
+    }
+
+    private sealed class Ports : ISupportRepository, ISupportResourcePolicy, IIdempotentCommand, IUnitOfWork, ISupportNoticeStore, IAttachmentUploadStore, IPrivateAttachmentStorage, INoticeBroadcastStore, INoticeAudienceAuthority
+    {
+        public IReadOnlyCollection<Guid>? AudienceIds { get; set; }
+        public List<NoticeDraft> Drafts { get; } = [];
+        public List<Guid> Publications { get; } = [];
+        public Task<IReadOnlyCollection<Guid>?> ResolveAsync(AuthenticatedActor actor, string operation,
+            string audience, Guid? cityId, CancellationToken ct) => Task.FromResult(AudienceIds);
+        public void Add(NoticeDraft draft) => Drafts.Add(draft);
+        Task<NoticeDraft?> INoticeBroadcastStore.FindAsync(Guid id, bool forUpdate, CancellationToken ct) =>
+            Task.FromResult(Drafts.SingleOrDefault(d => d.Id == id));
+        public void StagePublication(NoticeDraft draft, IReadOnlyCollection<Guid> recipients, DateTimeOffset now) => Publications.Add(draft.Id);
         public List<SupportAttachment> UploadRows { get; } = [];
         public List<Guid> VerificationRequests { get; } = [];
         public bool UnsafeStorage { get; set; }

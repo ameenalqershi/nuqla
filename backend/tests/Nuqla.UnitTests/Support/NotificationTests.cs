@@ -45,28 +45,31 @@ public sealed class NotificationTests
     [Fact]
     public void PreviewRejectsOtherStaffChangedAudienceCountExpiryAndReplay()
     {
-        var draft = new NoticeDraft(_owner, "Title", "Body", "riders", 3, Now);
-        Assert.Throws<UnauthorizedAccessException>(() => draft.Confirm(Guid.NewGuid(), 3, Now));
-        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, 4, Now));
-        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, 3, draft.ExpiresAt));
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var draft = new NoticeDraft(_owner, "Title", "Body", "riders", ids, Now);
+        Assert.Throws<UnauthorizedAccessException>(() => draft.Confirm(Guid.NewGuid(), ids, Now));
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, [..ids, Guid.NewGuid()], Now));
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, ids, draft.ExpiresAt));
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, [ids[0], ids[1], Guid.NewGuid()], Now));
         Assert.Null(draft.ConfirmedAt);
-        draft.Confirm(_owner, 3, Now.AddMinutes(1));
-        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, 3, Now.AddMinutes(2)));
+        draft.Confirm(_owner, ids.Reverse().ToArray(), Now.AddMinutes(1));
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, ids, Now.AddMinutes(2)));
     }
 
     [Fact]
     public void PreviewRejectsInvalidAudienceAndEmptyRecipients()
     {
-        Assert.Throws<ArgumentException>(() => new NoticeDraft(_owner, "Title", "Body", "any", 1, Now));
-        var draft = new NoticeDraft(_owner, "Title", "Body", "all", 0, Now);
-        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, 0, Now));
+        Assert.Throws<ArgumentException>(() => new NoticeDraft(_owner, "Title", "Body", "any", [Guid.NewGuid()], Now));
+        var draft = new NoticeDraft(_owner, "Title", "Body", "all", [], Now);
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, [], Now));
     }
 
     [Fact]
     public void PreviewCannotConfirmAfterScheduledTime()
     {
-        var draft = new NoticeDraft(_owner, "Title", "Body", "staff", 1, Now,
+        var ids = new[] { Guid.NewGuid() };
+        var draft = new NoticeDraft(_owner, "Title", "Body", "staff", ids, Now,
             scheduledAt: Now.AddMinutes(1));
-        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, 1, Now.AddMinutes(2)));
+        Assert.Throws<InvalidOperationException>(() => draft.Confirm(_owner, ids, Now.AddMinutes(2)));
     }
 }
