@@ -21,6 +21,12 @@ public sealed class EfFleetDutyStore(DbContext db) : IFleetDutyStore
                orderby duty.CaptainId
                select duty.CaptainId).Take(take).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Guid>> DueAutomaticBreakIdsAsync(DateTimeOffset now, Guid? after, int take, CancellationToken ct) =>
+        await db.Set<FleetDutyRecord>().AsNoTracking()
+            .Where(d => d.State == DutyState.Break && d.ResumeMode == BreakResume.Automatic &&
+                d.BreakUntil <= now && (after == null || d.CaptainId.CompareTo(after.Value) > 0))
+            .OrderBy(d => d.CaptainId).Select(d => d.CaptainId).Take(take).ToListAsync(ct);
+
     public async Task<CaptainDuty> ReadAsync(Guid captainId, CancellationToken ct)
     {
         var record = await db.Set<FleetDutyRecord>().AsNoTracking().SingleOrDefaultAsync(x => x.CaptainId == captainId, ct);
