@@ -151,6 +151,60 @@ public sealed class SupportPersistenceTests
         }
     }
 
+    [PostgresFact]
+    public async Task AttachmentOwnershipVerificationAndTicketLinkAreEnforcedInDatabase()
+    {
+        var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connection));
+        var builder = new NpgsqlConnectionStringBuilder(connection);
+        Assert.EndsWith("_test", builder.Database ?? "", StringComparison.Ordinal);
+        var options = new DbContextOptionsBuilder<SupportTestContext>()
+            .UseNpgsql(builder.ConnectionString).Options;
+        var owner = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var hash = new string('a', 64);
+        var ready = new SupportAttachment(owner, "receipt.pdf", "application/pdf", 100, hash, now);
+        ready.BeginVerification(owner, now);
+        ready.ApplyVerifiedEvidence("immutable-version", 100, "application/pdf", hash, true);
+        var pending = new SupportAttachment(owner, "pending.pdf", "application/pdf", 100, hash, now);
+        var ticket = new SupportTicket(owner, TicketRequesterRole.Rider, "Help", "trip", "Details", now);
+        await using var setup = new SupportTestContext(options);
+        try
+        {
+            await setup.Database.ExecuteSqlRawAsync(setup.Database.GenerateCreateScript());
+            setup.AddRange(ready, pending, ticket);
+            await setup.SaveChangesAsync();
+            await using (var db = new SupportTestContext(options))
+            {
+                var authority = new SupportAttachmentAuthority(db);
+                Assert.Empty(await authority.GetOwnedReadyAsync(Guid.NewGuid(), [ready.Id], default));
+                Assert.Equal(ready.Id, Assert.Single(await authority.GetOwnedReadyAsync(owner, [ready.Id, pending.Id], default)).Id);
+                Assert.Empty(await authority.GetTicketLinkedReadyAsync(ticket.Id, [ready.Id], default));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => authority.LinkOwnedReadyAsync(owner, ticket.Id, [ready.Id], default));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await authority.LinkOwnedReadyAsync(owner, ticket.Id, [ready.Id], default);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            await using var fresh = new SupportTestContext(options);
+            var verifier = new SupportAttachmentAuthority(fresh);
+            Assert.Equal(ready.Id, Assert.Single(await verifier.GetTicketLinkedReadyAsync(ticket.Id, [ready.Id], default)).Id);
+            Assert.Empty(await verifier.GetTicketLinkedReadyAsync(Guid.NewGuid(), [ready.Id], default));
+            await using var transaction = await fresh.Database.BeginTransactionAsync();
+            var conflict = await Assert.ThrowsAsync<Nuqla.Application.Common.AppFault>(() => verifier.LinkOwnedReadyAsync(owner, Guid.NewGuid(), [ready.Id], default));
+            Assert.Equal(409, conflict.Status);
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(builder.ConnectionString);
+            await cleanup.OpenAsync();
+            using var identifiers = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand(
+                "DROP SCHEMA IF EXISTS " + identifiers.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
     private sealed class SupportTestContext(DbContextOptions<SupportTestContext> options) : DbContext(options)
     {
         protected override void OnModelCreating(ModelBuilder model)

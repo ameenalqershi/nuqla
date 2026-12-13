@@ -72,6 +72,31 @@ public static class SupportConfiguration
         drafts.Property(x => x.Audience).HasMaxLength(16).IsRequired();
         drafts.Property(x => x.ConfirmedAt).IsConcurrencyToken();
         drafts.HasIndex(x => new { x.CreatorId, x.ExpiresAt });
+
+        var attachments = model.Entity<SupportAttachment>();
+        attachments.ToTable("ticket_attachments", schema, t =>
+        {
+            t.HasCheckConstraint("ck_attachment_size", "\"SizeBytes\" BETWEEN 1 AND 20971520");
+            t.HasCheckConstraint("ck_attachment_version", "\"Version\" >= 1");
+            t.HasCheckConstraint("ck_attachment_status", "\"Status\" IN ('Pending','Verifying','Ready','Rejected','Expired')");
+            t.HasCheckConstraint("ck_attachment_ready", "(\"Status\" = 'Ready') = (\"ObjectVersion\" IS NOT NULL)");
+            t.HasCheckConstraint("ck_attachment_link", "\"TicketId\" IS NULL OR \"Status\" = 'Ready'");
+            t.HasCheckConstraint("ck_attachment_expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+            t.HasCheckConstraint("ck_attachment_sha256", "\"Sha256\" ~ '^[0-9a-f]{64}$'");
+        });
+        attachments.HasKey(x => x.Id);
+        attachments.Property(x => x.Id).ValueGeneratedNever();
+        attachments.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+        attachments.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+        attachments.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+        attachments.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        attachments.Property(x => x.ObjectVersion).HasMaxLength(512);
+        attachments.Property(x => x.FailureCode).HasMaxLength(100);
+        attachments.Property(x => x.Version).IsConcurrencyToken();
+        attachments.HasIndex(x => new { x.OwnerId, x.Id });
+        attachments.HasIndex(x => new { x.TicketId, x.Id });
+        attachments.HasOne<SupportTicket>().WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Restrict);
+
     }
 
     private static string Encode(List<TicketMessage> messages) => JsonSerializer.Serialize(messages);

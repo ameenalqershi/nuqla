@@ -16,6 +16,7 @@ public interface ISupportTripAuthority
 public interface ISupportAttachmentAuthority
 {
     Task<IReadOnlyList<Attachment>> GetOwnedReadyAsync(Guid actorId, IReadOnlyList<Guid> ids, CancellationToken ct);
+    Task LinkOwnedReadyAsync(Guid actorId, Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct);
     Task<IReadOnlyList<Attachment>> GetTicketLinkedReadyAsync(Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct);
 }
 
@@ -41,6 +42,9 @@ public sealed class SupportResourcePolicy(DbContext db, ISupportTripAuthority tr
     public Task<IReadOnlyList<Attachment>> AuthorizeAttachmentsAsync(AuthenticatedActor actor,
         IReadOnlyList<Guid> ids, CancellationToken ct) =>
         attachments.GetOwnedReadyAsync(actor.Id, ids, ct);
+
+    public Task LinkAttachmentsAsync(AuthenticatedActor actor, Guid ticketId, IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        attachments.LinkOwnedReadyAsync(actor.Id, ticketId, ids, ct);
 
     public async Task<IReadOnlyList<Attachment>> ReadTicketAttachmentsAsync(AuthenticatedActor actor,
         SupportTicket ticket, IReadOnlyList<Guid> ids, CancellationToken ct)
