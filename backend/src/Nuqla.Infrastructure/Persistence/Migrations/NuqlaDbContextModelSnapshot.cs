@@ -62,6 +62,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PromotionId", "RiderId");
 
+                    b.HasIndex("QuoteId", "RiderId", "GrossFareMinor");
+
                     b.ToTable("redemptions", "promotions", t =>
                         {
                             t.HasCheckConstraint("ck_redemption_amount", "\"GrossFareMinor\" >= 0 AND \"DiscountMinor\" >= 0 AND \"DiscountMinor\" <= \"GrossFareMinor\"");
@@ -1083,6 +1085,13 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PromotionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Nuqla.Application.Promotions.QuotedCoupon", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .HasPrincipalKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Application.Promotions.IncentiveAssignment", b =>
@@ -1108,6 +1117,13 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Promotions.VersionedPromotion", null)
                         .WithMany()
                         .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Pricing.FareQuote", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
+                        .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
