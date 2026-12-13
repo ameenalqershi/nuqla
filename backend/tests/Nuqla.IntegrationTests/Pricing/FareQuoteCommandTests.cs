@@ -26,10 +26,10 @@ public sealed class FareQuoteCommandTests
             NuqlaDbContext.Configure(options, connection!);
             return new(options.Options);
         }
-        var clock = new TestClock { Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero) };
+        var clock = new TestClock { Now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero).AddTicks(7) };
         var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
         var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
-            100, 200, 60, 0, 30, 15000, 1250, clock.Now, true);
+            100, 200, 60, 0, 30, 15000, 1250, clock.Now.AddSeconds(-1), true);
         var request = new FareRequest(new Address(Guid.NewGuid(), "from", "from", new GeoPoint(15.3, 44.2)),
             new Address(Guid.NewGuid(), "to", "to", new GeoPoint(15.4, 44.3)), tariff.CategoryId);
         var evidence = new FareRouteEvidence(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
@@ -75,6 +75,10 @@ public sealed class FareQuoteCommandTests
         Assert.NotEqual(responses[0].Id, retry.Id);
         await using var verify = Context();
         Assert.Equal(2, await verify.Set<StoredQuote>().CountAsync(x => x.RiderId == actor.Id));
+        var persisted = await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(x => x.Id == responses[0].Id);
+        Assert.Equal(responses[0].ExpiresAt, persisted.ExpiresAt);
+        Assert.Equal(0, persisted.IssuedAt.UtcTicks % 10);
+        Assert.Equal(0, persisted.RouteEvidence!.CalculatedAt.UtcTicks % 10);
         Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(x => x.ActorId == actor.Id && x.OperationId == "quoteFare"));
     }
 }

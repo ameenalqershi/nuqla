@@ -41,9 +41,9 @@ public sealed class FareQuote
         ArgumentNullException.ThrowIfNull(evidence);
         if (RouteEvidence is not null || ConsumedBookingId.HasValue ||
             evidence.PickupZoneId != ZoneId || !evidence.HasSupportedZonePolicy ||
-            evidence.CalculatedAt > IssuedAt)
+            FareTimestamp.Persisted(evidence.CalculatedAt) > IssuedAt)
             throw new InvalidOperationException("Invalid or already bound fare evidence.");
-        RouteEvidence = evidence;
+        RouteEvidence = evidence.ForPersistence();
     }
 
     // Called only after revalidation in the same transaction as the booking.
@@ -53,7 +53,7 @@ public sealed class FareQuote
         if (ConsumedBookingId.HasValue || now < IssuedAt || now >= ExpiresAt)
             throw new InvalidOperationException("The quote cannot be consumed.");
         ConsumedBookingId = bookingId;
-        ConsumedAt = now.ToUniversalTime();
+        ConsumedAt = FareTimestamp.Persisted(now);
     }
 
     /// <summary>Validates ownership and current authoritative booking context, not a client price.</summary>
