@@ -17,6 +17,7 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NuqlaDbContext).Assembly);
         Configurations.GeographyConfiguration.Apply(modelBuilder);
         Configurations.PromotionConfiguration.Configure(modelBuilder);
+        Configurations.SupportConfiguration.Configure(modelBuilder);
         // Cross-module integrity belongs to the serial shared model, not the
         // standalone module mapping. Preserve exact owner and immutable gross fare.
         modelBuilder.Entity<FareQuote>()
