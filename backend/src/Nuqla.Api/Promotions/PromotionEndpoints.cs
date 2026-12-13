@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nuqla.Api.Http;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
@@ -45,9 +46,32 @@ public static class PromotionEndpoints
         services.AddScoped<IReferralIdentitySource>(sp => new ReferralIdentitySource(sp.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<ReferralProvisioningParticipant>();
         services.AddScoped<ReferralReadService>();
+        services.AddScoped<ReferralSignupWorkflow>();
         services.AddScoped(sp => new ReferralSignupParticipant(
             sp.GetRequiredService<IReferralAttributionRepository>(),
             sp.GetRequiredService<IReferralIdentitySource>(), sp.GetRequiredService<TimeProvider>(), attributionWindow));
+        return services;
+    }
+
+    /// <summary>Opt-in progress read composition. The host must supply real, scoped
+    /// completed-trip authority. Reading configured rewards does not require a ledger.</summary>
+    public static IServiceCollection AddIncentiveProgress(this IServiceCollection services)
+    {
+        services.TryAddScoped<EngagementRepository>(sp => new(
+            sp.GetRequiredService<NuqlaDbContext>(), sp.GetRequiredService<IIncentiveTripSource>()));
+        services.TryAddScoped<IIncentiveReader>(sp => sp.GetRequiredService<EngagementRepository>());
+        services.TryAddScoped<IncentiveReadService>();
+        return services;
+    }
+
+    /// <summary>Opt-in trusted settlement participant; requires actual trip and ledger
+    /// authorities and the caller's transaction. Does not register any public write route.</summary>
+    public static IServiceCollection AddIncentiveSettlement(this IServiceCollection services)
+    {
+        services.TryAddScoped<EngagementRepository>(sp => new(
+            sp.GetRequiredService<NuqlaDbContext>(), sp.GetRequiredService<IIncentiveTripSource>()));
+        services.TryAddScoped<IIncentiveSettlementRepository>(sp => sp.GetRequiredService<EngagementRepository>());
+        services.TryAddScoped<IncentiveSettlementParticipant>();
         return services;
     }
 
