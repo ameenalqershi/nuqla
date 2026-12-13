@@ -2,6 +2,16 @@
   "version": 1,
   "claims": [
     {
+      "issue": 1,
+      "agent": "arc01-codex-319e5f0f",
+      "paths": [
+        "backend/Directory.Build.targets",
+        "backend/tests/Nuqla.IntegrationTests/ProjectBoundaryTests.cs",
+        "docs/architecture/overview.md"
+      ],
+      "claimedAt": "2026-12-13T07:55:21.295Z"
+    },
+    {
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
