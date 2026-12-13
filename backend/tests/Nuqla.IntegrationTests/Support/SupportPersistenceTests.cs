@@ -279,7 +279,9 @@ public sealed class SupportPersistenceTests
         var owner = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         var ids = new[] { Guid.NewGuid(), Guid.NewGuid() };
-        var draft = new NoticeDraft(owner, "Title", "Body", "riders", ids, now, scheduledAt: now.AddMinutes(5));
+        var requestedSchedule = new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10 + 1, TimeSpan.Zero).AddMinutes(5);
+        var draft = new NoticeDraft(owner, "Title", "Body", "riders", ids, now, scheduledAt: requestedSchedule);
+        Assert.Equal(requestedSchedule.AddTicks(9), draft.ScheduledAt);
         await using var setup = new SupportTestContext(options);
         try
         {
@@ -315,6 +317,9 @@ public sealed class SupportPersistenceTests
             await using var verify = new SupportTestContext(options);
             var confirmed = (await new NoticeBroadcastStore(verify).FindAsync(draft.Id, false, default))!;
             Assert.NotNull(confirmed.ConfirmedAt);
+            Assert.Equal(draft.ScheduledAt, confirmed.ScheduledAt);
+            Assert.Equal(draft.ExpiresAt, confirmed.ExpiresAt);
+            Assert.Throws<InvalidOperationException>(() => confirmed.Confirm(owner, ids, now));
             var message = Assert.Single(await verify.Set<OutboxMessage>().ToListAsync());
             Assert.Equal(draft.Id, message.Id);
             Assert.Equal("support.notice.broadcast.requested", message.EventType);
