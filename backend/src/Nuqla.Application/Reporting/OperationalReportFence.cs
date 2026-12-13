@@ -21,6 +21,7 @@ public sealed record OperationalReportFence(string Operation, Guid ActorId, Guid
         string[] required = operation switch
         {
             "getRevenueReport" or "getPaymentReport" => ["finance"],
+            "getTripReport" => ["finance", "trips"],
             "getCaptainReport" => ["dispatch", "duty", "ratings"],
             "getRiderReport" => ["identity", "support", "trips"],
             _ => throw Unavailable()

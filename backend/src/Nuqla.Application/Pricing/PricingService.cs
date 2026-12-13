@@ -32,23 +32,16 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         return new(rules.Take(limit).Select(Map).ToArray(), rules.Count > limit ? rules[limit - 1].Id.ToString("N") : null);
     }
 
-    // Isolated legacy domain qualification only; not mapped as an HTTP operation.
-    public Task<PricingRule> ReviseAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
-        PricingRuleInput input, CancellationToken ct) =>
-        ReviseCoreAsync(actor, id, expectedVersion, input, null, ct);
-
-    internal Task<PricingRule> ReviseApprovedAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
-        PricingRuleInput input, IPricingAdministrationAuthority authority, CancellationToken ct) =>
-        ReviseCoreAsync(actor, id, expectedVersion, input, authority, ct);
-
-    private async Task<PricingRule> ReviseCoreAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
-        PricingRuleInput input, IPricingAdministrationAuthority? authority, CancellationToken ct)
+    // All tariff revisions require an independent, scoped approval.
+    internal async Task<PricingRule> ReviseApprovedAsync(AuthenticatedActor actor, Guid id, long expectedVersion,
+        PricingRuleInput input, IPricingAdministrationAuthority authority, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(authority);
         RequireControl(actor, "prc-01.updatePricing");
         if (id == Guid.Empty || expectedVersion < 1) throw AppFault.Invalid("معرف التعرفة أو إصدارها غير صحيح");
-        if (authority is not null && actor.SessionId == Guid.Empty) throw AppFault.Forbidden();
+        if (actor.SessionId == Guid.Empty) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync(TariffLock, ct);
-        if (authority is not null && !await authority.CanAccessAsync(actor, id, ct))
+        if (!await authority.CanAccessAsync(actor, id, ct))
             throw AppFault.Forbidden();
         var previous = await repository.LatestAsync(id, ct) ?? throw AppFault.Missing();
         if (previous.Version != expectedVersion) throw AppFault.Version();
@@ -66,21 +59,18 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         }
         catch (ArgumentException) { throw AppFault.Invalid("قيم التعرفة غير صحيحة"); }
         catch (OverflowException) { throw AppFault.Version(); }
-        if (authority is not null)
-        {
-            var before = Map(previous);
-            var after = Map(next);
-            var digest = ScopedPricingAdministration.ComputeDigest(before, after);
-            var receipt = await authority.StageApprovedChangeAsync(actor, new(digest, before, after), ct);
-            if (receipt is null || receipt.ProposalId == Guid.Empty || receipt.AuditId == Guid.Empty ||
-                receipt.RequesterId == Guid.Empty || receipt.RequesterId == actor.Id ||
-                receipt.ApproverId != actor.Id || receipt.Digest != digest ||
-                receipt.ExpiresAt <= clock.GetUtcNow() ||
-                !await authority.CanAccessAsync(actor, id, ct) || receipt.ExpiresAt <= clock.GetUtcNow())
-                throw AppFault.Forbidden();
-            if (next.EffectiveFrom < clock.GetUtcNow())
-                throw AppFault.Invalid("تاريخ سريان التعرفة لم يعد صالحًا");
-        }
+        var before = Map(previous);
+        var after = Map(next);
+        var digest = ScopedPricingAdministration.ComputeDigest(before, after);
+        var receipt = await authority.StageApprovedChangeAsync(actor, new(digest, before, after), ct);
+        if (receipt is null || receipt.ProposalId == Guid.Empty || receipt.AuditId == Guid.Empty ||
+            receipt.RequesterId == Guid.Empty || receipt.RequesterId == actor.Id ||
+            receipt.ApproverId != actor.Id || receipt.Digest != digest ||
+            receipt.ExpiresAt <= clock.GetUtcNow() ||
+            !await authority.CanAccessAsync(actor, id, ct) || receipt.ExpiresAt <= clock.GetUtcNow())
+            throw AppFault.Forbidden();
+        if (next.EffectiveFrom < clock.GetUtcNow())
+            throw AppFault.Invalid("تاريخ سريان التعرفة لم يعد صالحًا");
         repository.AddTariff(next);
         await tx.CommitAsync(ct);
         return Map(next);
