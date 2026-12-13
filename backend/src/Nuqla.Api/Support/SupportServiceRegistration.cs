@@ -61,6 +61,8 @@ public static class SupportServiceRegistration
         services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<AttachmentUploadService>();
         services.AddScoped<AttachmentVerificationService>();
+        services.AddScoped<IAttachmentVerificationRequests>(s => new AttachmentVerificationRequests(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<AttachmentVerificationConsumer>();
         return services;
     }
 }

@@ -123,8 +123,32 @@ public sealed class SupportHttpTests
             var completeKey = Guid.NewGuid().ToString();
             Assert.Equal("verifying", (await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey))).Status);
             Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
-            await using (var scanScope = app.Services.CreateAsyncScope())
-                await scanScope.ServiceProvider.GetRequiredService<AttachmentVerificationService>().VerifyAsync(upload.UploadId, default);
+            Guid verificationEvent;
+            await using (var eventScope = app.Services.CreateAsyncScope())
+            {
+                var db = eventScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                verificationEvent = (await db.OutboxMessages.AsNoTracking().SingleAsync(o => o.EventType == "support.attachment.verify.requested")).Id;
+            }
+            async Task<AttachmentConsumptionResult> Consume(Guid eventId)
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<AttachmentVerificationConsumer>().ConsumeAsync(eventId, default);
+            }
+            Assert.Equal(AttachmentConsumptionResult.Missing, await Consume(Guid.NewGuid()));
+            storage.FailScan = true;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Consume(verificationEvent));
+            Assert.Equal("verifying", (await Read<UploadState>(await rider.GetAsync(uploadPath))).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(accessPath)).StatusCode);
+            await using (var failedScope = app.Services.CreateAsyncScope())
+            {
+                var db = failedScope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                Assert.Null((await db.OutboxMessages.SingleAsync(o => o.Id == verificationEvent)).PublishedAt);
+            }
+            storage.FailScan = false;
+            var scanResults = await Task.WhenAll(Consume(verificationEvent), Consume(verificationEvent));
+            Assert.Contains(AttachmentConsumptionResult.Processed, scanResults);
+            Assert.Contains(AttachmentConsumptionResult.AlreadyProcessed, scanResults);
+            Assert.Equal(AttachmentConsumptionResult.AlreadyProcessed, await Consume(verificationEvent));
             var ready = await Read<UploadState>(await Send(rider, HttpMethod.Post, uploadPath + "/complete", new {}, completeKey));
             Assert.Equal("ready", ready.Status);
             Assert.Equal(upload.UploadId, ready.AttachmentId);
@@ -196,7 +220,8 @@ public sealed class SupportHttpTests
             Assert.Equal(2, storedTicket.Messages.Count);
             Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync(n => n.RecipientId == riderSession.ActorId));
             Assert.Equal(2, await verify.OutboxMessages.CountAsync(o => o.EventType == "support.notice.push.requested"));
-            Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            var consumedVerification = Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.attachment.verify.requested").ToListAsync());
+            Assert.NotNull(consumedVerification.PublishedAt);
             Assert.Single(await verify.OutboxMessages.Where(o => o.EventType == "support.notice.broadcast.requested").ToListAsync());
             var storedAttachment = Assert.Single(await verify.Set<SupportAttachment>().ToListAsync());
             Assert.Equal(storedTicket.Id, storedAttachment.TicketId);
@@ -305,6 +330,7 @@ public sealed class SupportHttpTests
     private sealed class TestStorage : IPrivateAttachmentStorage
     {
         public string? LastReadVersion { get; private set; }
+        public bool FailScan { get; set; }
         public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct) => Task.FromResult(new UploadTicket(a.Id,
             "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType, [new UploadHeader("Content-Type", a.ContentType)]));
         public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
@@ -313,7 +339,8 @@ public sealed class SupportHttpTests
             return Task.FromResult(new AttachmentAccess("https://storage.example.invalid/read", expiresAt));
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
-            Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
+            FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
+                Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));
     }
     private sealed class TestPublicationAuthority : INoticePublicationAuthority
     {
