@@ -76,12 +76,16 @@ public sealed class FleetCatalogHttpTests
             builder.Services.AddSingleton<IFleetVehicleDecisionAuthority>(decisionAuthority);
             builder.Services.AddSingleton<IFleetApprovalAuthority>(decisionAuthority);
             builder.Services.AddFleetVehicleReview();
+            var categoryAuthority = new CategoryAuthority();
+            builder.Services.AddSingleton<IFleetCategoryAdministrationAuthority>(categoryAuthority);
+            builder.Services.AddScopedFleetCategoryAdministration();
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();
             app.UseRateLimiter(); app.UseAuthorization();
             app.MapFleetCatalog();
             app.MapScopedFleetVehicleReader();
             app.MapFleetVehicleReview();
+            app.MapScopedFleetCategoryAdministration();
             await app.StartAsync();
             var captain = await Seed(app, "captain");
             var other = await Seed(app, "captain");
@@ -90,6 +94,7 @@ public sealed class FleetCatalogHttpTests
             var restricted = await Seed(app, "control");
             var fleetReader = await Seed(app, "control", "cap-02.listVehicles");
             var reviewer = await Seed(app, "control", "cap-02.reviewVehicle");
+            var categoryAdmin = await Seed(app, "control", "cap-02.updateCategory");
             using var client = app.GetTestClient();
             const string categories = "/api/v1/vehicle-categories";
             const string vehicle = "/api/v1/captains/me/vehicle";
@@ -180,13 +185,51 @@ public sealed class FleetCatalogHttpTests
             decisionAuthority.Access = false;
             using var blockedReplay = await Send(client, HttpMethod.Post, reviewPath, reviewer.AccessToken, decision, "3", key);
             Assert.Equal(HttpStatusCode.Forbidden, blockedReplay.StatusCode);
+            categoryAuthority.ActorId = categoryAdmin.ActorId;
+            categoryAuthority.CategoryId = enabled.Id;
+            var categoryPath = $"/api/v1/vehicle-categories/{enabled.Id}";
+            var categoryInput = new VehicleCategoryInput("Economy updated", 4, false, "review required");
+            using var categoryRoleDenied = await Send(client, HttpMethod.Put, categoryPath, reviewer.AccessToken, categoryInput, "1");
+            Assert.Equal(HttpStatusCode.Forbidden, categoryRoleDenied.StatusCode);
+            using var categoryScopeDenied = await Send(client, HttpMethod.Put, categoryPath, categoryAdmin.AccessToken, categoryInput, "1");
+            Assert.Equal(HttpStatusCode.Forbidden, categoryScopeDenied.StatusCode);
+            categoryAuthority.Access = true;
+            using var noApproval = await Send(client, HttpMethod.Put, categoryPath, categoryAdmin.AccessToken, categoryInput, "1");
+            Assert.Equal(HttpStatusCode.Forbidden, noApproval.StatusCode);
+            categoryAuthority.Approved = true;
+            using var wrongRevision = await Send(client, HttpMethod.Put, categoryPath, categoryAdmin.AccessToken, categoryInput, "2");
+            Assert.Equal(HttpStatusCode.PreconditionFailed, wrongRevision.StatusCode);
+            using var categoryAccepted = await Send(client, HttpMethod.Put, categoryPath, categoryAdmin.AccessToken, categoryInput, "1");
+            var changedCategory = await Read<VehicleCategory>(categoryAccepted);
+            Assert.Equal(2L, changedCategory.Version);
+            Assert.False(changedCategory.Enabled);
+            Assert.Equal(new FleetCategoryChange(enabled.Id, 1, new("Economy", 4, true), categoryInput), categoryAuthority.LastChange);
+            using var categoryStale = await Send(client, HttpMethod.Put, categoryPath, categoryAdmin.AccessToken, categoryInput, "1");
+            Assert.Equal(HttpStatusCode.PreconditionFailed, categoryStale.StatusCode);
             await using var verify = new NuqlaDbContext(options.Options);
             Assert.Equal("5555", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == captain.ActorId)).Plate);
             Assert.Equal("1234", (await verify.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == other.ActorId)).Plate);
+            Assert.False((await verify.Set<FleetCategory>().SingleAsync(c => c.Id == enabled.Id)).Enabled);
         }
         finally
         {
             if (created) await setup.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private sealed class CategoryAuthority : IFleetCategoryAdministrationAuthority
+    {
+        public Guid ActorId { get; set; }
+        public Guid CategoryId { get; set; }
+        public bool Access { get; set; }
+        public bool Approved { get; set; }
+        public FleetCategoryChange? LastChange { get; private set; }
+        public Task<bool> CanAccessAsync(AuthenticatedActor actor, Guid id, CancellationToken ct) =>
+            Task.FromResult(Access && actor.Id == ActorId && id == CategoryId);
+        public Task<bool> AuthorizeAndStageAuditAsync(AuthenticatedActor actor, FleetCategoryChange change, CancellationToken ct)
+        {
+            LastChange = change;
+            return Task.FromResult(Access && Approved && actor.Id == ActorId && change.CategoryId == CategoryId);
         }
     }
 
