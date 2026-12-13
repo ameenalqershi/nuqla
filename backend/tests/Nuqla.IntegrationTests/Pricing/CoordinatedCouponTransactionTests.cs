@@ -156,7 +156,6 @@ public sealed class CoordinatedCouponTransactionTests
             await using (var db = Context())
                 ordinary = (await Services(db).Pricing.IssueVerifiedAsync(actor, route, TimeSpan.FromMinutes(5),
                     TimeSpan.FromMinutes(1), default)).Id;
-            if (proposedConstraints)
             {
                 // Database must reject malformed associations even if application checks
                 // are bypassed. Each attempt uses a fresh transaction and context.
