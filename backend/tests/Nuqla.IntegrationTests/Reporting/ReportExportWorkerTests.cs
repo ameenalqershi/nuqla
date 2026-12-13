@@ -10,7 +10,7 @@ namespace Nuqla.IntegrationTests.Reporting;
 public sealed class ReportExportWorkerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
-    private static ReportExport Job() => new(Guid.NewGuid(), new("trips", Now, Now.AddDays(1)), "csv");
+    private static ReportExport Job(string format = "csv") => new(Guid.NewGuid(), new("trips", Now, Now.AddDays(1)), format);
 
     [Fact]
     public async Task Generates_real_csv_with_formula_neutralization_and_private_atomic_file()
@@ -76,6 +76,84 @@ public sealed class ReportExportWorkerTests
         Assert.True(work.Disposed);
     }
 
+    [Fact]
+    public async Task Pdf_requires_explicit_renderer_and_only_publishes_acceptable_envelope()
+    {
+        var job = Job("pdf");
+        var work = new Work(job);
+        var store = new Store();
+        var withoutRenderer = new ReportExportWorker(new Queue(work), new Authority(job.OwnerId),
+            new Scope(), new Rows(), store, new Clock());
+        Assert.False(withoutRenderer.PdfAvailable);
+        Assert.False(await withoutRenderer.RunNextPdfAsync(default));
+        Assert.Equal(ReportExportStatus.Queued, job.Status);
+
+        // This stub checks the port boundary, NOT PDF parsing or Arabic rendering.
+        var renderer = new Renderer("%PDF-1.7\n%%EOF"u8.ToArray());
+        var worker = new ReportExportWorker(new Queue(work), new Authority(job.OwnerId),
+            new Scope(), new Rows(), store, new Clock(), renderer);
+        Assert.True(worker.PdfAvailable);
+        Assert.True(await worker.RunNextPdfAsync(default));
+        Assert.Equal(ReportExportStatus.Ready, job.Status);
+        Assert.EndsWith(".pdf", job.ArtifactKey);
+        Assert.Equal(1, renderer.Calls);
+        Assert.Equal(1, store.Calls);
+        Assert.True(work.Committed);
+
+        var invalid = Job("pdf");
+        var invalidWork = new Work(invalid);
+        var bad = new ReportExportWorker(new Queue(invalidWork), new Authority(invalid.OwnerId),
+            new Scope(), new Rows(), store, new Clock(), new Renderer("not a pdf"u8.ToArray()));
+        Assert.True(await bad.RunNextPdfAsync(default));
+        Assert.Equal(ReportExportStatus.Failed, invalid.Status);
+        Assert.Equal(1, store.Calls);
+        Assert.True(invalidWork.Committed);
+    }
+
+    [Fact]
+    public async Task Replacement_session_and_oversized_source_never_publish()
+    {
+        var job = Job();
+        var work = new Work(job);
+        var store = new Store();
+        var worker = new ReportExportWorker(new Queue(work),
+            new Authority(job.OwnerId) { ReplaceSession = true }, new Scope(), new Rows(), store, new Clock());
+        Assert.True(await worker.RunNextCsvAsync(default));
+        Assert.Equal(ReportExportStatus.Failed, job.Status);
+        Assert.True(work.Committed);
+        Assert.Equal(0, store.Calls);
+
+        var oversized = Job();
+        var oversizedWork = new Work(oversized);
+        var tooLarge = new ReportExportWorker(new Queue(oversizedWork), new Authority(oversized.OwnerId),
+            new Scope(), new OversizedRows(), store, new Clock());
+        Assert.True(await tooLarge.RunNextCsvAsync(default));
+        Assert.Equal(ReportExportStatus.Failed, oversized.Status);
+        Assert.True(oversizedWork.Committed);
+        Assert.Equal(0, store.Calls);
+    }
+
+    private sealed class Renderer(byte[] bytes) : IPdfReportRenderer
+    {
+        public int Calls { get; private set; }
+        public Task<ReadOnlyMemory<byte>> RenderAsync(ReportSelection selection, IReadOnlyList<ReportRow> rows,
+            int maxBytes, CancellationToken ct)
+        {
+            Calls++;
+            Assert.Equal("trips", selection.Kind);
+            Assert.Equal(ReportExportWorker.MaxBytes, maxBytes);
+            Assert.Equal("  =1+1", Assert.Single(rows).Label);
+            return Task.FromResult<ReadOnlyMemory<byte>>(bytes);
+        }
+    }
+
+    private sealed class OversizedRows : IReportRows
+    {
+        public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, ReportSelection selection,
+            Guid? after, int take, CancellationToken ct) => Task.FromResult<IReadOnlyList<ReportRow>>(
+            [new(Guid.NewGuid(),new string('x',ReportExportWorker.MaxCellChars+1),[])]);
+    }
+
     private sealed class Work(ReportExport job) : IReportExportWork
     {
         public ReportExport Export => job;
@@ -88,7 +166,7 @@ public sealed class ReportExportWorkerTests
     {
         public Task<IReportExportWork?> ClaimNextAsync(string format, CancellationToken ct)
         {
-            Assert.Equal("csv", format);
+            Assert.Equal(work.Export.Format, format);
             work.Export.Start();
             return Task.FromResult<IReportExportWork?>(work);
         }
@@ -97,11 +175,13 @@ public sealed class ReportExportWorkerTests
     {
         public int Calls { get; private set; }
         public bool RevokeAfterFirst { get; init; }
+        public bool ReplaceSession { get; init; }
+        private readonly Guid session = Guid.NewGuid();
         public Task<AuthenticatedActor?> ResolveAsync(Guid ownerId, CancellationToken ct)
         {
             Calls++;
             return Task.FromResult<AuthenticatedActor?>(RevokeAfterFirst && Calls > 1 ? null :
-                new(owner, Guid.NewGuid(), "control", ["adm-01.createExport"]));
+                new(owner, ReplaceSession && Calls > 1 ? Guid.NewGuid() : session, "control", ["adm-01.createExport"]));
         }
     }
     private sealed class Scope : IReportScope

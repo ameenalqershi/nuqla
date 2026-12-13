@@ -79,6 +79,24 @@ public static class FleetEndpoints
         }).ForOperation("reviewVehicle");
     }
 
+    public static IServiceCollection AddScopedFleetCategoryAdministration(this IServiceCollection services)
+    {
+        services.AddScoped<ScopedFleetCategoryCommand>();
+        return services;
+    }
+
+    public static void MapScopedFleetCategoryAdministration(this IEndpointRouteBuilder app)
+    {
+        app.MapPut("/api/v1/vehicle-categories/{id:guid}", async (Guid id, JsonElement body,
+            HttpContext c, ScopedFleetCategoryCommand command, CancellationToken ct) =>
+        {
+            var category = await command.ExecuteAsync(Actor(c), id, c.Version(),
+                RequestContracts.Decode<VehicleCategoryInput>(body), ct);
+            c.Response.Headers.ETag = $"\"{category.Version}\"";
+            return Results.Ok(category);
+        }).ForOperation("updateCategory");
+    }
+
     private static AuthenticatedActor Actor(HttpContext c)
     {
         var user = c.User;

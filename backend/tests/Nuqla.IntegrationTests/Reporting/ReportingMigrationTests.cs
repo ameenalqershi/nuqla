@@ -68,11 +68,12 @@ public sealed class ReportingMigrationTests
         builder.Services.AddSingleton<TimeProvider>(clock);
         builder.Services.AddSingleton<IReportDataScope>(policy);
         builder.Services.AddSingleton<IReportRows,newRows>();
-        builder.Services.AddSingleton<IReportArtifactLinks,TestLinks>();
-        builder.Services.AddReportingAccess().AddReportingPrivateFiles(root).AddReportingExports();
+        builder.Services.AddReportingAccess().AddReportingPrivateFiles(root)
+            .AddReportingDownloadLinks(new Uri("https://reports.example.invalid")).AddReportingExports();
         await using var app = builder.Build();
         app.UseExceptionHandler();app.UseStatusCodePages();app.UseRouting();app.UseAuthentication();app.UseAuthorization();
         app.MapReportingExports();
+        app.MapReportingDownloadGateway();
         try
         {
             await using(var scope=app.Services.CreateAsyncScope())
@@ -107,6 +108,7 @@ public sealed class ReportingMigrationTests
             Assert.Equal("queued",job.Status);
             Assert.Equal(job.Id,(await Read<ExportJob>(await Create(owner,input,"valid-key-0000001"))).Id);
             Assert.Equal(HttpStatusCode.Conflict,(await Create(owner,input with{ExportFormat="pdf"},"valid-key-0000001")).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,(await Create(owner,input with{ExportFormat="pdf"},"valid-key-0000002")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound,(await other.GetAsync(Exports+"/"+job.Id)).StatusCode);
             await using(var scope=app.Services.CreateAsyncScope())
             {
@@ -116,6 +118,19 @@ public sealed class ReportingMigrationTests
             Assert.Equal("ready",ready.Status);
             Assert.NotNull(ready.ExpiresAt);
             Assert.NotNull(ready.DownloadUrl);
+            var locator=new Uri(ready.DownloadUrl!);
+            Assert.Equal("reports.example.invalid",locator.Host);
+            using(var anonymous=app.GetTestClient())
+                Assert.Equal(HttpStatusCode.Unauthorized,(await anonymous.GetAsync(locator.AbsolutePath)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,(await unauthorized.GetAsync(locator.AbsolutePath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound,(await other.GetAsync(locator.AbsolutePath)).StatusCode);
+            using(var response=await owner.GetAsync(locator.AbsolutePath))
+            {
+                Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+                Assert.Contains("metric",await response.Content.ReadAsStringAsync());
+                Assert.Equal("attachment",response.Content.Headers.ContentDisposition!.DispositionType);
+                Assert.True(response.Headers.CacheControl!.NoStore);
+            }
             await using(var scope=app.Services.CreateAsyncScope())
             {
                 var identity=scope.ServiceProvider.GetRequiredService<IReportExportAuthority>();
@@ -126,6 +141,7 @@ public sealed class ReportingMigrationTests
                 Assert.Contains("metric",await reader.ReadToEndAsync());
             }
             policy.Allowed=false;
+            Assert.Equal(HttpStatusCode.Forbidden,(await owner.GetAsync(locator.AbsolutePath)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden,(await owner.GetAsync(Exports+"/"+job.Id)).StatusCode);
             policy.Allowed=true;
             // Session expiry is independent from retention. The worker and download were
@@ -139,6 +155,8 @@ public sealed class ReportingMigrationTests
                 Assert.NotNull(export.ArtifactDeletedAt);
                 Assert.Null(await files.OpenAsync(export.ArtifactKey!,default));
             }
+            clock.Value=Now;
+            Assert.Equal(HttpStatusCode.NotFound,(await owner.GetAsync(locator.AbsolutePath)).StatusCode);
         }
         finally
         {
@@ -194,8 +212,5 @@ public sealed class ReportingMigrationTests
         public Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor,ReportSelection selection,Guid? after,int take,CancellationToken ct)=>
             Task.FromResult<IReadOnlyList<ReportRow>>(after is null?[row]:[]);
     }
-    private sealed class TestLinks:IReportArtifactLinks
-    {
-        public Task<Uri> CreateReadLinkAsync(string artifactKey,DateTimeOffset expiresAt,CancellationToken ct)=>Task.FromResult(new Uri("https://example.invalid/private/report"));
-    }
+
 }
