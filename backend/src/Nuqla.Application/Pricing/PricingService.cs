@@ -8,7 +8,8 @@ namespace Nuqla.Application.Pricing;
 
 /// <summary>Internal trusted context from routing, service zone and fleet services, never a public DTO.</summary>
 public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
-    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null);
+    int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null,
+    DateTimeOffset? AvailabilityValidUntil = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
     IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null, IPricingFleetCommitGuard? fleetGuard = null)
@@ -126,7 +127,8 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
             await RequireCurrentZonesAsync(context.Evidence!, ct);
         var finalTime = clock.GetUtcNow();
         if (quotes.Any(q => q.ExpiresAt <= finalTime) ||
-            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge)))
+            contexts.Any(c => c.Evidence is not { } evidence || !evidence.IsFresh(finalTime, maximumRouteAge) ||
+                (c.AvailabilityValidUntil is { } deadline && deadline <= finalTime)))
             throw new AppFault(409, "state_conflict", "انتهت صلاحية بيانات التقدير");
         foreach (var quote in quotes)
         {
