@@ -5,6 +5,20 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: nuqla_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NUQLA_REQUIRE_POSTGRES: '1'
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_test;Username=nuqla_test;Password=ephemeral_ci_only
     defaults:
       run:
         working-directory: backend

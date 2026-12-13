@@ -1,0 +1,19 @@
+name: nuqla-dev
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: nuqla
+      POSTGRES_PASSWORD: ${NUQLA_POSTGRES_PASSWORD:?Set NUQLA_POSTGRES_PASSWORD locally}
+      POSTGRES_DB: nuqla
+    ports:
+      - "127.0.0.1:${NUQLA_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - nuqla_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuqla -d nuqla"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  nuqla_pg_data:
