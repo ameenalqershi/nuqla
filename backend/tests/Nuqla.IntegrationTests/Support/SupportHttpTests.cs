@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -122,6 +123,51 @@ public sealed class SupportHttpTests
         Assert.Single(workers.OfType<NoticePublicationWorker>());
         Assert.Single(workers.OfType<AttachmentVerificationWorker>());
         Assert.Single(workers.OfType<NoticePushWorker>());
+    }
+
+    [Fact]
+    public async Task SelectiveInboxCompositionRejectsPartialMappingsAndLeavesOtherRoutesDisabled()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration["ConnectionStrings:Nuqla"] = "Host=localhost;Database=nuqla_test;Username=nuqla_test";
+        builder.AddNuqla();
+        builder.Services.AddSupportRepository().AddSupportInbox();
+        Assert.DoesNotContain(builder.Services, x => x.ServiceType == typeof(SupportTicketService) ||
+            x.ServiceType == typeof(ISupportTripAuthority) || x.ServiceType == typeof(ISupportAssignmentAuthority) ||
+            x.ServiceType == typeof(AttachmentUploadService) || x.ServiceType == typeof(NoticeBroadcastService));
+        var count = builder.Services.Count;
+        Assert.Throws<InvalidOperationException>(() => builder.Services.AddSupportInbox());
+        Assert.Throws<InvalidOperationException>(() => builder.Services.AddSupportTickets());
+        Assert.Equal(count, builder.Services.Count);
+        await using var app = builder.Build();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        var routes = (IEndpointRouteBuilder)app;
+        int Mapped() => routes.DataSources.SelectMany(x => x.Endpoints).Count();
+        var initial = Mapped();
+        app.MapSupportOperations();
+        Assert.Equal(initial, Mapped());
+        Assert.Throws<ArgumentException>(() => app.MapSupportOperations("listNotifications", "unknown"));
+        Assert.Throws<ArgumentException>(() => app.MapSupportOperations("listNotifications", "listNotifications"));
+        Assert.Throws<InvalidOperationException>(() => app.MapSupportOperations("listNotifications", "createTicket"));
+        Assert.Equal(initial, Mapped());
+        app.MapSupportOperations("listNotifications");
+        Assert.Equal(initial + 1, Mapped());
+        Assert.Throws<InvalidOperationException>(() => app.MapSupportOperations("readNotification", "listNotifications"));
+        Assert.Equal(initial + 1, Mapped());
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            Assert.NotNull(scope.ServiceProvider.GetRequiredService<NoticeInboxService>());
+            Assert.Null(scope.ServiceProvider.GetService<SupportTicketService>());
+        }
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Notices)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Tickets)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(Notices + "/" + Guid.NewGuid() + "/read", null)).StatusCode);
+        await app.StopAsync();
     }
 
     [PostgresFact]
