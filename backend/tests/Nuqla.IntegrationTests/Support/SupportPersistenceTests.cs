@@ -509,6 +509,21 @@ public sealed class SupportPersistenceTests
             open.AddMessage(owner, false, "Changed", now, 1);
             await setup.SaveChangesAsync();
             Assert.False(await reader.IsCurrentAsync(actor, dashboard, facts, default));
+            // A same-revision cohort substitution must fail even when the
+            // replacement has the same status/count and the revision is reused.
+            scope.Value = new("r1", [open.Id], true);
+            scope.Next = new("r1", [foreign.Id], true);
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            scope.Value = new("r1", [open.Id, closed.Id], true);
+            // Mutate one real row during the second authority lookup. The
+            // unchanged scope IDs and unchanged open count must not hide it.
+            scope.DuringRecheck = async () =>
+            {
+                open.AddMessage(owner, false, "Concurrent update", now, 2);
+                await setup.SaveChangesAsync();
+            };
+            Assert.Null(await reader.ReadAsync(actor, dashboard, default));
+            Assert.NotNull(await reader.ReadAsync(actor, dashboard, default));
             Assert.Null(await reader.ReadAsync(actor with { SessionId = Guid.NewGuid() }, dashboard, default));
             Assert.Null(await reader.ReadAsync(actor with { Permissions = ["eng-02.getSupportSummary"] }, dashboard, default));
             scope.Value = new("r2", [open.Id], false);
@@ -554,12 +569,24 @@ public sealed class SupportPersistenceTests
     {
         public SupportReportTicketScope? Value { get; set; }
         public SupportReportTicketScope? Next { get; set; }
-        public Task<SupportReportTicketScope?> ResolveAsync(Nuqla.Application.Identity.AuthenticatedActor actor,
+        private int _callsUntilMutation;
+        private Func<Task>? _duringRecheck;
+        public Func<Task>? DuringRecheck
+        {
+            set { _duringRecheck = value; _callsUntilMutation = 2; }
+        }
+        public async Task<SupportReportTicketScope?> ResolveAsync(Nuqla.Application.Identity.AuthenticatedActor actor,
             SupportReportRequest request, DateTimeOffset observedAt, CancellationToken ct)
         {
             var result = Value;
             if (Next is not null) { Value = Next; Next = null; }
-            return Task.FromResult(result);
+            if (_duringRecheck is not null && --_callsUntilMutation == 0)
+            {
+                var mutate = _duringRecheck;
+                _duringRecheck = null;
+                await mutate();
+            }
+            return result;
         }
     }
 
