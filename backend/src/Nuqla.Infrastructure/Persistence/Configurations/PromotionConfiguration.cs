@@ -44,5 +44,61 @@ public static class PromotionConfiguration
         r.HasIndex(x => x.RiderId).IsUnique().HasFilter("\"ClaimsFirstTrip\"");
         r.HasIndex(x => new { x.PromotionId, x.RiderId });
         r.HasOne<VersionedPromotion>().WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Restrict);
+
+        var profiles = model.Entity<ReferralProfile>();
+        profiles.ToTable("referral_profiles", schema, t =>
+        {
+            t.HasCheckConstraint("ck_referral_profile_code", "length(trim(\"Code\")) > 0");
+            t.HasCheckConstraint("ck_referral_profile_url", "\"ShareUrl\" LIKE 'https://%'");
+        });
+        profiles.HasKey(x => x.OwnerId);
+        profiles.Property(x => x.OwnerId).ValueGeneratedNever();
+        profiles.Property(x => x.Code).UseCollation("C").HasMaxLength(128).IsRequired();
+        profiles.Property(x => x.ShareUrl).HasMaxLength(2048).IsRequired();
+        profiles.HasIndex(x => x.Code).IsUnique();
+
+        var attribution = model.Entity<ReferralAttribution>();
+        attribution.ToTable("referral_attributions", schema, t =>
+        {
+            t.HasCheckConstraint("ck_referral_distinct_accounts", "\"ReferrerId\" <> \"ReferredId\"");
+            t.HasCheckConstraint("ck_referral_ids", "\"ReferrerId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"ReferredId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+        });
+        attribution.HasKey(x => x.ReferredId);
+        attribution.Property(x => x.ReferredId).ValueGeneratedNever();
+        attribution.Property(x => x.ReferrerId);
+        attribution.Property(x => x.AttributedAt);
+        attribution.HasOne<ReferralProfile>().WithMany().HasForeignKey(x => x.ReferrerId).OnDelete(DeleteBehavior.Restrict);
+
+        var campaign = model.Entity<IncentiveCampaign>();
+        campaign.ToTable("incentive_campaigns", schema, t =>
+        {
+            t.HasCheckConstraint("ck_incentive_window", "\"ExpiresAt\" > \"StartsAt\"");
+            t.HasCheckConstraint("ck_incentive_values", "\"Target\" > 0 AND \"RewardMinor\" > 0");
+        });
+        campaign.HasKey(x => x.Id);
+        campaign.Property(x => x.Id).ValueGeneratedNever();
+        campaign.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        campaign.Property(x => x.StartsAt);
+        campaign.Property(x => x.ExpiresAt);
+        campaign.Property(x => x.Target);
+        campaign.Property(x => x.RewardMinor);
+
+        var assignment = model.Entity<IncentiveAssignment>();
+        assignment.ToTable("incentive_assignments", schema, t =>
+            t.HasCheckConstraint("ck_incentive_captain", "\"CaptainId\" <> '00000000-0000-0000-0000-000000000000'::uuid"));
+        assignment.HasKey(x => new { x.CampaignId, x.CaptainId });
+        assignment.Property(x => x.Tier).HasMaxLength(128);
+        assignment.HasOne<IncentiveCampaign>().WithMany().HasForeignKey(x => x.CampaignId).OnDelete(DeleteBehavior.Restrict);
+        assignment.HasIndex(x => new { x.CaptainId, x.CampaignId });
+
+        var settlement = model.Entity<IncentiveSettlement>();
+        settlement.ToTable("incentive_settlements", schema, t =>
+        {
+            t.HasCheckConstraint("ck_incentive_settlement_amount", "\"AmountMinor\" > 0");
+            t.HasCheckConstraint("ck_incentive_ledger_entry", "\"LedgerEntryId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+        });
+        settlement.HasKey(x => new { x.CampaignId, x.CaptainId });
+        settlement.HasIndex(x => x.LedgerEntryId).IsUnique();
+        settlement.HasOne<IncentiveAssignment>().WithMany().HasForeignKey(x => new { x.CampaignId, x.CaptainId }).OnDelete(DeleteBehavior.Restrict);
     }
 }

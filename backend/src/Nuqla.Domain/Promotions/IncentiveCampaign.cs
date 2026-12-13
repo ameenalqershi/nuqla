@@ -10,7 +10,7 @@ public sealed class IncentiveCampaign
     public IncentiveCampaign(Guid id, string title, DateTimeOffset startsAt, DateTimeOffset expiresAt,
         int target, long rewardMinor)
     {
-        if (id == Guid.Empty || string.IsNullOrWhiteSpace(title) || expiresAt <= startsAt || target <= 0 || rewardMinor <= 0)
+        if (id == Guid.Empty || string.IsNullOrWhiteSpace(title) || title.Trim().Length > 200 || expiresAt <= startsAt || target <= 0 || rewardMinor <= 0)
             throw new ArgumentException("Invalid incentive terms");
         Id = id; Title = title.Trim(); StartsAt = startsAt.ToUniversalTime();
         ExpiresAt = expiresAt.ToUniversalTime(); Target = target; RewardMinor = rewardMinor;
