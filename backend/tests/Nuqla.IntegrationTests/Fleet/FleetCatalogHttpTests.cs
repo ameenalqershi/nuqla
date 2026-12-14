@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -43,6 +44,20 @@ public sealed class FleetCatalogHttpTests
         Assert.Contains("fleet.captain_duty", script);
         Assert.Contains("ck_duty_trip", script);
         Assert.Contains("geography.captain_locations", script);
+    }
+
+    [Fact]
+    public async Task CategoryCatalogMappingDoesNotExposeVehicleMutation()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Services.AddFleetCatalog();
+        await using var app = builder.Build();
+        app.MapFleetCategoryCatalog();
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>().ToArray();
+        var catalog = Assert.Single(endpoints);
+        Assert.Equal("/api/v1/vehicle-categories", catalog.RoutePattern.RawText);
+        Assert.Equal(new[] { "GET" }, catalog.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
     }
 
     [PostgresFact]
@@ -113,7 +128,8 @@ public sealed class FleetCatalogHttpTests
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();
             app.UseRateLimiter(); app.UseAuthorization();
-            app.MapFleetCatalog();
+            app.MapFleetCategoryCatalog();
+            app.MapOwnFleetVehicle();
             app.MapScopedFleetVehicleReader();
             app.MapFleetVehicleReview();
             app.MapScopedFleetCategoryAdministration();
