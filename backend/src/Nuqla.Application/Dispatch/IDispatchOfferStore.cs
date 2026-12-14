@@ -6,6 +6,7 @@ namespace Nuqla.Application.Dispatch;
 /// No independent commit. Read-only discovery is advisory, never assignment authority.</summary>
 public interface IDispatchOfferStore
 {
+    Task StageNewAsync(DispatchOffer offer, CancellationToken ct);
     Task<DispatchOffer?> ReadOwnedAsync(Guid captainId, Guid offerId, CancellationToken ct);
     Task<DispatchOffer?> LoadOwnedForUpdateAsync(Guid tripId, Guid captainId, Guid offerId, CancellationToken ct);
     Task<IReadOnlyList<DispatchOffer>> LoadPendingCompetitorsAsync(Guid tripId, Guid acceptedOfferId, CancellationToken ct);

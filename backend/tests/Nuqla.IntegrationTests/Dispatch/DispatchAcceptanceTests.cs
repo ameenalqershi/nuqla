@@ -95,11 +95,7 @@ public sealed class DispatchAcceptanceTests
                     await setup.Database.ExecuteSqlInterpolatedAsync(
                         $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(actor.Id)}, 0))");
                     await new TrackingRepository(setup).StoreLatestAsync(actor.Id, new(point, now, 5, 1), default);
-                    offers.Add(new DispatchOffer(Guid.NewGuid(), trip, rider, actor.Id, vehicle.Id,
-                        category.Id, 1, category.Version, duty.Snapshot.Version, 4, pickup,
-                        now.AddSeconds(1), now.AddMinutes(1)));
                 }
-                setup.AddRange(offers);
                 await tx.CommitAsync(default);
             }
             var approval = new ApprovedTestVehicles(vehicles);
@@ -111,7 +107,55 @@ public sealed class DispatchAcceptanceTests
                     new TrackingRepository(db), new ZoneRepository(db), roads, policy, clock)
                     .GetPickupEstimateAsync(actors[i].Id, pickup, default));
             }
+
+            // Discover with the actual CAP service and its short transaction,
+            // then issue under the trip/fleet/MAP fences; never seed offers directly.
+            FleetCandidate[] discovered;
+            await using (var discovery = Open())
+            {
+                var catalog = new EfFleetCatalogStore(discovery);
+                var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(discovery),
+                    new CatalogEligibilitySource(catalog, approval), clock);
+                var page = await fleet.FindCandidatesWithEvidenceAsync(new EfUnitOfWork(discovery),
+                    category.Id, 4, null, 10, presence, default);
+                Assert.Null(discovery.Database.CurrentTransaction);
+                discovered = actors.Select(a => Assert.Single(page.Candidates, c => c.CaptainId == a.Id)).ToArray();
+            }
             var estimates = new[] { await Estimate(0), await Estimate(1) };
+            async Task<DispatchOffer> Issue(FleetCandidate candidate, PickupEstimate estimate, bool commit)
+            {
+                await using var db = Open();
+                var catalog = new EfFleetCatalogStore(db);
+                var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+                    new CatalogEligibilitySource(catalog, approval), clock);
+                var participant = new DispatchOfferIssuanceParticipant(new EfDispatchOfferStore(db),
+                    new TripDispatchParticipant(db, clock), fleet,
+                    new PickupLocationCommitGuard(new PostgresPickupLocationReadFence(db),
+                        new PostgresZoneCatalogReadFence(db), new ZoneRepository(db), policy, clock),
+                    new PostgresDispatchAcceptanceFence(db, clock), clock);
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(trip), default);
+                var offer = await participant.StageIssueAsync(trip, 1, candidate, estimate, null,
+                    new DispatchIssuancePolicy(TimeSpan.FromMinutes(1), presence, 10), default);
+                if (commit) await tx.CommitAsync(default);
+                return offer;
+            }
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                Issue(discovered[0] with { DutyVersion = discovered[0].DutyVersion + 1 }, estimates[0], true))).Status);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                Issue(discovered[0], estimates[0] with { DurationSeconds = 1 }, true))).Status);
+            await Issue(discovered[0], estimates[0], false);
+            await using (var check = Open())
+                Assert.False(await check.Set<DispatchOffer>().AnyAsync());
+            offers.Add(await Issue(discovered[0], estimates[0], true));
+            offers.Add(await Issue(discovered[1], estimates[1], true));
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                Issue(discovered[0], estimates[0], true))).Status);
+            Assert.All(offers, o =>
+            {
+                Assert.Equal(category.Version, o.CategoryVersion);
+                Assert.Equal(clock.GetUtcNow().AddMinutes(1), o.ExpiresAt);
+                Assert.Equal(DispatchOfferState.Pending, o.State);
+            });
 
             async Task<DispatchAcceptance> Accept(int i, PickupEstimate estimate, bool commit)
             {

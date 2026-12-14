@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Dispatch;
+using Nuqla.Application.Common;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Dispatch;
 
@@ -9,6 +10,20 @@ namespace Nuqla.Infrastructure.Dispatch;
 
 public sealed class EfDispatchOfferStore(DbContext db) : IDispatchOfferStore
 {
+    public async Task StageNewAsync(DispatchOffer offer, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+        await RequireTripLockAsync(offer.TripId, ct);
+        if (offer.State != DispatchOfferState.Pending || offer.Version != 1)
+            throw new InvalidOperationException("Only a new pending offer may be staged.");
+        if (await db.Set<DispatchOffer>().AnyAsync(x => x.TripId == offer.TripId &&
+            x.TripVersion == offer.TripVersion &&
+            (x.State == DispatchOfferState.Accepted ||
+             (x.CaptainId == offer.CaptainId && x.State == DispatchOfferState.Pending)), ct))
+            throw new AppFault(409, "state_conflict", "يوجد عرض قائم لهذا الإصدار من الرحلة");
+        db.Add(offer);
+    }
+
     public Task<DispatchOffer?> ReadOwnedAsync(Guid captainId, Guid offerId, CancellationToken ct) =>
         db.Set<DispatchOffer>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == offerId && x.CaptainId == captainId, ct);
