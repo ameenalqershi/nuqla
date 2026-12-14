@@ -202,6 +202,165 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.CaptainReviewRevision", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApprovalAuditId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApprovalReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApprovedPolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ApprovedPolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("ApprovalAuditId")
+                        .IsUnique();
+
+                    b.ToTable("review_revisions", "captain_onboarding", t =>
+                        {
+                            t.HasCheckConstraint("ck_review_revision_approval", "(\"ApprovedPolicyId\" IS NULL AND \"ApprovedPolicyVersion\" IS NULL AND \"ApprovalReviewerId\" IS NULL AND \"ApprovalAuditId\" IS NULL)\nOR (\"ApprovedPolicyId\" IS NOT NULL AND \"ApprovedPolicyId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ApprovedPolicyVersion\" IS NOT NULL AND \"ApprovedPolicyVersion\" > 0\nAND \"ApprovalReviewerId\" IS NOT NULL AND \"ApprovalReviewerId\" <> \"CaptainId\"\nAND \"ApprovalReviewerId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ApprovalAuditId\" IS NOT NULL AND \"ApprovalAuditId\" <> '00000000-0000-0000-0000-000000000000')");
+
+                            t.HasCheckConstraint("ck_review_revision_captain", "\"CaptainId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_review_revision_positive", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.DocumentReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AuditId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("DetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .UseCollation("C");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VerifiedFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuditId")
+                        .IsUnique();
+
+                    b.HasIndex("VerifiedFileId")
+                        .IsUnique();
+
+                    b.HasIndex("CaptainId", "Kind", "SubmittedAt")
+                        .IsUnique()
+                        .HasFilter("\"VehicleId\" IS NULL");
+
+                    b.HasIndex("CaptainId", "VehicleId", "DetailsVersion", "Kind", "SubmittedAt")
+                        .IsUnique()
+                        .HasFilter("\"VehicleId\" IS NOT NULL");
+
+                    b.ToTable("document_reviews", "captain_onboarding", t =>
+                        {
+                            t.HasCheckConstraint("ck_document_decision", "(\"State\" = 'Pending' AND \"Version\" = 1 AND \"ReviewerId\" IS NULL AND \"AuditId\" IS NULL AND \"DecidedAt\" IS NULL AND \"Reason\" IS NULL)\nOR (\"State\" IN ('Approved','Rejected','Revoked') AND \"Version\" > 1\n AND \"ReviewerId\" IS NOT NULL AND \"ReviewerId\" <> \"CaptainId\" AND \"ReviewerId\" <> '00000000-0000-0000-0000-000000000000'\n AND \"AuditId\" IS NOT NULL AND \"AuditId\" <> '00000000-0000-0000-0000-000000000000'\n AND \"DecidedAt\" IS NOT NULL AND \"DecidedAt\" >= \"SubmittedAt\"\n AND ((\"State\" = 'Approved' AND \"Reason\" IS NULL AND \"DecidedAt\" < \"ExpiresAt\")\n   OR (\"State\" IN ('Rejected','Revoked') AND \"Reason\" IS NOT NULL AND length(btrim(\"Reason\")) > 0)))");
+
+                            t.HasCheckConstraint("ck_document_ids", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND \"VerifiedFileId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"CaptainId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_document_kind", "length(btrim(\"Kind\")) > 0 AND \"Kind\" = btrim(\"Kind\")");
+
+                            t.HasCheckConstraint("ck_document_scope", "(\"VehicleId\" IS NULL AND \"DetailsVersion\" IS NULL) OR\n(\"VehicleId\" IS NOT NULL AND \"VehicleId\" <> '00000000-0000-0000-0000-000000000000'\n AND \"DetailsVersion\" IS NOT NULL AND \"DetailsVersion\" > 0)");
+
+                            t.HasCheckConstraint("ck_document_window", "\"ExpiresAt\" > \"SubmittedAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.ReviewDecisionRecord", b =>
+                {
+                    b.Property<Guid>("AuditId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("ReviewVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AuditId");
+
+                    b.HasIndex("CaptainId", "ReviewVersion")
+                        .IsUnique();
+
+                    b.HasIndex("DocumentId", "CaptainId");
+
+                    b.ToTable("review_decisions", "captain_onboarding", t =>
+                        {
+                            t.HasCheckConstraint("ck_review_decision_record", "\"AuditId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ReviewerId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ReviewerId\" <> \"CaptainId\" AND \"ReviewVersion\" > 1\nAND ((\"DocumentId\" IS NULL AND \"Decision\" = 'approveCaptain')\n  OR (\"DocumentId\" IS NOT NULL AND \"Decision\" IN ('approve','reject','revoke')))\nAND ((\"Decision\" IN ('reject','revoke') AND \"Reason\" IS NOT NULL AND length(btrim(\"Reason\")) > 0)\n  OR (\"Decision\" IN ('approve','approveCaptain') AND \"Reason\" IS NULL))");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Fleet.FleetCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1460,6 +1619,30 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.DocumentReview", b =>
+                {
+                    b.HasOne("Nuqla.Domain.CaptainOnboarding.CaptainReviewRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.ReviewDecisionRecord", b =>
+                {
+                    b.HasOne("Nuqla.Domain.CaptainOnboarding.CaptainReviewRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.CaptainOnboarding.DocumentReview", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "CaptainId")
+                        .HasPrincipalKey("Id", "CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Fleet.RegisteredVehicle", b =>
