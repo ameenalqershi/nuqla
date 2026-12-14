@@ -11,7 +11,7 @@ public sealed class DispatchOfferPersistenceTests
 {
     private sealed class OfferDb(DbContextOptions<OfferDb> options) : DbContext(options)
     {
-        protected override void OnModelCreating(ModelBuilder b) => b.ApplyConfiguration(new DispatchConfiguration());
+        protected override void OnModelCreating(ModelBuilder b) => DispatchConfiguration.Apply(b);
     }
 
     [Fact]
@@ -24,6 +24,15 @@ public sealed class DispatchOfferPersistenceTests
         Assert.Contains("WHERE \"State\" = 'Accepted'", sql);
         Assert.Contains("ck_offer_state", sql);
         Assert.True(db.Model.FindEntityType(typeof(DispatchOffer))!.FindProperty(nameof(DispatchOffer.Version))!.IsConcurrencyToken);
+    }
+
+    [Fact]
+    public void Default_shared_context_does_not_discover_unapproved_dispatch_mapping()
+    {
+        using var db = new Nuqla.Infrastructure.Persistence.NuqlaDbContext(
+            new DbContextOptionsBuilder<Nuqla.Infrastructure.Persistence.NuqlaDbContext>()
+                .UseNpgsql("Host=localhost;Database=nuqla_test;Username=nuqla_test").Options);
+        Assert.Null(db.Model.FindEntityType(typeof(DispatchOffer)));
     }
 
     [PostgresFact]

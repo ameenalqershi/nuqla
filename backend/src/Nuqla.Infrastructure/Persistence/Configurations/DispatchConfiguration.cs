@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Nuqla.Domain.Dispatch;
 
 namespace Nuqla.Infrastructure.Persistence.Configurations;
@@ -7,10 +6,11 @@ namespace Nuqla.Infrastructure.Persistence.Configurations;
 /// <summary>Opt-in mapping; the shared model and migration owner must explicitly
 /// register it. Accepted offers are immutable history, unique per trip revision.
 /// A later authorized reassignment requires a distinct trip revision.</summary>
-public sealed class DispatchConfiguration : IEntityTypeConfiguration<DispatchOffer>
+public static class DispatchConfiguration
 {
-    public void Configure(EntityTypeBuilder<DispatchOffer> b)
+    public static void Apply(ModelBuilder model)
     {
+        var b = model.Entity<DispatchOffer>();
         b.ToTable("offers", "dispatch", t =>
         {
             t.HasCheckConstraint("ck_offer_evidence", """
