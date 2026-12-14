@@ -257,11 +257,13 @@
     },
     {
       "issue": 31,
-      "agent": "rel01-agent5-20261215-0034",
+      "agent": "nuqla-owner-takeover-01",
       "paths": [
         "infra/release"
       ],
-      "claimedAt": "2026-12-14T21:36:16.685Z"
+      "claimedAt": "2026-12-14T21:36:16.685Z",
+      "recoveredFrom": "rel01-agent5-20261215-0034",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715963453"
     },
     {
       "issue": 32,
