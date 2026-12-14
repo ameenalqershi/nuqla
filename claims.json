@@ -12,6 +12,19 @@
       "claimedAt": "2026-12-13T07:55:21.295Z"
     },
     {
+      "issue": 5,
+      "agent": "id02-agent2-20261215-0027",
+      "paths": [
+        "backend/src/Nuqla.Application/Authorization",
+        "backend/src/Nuqla.Domain/Authorization",
+        "backend/src/Nuqla.Infrastructure/Authorization",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ResourceAuthorizationConfiguration.cs",
+        "backend/tests/Nuqla.IntegrationTests/Authorization",
+        "backend/tests/Nuqla.UnitTests/Authorization"
+      ],
+      "claimedAt": "2026-12-14T21:48:07.057Z"
+    },
+    {
       "issue": 6,
       "agent": "cus01-agent4-20261215-0034",
       "paths": [
