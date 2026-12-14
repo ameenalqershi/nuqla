@@ -227,13 +227,64 @@ public sealed class TripDispatchPersistenceTests
                 var notAssigned = trip.CaptainId == captain ? otherActor : captainActor;
                 Assert.NotNull(await participant.ReadAsync(assigned,tripId,default));
                 Assert.Null(await participant.ReadAsync(notAssigned,tripId,default));
+                // A trip row alone is not proof of current fleet assignment.
+                async Task<int> Arrive(AuthenticatedActor actor, long version, bool approved, bool commit)
+                {
+                    await using var db = Open();
+                    await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),default);
+                    try
+                    {
+                        var result = await new TripDispatchParticipant(db,clock).StageArrivedAsync(actor,tripId,version,
+                            new ControlledArrival(tripId,assigned.Id,approved),default);
+                        Assert.Equal(TripLifecycleStatus.Arrived,result.Status);
+                        Assert.Equal(3,result.Version);
+                        await db.SaveChangesAsync();
+                        if (commit) await tx.CommitAsync(default);
+                        return 200;
+                    }
+                    catch (AppFault fault) { return fault.Status; }
+                }
+                Assert.Equal(409,await Arrive(assigned,2,true,true));
+                // Isolated fixture for CAP's persisted assignment, not a DSP qualification.
+                await using (var db = Open())
+                {
+                    await using var tx = await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,default);
+                    db.Add(new FleetDutyRecord(CaptainDuty.Restore(assigned.Id,
+                        new DutySnapshot(DutyState.Busy,2,Now.AddSeconds(3),null,null,null,tripId,Guid.NewGuid()))));
+                    await tx.CommitAsync(default);
+                }
+                Assert.Equal(404,await Arrive(notAssigned,2,true,true));
+                Assert.Equal(412,await Arrive(assigned,1,true,true));
+                Assert.Equal(403,await Arrive(assigned,2,false,true));
+                Assert.Equal(200,await Arrive(assigned,2,true,false));
+                Assert.Equal(TripLifecycleStatus.Assigned,(await participant.ReadAsync(assigned,tripId,default))!.Status);
+                var arrivals = await Task.WhenAll(Arrive(assigned,2,true,true),Arrive(assigned,2,true,true));
+                Assert.Single(arrivals,x=>x==200);
+                Assert.Single(arrivals,x=>x==412);
+                Assert.Equal(TripLifecycleStatus.Arrived,(await participant.ReadAsync(assigned,tripId,default))!.Status);
                 var login = await verify.Set<LoginSession>().SingleAsync(x => x.Id == assigned.SessionId);
                 login.Revoke(Now.AddSeconds(3));
                 await verify.SaveChangesAsync();
                 Assert.Null(await participant.ReadAsync(assigned,tripId,default));
+                Assert.Equal(401,await Arrive(assigned,3,true,true));
             }
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
+    }
+
+    // Test-only arrival policy; actual MAP/owner evidence still required.
+    private sealed class ControlledArrival(Guid tripId, Guid captainId, bool approved) : ITripArrivalAuthority
+    {
+        public Task<bool> CanArriveAsync(AuthenticatedActor actor, TripArrivalFacts facts, CancellationToken ct)
+        {
+            Assert.Equal(tripId,facts.TripId);
+            Assert.Equal(captainId,facts.CaptainId);
+            Assert.Equal(captainId,actor.Id);
+            Assert.Equal(2,facts.TripVersion);
+            Assert.Equal(2,facts.DutyVersion);
+            Assert.Equal(new GeoCoordinate(15.35,44.2),facts.CanonicalPickup);
+            return Task.FromResult(approved);
+        }
     }
 
     // Controlled boundary, no production PAY authority claimed.

@@ -4,6 +4,9 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Trips;
 using Nuqla.Application.Identity;
+using Nuqla.Application.Fleet;
+using Nuqla.Domain.Fleet;
+using Nuqla.Infrastructure.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Persistence;
@@ -13,7 +16,7 @@ namespace Nuqla.Infrastructure.Trips;
 /// <summary>Reads persisted trip facts and stages only the TRP half of assignment.
 /// DSP must independently prove offer, actor, fleet and GPS evidence before commit.
 /// Not registered in the production host.</summary>
-public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider clock) : ITripDispatchParticipant, ITripParticipantReader
+public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider clock) : ITripDispatchParticipant, ITripParticipantReader, ITripArrivalParticipant
 {
     public async Task<DispatchableTripFacts?> ReadDispatchableAsync(Guid tripId, CancellationToken ct)
     {
@@ -48,6 +51,66 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
             throw new AppFault(409, "state_conflict", "الرحلة لم تعد متاحة للإسناد");
         }
         return trip.Version;
+    }
+
+    public async Task<TripParticipantFacts> StageArrivedAsync(AuthenticatedActor actor, Guid tripId,
+        long expectedVersion, ITripArrivalAuthority authority, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(authority);
+        if (actor.Role != "captain" || actor.Id == Guid.Empty || actor.SessionId == Guid.Empty)
+            throw AppFault.Forbidden();
+        if (tripId == Guid.Empty || expectedVersion < 1)
+            throw AppFault.Invalid("بيانات الرحلة غير صحيحة");
+        await RequireTripLockAsync(tripId, ct);
+        // Same order as DSP: trip -> fleet -> account/session -> any MAP fence.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
+        var duties = new EfFleetDutyStore(db);
+        await duties.RequireDispatchTransactionAsync(ct);
+        var accounts = await db.Set<UserAccount>().FromSqlInterpolated($"""
+            SELECT * FROM identity.accounts WHERE "Id" = {actor.Id} FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        var sessions = await db.Set<LoginSession>().FromSqlInterpolated($"""
+            SELECT * FROM identity.sessions WHERE "Id" = {actor.SessionId} AND "ActorId" = {actor.Id} FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        var session = sessions.SingleOrDefault();
+        var now = clock.GetUtcNow();
+        if (accounts.SingleOrDefault() is not { Status: "active", Role: "captain" } ||
+            session is null || session.RevokedAt is not null || session.UsedAt is not null ||
+            session.CreatedAt > now || session.AccessExpiresAt <= now)
+            throw new AppFault(401, "invalid_or_expired_token", "انتهت الجلسة؛ سجّل الدخول مجددًا");
+
+        var set = db.Set<TripLifecycle>();
+        db.ChangeTracker.DetectChanges();
+        var local = set.Local.SingleOrDefault(x => x.Id == tripId);
+        if (local is not null)
+        {
+            var entry = db.Entry(local);
+            if (entry.State != EntityState.Unchanged)
+                throw new InvalidOperationException("A trip mutation is already staged.");
+            await entry.ReloadAsync(ct);
+        }
+        var trip = await set.SingleOrDefaultAsync(x => x.Id == tripId && x.CaptainId == actor.Id, ct)
+            ?? throw AppFault.Missing();
+        if (trip.Version != expectedVersion) throw AppFault.Version();
+        if (trip.Status is not (TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving) ||
+            trip.AssignedAt is not { } assignedAt)
+            throw new AppFault(409, "state_conflict", "الرحلة ليست بانتظار الوصول");
+        var duty = (await duties.ReadAsync(actor.Id, ct)).Snapshot;
+        if (duty.State != DutyState.Busy || duty.AssignedTrip != trip.Id ||
+            duty.VehicleId is not { } vehicleId)
+            throw new AppFault(409, "state_conflict", "إسناد الرحلة غير صالح");
+        var facts = new TripArrivalFacts(trip.Id, trip.RiderId, actor.Id,
+            trip.Version, vehicleId, duty.Version, trip.PickupPoint, assignedAt);
+        if (!await authority.CanArriveAsync(actor, facts, ct))
+            throw AppFault.Forbidden();
+        now = clock.GetUtcNow();
+        if (now >= session.AccessExpiresAt)
+            throw new AppFault(401, "invalid_or_expired_token", "انتهت الجلسة؛ سجّل الدخول مجددًا");
+        try { trip.MarkArrived(expectedVersion, actor.Id, now); }
+        catch (InvalidOperationException)
+        { throw new AppFault(409, "state_conflict", "تعذر تحديث حالة الوصول"); }
+        return new(trip.Id, trip.RiderId, trip.CaptainId, trip.Status, trip.Version, trip.AssignedAt);
     }
 
     public async Task<TripParticipantFacts?> ReadAsync(AuthenticatedActor actor, Guid tripId, CancellationToken ct)
