@@ -163,6 +163,15 @@
       "claimedAt": "2026-12-14T01:53:07.843Z"
     },
     {
+      "issue": 15,
+      "agent": "saf01-agent6-20261215-0035",
+      "paths": [
+        "backend/src/Nuqla.Domain/Safety",
+        "backend/tests/Nuqla.UnitTests/Safety"
+      ],
+      "claimedAt": "2026-12-14T21:36:48.553Z"
+    },
+    {
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
