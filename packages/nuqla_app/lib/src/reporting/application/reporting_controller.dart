@@ -94,11 +94,10 @@ final class ReportingController extends ChangeNotifier {
     String Function()? newKey,
     DateTime Function()? now,
     this.artifactTransport,
-  }) : _newKey = newKey ?? _secureKey, _now = now ?? DateTime.now {
+  }) : _newKey = newKey ?? _secureKey, _now = now ?? DateTime.now,
+       _sessionChanges = sessionChanges {
     _acceptSession(initialSession);
-    _subscription = sessionChanges.listen(bindSession, onError: (Object _) {
-      bindSession(null);
-    }, onDone: () => bindSession(null));
+    _listenSession();
   }
 
   final NuqlaClient api;
@@ -108,7 +107,10 @@ final class ReportingController extends ChangeNotifier {
   bool downloadBusy = false;
   final String Function() _newKey;
   final DateTime Function() _now;
-  late final StreamSubscription<Session?> _subscription;
+  final Stream<Session?> _sessionChanges;
+  StreamSubscription<Session?>? _subscription;
+  int _subscriptionGeneration = 0;
+  bool _suspended = false;
   Set<String> _permissions = const {};
   bool _control = false;
   bool _disposed = false;
@@ -176,7 +178,7 @@ final class ReportingController extends ChangeNotifier {
     return List.generate(24, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   }
 
-  bool _allows(String op) => !_disposed && _control && _permissions.contains('adm-01.$op');
+  bool _allows(String op) => !_disposed && !_suspended && _control && _permissions.contains('adm-01.$op');
   bool _current(int generation) => !_disposed && generation == _generation;
 
   void _acceptSession(Session? session) {
@@ -185,9 +187,44 @@ final class ReportingController extends ChangeNotifier {
     _permissions = _control ? Set.unmodifiable(session!.permissions) : const {};
   }
 
+  void _listenSession() {
+    final generation = ++_subscriptionGeneration;
+    void accept(Session? session) {
+      if (_disposed || _suspended || generation != _subscriptionGeneration) return;
+      bindSession(session);
+    }
+    _subscription = _sessionChanges.listen(accept,
+      onError: (Object _) => accept(null), onDone: () => accept(null));
+  }
+
   void bindSession(Session? session) {
-    if (_disposed) return;
+    if (_disposed || _suspended) return;
     _acceptSession(session);
+    reset();
+  }
+
+  /// Call synchronously BEFORE awaiting logout, account switch, or another
+  /// auth transition. Cancel the old subscription and invalidate its queued
+  /// callbacks as well as every pending report, export and download.
+  void suspendSession() {
+    if (_disposed || _suspended) return;
+    _suspended = true;
+    ++_subscriptionGeneration;
+    final old = _subscription;
+    _subscription = null;
+    if (old != null) unawaited(old.cancel());
+    _acceptSession(null);
+    reset();
+  }
+
+  /// Only the host's authoritative, completed session may reopen the fence.
+  /// A failed/null authentication or queued stream event must not resume it.
+  /// The application's session stream is broadcast; otherwise fail closed.
+  void resumeSession(Session session) {
+    if (_disposed || !_suspended || !_sessionChanges.isBroadcast) return;
+    _acceptSession(session);
+    _suspended = false;
+    _listenSession();
     reset();
   }
 
@@ -702,7 +739,10 @@ final class ReportingController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
-    _subscription.cancel();
+    ++_subscriptionGeneration;
+    final old = _subscription;
+    _subscription = null;
+    if (old != null) unawaited(old.cancel());
     _clearQuery();
     _clearSummaries();
     _clearOverview();
