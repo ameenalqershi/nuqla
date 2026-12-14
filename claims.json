@@ -69,6 +69,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Geography",
         "backend/tests/Nuqla.UnitTests/Geography",
+        "packages/nuqla_app/lib/src/geography/application/confirmed_pickup_controller.dart",
         "packages/nuqla_app/lib/src/geography/application/location_search_controller.dart",
         "packages/nuqla_app/lib/src/geography/application/map_context_controller.dart",
         "packages/nuqla_app/lib/src/geography/application/trip_tracking_controller.dart",
