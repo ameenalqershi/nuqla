@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -127,7 +128,7 @@ public sealed class PromotionHttpTests
         public Ports Data { get; }
         public HttpClient Client { get; }
         private Host(WebApplication app, Ports data) { this.app = app; Data = data; Client = app.GetTestClient(); }
-        public static async Task<Host> StartAsync()
+        public static async Task<Host> StartAsync(string[]? operations = null)
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
@@ -152,7 +153,11 @@ public sealed class PromotionHttpTests
             app.UseExceptionHandler();
             app.UseAuthentication();
             app.UseAuthorization();
-            app.MapPromotionCatalog(); app.MapCouponChecks(); app.MapReferralReads(); app.MapIncentiveReads();
+            if (operations is null)
+            {
+                app.MapPromotionCatalog(); app.MapCouponChecks(); app.MapReferralReads(); app.MapIncentiveReads();
+            }
+            else app.MapPromotionOperations(operations);
             await app.StartAsync();
             return new Host(app, ports);
         }
@@ -167,6 +172,43 @@ public sealed class PromotionHttpTests
             return await Client.SendAsync(request);
         }
         public async ValueTask DisposeAsync() { Client.Dispose(); await app.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task SelectedCatalogReadDoesNotExposeAnyUnselectedWriteOrOtherRead()
+    {
+        await using var host = await Host.StartAsync(["listPromotions"]);
+        host.Login("staff-write");
+        Assert.Equal(HttpStatusCode.OK, (await host.Client.GetAsync("/api/v1/promotions")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed,
+            (await host.Write(HttpMethod.Post, "/api/v1/promotions", Input, "valid-test-key-0001")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await host.Write(HttpMethod.Put, $"/api/v1/promotions/{Guid.NewGuid()}", Input, version: "\"1\"")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.Client.GetAsync("/api/v1/referral")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await host.Client.GetAsync("/api/v1/incentives")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await host.Client.PostAsJsonAsync("/api/v1/coupons/check", new CouponCheck("CODE", Quote))).StatusCode);
+        Assert.Equal(0, host.Data.CommandCalls);
+        Assert.Empty(host.Data.Rows);
+    }
+
+    [Fact]
+    public async Task InvalidSelectionNeverPartiallyMapsRoutesAndDuplicateMappingIsRejected()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Services.AddScoped<PromotionCatalogService>();
+        await using var app = builder.Build();
+        var routes = (IEndpointRouteBuilder)app;
+        app.MapPromotionOperations();
+        Assert.Empty(routes.DataSources);
+        Assert.Throws<ArgumentException>(() => app.MapPromotionOperations("listPromotions", "unknown"));
+        Assert.Throws<ArgumentException>(() => app.MapPromotionOperations("listPromotions", "listPromotions"));
+        Assert.Throws<InvalidOperationException>(() => app.MapPromotionOperations("listPromotions", "checkCoupon"));
+        Assert.Empty(routes.DataSources);
+        app.MapPromotionOperations("listPromotions");
+        Assert.Single(routes.DataSources.SelectMany(x => x.Endpoints));
+        Assert.Throws<InvalidOperationException>(() => app.MapPromotionOperations("createPromotion", "listPromotions"));
+        Assert.Single(routes.DataSources.SelectMany(x => x.Endpoints));
     }
 
     [Fact]
