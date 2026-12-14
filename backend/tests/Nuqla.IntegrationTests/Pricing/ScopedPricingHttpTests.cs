@@ -79,7 +79,7 @@ public sealed class ScopedPricingHttpTests
             var before = new PricingRule(tariff.Id, tariff.ZoneId, tariff.CategoryId, new(100, "YER"),
                 new(200, "YER"), new(60, "YER"), new(0, "YER"), 1250, true, 1, new(30, "YER"), 15000, now);
             var input = new PricingRuleInput(new(200, "YER"), new(200, "YER"), new(60, "YER"),
-                new(0, "YER"), new(30, "YER"), 15000, 1250, now.AddMinutes(10), true);
+                new(0, "YER"), new(30, "YER"), 15000, 1250, now.AddMinutes(10).AddTicks(1234560), true);
             var after = before with { BaseFare = input.BaseFare, Version = 2, EffectiveFrom = input.EffectiveFrom };
             var digest = ScopedPricingAdministration.ComputeDigest(before, after);
             var proposal = Guid.NewGuid();
@@ -105,6 +105,9 @@ public sealed class ScopedPricingHttpTests
             await Expect(rider.AccessToken, input, HttpStatusCode.Forbidden);
             await Expect(requester.AccessToken, input, HttpStatusCode.Forbidden);
             await Expect(admin.AccessToken, input, HttpStatusCode.BadRequest, null);
+            await Expect(admin.AccessToken, input with { EffectiveFrom = input.EffectiveFrom.AddTicks(1) }, HttpStatusCode.BadRequest);
+            Assert.Equal(0, await Audits());
+            Assert.Equal(0, await Consumed());
             await Expect(admin.AccessToken, input with { BaseFare = new(201, "YER") }, HttpStatusCode.Forbidden);
             state.InvalidReceipt = true;
             await Expect(admin.AccessToken, input, HttpStatusCode.Forbidden);
@@ -118,6 +121,11 @@ public sealed class ScopedPricingHttpTests
             Assert.Equal(after, WireValidator.FromEmbeddedContract().Decode<PricingRule>(await success.Content.ReadAsStringAsync()));
             Assert.Equal(1, await Audits());
             Assert.Equal(1, await Consumed());
+            var persisted = await setup.Set<FareTariff>().AsNoTracking()
+                .SingleAsync(t => t.Id == tariff.Id && t.Version == 2);
+            Assert.Equal(input.EffectiveFrom, persisted.EffectiveFrom);
+            var persistedRule = after with { EffectiveFrom = persisted.EffectiveFrom };
+            Assert.Equal(digest, ScopedPricingAdministration.ComputeDigest(before, persistedRule));
             await Expect(admin.AccessToken, input, HttpStatusCode.PreconditionFailed);
             state.Revoked = true;
             await Expect(admin.AccessToken, input, HttpStatusCode.Forbidden, 2);
