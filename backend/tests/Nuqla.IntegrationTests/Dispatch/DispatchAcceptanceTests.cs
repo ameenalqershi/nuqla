@@ -164,6 +164,35 @@ public sealed class DispatchAcceptanceTests
                     estimate, presence, default);
             }
 
+            // Simulate a historical booking revision that differs from the
+            // current category/offer, without changing the live fleet catalog.
+            // Use a test-only persisted fixture mutation under the trip lock.
+            async Task SetBookedCategoryRevision(long revision)
+            {
+                await using var db = Open();
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(trip), default);
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE trips.trips SET \"CategoryVersion\" = {revision} WHERE \"Id\" = {trip}");
+                await tx.CommitAsync(default);
+            }
+            await SetBookedCategoryRevision(category.Version + 1);
+            var staleCategory = await Assert.ThrowsAsync<AppFault>(() => Command(0, estimates[0]));
+            Assert.Equal(412, staleCategory.Status);
+            Assert.Equal("version_conflict", staleCategory.Code);
+            await using (var check = Open())
+            {
+                Assert.Equal(TripLifecycleStatus.Searching, (await check.Set<TripLifecycle>().SingleAsync()).Status);
+                Assert.Equal(category.Version + 1, (await check.Set<TripLifecycle>().SingleAsync()).CategoryVersion);
+                Assert.All(await check.Set<DispatchOffer>().AsNoTracking().ToListAsync(),
+                    x => Assert.Equal(DispatchOfferState.Pending, x.State));
+                Assert.Equal(DutyState.Online, (await new EfFleetDutyStore(check)
+                    .ReadAsync(actors[0].Id, default)).Snapshot.State);
+                Assert.False(await check.IdempotencyRecords.AnyAsync(x =>
+                    x.OperationId == DispatchAcceptanceCommand.Operation));
+            }
+            // Restore the original fixture; the same key is still usable.
+            await SetBookedCategoryRevision(category.Version);
+
             // Failure does not store a replay; the same key can recover.
             Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Command(0, null))).Status);
             Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>

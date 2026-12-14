@@ -61,6 +61,10 @@ public sealed class DispatchAcceptanceParticipant(IDispatchOfferStore offers,
             !offer.MatchesTrip(trip.TripId, trip.RiderId, trip.Version,
                 trip.CategoryId, trip.Passengers, trip.CanonicalPickup))
             throw Conflict();
+        // A live category matching the offer is not enough: the rider booked
+        // against a particular category revision. Never silently change terms.
+        if (trip.CategoryVersion < 1 || offer.CategoryVersion != trip.CategoryVersion)
+            throw AppFault.Version();
 
         await fence.AcquireFleetAsync(ct);
         var accessExpiresAt = await fence.LockLiveCaptainAsync(actor, ct);
