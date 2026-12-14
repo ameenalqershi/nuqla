@@ -151,7 +151,9 @@
         "packages/nuqla_app/lib/src/app/app_dependencies.dart",
         "packages/nuqla_app/lib/src/app/original_design_runtime.dart",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
-        "packages/nuqla_app/test/reporting_controller_test.dart"
+        "packages/nuqla_app/test/reporting_controller_test.dart",
+        "tools/finalize-screen-contracts.mjs",
+        "tools/verify-contracts.mjs"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
     },
