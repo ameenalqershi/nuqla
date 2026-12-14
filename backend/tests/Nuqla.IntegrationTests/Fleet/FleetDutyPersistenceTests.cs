@@ -1015,20 +1015,29 @@ public sealed class FleetDutyPersistenceTests
             services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
             services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
             services.AddSingleton<TimeProvider>(clock);
-            services.AddScoped<IFleetReviewEvidenceSource>(_ => new ExactReviewFacts(review, documents));
+            services.AddScoped<IFleetReviewEvidenceSource>(sp => new ExactReviewFacts(review, documents,
+                sp.GetRequiredService<IFleetDutyStore>()));
             services.AddVerifiedFleetEligibility();
             await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
             await using (var scope = provider.CreateAsyncScope())
             {
                 var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
-                Assert.Empty((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+                Assert.Empty((await dispatch.FindCandidatesWithEvidenceAsync(
+                    scope.ServiceProvider.GetRequiredService<IUnitOfWork>(), category.Id, 4, null, 10, Limit, ct)).Candidates);
             }
             documents = documents with { DetailsVersion = 1 };
             FleetAssignmentEvidence evidence;
             await using (var scope = provider.CreateAsyncScope())
             {
                 var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
-                var candidate = Assert.Single((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+                var store = scope.ServiceProvider.GetRequiredService<IFleetDutyStore>();
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct));
+                var candidate = Assert.Single((await dispatch.FindCandidatesWithEvidenceAsync(
+                    scope.ServiceProvider.GetRequiredService<IUnitOfWork>(), category.Id, 4, null, 10, Limit, ct)).Candidates);
+                // Discovery returns only after the database transaction and lock are gone.
+                Assert.Null(scope.ServiceProvider.GetRequiredService<FleetContext>().Database.CurrentTransaction);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => store.RequireDispatchTransactionAsync(ct));
                 evidence = new FleetAssignmentEvidence(candidate.VehicleId, category.Version, candidate.DutyVersion);
                 await using var tx = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(FleetTransaction.LockKey, ct);
                 Assert.Equal(DutyState.Busy, (await dispatch.StageAssignmentAsync(captain, Guid.NewGuid(), category.Id,
@@ -1040,7 +1049,8 @@ public sealed class FleetDutyPersistenceTests
             await using (var scope = provider.CreateAsyncScope())
             {
                 var dispatch = scope.ServiceProvider.GetRequiredService<FleetDispatchService>();
-                Assert.Empty((await dispatch.FindCandidatesAsync(category.Id, 4, null, 10, Limit, ct)).Candidates);
+                Assert.Empty((await dispatch.FindCandidatesWithEvidenceAsync(
+                    scope.ServiceProvider.GetRequiredService<IUnitOfWork>(), category.Id, 4, null, 10, Limit, ct)).Candidates);
                 await using var tx = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(FleetTransaction.LockKey, ct);
                 var denied = await Assert.ThrowsAsync<AppFault>(() => dispatch.StageAssignmentAsync(captain, Guid.NewGuid(),
                     category.Id, 4, evidence, Limit, ct));
@@ -1199,13 +1209,19 @@ public sealed class FleetDutyPersistenceTests
         }
     }
 
-    private sealed class ExactReviewFacts(CaptainReviewEvidence review, VehicleReviewEvidence documents)
-        : IFleetReviewEvidenceSource
+    private sealed class ExactReviewFacts(CaptainReviewEvidence review, VehicleReviewEvidence documents,
+        IFleetDutyStore duties) : IFleetReviewEvidenceSource
     {
-        public Task<CaptainReviewEvidence?> CaptainAsync(Guid captainId, CancellationToken ct) =>
-            Task.FromResult<CaptainReviewEvidence?>(captainId == review.CaptainId ? review : null);
-        public Task<VehicleReviewEvidence?> VehicleAsync(Guid captainId, Guid vehicleId, CancellationToken ct) =>
-            Task.FromResult<VehicleReviewEvidence?>(captainId == documents.CaptainId && vehicleId == documents.VehicleId ? documents : null);
+        public async Task<CaptainReviewEvidence?> CaptainAsync(Guid captainId, CancellationToken ct)
+        {
+            await duties.RequireDispatchTransactionAsync(ct);
+            return captainId == review.CaptainId ? review : null;
+        }
+        public async Task<VehicleReviewEvidence?> VehicleAsync(Guid captainId, Guid vehicleId, CancellationToken ct)
+        {
+            await duties.RequireDispatchTransactionAsync(ct);
+            return captainId == documents.CaptainId && vehicleId == documents.VehicleId ? documents : null;
+        }
     }
 
     private sealed class TestCategoryAuthority(Guid actorId, Guid categoryId) : IFleetCategoryAdministrationAuthority

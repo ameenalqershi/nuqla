@@ -106,6 +106,21 @@ void main() {
     expect(c.error, isNull);
   });
 
+  test('synchronous session transition during selection cannot report success', () async {
+    final events = StreamController<Session?>.broadcast();
+    final c = buildController(events, MockClient((_) async => page([first])),
+        session('captain'));
+    addTearDown(() async { c.dispose(); await events.close(); });
+    await c.load();
+    c.addListener(() {
+      if (c.selected != null) c.suspendSession();
+    });
+    expect(c.select(first.id), isFalse);
+    expect(c.canList, isFalse);
+    expect(c.selected, isNull);
+    expect(c.items, isEmpty);
+  });
+
   test('queued old auth event and delayed response cannot restore data after suspend', () async {
     final events = StreamController<Session?>.broadcast();
     final pending = Completer<http.Response>();
