@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_app/src/geography/application/confirmed_pickup_controller.dart';
 import 'package:nuqla_rider/navigation_registry.dart';
 import 'package:nuqla_rider/features/design/generated/screen_01.dart';
 
@@ -375,7 +376,7 @@ void main() {
     },
   );
   testWidgets(
-    'original rider fare slots render typed quotes, retry empty result and gate booking',
+    'original rider fare slots use MAP confirmed canonical pickup, retry and gate booking',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -392,6 +393,9 @@ void main() {
       );
       var fareCalls = 0;
       var pickupCalls = 0;
+      var reverseCalls = 0;
+      const selectedPin = GeoPoint(latitude: 15.339, longitude: 44.209);
+      late final ConfirmedPickupController pickupController;
       FareQuote quote(
         String id,
         String category,
@@ -424,8 +428,7 @@ void main() {
             expect(current.actorId, actor);
             expect(current.accessToken, 'access-token-verified');
             pickupCalls++;
-            // Controlled input: production must supply MAP's confirmed pickup.
-            return pickup;
+            return pickupController.confirmedPickup(current);
           },
         ),
         transport: MockClient((r) async {
@@ -437,6 +440,10 @@ void main() {
             case '/api/v1/locations/search':
               expect(jsonDecode(r.body)['query'], 'صنعاء');
               return jsonResponse(AddressPage(items: [address]).toJson());
+            case '/api/v1/locations/reverse':
+              reverseCalls++;
+              expect(jsonDecode(r.body), selectedPin.toJson());
+              return jsonResponse(pickup.toJson());
             case '/api/v1/fare-quotes/options':
               expect(r.method, 'POST');
               expect(
@@ -473,7 +480,9 @@ void main() {
           }
         }),
       );
+      pickupController = ConfirmedPickupController(deps.api, deps.auth);
       addTearDown(deps.dispose);
+      addTearDown(pickupController.dispose);
       await tester.pumpWidget(
         NuqlaRuntimeApp(
           role: 'rider',
@@ -490,6 +499,17 @@ void main() {
         'صنعاء',
       );
       await tapKey(tester, 'design-search-submit');
+      // A selected pin and a resolved address are not confirmation.
+      pickupController.select(selectedPin);
+      await tester.runAsync(pickupController.resolveSelected);
+      await tester.pumpAndSettle();
+      final canonical = pickupController.candidate!;
+      expect(canonical.point.toJson(), pickup.point.toJson());
+      expect(canonical.point.toJson(), isNot(selectedPin.toJson()));
+      await tapKey(tester, 'rider-29-fig-19:2046');
+      expect(fareCalls, 0);
+      expect(find.byKey(const ValueKey('screen-29')), findsOneWidget);
+      expect(pickupController.confirm(canonical), isTrue);
       await tapKey(tester, 'rider-29-fig-19:2046');
       expect(find.byKey(const ValueKey('screen-42')), findsOneWidget);
       expect(fareCalls, 1);
@@ -502,7 +522,8 @@ void main() {
       await tapKey(tester, 'rider-42-fig-32:2566');
       expect(find.byKey(const ValueKey('screen-4')), findsOneWidget);
       expect(fareCalls, 3);
-      expect(pickupCalls, 3);
+      expect(pickupCalls, 4);
+      expect(reverseCalls, 1);
       expect(find.text('YER 4.90'), findsOneWidget);
       expect(find.text('YER 1234.56'), findsOneWidget);
       expect(find.text('2 – 3 دقائق • 6 ركاب'), findsOneWidget);
