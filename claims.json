@@ -13,7 +13,7 @@
     },
     {
       "issue": 5,
-      "agent": "id02-agent2-20261215-0027",
+      "agent": "nuqla-owner-takeover-01",
       "paths": [
         "backend/src/Nuqla.Application/Authorization",
         "backend/src/Nuqla.Domain/Authorization",
@@ -22,7 +22,9 @@
         "backend/tests/Nuqla.IntegrationTests/Authorization",
         "backend/tests/Nuqla.UnitTests/Authorization"
       ],
-      "claimedAt": "2026-12-14T21:48:07.057Z"
+      "claimedAt": "2026-12-14T21:48:07.057Z",
+      "recoveredFrom": "id02-agent2-20261215-0027",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715963453"
     },
     {
       "issue": 6,
