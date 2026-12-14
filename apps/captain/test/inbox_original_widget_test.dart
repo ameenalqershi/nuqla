@@ -44,6 +44,9 @@ final class _InboxQualificationRuntime extends DesignRuntime {
   }
 
   @override
+  List<ScreenAction> actions(ScreenSpec spec) => slots.actionsFor(spec);
+
+  @override
   Future<bool> activate(BuildContext context, int number, ScreenAction action) async {
     if (number != screen || !slots.handlesAction(action.id)) return false;
     final selected = slots.noticeForAction(action.id);
@@ -115,8 +118,21 @@ void main() {
       await until(tester, () => find.text('إشعار فعلي من الخادم').evaluate().isNotEmpty);
       expect(find.text('دفعة جديدة'), findsNothing);
       expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey(emptyAction)));
-      await tester.pumpAndSettle();
+      // Missing cards have no tap or screen-reader target. Even an old
+      // action callback is consumed rather than falling through to preview.
+      expect(find.byKey(const ValueKey(emptyAction)), findsNothing);
+      final actualTarget = find.byKey(const ValueKey(firstAction));
+      expect(find.ancestor(of: actualTarget, matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'إشعار فعلي من الخادم',
+      )), findsOneWidget);
+      final projected = runtime.actions(nuqlaScreens[screen]!)
+          .singleWhere((a) => a.id == firstAction);
+      expect(projected.target, isNull);
+      expect(projected.notice, isNull);
+      expect(projected.selection, isNull);
+      final oldEmpty = nuqlaScreens[screen]!.actions
+          .singleWhere((a) => a.id == emptyAction);
+      expect(await runtime.activate(tester.element(actualTarget), screen, oldEmpty), isTrue);
       expect(calls.length, 1);
       expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
       await tester.runAsync(() async {
@@ -133,8 +149,11 @@ void main() {
       await tester.pump();
       expect(find.text('إشعار فعلي من الخادم'), findsNothing);
       expect(find.text('الإشعارات غير متاحة'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey(firstAction)));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey(firstAction)), findsNothing);
+      final oldFirst = nuqlaScreens[screen]!.actions
+          .singleWhere((a) => a.id == firstAction);
+      expect(await runtime.activate(
+        tester.element(find.byKey(ValueKey('screen-$screen'))), screen, oldFirst), isTrue);
       expect(calls.length, 3);
       expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
