@@ -265,7 +265,8 @@
       "paths": [
         "docs/architecture/parallel-agent-coordination.md",
         "docs/quality/takeover-checkpoint.md",
-        "tools/agent-claims.mjs"
+        "tools/agent-claims.mjs",
+        "tools/test-agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
     }
