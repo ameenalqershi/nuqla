@@ -1,0 +1,62 @@
+namespace Nuqla.Domain.Reporting;
+
+public enum ReportExportStatus { Queued, Running, Ready, Failed }
+
+/// <summary>Private artifact identity; public URLs are never persisted in the aggregate.</summary>
+public sealed class ReportExport
+{
+    private ReportExport() { }
+
+    public ReportExport(Guid ownerId, ReportSelection selection, string format)
+    {
+        if (ownerId == Guid.Empty) throw new ArgumentException("Owner required.", nameof(ownerId));
+        ArgumentNullException.ThrowIfNull(selection);
+        if (format is not ("csv" or "pdf")) throw new ArgumentException("Unsupported format.", nameof(format));
+        Id = Guid.NewGuid();
+        OwnerId = ownerId;
+        Selection = selection;
+        Format = format;
+    }
+
+    public Guid Id { get; private set; }
+    public Guid OwnerId { get; private set; }
+    public ReportSelection Selection { get; private set; } = null!;
+    public string Format { get; private set; } = null!;
+    public ReportExportStatus Status { get; private set; } = ReportExportStatus.Queued;
+    public DateTimeOffset? ExpiresAt { get; private set; }
+    public string? ArtifactKey { get; private set; }
+    public DateTimeOffset? ArtifactDeletedAt { get; private set; }
+
+    public void Start()
+    {
+        Require(ReportExportStatus.Queued);
+        Status = ReportExportStatus.Running;
+    }
+
+    public void Complete(DateTimeOffset now, DateTimeOffset expiresAt)
+    {
+        Require(ReportExportStatus.Running);
+        // PostgreSQL timestamptz precision is one microsecond; never extend an expiry on reload.
+        expiresAt = expiresAt.ToUniversalTime();
+        expiresAt = expiresAt.AddTicks(-(expiresAt.Ticks % 10));
+        if (expiresAt <= now) throw new ArgumentException("Expiry must be in the future.", nameof(expiresAt));
+        ArtifactKey = $"report-exports/{OwnerId:N}/{Id:N}.{Format}";
+        ExpiresAt = expiresAt.ToUniversalTime();
+        Status = ReportExportStatus.Ready;
+    }
+
+    public void Fail()
+    {
+        Require(ReportExportStatus.Running);
+        Status = ReportExportStatus.Failed;
+    }
+
+    public bool CanDownload(Guid actorId, DateTimeOffset now) =>
+        actorId == OwnerId && Status == ReportExportStatus.Ready &&
+        ExpiresAt is { } expiry && now < expiry && ArtifactKey is not null && ArtifactDeletedAt is null;
+
+    private void Require(ReportExportStatus expected)
+    {
+        if (Status != expected) throw new InvalidOperationException("Invalid report export transition.");
+    }
+}
