@@ -258,15 +258,41 @@ public sealed class TripDispatchPersistenceTests
                 Assert.Equal(403,await Arrive(assigned,2,false,true));
                 Assert.Equal(200,await Arrive(assigned,2,true,false));
                 Assert.Equal(TripLifecycleStatus.Assigned,(await participant.ReadAsync(assigned,tripId,default))!.Status);
-                var arrivals = await Task.WhenAll(Arrive(assigned,2,true,true),Arrive(assigned,2,true,true));
-                Assert.Single(arrivals,x=>x==200);
-                Assert.Single(arrivals,x=>x==412);
+                var arrivalKey = Guid.NewGuid().ToString("N");
+                async Task<TripArrivalReceipt> ArriveCommand(AuthenticatedActor actor, long version,
+                    string key, bool approved)
+                {
+                    await using var db = Open();
+                    var p = new TripDispatchParticipant(db,clock);
+                    var command = new TripArrivalCommand(p,p,new IdempotentCommand(db,new EfUnitOfWork(db),clock));
+                    return await command.ExecuteAsync(actor,tripId,version,key,
+                        new ControlledArrival(tripId,assigned.Id,approved),default);
+                }
+                var denied = await Assert.ThrowsAsync<AppFault>(()=>ArriveCommand(assigned,2,arrivalKey,false));
+                Assert.Equal(403,denied.Status);
+                Assert.False(await verify.IdempotencyRecords.AsNoTracking().AnyAsync(x=>
+                    x.ActorId==assigned.Id && x.OperationId==TripArrivalCommand.Operation && x.Key==arrivalKey));
+                var arrivals = await Task.WhenAll(ArriveCommand(assigned,2,arrivalKey,true),
+                    ArriveCommand(assigned,2,arrivalKey,true));
+                Assert.Equal(arrivals[0],arrivals[1]);
+                Assert.Equal(3,arrivals[0].Version);
+                // Replay bypasses the authority, not the current participant check.
+                Assert.Equal(arrivals[0],await ArriveCommand(assigned,2,arrivalKey,false));
+                var changed = await Assert.ThrowsAsync<AppFault>(()=>ArriveCommand(assigned,3,arrivalKey,true));
+                Assert.Equal("idempotency_conflict",changed.Code);
+                var duplicate = await Assert.ThrowsAsync<AppFault>(()=>
+                    ArriveCommand(assigned,2,Guid.NewGuid().ToString("N"),true));
+                Assert.Equal(412,duplicate.Status);
+                Assert.Equal(1,await verify.IdempotencyRecords.AsNoTracking().CountAsync(x=>
+                    x.ActorId==assigned.Id && x.OperationId==TripArrivalCommand.Operation));
                 Assert.Equal(TripLifecycleStatus.Arrived,(await participant.ReadAsync(assigned,tripId,default))!.Status);
                 var login = await verify.Set<LoginSession>().SingleAsync(x => x.Id == assigned.SessionId);
                 login.Revoke(Now.AddSeconds(3));
                 await verify.SaveChangesAsync();
                 Assert.Null(await participant.ReadAsync(assigned,tripId,default));
                 Assert.Equal(401,await Arrive(assigned,3,true,true));
+                var revokedReplay = await Assert.ThrowsAsync<AppFault>(()=>ArriveCommand(assigned,2,arrivalKey,true));
+                Assert.Equal(404,revokedReplay.Status);
             }
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
