@@ -90,6 +90,8 @@
         "backend/src/Nuqla.Infrastructure/Pricing",
         "backend/tests/Nuqla.IntegrationTests/Pricing",
         "backend/tests/Nuqla.UnitTests/Pricing",
+        "packages/nuqla_app/lib/src/app/app_dependencies.dart",
+        "packages/nuqla_app/lib/src/app/original_design_runtime.dart",
         "packages/nuqla_app/lib/src/pricing",
         "packages/nuqla_app/test/fare_options_controller_test.dart"
       ],
@@ -148,8 +150,6 @@
         "docs/architecture/module-activation-matrix.md",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
-        "packages/nuqla_app/lib/src/app/app_dependencies.dart",
-        "packages/nuqla_app/lib/src/app/original_design_runtime.dart",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart",
         "tools/finalize-screen-contracts.mjs",
