@@ -166,7 +166,7 @@ public sealed class SupportPersistenceTests
             var notices = await verify.Set<RecipientNotice>().ToListAsync();
             Assert.Equal(2, notices.Count);
             Assert.Single(await verify.Set<OutboxMessage>().ToListAsync());
-            var localized = Assert.Single(notices.Where(n => n.Title == "إغلاق التذكرة"));
+            var localized = Assert.Single(notices, n => n.Title == "إغلاق التذكرة");
             Assert.Equal("تم إغلاق تذكرة الدعم الخاصة بك.", localized.Body);
             Assert.All(notices, n =>
             {
