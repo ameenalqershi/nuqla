@@ -159,6 +159,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/SelectiveActivationTests.cs",
         "backend/tests/Nuqla.UnitTests/Reporting",
         "docs/architecture/module-activation-matrix.md",
         "docs/contracts/implemented-operations.json",
