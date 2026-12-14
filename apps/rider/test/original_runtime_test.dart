@@ -374,4 +374,152 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets(
+    'original rider fare slots render typed quotes, retry empty result and gate booking',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final requests = <http.Request>[];
+      final vault = MemoryVault()..value = session();
+      const economy = '55555555-5555-4555-8555-555555555555';
+      const taxi = '66666666-6666-4666-8666-666666666666';
+      const family = '77777777-7777-4777-8777-777777777777';
+      final pickup = Address(
+        id: '88888888-8888-4888-8888-888888888888',
+        label: 'نقطة الانطلاق المؤكدة',
+        formattedAddress: 'عنوان الانطلاق',
+        point: const GeoPoint(latitude: 15.34, longitude: 44.21),
+      );
+      var fareCalls = 0;
+      var pickupCalls = 0;
+      FareQuote quote(
+        String id,
+        String category,
+        int minor,
+        int seats,
+        int eta,
+      ) => FareQuote(
+        id: id,
+        categoryId: category,
+        categoryName: 'Catalog category',
+        seats: seats,
+        amount: Money(minorUnits: minor, currency: 'YER'),
+        distanceMeters: 1500,
+        durationSeconds: 90,
+        pickupEtaMinSeconds: eta,
+        pickupEtaMaxSeconds: eta + 60,
+        available: true,
+        expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 5)),
+        tariffVersion: 2,
+      );
+      final deps = AppDependencies(
+        role: 'rider',
+        baseUri: Uri.parse('https://api.test'),
+        vault: vault,
+        riderFareQualification: RiderFareQualification(
+          economyCategoryId: economy,
+          taxiCategoryId: taxi,
+          familyCategoryId: family,
+          confirmedPickup: (current) async {
+            expect(current.actorId, actor);
+            expect(current.accessToken, 'access-token-verified');
+            pickupCalls++;
+            // Controlled input: production must supply MAP's confirmed pickup.
+            return pickup;
+          },
+        ),
+        transport: MockClient((r) async {
+          requests.add(r);
+          expect(r.headers['authorization'], 'Bearer access-token-verified');
+          switch (r.url.path) {
+            case '/api/v1/me/places':
+              return jsonResponse({'items': []});
+            case '/api/v1/locations/search':
+              expect(jsonDecode(r.body)['query'], 'صنعاء');
+              return jsonResponse(AddressPage(items: [address]).toJson());
+            case '/api/v1/fare-quotes/options':
+              expect(r.method, 'POST');
+              expect(
+                jsonDecode(r.body),
+                FareRequest(pickup: pickup, destination: address).toJson(),
+              );
+              fareCalls++;
+              if (fareCalls == 1)
+                return jsonResponse(FareOptions(quotes: []).toJson());
+              if (fareCalls == 2) return http.Response('unavailable', 503);
+
+              return jsonResponse(
+                FareOptions(
+                  quotes: [
+                    quote(
+                      '99999999-9999-4999-8999-999999999999',
+                      taxi,
+                      123456,
+                      6,
+                      61,
+                    ),
+                    quote(
+                      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                      economy,
+                      490,
+                      4,
+                      45,
+                    ),
+                  ],
+                ).toJson(),
+              );
+            default:
+              throw StateError('Unexpected request: ${r.url.path}');
+          }
+        }),
+      );
+      addTearDown(deps.dispose);
+      await tester.pumpWidget(
+        NuqlaRuntimeApp(
+          role: 'rider',
+          screens: nuqlaScreens,
+          start: 1,
+          home: 2,
+          dependencies: deps,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'rider-02-fig-19:1982');
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-query')),
+        'صنعاء',
+      );
+      await tapKey(tester, 'design-search-submit');
+      await tapKey(tester, 'rider-29-fig-19:2046');
+      expect(find.byKey(const ValueKey('screen-42')), findsOneWidget);
+      expect(fareCalls, 1);
+      expect(find.text('لا توجد سيارات متاحة'), findsNWidgets(2));
+      await tapKey(tester, 'rider-42-fig-32:2566');
+      expect(find.byKey(const ValueKey('screen-42')), findsOneWidget);
+      expect(fareCalls, 2);
+      expect(find.text('لا توجد سيارات متاحة'), findsNothing);
+      expect(find.text('تعذر جلب العروض'), findsNWidgets(2));
+      await tapKey(tester, 'rider-42-fig-32:2566');
+      expect(find.byKey(const ValueKey('screen-4')), findsOneWidget);
+      expect(fareCalls, 3);
+      expect(pickupCalls, 3);
+      expect(find.text('YER 4.90'), findsOneWidget);
+      expect(find.text('YER 1234.56'), findsOneWidget);
+      expect(find.text('2 – 3 دقائق • 6 ركاب'), findsOneWidget);
+      expect(find.text('نقطة الانطلاق المؤكدة'), findsOneWidget);
+      expect(find.text('YER 800'), findsNothing);
+      expect(find.text('YER 1500'), findsNothing);
+      expect(find.text('الدفع غير متاح'), findsOneWidget);
+      await tapKey(tester, 'rider-04-fig-19:2054');
+      expect(find.byKey(const ValueKey('screen-4')), findsOneWidget);
+      await tapKey(tester, 'rider-04-fig-19:2052');
+      expect(find.byKey(const ValueKey('screen-5')), findsOneWidget);
+      await tapKey(tester, 'rider-05-fig-19:2066');
+      expect(find.byKey(const ValueKey('screen-32')), findsNothing);
+      expect(requests.where((r) => r.url.path.contains('bookings')), isEmpty);
+      expect(fareCalls, 3);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

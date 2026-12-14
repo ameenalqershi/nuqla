@@ -46,7 +46,7 @@ final class RiderFareSlots {
     (q) => !_categories.containsValue(q.categoryId.toLowerCase()),
   );
 
-  bool get showNoVehicles => controller.empty;
+  bool get showNoVehicles => controller.successfulEmptyResponse;
 
   bool selectScreen(int screen) {
     final quote = quoteForScreen(screen);
