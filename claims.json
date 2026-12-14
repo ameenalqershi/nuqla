@@ -123,7 +123,9 @@
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_19.dart",
+        "apps/captain/test/inbox_original_widget_test.dart",
         "apps/rider/lib/features/design/generated/screen_58.dart",
+        "apps/rider/test/inbox_original_widget_test.dart",
         "backend/src/Nuqla.Api/Support",
         "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
