@@ -85,6 +85,7 @@
         "apps/rider/lib/features/design/generated/screen_04.dart",
         "apps/rider/lib/features/design/generated/screen_05.dart",
         "apps/rider/lib/features/design/generated/screen_06.dart",
+        "apps/rider/lib/features/design/generated/screen_42.dart",
         "apps/rider/test/original_runtime_test.dart",
         "backend/src/Nuqla.Api/Pricing",
         "backend/src/Nuqla.Application/Pricing",
