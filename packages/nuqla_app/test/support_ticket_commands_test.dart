@@ -16,8 +16,10 @@ Session session(String role, {List<String> permissions = const [], String token 
       role: role, permissions: permissions, expiresAt: now.add(const Duration(minutes: 15)));
 TicketMessage message({String sender = actor, String body = 'Hello'}) =>
     TicketMessage(id: messageId, senderId: sender, body: body, createdAt: now);
-Ticket ticket() => Ticket(id: ticketId, subject: 'Support', category: 'general',
-    status: 'open', messages: [message()], version: 1, referenceNumber: 'T-1', createdAt: now);
+Ticket ticket({String status = 'open', int version = 1, String? assigned}) => Ticket(
+    id: ticketId, subject: 'Support', category: 'general', status: status,
+    messages: [message()], version: version, referenceNumber: 'T-1',
+    createdAt: now, assignedStaffId: assigned);
 http.Response receipt(Object value) => http.Response(jsonEncode(value), 200);
 const input = TicketInput(subject: 'Support', category: 'general', message: 'Hello');
 
@@ -132,5 +134,76 @@ void main() {
     expect(c.sent, isNull);
     expect(c.hasUnresolvedWrite, isTrue);
     expect(c.error, isNotNull);
+  });
+
+  test('control update uses exact version without inventing idempotency header', () async {
+    final changes = StreamController<Session?>.broadcast(sync: true);
+    var calls = 0;
+    final c = commands(MockClient((r) async {
+      calls++;
+      expect(r.method, 'PUT');
+      expect(r.url.path, '/api/v1/tickets/$ticketId');
+      expect(r.headers['if-match'], '"1"');
+      expect(r.headers['idempotency-key'], isNull);
+      expect(jsonDecode(r.body), {'status': 'inProgress', 'assignedStaffId': actor});
+      return receipt(ticket(status: 'inProgress', version: 2, assigned: actor).toJson());
+    }), changes, initial: session('control', permissions: ['eng-02.updateTicket']));
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    expect(await c.update(ticket(), const TicketUpdate(status: 'closed', message: 'Done')), isFalse);
+    expect(await c.update(ticket(), const TicketUpdate(status: 'open', message: 'Hello')), isFalse);
+    expect(await c.update(ticket(), const TicketUpdate(status: 'inProgress', assignedStaffId: actor)), isTrue);
+    expect(c.changed!.version, 2);
+    expect(c.created, isNull);
+    expect(calls, 1);
+  });
+
+  test('ambiguous update or stale version requires reconciliation, not retry', () async {
+    final changes = StreamController<Session?>.broadcast(sync: true);
+    var calls = 0;
+    final c = commands(MockClient((r) async {
+      calls++;
+      expect(r.headers['if-match'], calls == 1 ? '"1"' : '"2"');
+      return http.Response('conflict', calls == 1 ? 503 : 412);
+    }), changes, initial: session('control', permissions: ['eng-02.updateTicket']));
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    const update = TicketUpdate(status: 'inProgress', assignedStaffId: actor);
+    expect(await c.update(ticket(), update), isFalse);
+    expect(c.requiresReconciliation, isTrue);
+    expect(c.hasUnresolvedWrite, isTrue);
+    expect(await c.retry(), isFalse);
+    expect(await c.update(ticket(version: 2), update), isFalse);
+    expect(calls, 1);
+    // Runtime must reconcile against an authoritative read before reset.
+    c.reset();
+    expect(await c.update(ticket(version: 2), update), isFalse);
+    expect(c.requiresReconciliation, isTrue);
+    expect(calls, 2);
+  });
+
+  test('close reuses exact key and If-Match and returns a distinct change receipt', () async {
+    final changes = StreamController<Session?>.broadcast(sync: true);
+    final keys = <String?>[];
+    final c = commands(MockClient((r) async {
+      expect(r.method, 'POST');
+      expect(r.url.path, '/api/v1/tickets/$ticketId/close');
+      expect(r.headers['if-match'], '"1"');
+      expect(jsonDecode(r.body), {'reasonCode': 'resolved'});
+      keys.add(r.headers['idempotency-key']);
+      return keys.length == 1 ? http.Response('offline', 503)
+          : receipt(ticket(status: 'closed', version: 2).toJson());
+    }), changes, initial: session('control', permissions: ['eng-02.closeTicket']));
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    expect(await c.close(ticket(), const Reason(reasonCode: 'resolved')), isFalse);
+    expect(c.canRetry, isTrue);
+    expect(await c.retry(), isTrue);
+    expect(keys.length, 2);
+    expect(keys.first, isNotNull);
+    expect(keys.first, keys.last);
+    expect(c.changed!.status, 'closed');
+    expect(c.created, isNull);
+    expect(c.hasUnresolvedWrite, isFalse);
   });
 }
