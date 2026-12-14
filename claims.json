@@ -120,6 +120,8 @@
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_19.dart",
+        "apps/rider/lib/features/design/generated/screen_58.dart",
         "backend/src/Nuqla.Api/Support",
         "backend/src/Nuqla.Application/Support",
         "backend/src/Nuqla.Domain/Support",
@@ -128,9 +130,11 @@
         "backend/tests/Nuqla.IntegrationTests/Support",
         "backend/tests/Nuqla.UnitTests/Support",
         "packages/nuqla_app/lib/src/notifications/application/notice_inbox_controller.dart",
+        "packages/nuqla_app/lib/src/notifications/presentation/notice_inbox_slots.dart",
         "packages/nuqla_app/lib/src/support/application/support_ticket_commands.dart",
         "packages/nuqla_app/lib/src/support/application/support_ticket_reader.dart",
         "packages/nuqla_app/test/notice_inbox_controller_test.dart",
+        "packages/nuqla_app/test/notice_inbox_slots_test.dart",
         "packages/nuqla_app/test/support_ticket_commands_test.dart",
         "packages/nuqla_app/test/support_ticket_reader_test.dart"
       ],
