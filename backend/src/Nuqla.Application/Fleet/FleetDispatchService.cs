@@ -40,6 +40,25 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         return current;
     }
 
+    /// <summary>Bounded discovery with the durable CAP-01 evidence source. Owns
+    /// only a short database read transaction and releases the fleet lock before
+    /// returning advisory candidates. The caller must not already hold a transaction
+    /// and must never perform MAP/provider I/O inside this scope. No commit or
+    /// SaveChanges: discovery does not reserve a captain or persist any mutation.
+    /// The work and evidence stores must share the same scoped DbContext.</summary>
+    public async Task<FleetCandidatePage> FindCandidatesWithEvidenceAsync(IUnitOfWork work,
+        Guid categoryId, int passengers, Guid? after, int scanLimit, TimeSpan presenceLimit,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        ValidatePresence(presenceLimit);
+        if (scanLimit is < 1 or > 100 || after == Guid.Empty || categoryId == Guid.Empty || passengers <= 0)
+            throw AppFault.Invalid("بيانات البحث غير صالحة");
+        await using var transaction = await work.BeginAsync(FleetTransaction.LockKey, ct);
+        await duties.RequireDispatchTransactionAsync(ct);
+        return await FindCandidatesAsync(categoryId, passengers, after, scanLimit, presenceLimit, ct);
+    }
+
     public async Task<FleetCandidatePage> FindCandidatesAsync(Guid categoryId, int passengers,
         Guid? after, int scanLimit, TimeSpan presenceLimit, CancellationToken ct)
     {
