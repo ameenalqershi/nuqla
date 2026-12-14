@@ -26,11 +26,22 @@ public static class FleetEndpoints
 
     public static void MapFleetCatalog(this IEndpointRouteBuilder app)
     {
+        app.MapFleetCategoryCatalog();
+        app.MapOwnFleetVehicle();
+    }
+
+    // Independent activation candidate. The serial composition owner can
+    // enable catalog reads without exposing the vehicle mutation.
+    public static void MapFleetCategoryCatalog(this IEndpointRouteBuilder app)
+    {
         app.MapGet("/api/v1/vehicle-categories", async (HttpContext c, FleetCatalogService service,
             string? cursor, int? limit, CancellationToken ct) =>
             Results.Ok(await service.ListCategoriesAsync(Actor(c), cursor, limit ?? 25, ct)))
             .ForOperation("listCategories");
+    }
 
+    public static void MapOwnFleetVehicle(this IEndpointRouteBuilder app)
+    {
         app.MapPut("/api/v1/captains/me/vehicle", async (JsonElement body, HttpContext c,
             FleetCatalogService service, CancellationToken ct) =>
         {
