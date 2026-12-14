@@ -229,7 +229,10 @@ public sealed class SupportHttpTests
                 db.AddRange(own.Cast<object>().Append(foreign).Append(staffNotice));
                 await db.SaveChangesAsync();
             }
-            var page = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2"));
+            var firstPage = await owner.GetAsync(Notices + "?limit=2");
+            Assert.True(firstPage.Headers.CacheControl?.Private);
+            Assert.True(firstPage.Headers.CacheControl?.NoStore);
+            var page = await Read<NoticePage>(firstPage);
             Assert.Equal(own.Take(2).Select(x => x.Id), page.Items.Select(x => x.Id));
             Assert.NotNull(page.NextCursor);
             var tail = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2&cursor=" + page.NextCursor));
@@ -244,7 +247,11 @@ public sealed class SupportHttpTests
             Assert.Equal(HttpStatusCode.Forbidden, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
             var attempts = await Task.WhenAll(owner.PostAsync(ReadPath(own[0].Id), null),
                 owner.PostAsync(ReadPath(own[0].Id), null));
-            Assert.All(attempts, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+            Assert.All(attempts, response =>
+            {
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+                Assert.True(response.Headers.CacheControl?.NoStore);
+            });
             await using (var check = app.Services.CreateAsyncScope())
             {
                 var db = check.ServiceProvider.GetRequiredService<NuqlaDbContext>();
@@ -252,6 +259,38 @@ public sealed class SupportHttpTests
                 Assert.Equal(Now, rows.Single(x => x.Id == own[0].Id).ReadAt);
                 Assert.All(rows.Where(x => x.Id != own[0].Id), x => Assert.Null(x.ReadAt));
                 Assert.Empty(await db.OutboxMessages.ToListAsync());
+            }
+            // Every request must consult current persisted permissions and account state,
+            // even while the original access token is still valid.
+            await using (var change = app.Services.CreateAsyncScope())
+            {
+                var db = change.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account = await db.Set<UserAccount>().SingleAsync(x => x.Id == controlSession.ActorId);
+                account.SetPermissions(["eng-02.readNotification"]);
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, (await control.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await control.PostAsync(ReadPath(own[1].Id), null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
+            await using (var change = app.Services.CreateAsyncScope())
+            {
+                var db = change.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account = await db.Set<UserAccount>().SingleAsync(x => x.Id == controlSession.ActorId);
+                account.SetPermissions([]);
+                var captain = await db.Set<UserAccount>().SingleAsync(x => x.Id == otherSession.ActorId);
+                captain.Suspend();
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await other.PostAsync(ReadPath(foreign.Id), null)).StatusCode);
+            await using (var check = app.Services.CreateAsyncScope())
+            {
+                var db = check.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var rows = await db.Set<RecipientNotice>().AsNoTracking().ToListAsync();
+                Assert.Equal(Now, rows.Single(x => x.Id == staffNotice.Id).ReadAt);
+                Assert.Null(rows.Single(x => x.Id == foreign.Id).ReadAt);
+                Assert.Null(rows.Single(x => x.Id == own[1].Id).ReadAt);
             }
             Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Tickets)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync(Notices + "/preview", null)).StatusCode);
