@@ -20,7 +20,8 @@ public sealed class CaptainCommandPersistenceTests
 
     private sealed class Clock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public DateTimeOffset Current { get; set; } = Now;
+        public override DateTimeOffset GetUtcNow() => Current;
     }
 
     // Same production foundation, unit of work, command store and review mapping.
@@ -120,6 +121,8 @@ public sealed class CaptainCommandPersistenceTests
                 await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
                 await ddl.ExecuteNonQueryAsync(ct);
                 db.Add(new UserAccount(captain.Id, "+967700000001", "captain", Now));
+                db.Add(new LoginSession(captain.SessionId, captain.Id, Guid.NewGuid(),
+                    new string('a', 64), new string('b', 64), Now));
                 await db.SaveChangesAsync(ct);
             }
             Guid document;
@@ -177,6 +180,47 @@ public sealed class CaptainCommandPersistenceTests
                 Assert.True((await db.Set<CaptainReviewRevision>().SingleAsync(ct)).ApprovedFor(policy.Id, policy.Version));
                 Assert.All(await db.IdempotencyRecords.ToListAsync(ct), row =>
                     Assert.True(Guid.TryParse(System.Text.Json.JsonSerializer.Deserialize<string>(row.ResponseJson), out _)));
+                var reader = new OwnedCaptainDocumentReader(db, clock);
+                var item = Assert.Single((await reader.ListAsync(captain, null, 1, ct)).Items);
+                Assert.Equal(document, item.Id);
+                Assert.Equal(DocumentReviewState.Approved, item.State);
+                Assert.False(item.Expired);
+                Assert.False(item.Superseded);
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => reader.ListAsync(
+                    captain with { Id = Guid.NewGuid() }, null, 1, ct))).Status);
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => reader.ListAsync(
+                    captain with { SessionId = Guid.NewGuid() }, null, 1, ct))).Status);
+                Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => reader.ListAsync(captain, "bad", 1, ct))).Status);
+                // A newer submission must mark the old approved row superseded
+                // even when it lies on another page. Another owner's row is never returned.
+                clock.Current = Now.AddMinutes(1);
+                var replacement = Guid.NewGuid();
+                await using (var tx = await new EfUnitOfWork(db).BeginAsync(
+                    Nuqla.Application.Fleet.FleetTransaction.LockKey, ct))
+                {
+                    await new CaptainReviewStore(db, policy, clock).StageSubmissionAsync(
+                        new DocumentReview(replacement, captain.Id, null, null, "id", Guid.NewGuid(),
+                            clock.Current, Now.AddHours(2)), ct);
+                    await tx.CommitAsync(ct);
+                }
+                var foreign = Guid.NewGuid();
+                db.Add(new UserAccount(foreign, "+967700000002", "captain", Now));
+                db.Add(new CaptainReviewRevision(foreign));
+                db.Add(new DocumentReview(Guid.NewGuid(), foreign, null, null, "id",
+                    Guid.NewGuid(), Now, Now.AddHours(1)));
+                await db.SaveChangesAsync(ct);
+                var first = await reader.ListAsync(captain, null, 1, ct);
+                Assert.NotNull(first.NextCursor);
+                var second = await reader.ListAsync(captain, first.NextCursor, 1, ct);
+                Assert.Null(second.NextCursor);
+                var both = first.Items.Concat(second.Items).ToArray();
+                Assert.Equal(2, both.Length);
+                Assert.True(Assert.Single(both, x => x.Id == document).Superseded);
+                Assert.False(Assert.Single(both, x => x.Id == replacement).Superseded);
+                var session = await db.Set<LoginSession>().SingleAsync(ct);
+                session.Revoke(Now);
+                await db.SaveChangesAsync(ct);
+                Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => reader.ListAsync(captain, null, 1, ct))).Status);
             }
         }
         finally
