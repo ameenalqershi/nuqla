@@ -116,35 +116,92 @@ public static class PromotionEndpoints
         return services;
     }
 
-    public static void MapPromotionCatalog(this IEndpointRouteBuilder app)
+    private sealed record PromotionOperation(string Id);
+
+    /// <summary>Explicit per-operation opt-in for phased qualification. Validate the
+    /// entire selection before mapping routes. DI presence is not acceptance of
+    /// underlying authorities, commercial policy or production readiness.</summary>
+    public static void MapPromotionOperations(this IEndpointRouteBuilder app, params string[] operations)
     {
-        app.MapGet("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
-            string? cursor, int? limit, CancellationToken ct) =>
-            Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listPromotions");
-        app.MapPost("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
-            JsonElement body, CancellationToken ct) =>
-            Versioned(c, await s.CreateAsync(Actor(c), RequestContracts.Decode<PromotionInput>(body),
-                Key(c), ct))).ForOperation("createPromotion");
-        app.MapPut("/api/v1/promotions/{id:guid}", async (HttpContext c, PromotionCatalogService s,
-            Guid id, JsonElement body, CancellationToken ct) =>
-            Versioned(c, await s.UpdateAsync(Actor(c), id, RequestContracts.Decode<PromotionInput>(body),
-                c.Version(), ct))).ForOperation("updatePromotion");
+        ArgumentNullException.ThrowIfNull(operations);
+        var selected = operations.ToArray();
+        if (selected.Distinct(StringComparer.Ordinal).Count() != selected.Length)
+            throw new ArgumentException("Duplicate promotion operation.", nameof(operations));
+        var services = app.ServiceProvider.GetRequiredService<IServiceProviderIsService>();
+        var existing = app.DataSources.SelectMany(x => x.Endpoints)
+            .Select(x => x.Metadata.GetMetadata<PromotionOperation>()?.Id)
+            .Where(x => x is not null).ToHashSet(StringComparer.Ordinal);
+        foreach (var operation in selected)
+        {
+            var required = operation switch
+            {
+                "listPromotions" or "createPromotion" or "updatePromotion" => typeof(PromotionCatalogService),
+                "checkCoupon" => typeof(CouponCheckService),
+                "getReferral" => typeof(ReferralReadService),
+                "listIncentives" => typeof(IncentiveReadService),
+                _ => throw new ArgumentException("Unknown promotion operation.", nameof(operations))
+            };
+            if (existing.Contains(operation))
+                throw new InvalidOperationException($"Promotion operation already mapped: {operation}.");
+            if (!services.IsService(required))
+                throw new InvalidOperationException($"Promotion operation requires {required.Name}: {operation}.");
+        }
+        foreach (var operation in selected) MapOne(app, operation);
     }
 
+    public static void MapPromotionCatalog(this IEndpointRouteBuilder app) =>
+        app.MapPromotionOperations("listPromotions", "createPromotion", "updatePromotion");
+
     public static void MapCouponChecks(this IEndpointRouteBuilder app) =>
-        app.MapPost("/api/v1/coupons/check", async (HttpContext c, CouponCheckService s,
-            JsonElement body, CancellationToken ct) =>
-            Results.Ok(await s.CheckAsync(Actor(c), RequestContracts.Decode<CouponCheck>(body), ct)))
-            .ForOperation("checkCoupon");
+        app.MapPromotionOperations("checkCoupon");
 
     public static void MapReferralReads(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/v1/referral", async (HttpContext c, ReferralReadService s, CancellationToken ct) =>
-            Results.Ok(await s.GetAsync(Actor(c), ct))).ForOperation("getReferral");
+        app.MapPromotionOperations("getReferral");
 
     public static void MapIncentiveReads(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/v1/incentives", async (HttpContext c, IncentiveReadService s,
-            string? cursor, int? limit, CancellationToken ct) =>
-            Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listIncentives");
+        app.MapPromotionOperations("listIncentives");
+
+    private static void MapOne(IEndpointRouteBuilder app, string operation)
+    {
+        switch (operation)
+        {
+            case "listPromotions":
+                app.MapGet("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
+                    string? cursor, int? limit, CancellationToken ct) =>
+                    Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct)))
+                    .ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+            case "createPromotion":
+                app.MapPost("/api/v1/promotions", async (HttpContext c, PromotionCatalogService s,
+                    JsonElement body, CancellationToken ct) =>
+                    Versioned(c, await s.CreateAsync(Actor(c), RequestContracts.Decode<PromotionInput>(body),
+                        Key(c), ct))).ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+            case "updatePromotion":
+                app.MapPut("/api/v1/promotions/{id:guid}", async (HttpContext c, PromotionCatalogService s,
+                    Guid id, JsonElement body, CancellationToken ct) =>
+                    Versioned(c, await s.UpdateAsync(Actor(c), id, RequestContracts.Decode<PromotionInput>(body),
+                        c.Version(), ct))).ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+            case "checkCoupon":
+                app.MapPost("/api/v1/coupons/check", async (HttpContext c, CouponCheckService s,
+                    JsonElement body, CancellationToken ct) =>
+                    Results.Ok(await s.CheckAsync(Actor(c), RequestContracts.Decode<CouponCheck>(body), ct)))
+                    .ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+            case "getReferral":
+                app.MapGet("/api/v1/referral", async (HttpContext c, ReferralReadService s, CancellationToken ct) =>
+                    Results.Ok(await s.GetAsync(Actor(c), ct)))
+                    .ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+            case "listIncentives":
+                app.MapGet("/api/v1/incentives", async (HttpContext c, IncentiveReadService s,
+                    string? cursor, int? limit, CancellationToken ct) =>
+                    Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct)))
+                    .ForOperation(operation).WithMetadata(new PromotionOperation(operation));
+                break;
+        }
+    }
 
     private static AuthenticatedActor Actor(HttpContext c)
     {

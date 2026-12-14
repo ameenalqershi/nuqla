@@ -116,9 +116,114 @@ public sealed class FleetGeographyTests
         Assert.Equal(503,fault.Status);
     }
 
+    [Fact]
+    public async Task Original_pickup_estimate_passes_commit_guard_without_recomputing_route()
+    {
+        var captain = Guid.NewGuid();
+        var row = Observation(Now.AddSeconds(-4), 7);
+        var zone = Zone();
+        var roads = new Roads();
+        var zones = new Zones(zone);
+        var estimate = Assert.IsType<PickupEstimate>(await Service(new Tracking(captain,row),zones,roads)
+            .GetPickupEstimateAsync(captain,Pickup,default));
+        var fence = new Fence(captain,row);
+        var guard = new PickupLocationCommitGuard(fence,fence,zones,
+            new(TimeSpan.FromSeconds(30),TimeSpan.Zero,50),new Clock());
+        await guard.RequireCurrentAsync(estimate,Pickup,default);
+        Assert.Equal(new[]{"zone","location"},fence.Calls);
+        Assert.Equal(1,roads.Calls);
+    }
+
+    [Theory]
+    [InlineData("reconstructed")]
+    [InlineData("captain")]
+    [InlineData("sequence")]
+    [InlineData("metrics")]
+    [InlineData("pickup")]
+    public async Task Unbound_or_substituted_estimate_is_rejected_before_touching_fences(string fault)
+    {
+        var captain = Guid.NewGuid();
+        var row = Observation(Now.AddSeconds(-4),7);
+        var zones = new Zones(Zone());
+        var estimate = Assert.IsType<PickupEstimate>(await Service(new Tracking(captain,row),zones,new Roads())
+            .GetPickupEstimateAsync(captain,Pickup,default));
+        var pickup = Pickup;
+        switch(fault)
+        {
+            case "reconstructed":
+                estimate = new(estimate.CaptainId,estimate.ZoneId,estimate.ZoneVersion,
+                    estimate.LocationRecordedAt,estimate.LocationSequence,estimate.DistanceMeters,
+                    estimate.DurationSeconds,estimate.CalculatedAt); break;
+            case "captain": estimate=estimate with{CaptainId=Guid.NewGuid()};break;
+            case "sequence":estimate=estimate with{LocationSequence=8};break;
+            case "metrics":estimate=estimate with{DistanceMeters=1};break;
+            case "pickup":pickup=new(15.45,44.3);break;
+        }
+        var fence = new Fence(captain,row);
+        var guard = new PickupLocationCommitGuard(fence,fence,zones,
+            new(TimeSpan.FromSeconds(30),TimeSpan.Zero,50),new Clock());
+        Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>guard.RequireCurrentAsync(
+            estimate,pickup,default))).Status);
+        Assert.Empty(fence.Calls);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("same-sequence-changed-point")]
+    [InlineData("pickup-zone")]
+    [InlineData("expired-during-scan")]
+    public async Task Changed_persisted_evidence_or_elapsed_time_rejects_final_assignment_check(string fault)
+    {
+        var captain=Guid.NewGuid();
+        var row=Observation(Now.AddSeconds(-4),7);
+        var left=new ServiceZone(Guid.NewGuid(),Guid.NewGuid(),"Captain zone",
+            [new(15,44),new(15,44.25),new(16,44.25),new(16,44)],true,10000);
+        var right=new ServiceZone(Guid.NewGuid(),left.CityId,"Pickup zone",
+            [new(15,44.25),new(15,45),new(16,45),new(16,44.25)],true,10000);
+        var clock=new Clock();
+        var zones=new Zones(left,right){OnRead=reads=>
+        {
+            if(fault=="expired-during-scan" && reads==3) clock.Current=Now.AddSeconds(31);
+        }};
+        var roads=new Roads();
+        var estimate=Assert.IsType<PickupEstimate>(await Service(new Tracking(captain,row),zones,roads)
+            .GetPickupEstimateAsync(captain,Pickup,default));
+        var fence=new Fence(captain,fault switch
+        {
+            "missing"=>null,
+            "same-sequence-changed-point"=>new LocationObservation(new(15.36,44.2),
+                row.RecordedAt,row.AccuracyMeters,row.Sequence),
+            _=>row
+        });
+        if(fault=="pickup-zone")
+            zones.Items=[left,right.Revise(right.CityId,right.Name,right.Polygon,true,11000)];
+        var guard=new PickupLocationCommitGuard(fence,fence,zones,
+            new(TimeSpan.FromSeconds(30),TimeSpan.Zero,50),clock);
+        Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>guard.RequireCurrentAsync(
+            estimate,Pickup,default))).Status);
+        Assert.Equal(new[]{"zone","location"},fence.Calls);
+        Assert.Equal(1,roads.Calls);
+    }
+
+    private sealed class Fence(Guid captain, LocationObservation? row)
+        : IPickupLocationReadFence, IZoneCatalogReadFence
+    {
+        public List<string> Calls {get;}=[];
+        public Task RequireAsync(CancellationToken ct)
+        {Calls.Add("zone");return Task.CompletedTask;}
+        public Task<LocationObservation?> LockLatestAsync(Guid captainId,CancellationToken ct)
+        {
+            Assert.Equal(captain,captainId);
+            Assert.Equal(new[]{"zone"},Calls);
+            Calls.Add("location");
+            return Task.FromResult(row);
+        }
+    }
+
     private sealed class Clock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public DateTimeOffset Current { get; set; } = Now;
+        public override DateTimeOffset GetUtcNow() => Current;
     }
     private sealed class Tracking(Guid captainId, LocationObservation? observation) : ITrackingRepository
     {

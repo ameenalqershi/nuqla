@@ -591,16 +591,30 @@ public sealed class FleetDutyPersistenceTests
                     new SweepEligibility(vehicles, captains[0]), clock);
                 return new(store, dispatch, new TestWork(db), clock);
             }
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetEligibilitySource>(_ => new SweepEligibility(vehicles, captains[0]));
+            services.AddScoped<FleetDispatchService>();
+            services.AddSingleton<TimeProvider>(clock);
+            var schedule = new FleetAutoResumeSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1, Limit);
+            services.AddFleetAutoResumeMaintenance(schedule);
+            var descriptors = services.ToArray();
+            Assert.Throws<InvalidOperationException>(() => services.AddFleetAutoResumeMaintenance(schedule));
+            Assert.Equal(descriptors, services.ToArray());
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            using var scheduler = new FleetAutoResumeScheduler(provider.GetRequiredService<IServiceScopeFactory>(),
+                schedule, clock, NullLogger<FleetAutoResumeScheduler>.Instance);
+            var first = await scheduler.RunPageAsync(null, ct);
+            Assert.Equal(new AutoResumePage(1, 0, captains[0]), first);
+            var second = await scheduler.RunPageAsync(first.NextCursor, ct);
+            Assert.Equal(new AutoResumePage(1, 1, captains[1]), second);
+            var third = await scheduler.RunPageAsync(second.NextCursor, ct);
+            Assert.Equal(new AutoResumePage(1, 1, null), third);
             await using (var db = Open(connection))
-            {
-                var first = await Batch(db).RunAsync(null, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 0, captains[0]), first);
-                var second = await Batch(db).RunAsync(first.NextCursor, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 1, captains[1]), second);
-                var third = await Batch(db).RunAsync(second.NextCursor, 1, Limit, ct);
-                Assert.Equal(new AutoResumePage(1, 1, null), third);
                 Assert.Equal(new AutoResumePage(1, 0, null), await Batch(db).RunAsync(null, 10, Limit, ct));
-            }
             // Reset only the two eligible captains into another due break. Two
             // real independent contexts may discover the same candidates, but
             // the lock and in-transaction recheck allow exactly two resumes.
@@ -1042,6 +1056,138 @@ public sealed class FleetDutyPersistenceTests
                 Assert.Null(duty.AssignedTrip);
                 Assert.Null(duty.VehicleId);
             }
+        }
+        finally
+        {
+            await using var cleanup = new NpgsqlConnection(connection);
+            await cleanup.OpenAsync(ct);
+            using var builder = new NpgsqlCommandBuilder();
+            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    [PostgresFact]
+    public async Task ReconciliationSweepsIdleDutyOnlyAndPreservesActiveTrip()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var cs = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        var connection = cs.ConnectionString;
+        var ct = CancellationToken.None;
+        var eligible = Guid.NewGuid();
+        var online = Guid.NewGuid();
+        var resting = Guid.NewGuid();
+        var busy = Guid.NewGuid();
+        var trip = Guid.NewGuid();
+        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var approval = new TestApprovalAuthority(eligible) { Approved = true, VerifiedDetailsVersion = 1 };
+        var clock = new TestClock { Now = Now };
+        try
+        {
+            await using (var db = Open(connection))
+            {
+                await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                db.Add(category);
+                foreach (var id in new[] { eligible, online, resting, busy })
+                {
+                    var registered = new RegisteredVehicle(Guid.NewGuid(), id, category,
+                        "Make", "Model", id.ToString("N")[..12], "White", 4, 2020);
+                    registered.Review(1, true, category, true);
+                    if (id == eligible) approval.VerifiedVehicle = registered.Id;
+                    var vehicle = registered.Eligibility(category, true);
+                    var duty = new CaptainDuty(id);
+                    duty.GoOnline(1, true, vehicle, Now);
+                    if (id == resting) duty.StartBreak(2, Now, Now.AddMinutes(5), BreakResume.Manual);
+                    if (id == busy) duty.Assign(2, trip, true, vehicle, category.Id, 4, Now, Limit);
+                    db.AddRange(registered, new FleetDutyRecord(duty));
+                }
+                await db.SaveChangesAsync(ct);
+            }
+            var services = new ServiceCollection();
+            services.AddScoped(_ => Open(connection));
+            services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IUnitOfWork>(sp => new TestWork(sp.GetRequiredService<FleetContext>()));
+            services.AddScoped<IFleetEligibilitySource>(sp => new CatalogEligibilitySource(
+                sp.GetRequiredService<IFleetCatalogStore>(), approval));
+            services.AddScoped<FleetDispatchService>();
+            services.AddSingleton<TimeProvider>(clock);
+            var schedule = new FleetEligibilityReconciliationSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 1);
+            services.AddFleetEligibilityMaintenance(schedule);
+            var descriptors = services.ToArray();
+            Assert.Throws<InvalidOperationException>(() => services.AddFleetEligibilityMaintenance(schedule));
+            Assert.Equal(descriptors, services.ToArray());
+            await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+            using var scheduler = new FleetEligibilityReconciliationScheduler(
+                provider.GetRequiredService<IServiceScopeFactory>(), schedule, clock,
+                NullLogger<FleetEligibilityReconciliationScheduler>.Instance);
+            async Task<EligibilityReconciliationPage> Sweep(Guid? after, int limit)
+            {
+                if (limit == 1) return await scheduler.RunPageAsync(after, ct);
+                await using var scope = provider.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<FleetEligibilityReconciliationBatch>()
+                    .RunAsync(after, limit, ct);
+            }
+            Guid? cursor = null;
+            var scanned = 0;
+            var reconciled = 0;
+            do
+            {
+                var page = await Sweep(cursor, 1);
+                scanned += page.Scanned;
+                reconciled += page.Reconciled;
+                cursor = page.NextCursor;
+                Assert.InRange(scanned, 1, 3);
+            } while (cursor != null);
+            Assert.Equal(3, scanned);
+            Assert.Equal(2, reconciled);
+            Assert.Equal(new EligibilityReconciliationPage(1, 0, null), await Sweep(null, 10));
+            await using (var db = Open(connection))
+            {
+                var store = new EfFleetDutyStore(db);
+                Assert.Equal(DutyState.Online, (await store.ReadAsync(eligible, ct)).Snapshot.State);
+                Assert.Equal(DutyState.Offline, (await store.ReadAsync(online, ct)).Snapshot.State);
+                Assert.Equal(DutyState.Offline, (await store.ReadAsync(resting, ct)).Snapshot.State);
+                var active = (await store.ReadAsync(busy, ct)).Snapshot;
+                Assert.Equal(DutyState.Busy, active.State);
+                Assert.Equal(trip, active.AssignedTrip);
+                Assert.Equal(3L, active.Version);
+            }
+
+            // The eligible captain is discovered as idle. A separate committed
+            // assignment wins the fleet lock before reconciliation begins.
+            var newTrip = Guid.NewGuid();
+            await using (var worker = Open(connection))
+            {
+                var store = new EfFleetDutyStore(worker);
+                var catalog = new EfFleetCatalogStore(worker);
+                var dispatch = new FleetDispatchService(catalog, store, new CatalogEligibilitySource(catalog, approval), clock);
+                var work = new BeforeBeginWork(new TestWork(worker), async () =>
+                {
+                    await using var writer = Open(connection);
+                    var writerStore = new EfFleetDutyStore(writer);
+                    var writerCatalog = new EfFleetCatalogStore(writer);
+                    var writerDispatch = new FleetDispatchService(writerCatalog, writerStore,
+                        new CatalogEligibilitySource(writerCatalog, approval), clock);
+                    await using var tx = await new TestWork(writer).BeginAsync(FleetTransaction.LockKey, ct);
+                    var evidence = new FleetAssignmentEvidence(approval.VerifiedVehicle, category.Version, 2);
+                    await writerDispatch.StageAssignmentAsync(eligible, newTrip, category.Id, 4, evidence, Limit, ct);
+                    await tx.CommitAsync(ct);
+                    approval.Approved = false;
+                });
+                var page = await new FleetEligibilityReconciliationBatch(store, dispatch, work).RunAsync(null, 10, ct);
+                Assert.Equal(new EligibilityReconciliationPage(1, 0, null), page);
+            }
+            await using (var db = Open(connection))
+            {
+                var active = (await new EfFleetDutyStore(db).ReadAsync(eligible, ct)).Snapshot;
+                Assert.Equal(DutyState.Busy, active.State);
+                Assert.Equal(newTrip, active.AssignedTrip);
+                Assert.Equal(3L, active.Version);
+            }
+            Assert.Equal(new EligibilityReconciliationPage(0, 0, null), await Sweep(null, 10));
         }
         finally
         {
