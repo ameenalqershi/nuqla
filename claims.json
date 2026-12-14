@@ -153,7 +153,7 @@
     },
     {
       "issue": 12,
-      "agent": "dsp01-agent-20261214-0450",
+      "agent": "nuqla-owner-takeover-01",
       "paths": [
         "backend/src/Nuqla.Application/Dispatch",
         "backend/src/Nuqla.Domain/Dispatch",
@@ -162,7 +162,9 @@
         "backend/tests/Nuqla.IntegrationTests/Dispatch",
         "backend/tests/Nuqla.UnitTests/Dispatch"
       ],
-      "claimedAt": "2026-12-14T01:52:31.478Z"
+      "claimedAt": "2026-12-14T01:52:31.478Z",
+      "recoveredFrom": "dsp01-agent-20261214-0450",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715963453"
     },
     {
       "issue": 13,
