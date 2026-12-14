@@ -1,0 +1,122 @@
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Trips;
+using Nuqla.Domain.Dispatch;
+using Nuqla.Infrastructure.Dispatch;
+using Nuqla.Infrastructure.Persistence.Configurations;
+using Npgsql;
+
+namespace Nuqla.IntegrationTests.Dispatch;
+
+public sealed class DispatchOfferPersistenceTests
+{
+    private sealed class OfferDb(DbContextOptions<OfferDb> options) : DbContext(options)
+    {
+        protected override void OnModelCreating(ModelBuilder b) => b.ApplyConfiguration(new DispatchConfiguration());
+    }
+
+    [Fact]
+    public void Mapping_has_revision_unique_acceptance_and_concurrency_token()
+    {
+        using var db = new OfferDb(new DbContextOptionsBuilder<OfferDb>()
+            .UseNpgsql("Host=localhost;Database=nuqla_test;Username=nuqla_test").Options);
+        var sql = db.Database.GenerateCreateScript();
+        Assert.Contains("CREATE UNIQUE INDEX", sql);
+        Assert.Contains("WHERE \"State\" = 'Accepted'", sql);
+        Assert.Contains("ck_offer_state", sql);
+        Assert.True(db.Model.FindEntityType(typeof(DispatchOffer))!.FindProperty(nameof(DispatchOffer.Version))!.IsConcurrencyToken);
+    }
+
+    [PostgresFact]
+    public async Task Competing_transactions_allow_one_accepted_offer_for_trip_revision()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        connection.Database = "nuqla_dispatch_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<OfferDb>().UseNpgsql(connection.ConnectionString).Options;
+        var now = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero);
+        var trip = Guid.NewGuid();
+        var rider = Guid.NewGuid();
+        var category = Guid.NewGuid();
+        DispatchOffer Create() => new(Guid.NewGuid(), trip, rider, Guid.NewGuid(), Guid.NewGuid(), category,
+            1, 1, 1, 2, new(15.34, 44.21), now, now.AddSeconds(60));
+        var a = Create();
+        var b = Create();
+        await using var setup = new OfferDb(options);
+        var created = false;
+        try
+        {
+            created = await setup.Database.EnsureCreatedAsync();
+            Assert.True(created);
+            setup.AddRange(a, b);
+            await setup.SaveChangesAsync();
+            await using (var denied = new OfferDb(options))
+            {
+                var store = new EfDispatchOfferStore(denied);
+                Assert.Null(await store.ReadOwnedAsync(b.CaptainId, a.Id, default));
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    store.LoadOwnedForUpdateAsync(trip, a.CaptainId, a.Id, default));
+                await using var tx = await denied.Database.BeginTransactionAsync();
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    store.LoadOwnedForUpdateAsync(trip, a.CaptainId, a.Id, default));
+            }
+
+            // Both contexts attempt acceptance under the real trip advisory lock.
+            // This test intentionally does NOT supersede the losing offer: the DB
+            // uniqueness constraint must independently reject its accepted state.
+            async Task<bool> Accept(DispatchOffer candidate)
+            {
+                await using var db = new OfferDb(options);
+                await using var tx = await db.Database.BeginTransactionAsync();
+                var key = TripTransaction.LockKey(trip);
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))");
+                var store = new EfDispatchOfferStore(db);
+                var offer = await store.LoadOwnedForUpdateAsync(trip, candidate.CaptainId, candidate.Id, default);
+                Assert.NotNull(offer);
+                offer.Accept(candidate.CaptainId, 1, 2, now.AddSeconds(1));
+                try
+                {
+                    await db.SaveChangesAsync();
+                    await tx.CommitAsync();
+                    return true;
+                }
+                catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    return false;
+                }
+            }
+            var results = await Task.WhenAll(Accept(a), Accept(b));
+            Assert.Single(results, x => x);
+            await using var verify = new OfferDb(options);
+            var rows = await verify.Set<DispatchOffer>().AsNoTracking().ToListAsync();
+            var winner = Assert.Single(rows, x => x.State == DispatchOfferState.Accepted);
+            var loser = Assert.Single(rows, x => x.State == DispatchOfferState.Pending);
+            Assert.Equal(2L, winner.Version);
+            Assert.Equal(2L, winner.AssignedTripVersion);
+            Assert.Equal(1L, loser.Version);
+            Assert.Null(loser.AssignedTripVersion);
+
+            // Explicit rollback must restore the original competitor.
+            await using (var rollback = new OfferDb(options))
+            {
+                await using var tx = await rollback.Database.BeginTransactionAsync();
+                var key = TripTransaction.LockKey(trip);
+                await rollback.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))");
+                var store = new EfDispatchOfferStore(rollback);
+                var pending = Assert.Single(await store.LoadPendingCompetitorsAsync(trip, winner.Id, default));
+                pending.Supersede(1, now.AddSeconds(2));
+                await rollback.SaveChangesAsync();
+                await tx.RollbackAsync();
+            }
+            Assert.Equal(DispatchOfferState.Pending, (await verify.Set<DispatchOffer>().AsNoTracking()
+                .SingleAsync(x => x.Id == loser.Id)).State);
+        }
+        finally
+        {
+            if (created) await setup.Database.EnsureDeletedAsync();
+        }
+    }
+}
