@@ -15,5 +15,8 @@
   "deletePlace",
   "searchLocations",
   "reverseGeocode",
-  "listPricing"
+  "listPricing",
+  "listCategories",
+  "listNotifications",
+  "readNotification"
 ]

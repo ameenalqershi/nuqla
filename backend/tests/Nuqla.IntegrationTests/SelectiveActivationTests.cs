@@ -1,11 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -16,9 +15,6 @@ using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.Persistence;
-using Nuqla.Api.Composition;
-using Nuqla.Api.Fleet;
-using Nuqla.Api.Support;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Reporting;
 using Nuqla.Application.Support;
@@ -28,10 +24,9 @@ using Nuqla.Infrastructure.Support;
 namespace Nuqla.IntegrationTests;
 
 /// <summary>
-/// Qualification only: verify that the independently accepted catalog and inbox
-/// backends can coexist without exposing their blocked operations. This does not
-/// enable the candidate routes in Program or assert original-screen acceptance.
-/// When activation is explicitly approved, qualify the actual default host.
+/// Qualification branch only: verify actual default Program registration for
+/// the selected catalog and inbox operations. Original-screen acceptance and
+/// supervisor release approval remain separate gates.
 /// </summary>
 public sealed class SelectiveActivationTests
 {
@@ -39,7 +34,7 @@ public sealed class SelectiveActivationTests
         ["listCategories", "listNotifications", "readNotification"];
 
     [Fact]
-    public async Task CandidateCompositionAddsExactlyThreeAuthorizedRoutesWithoutChangingDefaultHost()
+    public async Task DefaultHostExposesExactlyTheSelectedAuthorizedRoutes()
     {
         using var resource = typeof(Health).Assembly.GetManifestResourceStream("Nuqla.OpenApi.V1")
             ?? throw new InvalidOperationException("Missing OpenAPI contract");
@@ -52,59 +47,38 @@ public sealed class SelectiveActivationTests
             .ToArray();
         var candidates = declared.Where(x => CandidateIds.Contains(x.Id, StringComparer.Ordinal)).ToArray();
         Assert.Equal(CandidateIds.Order().ToArray(), candidates.Select(x => x.Id).Order().ToArray());
-        Assert.All(candidates, candidate => Assert.False(candidate.Implemented));
-
-        // Inspect the actual current Program, rather than assuming a route count.
-        await using var factory = new WebApplicationFactory<Program>();
-        using var existingClient = factory.CreateClient();
-        var existing = VersionedRoutes(factory.Services.GetRequiredService<EndpointDataSource>().Endpoints);
+        Assert.All(candidates, candidate => Assert.True(candidate.Implemented));
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ConnectionStrings:Nuqla"] = "" })));
+        using var client = factory.CreateClient();
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;
+        var actual = VersionedRoutes(endpoints);
         Assert.Equal(declared.Where(x => x.Implemented).Select(x => x.Route).Order().ToArray(),
-            existing.Order().ToArray());
-        Assert.Empty(existing.Intersect(candidates.Select(x => x.Route), StringComparer.Ordinal));
-
-        // Compose both proposed increments together; deliberately omit the
-        // grouped Fleet and Support mappings, and do not register any workers.
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
-        builder.WebHost.UseTestServer();
-        builder.Configuration["ConnectionStrings:Nuqla"] = "";
-        builder.AddNuqla();
-        builder.Services.AddFleetCatalog();
-        builder.Services.AddSupportRepository().AddSupportInbox();
-        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(SupportTicketService)
-            || d.ServiceType == typeof(NoticeBroadcastService)
-            || d.ServiceType == typeof(AttachmentUploadService)
-            || d.ServiceType == typeof(ISupportTripAuthority)
-            || d.ServiceType == typeof(ISupportAssignmentAuthority)
-            || d.ServiceType == typeof(ISupportPushProvider)
-            || d.ServiceType == typeof(IPrivateAttachmentStorage)
-            || d.ServiceType == typeof(INoticeAudienceAuthority)
-            || d.ServiceType == typeof(ScopedFleetVehicleReader)
-            || d.ServiceType == typeof(ScopedFleetCategoryCommand)
-            || d.ServiceType == typeof(FleetVehicleReviewCommand)
-            || d.ServiceType == typeof(ReportQueryService));
-        await using var app = builder.Build();
-        app.UseExceptionHandler();
-        app.UseStatusCodePages();
-        app.UseRouting();
-        app.UseAuthentication();
-        app.UseRateLimiter();
-        app.UseAuthorization();
-        app.MapFleetCategoryCatalog();
-        app.MapSupportOperations("listNotifications", "readNotification");
-
-        var endpoints = ((IEndpointRouteBuilder)app).DataSources.SelectMany(s => s.Endpoints).ToArray();
-        var added = VersionedRoutes(endpoints);
-        Assert.Equal(candidates.Select(x => x.Route).Order().ToArray(), added.Order().ToArray());
-        Assert.Equal(existing.Length + candidates.Length,
-            existing.Concat(added).Distinct(StringComparer.Ordinal).Count());
-
-        // Preserve the stronger GUID route constraint while matching the
-        // OpenAPI path placeholder. Do not weaken it just for parity tests.
+            actual.Order().ToArray());
+        Assert.Equal(20, actual.Length);
+        Assert.Equal(actual.Length, actual.Distinct(StringComparer.Ordinal).Count());
         Assert.Contains(endpoints.OfType<RouteEndpoint>(), e =>
             e.RoutePattern.RawText == "/api/v1/notifications/{id:guid}/read");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var sp = scope.ServiceProvider;
+            Assert.NotNull(sp.GetService<FleetCatalogService>());
+            Assert.NotNull(sp.GetService<NoticeInboxService>());
+            Assert.Null(sp.GetService<SupportTicketService>());
+            Assert.Null(sp.GetService<NoticeBroadcastService>());
+            Assert.Null(sp.GetService<AttachmentUploadService>());
+            Assert.Null(sp.GetService<ISupportTripAuthority>());
+            Assert.Null(sp.GetService<ISupportAssignmentAuthority>());
+            Assert.Null(sp.GetService<ISupportPushProvider>());
+            Assert.Null(sp.GetService<IPrivateAttachmentStorage>());
+            Assert.Null(sp.GetService<INoticeAudienceAuthority>());
+            Assert.Null(sp.GetService<ScopedFleetVehicleReader>());
+            Assert.Null(sp.GetService<ScopedFleetCategoryCommand>());
+            Assert.Null(sp.GetService<FleetVehicleReviewCommand>());
+            Assert.Null(sp.GetService<ReportQueryService>());
+        }
 
-        await app.StartAsync();
-        using var client = app.GetTestClient();
         var id = Guid.NewGuid();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/vehicle-categories")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/notifications")).StatusCode);
@@ -118,11 +92,6 @@ public sealed class SelectiveActivationTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/v1/vehicles/{id}/decision", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/dashboard")).StatusCode);
 
-        // The normal host remains unmodified. The candidate mappings above
-        // are isolated to this test and no manifest changes are allowed here.
-        Assert.Equal(HttpStatusCode.NotFound, (await existingClient.GetAsync("/api/v1/vehicle-categories")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await existingClient.GetAsync("/api/v1/notifications")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await existingClient.PostAsync($"/api/v1/notifications/{id}/read", null)).StatusCode);
     }
 
     [PostgresFact]
@@ -144,27 +113,13 @@ public sealed class SelectiveActivationTests
             await DatabaseMigrator.MigrateAsync(setup);
             Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
 
-            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
-            builder.WebHost.UseTestServer();
-            builder.Configuration["ConnectionStrings:Nuqla"] = pg.ConnectionString;
-            builder.AddNuqla();
-            builder.Services.AddFleetCatalog();
-            builder.Services.AddSupportRepository().AddSupportInbox();
-            await using var app = builder.Build();
-            app.UseExceptionHandler();
-            app.UseStatusCodePages();
-            app.UseRouting();
-            app.UseAuthentication();
-            app.UseRateLimiter();
-            app.UseAuthorization();
-            app.MapFleetCategoryCatalog();
-            app.MapSupportOperations("listNotifications", "readNotification");
-            await app.StartAsync();
-
-            using var staff = app.GetTestClient();
-            using var rider = app.GetTestClient();
-            var staffSession = await Seed(app, staff, "control", "cap-02.listCategories");
-            var riderSession = await Seed(app, rider, "rider");
+            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+                b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["ConnectionStrings:Nuqla"] = pg.ConnectionString })));
+            using var staff = factory.CreateClient();
+            using var rider = factory.CreateClient();
+            var staffSession = await Seed(factory.Services, staff, "control", "cap-02.listCategories");
+            var riderSession = await Seed(factory.Services, rider, "rider");
             var enabled = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
             var disabled = new FleetCategory(Guid.NewGuid(), "Unavailable", 6, false, null);
             var now = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -218,7 +173,7 @@ public sealed class SelectiveActivationTests
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(categories)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync(notices)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync(ReadPath(own.Id), null)).StatusCode);
-            await using (var scope = app.Services.CreateAsyncScope())
+            await using (var scope = factory.Services.CreateAsyncScope())
                 await scope.ServiceProvider.GetRequiredService<SessionService>().LogoutAsync(riderSession.AccessToken, default);
             Assert.Equal(HttpStatusCode.Unauthorized, (await rider.GetAsync(categories)).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await rider.GetAsync(notices)).StatusCode);
@@ -240,9 +195,9 @@ public sealed class SelectiveActivationTests
         }
     }
 
-    private static async Task<Session> Seed(WebApplication app, HttpClient client, string role, params string[] permissions)
+    private static async Task<Session> Seed(IServiceProvider services, HttpClient client, string role, params string[] permissions)
     {
-        await using var scope = app.Services.CreateAsyncScope();
+        await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
         var account = new UserAccount(Guid.NewGuid(), role == "control"
             ? "admin:" + Guid.NewGuid().ToString("N")[..12] : IdentityTestHost.Phone(), role, DateTimeOffset.UtcNow);
