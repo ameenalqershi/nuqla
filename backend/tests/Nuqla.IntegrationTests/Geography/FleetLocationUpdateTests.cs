@@ -1,3 +1,13 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Fleet;
+using Nuqla.Api.Geography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -140,6 +150,104 @@ public sealed class FleetLocationUpdateTests
         {
             if (created) await setup.Database.EnsureDeletedAsync();
         }
+    }
+
+    [PostgresFact]
+    public async Task Coordinated_http_location_enforces_sessions_and_commits_presence_with_gps()
+    {
+        var source=Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(source));
+        var cs=new NpgsqlConnectionStringBuilder(source);
+        Assert.EndsWith("_test",cs.Database??"",StringComparison.Ordinal);
+        cs.Database="nuqla_fleet_location_http_"+Guid.NewGuid().ToString("N")+"_test";
+        var options=new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options,cs.ConnectionString);
+        await using var setup=new NuqlaDbContext(options.Options);
+        var created=false;
+        try
+        {
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created=true;
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+            var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+            builder.WebHost.UseTestServer();
+            builder.Configuration["ConnectionStrings:Nuqla"]=cs.ConnectionString;
+            builder.AddNuqla();
+            builder.Services.AddGeographyTracking(new(TimeSpan.FromMinutes(2),TimeSpan.Zero,100));
+            builder.Services.AddFleetCatalog();
+            // Fail closed if the GPS path unexpectedly consults approval evidence.
+            // This test does not qualify the missing production review authority.
+            builder.Services.AddScoped<IFleetEligibilitySource,UnusedEligibility>();
+            builder.Services.AddScoped<FleetDispatchService>();
+            builder.Services.AddCoordinatedFleetLocationUpdates();
+            await using var app=builder.Build();
+            app.UseExceptionHandler();
+            app.UseRouting();
+            app.UseAuthentication();
+            app.UseRateLimiter();
+            app.UseAuthorization();
+            app.MapCoordinatedFleetLocationUpdates();
+            await app.StartAsync();
+            var initial=DateTimeOffset.UtcNow.AddSeconds(-10);
+            initial=new DateTimeOffset(initial.Ticks-initial.Ticks%10,TimeSpan.Zero);
+            async Task<Session> Seed(string role,bool online=false)
+            {
+                await using var scope=app.Services.CreateAsyncScope();
+                var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account=new UserAccount(Guid.NewGuid(),IdentityTestHost.Phone(),role,initial);
+                db.Add(account);
+                if(online)
+                {
+                    var duty=new CaptainDuty(account.Id);
+                    duty.GoOnline(1,true,new FleetVehicle(Guid.NewGuid(),account.Id,Guid.NewGuid(),4,VehicleApproval.Approved),initial);
+                    db.Add(new FleetDutyRecord(duty));
+                }
+                var session=scope.ServiceProvider.GetRequiredService<SessionService>().Create(account);
+                await db.SaveChangesAsync();
+                return session;
+            }
+            var captain=await Seed("captain",true);
+            var offline=await Seed("captain");
+            var rider=await Seed("rider");
+            using var client=app.GetTestClient();
+            var now=DateTimeOffset.UtcNow.AddSeconds(-1);
+            now=new DateTimeOffset(now.Ticks-now.Ticks%10,TimeSpan.Zero);
+            var update=new LocationUpdate(new(15.35,44.2),now,10,1);
+            async Task<HttpStatusCode> Send(string? token,LocationUpdate body)
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Post,"/api/v1/captains/me/location");
+                if(token is not null)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                request.Content=JsonContent.Create(body);
+                using var response=await client.SendAsync(request);
+                return response.StatusCode;
+            }
+            Assert.Equal(HttpStatusCode.Unauthorized,await Send(null,update));
+            Assert.Equal(HttpStatusCode.Forbidden,await Send(rider.AccessToken,update));
+            var race=await Task.WhenAll(Send(captain.AccessToken,update),Send(captain.AccessToken,update));
+            Assert.Single(race,x=>x==HttpStatusCode.NoContent);
+            Assert.Single(race,x=>x==HttpStatusCode.Conflict);
+            Assert.Equal(HttpStatusCode.BadRequest,await Send(captain.AccessToken,
+                update with{Sequence=2,RecordedAt=now.AddMinutes(-3)}));
+            Assert.Equal(HttpStatusCode.NoContent,await Send(offline.AccessToken,update));
+            await using(var scope=app.Services.CreateAsyncScope())
+                await scope.ServiceProvider.GetRequiredService<SessionService>().LogoutAsync(captain.AccessToken,default);
+            Assert.Equal(HttpStatusCode.Unauthorized,await Send(captain.AccessToken,update with{Sequence=2}));
+            await using var verify=new NuqlaDbContext(options.Options);
+            var tracking=new TrackingRepository(verify);
+            var duties=new EfFleetDutyStore(verify);
+            Assert.Equal(1,(await tracking.GetLatestAsync(captain.ActorId,default))!.Sequence);
+            var online=(await duties.ReadAsync(captain.ActorId,default)).Snapshot;
+            Assert.Equal(DutyState.Online,online.State);
+            Assert.Equal(3,online.Version);
+            Assert.Equal(now,online.LastHeartbeat);
+            Assert.NotNull(await tracking.GetLatestAsync(offline.ActorId,default));
+            var idle=(await duties.ReadAsync(offline.ActorId,default)).Snapshot;
+            Assert.Equal(DutyState.Offline,idle.State);
+            Assert.Null(idle.LastHeartbeat);
+            Assert.Null(await tracking.GetLatestAsync(rider.ActorId,default));
+        }
+        finally {if(created)await setup.Database.EnsureDeletedAsync();}
     }
 
     private sealed class FixedClock : TimeProvider
