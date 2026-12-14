@@ -82,8 +82,11 @@ public sealed class PromotionHttpTests
     {
         public List<VersionedPromotion> Rows { get; } = [];
         public int CommandCalls { get; private set; }
+        public bool ReturnInvisibleCatalogRow { get; set; }
+        public bool ReturnInconsistentCouponCounts { get; set; }
+        public bool ReturnInvalidReferralUrl { get; set; }
         public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => visibleAt is null ||
+            Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => ReturnInvisibleCatalogRow || visibleAt is null ||
                 (x.Enabled && x.ValidFrom <= visibleAt && x.ValidTo > visibleAt))
                 .Where(x => after is null || x.Id.CompareTo(after.Value) > 0).OrderBy(x => x.Id).Take(take).ToArray());
         public Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct) =>
@@ -95,11 +98,11 @@ public sealed class PromotionHttpTests
         {
             var p = Rows.SingleOrDefault(x => x.Code == code);
             return Task.FromResult(p is null ? null : new CouponCheckSnapshot(p.Terms,
-                new CouponAccountFacts(riderId, 0, 0, 0),
+                new CouponAccountFacts(riderId, 0, 0, ReturnInconsistentCouponCounts ? 1 : 0),
                 quoteId == Quote && riderId == Rider ? new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1000, "YER", false) : null, false));
         }
         public Task<ReferralProfile?> ReadAsync(Guid riderId, CancellationToken ct) =>
-            Task.FromResult(riderId == Rider ? new ReferralProfile(Rider, "REF", "https://example.invalid/r") : null);
+            Task.FromResult(riderId == Rider ? new ReferralProfile(Rider, "REF", ReturnInvalidReferralUrl ? "http://example.invalid/r" : "https://example.invalid/r") : null);
         public Task<IReadOnlyList<IncentiveSnapshot>> ListAsync(Guid captainId, Guid? after, int take, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<IncentiveSnapshot>>(captainId == Captain ?
                 [new(Captain, new IncentiveCampaign(Campaign, "Campaign", Now.AddDays(-1), Now.AddDays(1), 2, 1000),
@@ -262,6 +265,51 @@ public sealed class PromotionHttpTests
         Assert.Equal("quote_not_found", (await missing.Content.ReadFromJsonAsync<CouponResult>())!.ReasonCode);
         using var injected = new StringContent("{\"code\":\"CODE\",\"fareMinor\":1}", Encoding.UTF8, "application/json");
         Assert.Equal(HttpStatusCode.BadRequest, (await host.Client.PostAsync(path, injected)).StatusCode);
+    }
+
+    [Fact]
+    public async Task InvalidAuthoritativeReadFactsReturnTyped503InsteadOfFalseSuccess()
+    {
+        await using var host = await Host.StartAsync();
+        host.Login("rider");
+        host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "CODE", "Offer",
+            Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage, PromotionEligibility.All,
+            5000, null, null, null, null)));
+        host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "HIDDEN", "Hidden",
+            Now.AddDays(-1), Now.AddDays(1), false, DiscountKind.Percentage, PromotionEligibility.All,
+            5000, null, null, null, null)));
+
+        async Task AssertUnavailable(HttpResponseMessage response)
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+                var problem = await response.Content.ReadFromJsonAsync<Problem>();
+                Assert.NotNull(problem);
+                Assert.Equal(503, problem.Status);
+                Assert.Equal("storage_unavailable", problem.Code);
+                Assert.False(string.IsNullOrWhiteSpace(problem.TraceId));
+            }
+        }
+
+        host.Data.ReturnInvisibleCatalogRow = true;
+        await AssertUnavailable(await host.Client.GetAsync("/api/v1/promotions"));
+        host.Data.ReturnInvisibleCatalogRow = false;
+        Assert.Single((await host.Client.GetFromJsonAsync<PromotionPage>("/api/v1/promotions"))!.Items);
+
+        host.Data.ReturnInconsistentCouponCounts = true;
+        await AssertUnavailable(await host.Client.PostAsJsonAsync("/api/v1/coupons/check", new CouponCheck("CODE", Quote)));
+        host.Data.ReturnInconsistentCouponCounts = false;
+        using var coupon = await host.Client.PostAsJsonAsync("/api/v1/coupons/check", new CouponCheck("CODE", Quote));
+        coupon.EnsureSuccessStatusCode();
+        Assert.Equal(500, (await coupon.Content.ReadFromJsonAsync<CouponResult>())!.Discount!.MinorUnits);
+
+        host.Data.ReturnInvalidReferralUrl = true;
+        await AssertUnavailable(await host.Client.GetAsync("/api/v1/referral"));
+        host.Data.ReturnInvalidReferralUrl = false;
+        Assert.Equal("REF", (await host.Client.GetFromJsonAsync<Referral>("/api/v1/referral"))!.Code);
+        Assert.Equal(0, host.Data.CommandCalls);
     }
 
     [Fact]
