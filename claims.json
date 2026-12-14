@@ -143,6 +143,7 @@
         "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.UnitTests/Reporting",
+        "docs/architecture/module-activation-matrix.md",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
         "packages/nuqla_app/lib/src/app/app_dependencies.dart",
