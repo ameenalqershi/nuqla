@@ -145,9 +145,35 @@ public sealed class DispatchAcceptanceTests
                 foreach (var actor in actors)
                     Assert.Equal(DutyState.Online, (await new EfFleetDutyStore(check).ReadAsync(actor.Id, default)).Snapshot.State);
             }
+            var keys = actors.Select(_ => Guid.NewGuid().ToString("N")).ToArray();
+            async Task<DispatchAcceptance> Command(int i, PickupEstimate? estimate, long version = 1)
+            {
+                await using var db = Open();
+                var catalog = new EfFleetCatalogStore(db);
+                var fleet = new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+                    new CatalogEligibilitySource(catalog, approval), clock);
+                var store = new EfDispatchOfferStore(db);
+                var participant = new DispatchAcceptanceParticipant(store,
+                    new TripDispatchParticipant(db, clock), fleet,
+                    new PickupLocationCommitGuard(new PostgresPickupLocationReadFence(db),
+                        new PostgresZoneCatalogReadFence(db), new ZoneRepository(db), policy, clock),
+                    new PostgresDispatchAcceptanceFence(db, clock), clock);
+                var command = new DispatchAcceptanceCommand(store, new EfDispatchCommandSession(db, clock),
+                    new IdempotentCommand(db, new EfUnitOfWork(db), clock), participant);
+                return await command.ExecuteAsync(actors[i], offers[i].Id, version, keys[i],
+                    estimate, presence, default);
+            }
+
+            // Failure does not store a replay; the same key can recover.
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Command(0, null))).Status);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                Command(0, estimates[0] with { DurationSeconds = 1 }))).Status);
+            await using (var check = Open())
+                Assert.False(await check.IdempotencyRecords.AnyAsync(x =>
+                    x.OperationId == DispatchAcceptanceCommand.Operation));
             async Task<DispatchAcceptance?> TryAccept(int i)
             {
-                try { return await Accept(i, estimates[i], true); }
+                try { return await Command(i, estimates[i]); }
                 catch (AppFault e) when (e.Status is 409 or 412) { return null; }
             }
             var winner = Assert.Single((await Task.WhenAll(TryAccept(0), TryAccept(1))).OfType<DispatchAcceptance>());
@@ -166,6 +192,23 @@ public sealed class DispatchAcceptanceTests
                 Assert.Equal(actor.Id == winner.CaptainId ? DutyState.Busy : DutyState.Online, duty.State);
             }
             Assert.Equal(trip, (await verify.Set<FareQuote>().AsNoTracking().SingleAsync()).ConsumedBookingId);
+            var winnerIndex = Array.FindIndex(actors, a => a.Id == winner.CaptainId);
+            Assert.True(winnerIndex >= 0);
+            // Same-key replay is independent of MAP availability, and a changed
+            // If-Match equivalent is a mismatch, not a second assignment.
+            var replays = await Task.WhenAll(Command(winnerIndex, null), Command(winnerIndex, null));
+            Assert.All(replays, r => Assert.Equal(winner, r));
+            Assert.Equal("idempotency_conflict", (await Assert.ThrowsAsync<AppFault>(() =>
+                Command(winnerIndex, null, 2))).Code);
+            Assert.Single(await verify.IdempotencyRecords.AsNoTracking()
+                .Where(x => x.OperationId == DispatchAcceptanceCommand.Operation).ToListAsync());
+            await using (var revoke = Open())
+            {
+                var session = await revoke.Set<LoginSession>().SingleAsync(x => x.Id == actors[winnerIndex].SessionId);
+                session.Revoke(clock.GetUtcNow());
+                await revoke.SaveChangesAsync();
+            }
+            Assert.Equal(401, (await Assert.ThrowsAsync<AppFault>(() => Command(winnerIndex, null))).Status);
             Assert.Equal(2, roads.Calls); // no provider calls under acceptance locks
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
