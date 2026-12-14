@@ -9,7 +9,7 @@ public static class TripTransaction
 }
 
 public sealed record DispatchableTripFacts(Guid TripId, Guid RiderId, long Version, string Status,
-    GeoCoordinate CanonicalPickup, Guid CategoryId, int Passengers);
+    GeoCoordinate CanonicalPickup, Guid CategoryId, int Passengers, long CategoryVersion);
 
 /// <summary>TRP/DSP contract ratified for implementation. Read real persisted trip
 /// facts, not an offer reconstruction. Stage only under the caller's READ COMMITTED
