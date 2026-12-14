@@ -70,4 +70,20 @@ export function finalizeScreenContracts({dto,schemas,paths,ops,add,schema}) {
  fail('sendNotification',409,['preview_expired','audience_changed','idempotency_conflict']);
  for(const id of ['createAttachmentUpload','createDocumentUpload','completeAttachmentUpload','completeDocumentUpload']){fail(id,413,['file_too_large']);fail(id,415,['unsupported_media_type']);}
  fail('resolveSharedTrip',410,['share_expired_or_revoked']);
+ // Temporary dependency outages already emitted by the implemented/prepared
+ // handlers. Never turn a source outage into a successful empty response.
+ // Keep these operation-specific: no blanket 503 for unrelated operations.
+ const temporaryUnavailable = (ids,codes) => {
+   for(const id of ids) {
+     fail(id,503,codes);
+     op(id).responses['503'].description='Required service temporarily unavailable';
+   }
+ };
+ temporaryUnavailable(['getDashboard','listEvents','getReportSummary','getDemandForecast','getAnalyticsSummary',
+   'getTripReport','getRevenueReport','getCaptainReport','getRiderReport','getPaymentReport'],['report_source_unavailable']);
+ temporaryUnavailable(['createExport'],['report_format_unavailable']);
+ temporaryUnavailable(['quoteFare','quoteFareOptions'],['maps_unavailable','storage_unavailable']);
+ temporaryUnavailable(['createAttachmentUpload','getAttachmentAccess','listPromotions','checkCoupon','getReferral'],['storage_unavailable']);
+ temporaryUnavailable(['searchLocations','reverseGeocode','getTripRoute'],['maps_unavailable']);
+
 }
