@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
 using Nuqla.Application.Fleet;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Fleet;
@@ -110,6 +112,51 @@ public sealed class CaptainReviewPersistenceTests
             await Task.Delay(20, ct);
     }
 
+    // Explicitly controlled ports for command-boundary tests. No production
+    // private storage or ID-02 authorization is implied by these test doubles.
+    private sealed class ControlledAuthorities : ICaptainDocumentAuthority, ICaptainReviewDecisionAuthority
+    {
+        public VerifiedCaptainDocument? Proof { get; set; }
+        public bool Scope { get; set; }
+        public Guid? Audit { get; set; }
+        public CaptainDocumentDecisionFacts? DocumentFacts { get; private set; }
+        public CaptainApprovalFacts? ApprovalFacts { get; private set; }
+        public Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, Guid uploadId,
+            CancellationToken ct) => Task.FromResult(Proof);
+        public Task<bool> CanAccessDocumentAsync(AuthenticatedActor actor, Guid documentId,
+            CancellationToken ct) => Task.FromResult(Scope);
+        public Task<bool> CanAccessCaptainAsync(AuthenticatedActor actor, Guid captainId,
+            CancellationToken ct) => Task.FromResult(Scope);
+        public Task<Guid?> AuthorizeDocumentAndStageAuditAsync(AuthenticatedActor actor,
+            CaptainDocumentDecisionFacts facts, CancellationToken ct)
+        {
+            DocumentFacts = facts;
+            return Task.FromResult(Audit);
+        }
+        public Task<Guid?> AuthorizeCaptainAndStageAuditAsync(AuthenticatedActor actor,
+            CaptainApprovalFacts facts, CancellationToken ct)
+        {
+            ApprovalFacts = facts;
+            return Task.FromResult(Audit);
+        }
+    }
+
+    [Fact]
+    public async Task UnauthorizedRolesAndMissingSessionCannotReachStorage()
+    {
+        var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var participant = new AuthorizedCaptainReviewParticipant(null!, null!, null!, null!, null!);
+        var ct = CancellationToken.None;
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => participant.StageSubmissionAsync(
+            actor, Guid.NewGuid(), new DocumentInput("id", Guid.NewGuid()), ct))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => participant.StageSubmissionAsync(
+            actor with { Role = "captain", SessionId = Guid.Empty }, Guid.NewGuid(), new DocumentInput("id", Guid.NewGuid()), ct))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => participant.StageDocumentDecisionAsync(
+            actor with { Role = "control" }, Guid.NewGuid(), 1, "approve", null, ct))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => participant.StageCaptainApprovalAsync(
+            actor with { Role = "control", Permissions = ["cap-01.reviewDocument"] }, Guid.NewGuid(), 1, ct))).Status);
+    }
+
     [Fact]
     public void PrivateMappingAndPolicyHaveNoImplicitApproval()
     {
@@ -163,27 +210,62 @@ public sealed class CaptainReviewPersistenceTests
                 await using (var tx = await Begin(db))
                 {
                     Assert.Null(await store.CaptainAsync(captain, ct));
-                    await store.StageSubmissionAsync(new DocumentReview(identityDocument, captain, null, null, "id",
-                        Guid.NewGuid(), Now, Now.AddHours(1)), ct);
-                    await Assert.ThrowsAsync<InvalidOperationException>(() => store.CaptainAsync(captain, ct));
-                    await db.SaveChangesAsync(ct);
+                    var file = new VerifiedCaptainDocument(Guid.NewGuid(), Guid.NewGuid(), captain, "id", null, null,
+                        Now.AddHours(1), policy.Id, policy.Version);
+                    var ports = new ControlledAuthorities();
+                    var commands = new AuthorizedCaptainReviewParticipant(db, policy, clock, ports, ports);
+                    var owner = new AuthenticatedActor(captain, Guid.NewGuid(), "captain", []);
+                    var control = new AuthenticatedActor(reviewer, Guid.NewGuid(), "control",
+                        ["cap-01.reviewDocument", "cap-01.reviewCaptain"]);
+                    var input = new DocumentInput("id", file.UploadId);
+                    Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageSubmissionAsync(owner, identityDocument, input, ct))).Status);
+                    ports.Proof = file with { CaptainId = other };
+                    Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageSubmissionAsync(owner, identityDocument, input, ct))).Status);
+                    ports.Proof = file with { PolicyVersion = policy.Version + 1 };
+                    Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageSubmissionAsync(owner, identityDocument, input, ct))).Status);
+                    ports.Proof = file;
+                    Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageSubmissionAsync(owner, identityDocument, input with { ExpiresAt = Now.AddDays(10) }, ct))).Status);
+                    Assert.Empty(await db.Set<DocumentReview>().ToListAsync(ct));
+                    var submitted = await commands.StageSubmissionAsync(owner, identityDocument, input, ct);
+                    Assert.Equal(file.VerifiedFileId, submitted.VerifiedFileId);
+                    Assert.Equal(file.ExpiresAt, submitted.ExpiresAt);
+                    Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageSubmissionAsync(owner, Guid.NewGuid(), input, ct))).Status);
                     var pending = Assert.IsType<CaptainReviewEvidence>(await store.CaptainAsync(captain, ct));
                     Assert.False(pending.Approved);
                     await Assert.ThrowsAsync<InvalidOperationException>(() =>
                         store.StageCaptainApprovalAsync(captain, pending.ReviewVersion, reviewer, Guid.NewGuid(), ct));
-                    await store.StageDecisionAsync(captain, identityDocument, 1, true, false,
-                        reviewer, Guid.NewGuid(), null, ct);
-                    await db.SaveChangesAsync(ct);
+                    Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageDocumentDecisionAsync(control, Guid.NewGuid(), 1, "approve", null, ct))).Status);
+                    Assert.Null(ports.DocumentFacts);
+                    ports.Scope = true;
+                    Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageDocumentDecisionAsync(control, identityDocument, 1, "approve", null, ct))).Status);
+                    Assert.Equal(DocumentReviewState.Pending, (await db.Set<DocumentReview>().AsNoTracking().SingleAsync(ct)).State);
+                    ports.Audit = Guid.NewGuid();
+                    await commands.StageDocumentDecisionAsync(control, identityDocument, 1, "approve", null, ct);
+                    Assert.Equal(new CaptainDocumentDecisionFacts(captain, identityDocument, 1, file.VerifiedFileId,
+                        "id", null, null, file.ExpiresAt, "approve", null, policy.Id, policy.Version), ports.DocumentFacts);
                     Assert.False((await store.CaptainAsync(captain, ct))!.Approved);
                     await store.StageSubmissionAsync(new DocumentReview(vehicleDocument, captain, vehicle, 1, "vehicle",
                         Guid.NewGuid(), Now, Now.AddMinutes(30)), ct);
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => store.CaptainAsync(captain, ct));
                     await db.SaveChangesAsync(ct);
                     await store.StageDecisionAsync(captain, vehicleDocument, 1, true, false,
                         reviewer, Guid.NewGuid(), null, ct);
                     await db.SaveChangesAsync(ct);
                     var before = (await store.CaptainAsync(captain, ct))!;
-                    await store.StageCaptainApprovalAsync(captain, before.ReviewVersion, reviewer, Guid.NewGuid(), ct);
-                    await db.SaveChangesAsync(ct);
+                    ports.Audit = null;
+                    Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
+                        commands.StageCaptainApprovalAsync(control, captain, before.ReviewVersion, ct))).Status);
+                    ports.Audit = Guid.NewGuid();
+                    await commands.StageCaptainApprovalAsync(control, captain, before.ReviewVersion, ct);
+                    Assert.Equal(new CaptainApprovalFacts(captain, before.ReviewVersion, file.ExpiresAt,
+                        policy.Id, policy.Version), ports.ApprovalFacts);
                     var authority = new ReviewedFleetApprovalAuthority(store, clock);
                     Assert.True(await authority.CaptainApprovedAsync(captain, ct));
                     Assert.True(await authority.VehicleDocumentsVerifiedAsync(captain, vehicle, 1, ct));
