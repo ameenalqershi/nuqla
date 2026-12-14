@@ -80,6 +80,29 @@ public sealed class PlacesRuntimeTests
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, HttpMethod.Post, "/api/v1/me/places", invalid, Guid.NewGuid().ToString())).StatusCode);
     }
     [PostgresFact]
+    public async Task EmptyAddressIdentityIsRejectedWithoutPersistingOrChangingVersion()
+    {
+        await using var host = new IdentityTestHost(); await host.InitializeAsync();
+        using var client = host.CreateClient(); await SignIn(host, client);
+        var valid = Input();
+        var invalid = valid with { Address = valid.Address with { Id = Guid.Empty } };
+        var key = Guid.NewGuid().ToString();
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Send(client, HttpMethod.Post, "/api/v1/me/places", invalid, key)).StatusCode);
+        Assert.Empty((await Read<SavedPlacePage>(await client.GetAsync("/api/v1/me/places"))).Items);
+        var place = await Read<SavedPlace>(await Send(client, HttpMethod.Post, "/api/v1/me/places", valid, key));
+        var path = "/api/v1/me/places/" + place.Id;
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Send(client, HttpMethod.Put, path, invalid with { Label = "مختلف" }, version: 1)).StatusCode);
+        var unchanged = Assert.Single((await Read<SavedPlacePage>(await client.GetAsync("/api/v1/me/places"))).Items);
+        Assert.Equal(place, unchanged);
+        var updated = await Read<SavedPlace>(await Send(client, HttpMethod.Put, path,
+            valid with { Kind = "work" }, version: 1));
+        Assert.Equal(2, updated.Version);
+        Assert.Equal("work", updated.Kind);
+    }
+
+    [PostgresFact]
     public async Task PlacesRequireRiderRoleAndMapFailuresAreExplicit()
     {
         await using var host = new IdentityTestHost(); await host.InitializeAsync(); using var client = host.CreateClient();

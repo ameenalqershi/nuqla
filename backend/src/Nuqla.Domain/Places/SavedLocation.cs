@@ -6,6 +6,7 @@ public sealed class SavedLocation
     public SavedLocation(Guid actorId, string label, string kind, Guid addressId, string addressLabel,
         string formattedAddress, double latitude, double longitude)
     {
+        if (actorId == Guid.Empty) throw new ArgumentException("Invalid owner", nameof(actorId));
         Id = Guid.NewGuid(); ActorId = actorId;
         Set(label, kind, addressId, addressLabel, formattedAddress, latitude, longitude);
     }
@@ -29,7 +30,8 @@ public sealed class SavedLocation
     private void Set(string label, string kind, Guid addressId, string addressLabel,
         string formattedAddress, double latitude, double longitude)
     {
-        if (label.Trim().Length is < 1 or > 100 || addressLabel.Trim().Length is < 1 or > 200 ||
+        if (addressId == Guid.Empty || label is null || addressLabel is null || formattedAddress is null ||
+            label.Trim().Length is < 1 or > 100 || addressLabel.Trim().Length is < 1 or > 200 ||
             formattedAddress.Trim().Length is < 1 or > 500 || kind is not ("home" or "work" or "other") ||
             !double.IsFinite(latitude) || !double.IsFinite(longitude) || latitude is < -90 or > 90 || longitude is < -180 or > 180)
             throw new ArgumentException("Invalid saved location");
