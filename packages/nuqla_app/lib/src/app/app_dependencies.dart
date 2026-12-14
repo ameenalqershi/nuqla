@@ -6,8 +6,20 @@ import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
 
+/// Qualification-only configuration. The caller must provide a pickup
+/// explicitly confirmed by the current rider via the actual location flow.
+/// No production entry point supplies this configuration yet.
+final class RiderFareQualification {
+  const RiderFareQualification({
+    required this.economyCategoryId, required this.taxiCategoryId,
+    required this.familyCategoryId, required this.confirmedPickup,
+  });
+  final String economyCategoryId, taxiCategoryId, familyCategoryId;
+  final Future<Address?> Function(Session session) confirmedPickup;
+}
+
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false}) {
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.riderFareQualification}) {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
@@ -17,6 +29,7 @@ final class AppDependencies {
   }
   /// Explicit qualification switch. Production entry points do not enable it.
   final bool enableReportingDashboard;
+  final RiderFareQualification? riderFareQualification;
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
   late final ApiSessionRepository _repository;
