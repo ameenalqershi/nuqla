@@ -141,8 +141,13 @@ public sealed class SerialSchemaMigrationTests
             Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
             Assert.Equal(before, await Snapshot(pg.ConnectionString));
             await db.GetService<IMigrator>().MigrateAsync(Previous);
+            var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            Assert.Equal(Previous, history.Last());
+            Assert.Equal(db.Database.GetMigrations().Take(history.Length).ToArray(), history);
+            Assert.DoesNotContain(history, m => m.EndsWith("_CaptainOnboardingStorage", StringComparison.Ordinal));
             Assert.Equal(before, await Snapshot(pg.ConnectionString));
             await DatabaseMigrator.MigrateAsync(db);
+            Assert.Equal(db.Database.GetMigrations().ToArray(), (await db.Database.GetAppliedMigrationsAsync()).ToArray());
             Assert.Equal(before, await Snapshot(pg.ConnectionString));
             db.ChangeTracker.Clear();
             Assert.Empty(await db.Set<DocumentReview>().ToListAsync());
@@ -175,7 +180,8 @@ public sealed class SerialSchemaMigrationTests
         await using (var command = new NpgsqlCommand("""
             SELECT schemaname, tablename FROM pg_tables
             WHERE schemaname NOT IN ('pg_catalog','information_schema','captain_onboarding')
-              AND schemaname NOT LIKE 'pg_%' AND tablename <> '__EFMigrationsHistory'
+              AND schemaname NOT LIKE 'pg_%'
+              AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
             ORDER BY schemaname, tablename
             """, conn))
         await using (var reader = await command.ExecuteReaderAsync())
