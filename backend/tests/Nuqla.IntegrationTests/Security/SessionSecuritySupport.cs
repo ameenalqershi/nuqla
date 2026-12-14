@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
 using Nuqla.Infrastructure.Persistence;
@@ -15,10 +16,34 @@ internal static class SessionSecuritySupport
 
     public static IdentityTestHost CreateHost()
     {
+        TestDatabaseConnection();
         var host = new IdentityTestHost();
         // Exact seconds survive PostgreSQL timestamp precision unchanged.
         host.Clock.Now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         return host;
+    }
+
+    public static string TestDatabaseConnection() =>
+        ValidateTestDatabase(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+
+    public static string ValidateTestDatabase(string? connectionString)
+    {
+        const string error = "NUQLA_TEST_POSTGRES must explicitly name an isolated database ending in _test.";
+        if (string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException(error);
+        NpgsqlConnectionStringBuilder connection;
+        try
+        {
+            connection = new NpgsqlConnectionStringBuilder(connectionString);
+        }
+        catch (ArgumentException)
+        {
+            // Parser errors may contain connection values; never include credentials.
+            throw new InvalidOperationException(error);
+        }
+        if (string.IsNullOrWhiteSpace(connection.Database) ||
+            !connection.Database.EndsWith("_test", StringComparison.Ordinal))
+            throw new InvalidOperationException(error);
+        return connection.ConnectionString;
     }
 
     public static async Task<T> Read<T>(HttpResponseMessage response)
