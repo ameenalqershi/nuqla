@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Nuqla.Application.Common;
@@ -24,6 +25,7 @@ public sealed class PricingEndpointTests
         var category = Guid.NewGuid();
 
         string authorized, denied, rider, captain;
+        var readerId = Guid.Empty;
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
@@ -33,6 +35,7 @@ public sealed class PricingEndpointTests
             {
                 var account = new UserAccount(Guid.NewGuid(), "prc:" + Guid.NewGuid().ToString("N")[..16], role, now);
                 if (role == "control") account.SetPermissions(permissions);
+                if (permissions.Contains("prc-01.listPricing")) readerId = account.Id;
                 db.Add(account);
                 return sessions.Create(account).AccessToken;
             }
@@ -65,6 +68,7 @@ public sealed class PricingEndpointTests
         {
             var response = await client.GetAsync(path + "?limit=1" + (cursor is null ? "" : "&cursor=" + cursor));
             response.EnsureSuccessStatusCode();
+            Assert.True(response.Headers.CacheControl?.NoStore);
             var page = WireValidator.FromEmbeddedContract().Decode<PricingRulePage>(await response.Content.ReadAsStringAsync());
             Assert.True(page.Items.Count <= 1);
             foreach (var rule in page.Items)
@@ -80,6 +84,27 @@ public sealed class PricingEndpointTests
         Assert.Equal(zone, found.ZoneId);
         Assert.Equal(category, found.CategoryId);
 
+        // Verify the actual default Program host, not an opt-in test host.
+        // Permission to update alone must not activate the blocked write route.
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", denied);
+        using (var update = await client.PutAsJsonAsync(path + "/" + id, new { }))
+            Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", rider);
+        foreach (var quotePath in new[] { "/api/v1/fare-quotes", "/api/v1/fare-quotes/options" })
+        {
+            using var response = await client.PostAsJsonAsync(quotePath, new { });
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+            Assert.Equal(2, await db.Set<FareTariff>().CountAsync(t => t.Id == id));
+            var reader = await db.Set<UserAccount>().SingleAsync(a => a.Id == readerId);
+            reader.SetPermissions([]);
+            await db.SaveChangesAsync();
+        }
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authorized);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path)).StatusCode);
         host.Clock.Now = now.AddMinutes(16);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
     }
