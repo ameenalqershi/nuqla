@@ -12,6 +12,15 @@
       "claimedAt": "2026-12-13T07:55:21.295Z"
     },
     {
+      "issue": 6,
+      "agent": "cus01-agent4-20261215-0034",
+      "paths": [
+        "backend/src/Nuqla.Application/Profiles/ProfileService.cs",
+        "backend/tests/Nuqla.IntegrationTests/ProfileValidationTests.cs"
+      ],
+      "claimedAt": "2026-12-14T21:35:47.424Z"
+    },
+    {
       "issue": 7,
       "agent": "cus02-agent3-20261215-0027",
       "paths": [
