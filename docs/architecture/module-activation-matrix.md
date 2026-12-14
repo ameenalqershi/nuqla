@@ -1,0 +1,114 @@
+# Six-module activation and closure matrix
+
+Snapshot: approved baseline `8cba01c6b0b1d9d5e5d0eb259e31433cb8fbad19`, synchronized with main `2e34cdcb6b8e688e504dccc6d02ffcb95c517409` at `020497898913a66ec800ccaee9da8e42607c0f68`. Supervisor reports 4,454 backend tests, no skips/failures, for batch 16; prior exact ADM `edd6bf5` CI 8/8. This is a coordination record, not acceptance or authorization.
+
+Canonical OpenAPI contains 56 operations across the six work items. Exactly one is currently in implemented-operations.json (listPricing); all others remain disabled. DONE refers only to the existing route, not closure of its issue. REMAINING means a potentially separable qualification increment, not permission to activate; BLOCKED means a named authority/policy/source or acceptance gate is missing. Owners must confirm the matrix against their latest branch evidence.
+
+All rows require actual authorized original-screen journey, canonical typed response/error contract, actual PostgreSQL and negative tests as applicable, review and exact CI before production activation. No substitute pages, fabricated authorities, data or automatic blanket registration.
+
+## CAP-02 — issue #9 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `updateVehicle` | `PUT /api/v1/captains/me/vehicle` | REMAINING | FleetCatalog schema, exact own-vehicle/version scope; CAP-02 original screen journey | Qualify catalog routes separately, confirm authority and traceability. |
+| `setAvailability` | `PUT /api/v1/captains/me/availability` | BLOCKED | CAP-01 approved review evidence, durable duty and MAP location/destination policy | Provide real review and location authority; qualify duty HTTP handlers and races. |
+| `listVehicles` | `GET /api/v1/vehicles` | BLOCKED | IFleetVehicleReadAuthority / ID-02 resource scope | Supply durable scoped authority; verify original administrative list. |
+| `reviewVehicle` | `POST /api/v1/vehicles/{id}/decision` | BLOCKED | CAP-01 and ID-02 independent approval authority | Qualify review command with actual evidence and audit. |
+| `listCategories` | `GET /api/v1/vehicle-categories` | REMAINING | FleetCatalog schema, exact own-vehicle/version scope; CAP-02 original screen journey | Qualify catalog routes separately, confirm authority and traceability. |
+| `updateCategory` | `PUT /api/v1/vehicle-categories/{id}` | BLOCKED | Scoped fleet category administration and independent approval | Qualify real authorized versioned administration. |
+| `setHomewardMode` | `PUT /api/v1/captains/me/homeward-mode` | BLOCKED | CAP-01 approved review evidence, durable duty and MAP location/destination policy | Provide real review and location authority; qualify duty HTTP handlers and races. |
+
+## MAP-01 — issue #10 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `updateLocation` | `POST /api/v1/captains/me/location` | BLOCKED | Approved LocationAcceptancePolicy, actual CAP actor/presence, privacy and retention | Qualify policy, location authority and original captain update journey. |
+| `getTripLocation` | `GET /api/v1/trips/{id}/location` | BLOCKED | ITripTrackingAuthority / TRP and ID-02; approved route provider for geometry | Qualify participant access, current trip and route privacy. |
+| `listZones` | `GET /api/v1/zones` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
+| `createZone` | `POST /api/v1/zones` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
+| `updateZone` | `PUT /api/v1/zones/{id}` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
+| `listCaptainLocations` | `GET /api/v1/captains/locations` | BLOCKED | ICaptainLocationAuthority / CAP and ID-02 | Supply complete scoped location source; verify privacy and UI. |
+| `getFleetSnapshot` | `GET /api/v1/fleet/snapshot` | BLOCKED | IFleetDemandAuthority, approved FleetDemandReadPolicy, current CAP/DSP/TRP state | Provide actual source, freshness and scoped aggregate evidence. |
+| `getDemandMap` | `GET /api/v1/demand-map` | BLOCKED | IFleetDemandAuthority, approved FleetDemandReadPolicy, current CAP/DSP/TRP state | Provide actual source, freshness and scoped aggregate evidence. |
+| `getMapContext` | `POST /api/v1/locations/context` | BLOCKED | ICityGeographyAuthority, approved city data and real selected point | Qualify actual authority and original context slots. |
+| `getTripRoute` | `GET /api/v1/trips/{id}/route` | BLOCKED | ITripTrackingAuthority / TRP and ID-02; approved route provider for geometry | Qualify participant access, current trip and route privacy. |
+
+## PRC-01 — issue #11 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `quoteFare` | `POST /api/v1/fare-quotes` | BLOCKED | CAP-01 review evidence, MAP location/zone/route, approved fare request limits/policy, tariffs and category mapping; 503 contract | Qualify AddVerifiedFareRequests and selected MapVerifiedFareRequests, real pickup/destination journey; booking revalidation separately TRP/FIN. |
+| `listPricing` | `GET /api/v1/pricing-rules` | DONE (existing route) | Existing Program/manifest registration; not full PRC acceptance | Retain exact route and regressions; no implicit write activation. |
+| `updatePricing` | `PUT /api/v1/pricing-rules/{id}` | BLOCKED | ScopedPricingAdministration with independent approval/audit authority | Qualify real versioned update and original admin screen. |
+| `quoteFareOptions` | `POST /api/v1/fare-quotes/options` | BLOCKED | CAP-01 review evidence, MAP location/zone/route, approved fare request limits/policy, tariffs and category mapping; 503 contract | Qualify AddVerifiedFareRequests and selected MapVerifiedFareRequests, real pickup/destination journey; booking revalidation separately TRP/FIN. |
+
+## ENG-01 — issue #19 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `listPromotions` | `GET /api/v1/promotions` | BLOCKED | Approved PromotionQuotaPolicy, catalog authorization and original admin journeys | Qualify per-operation MapPromotionOperations with real policy. |
+| `createPromotion` | `POST /api/v1/promotions` | BLOCKED | Approved PromotionQuotaPolicy, catalog authorization and original admin journeys | Qualify per-operation MapPromotionOperations with real policy. |
+| `updatePromotion` | `PUT /api/v1/promotions/{id}` | BLOCKED | Approved PromotionQuotaPolicy, catalog authorization and original admin journeys | Qualify per-operation MapPromotionOperations with real policy. |
+| `checkCoupon` | `POST /api/v1/coupons/check` | BLOCKED | IRiderCouponTripFactsSource, actual pricing quote facts, approved discount rounding | Qualify scoped eligibility and exact quote evidence; redemption transaction separately TRP. |
+| `getReferral` | `GET /api/v1/referral` | BLOCKED | ReferralSharePolicy, attribution window and real signup integration | Qualify persisted referral provisioning/read without inventing codes. |
+| `listIncentives` | `GET /api/v1/incentives` | BLOCKED | IIncentiveTripSource / completed TRP facts; FIN for settlement | Qualify actual progress source; settlement separately ledger. |
+
+## ENG-02 — issue #20 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `listNotifications` | `GET /api/v1/notifications` | REMAINING | Support repository, recipient identity and live session, migrated schema | Qualify AddSupportRepository/AddSupportInbox + selected routes, actual original inbox journey. |
+| `sendNotification` | `POST /api/v1/notifications` | BLOCKED | INoticeAudienceAuthority, approved publication policy; actual worker/push provider for delivery | Qualify preview/send separately; publication and push independently accepted. |
+| `readNotification` | `POST /api/v1/notifications/{id}/read` | REMAINING | Support repository, recipient identity and live session, migrated schema | Qualify AddSupportRepository/AddSupportInbox + selected routes, actual original inbox journey. |
+| `createTicket` | `POST /api/v1/tickets` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `listTickets` | `GET /api/v1/tickets` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `getTicket` | `GET /api/v1/tickets/{id}` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `updateTicket` | `PUT /api/v1/tickets/{id}` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `addTicketMessage` | `POST /api/v1/tickets/{id}/messages` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `closeTicket` | `POST /api/v1/tickets/{id}/close` | BLOCKED | ISupportTripAuthority, ISupportAssignmentAuthority, resource policy, attachment verification where relevant | Qualify AddSupportTickets with actual authorities and original ticket journeys. |
+| `createAttachmentUpload` | `POST /api/v1/attachments/uploads` | BLOCKED | IPrivateAttachmentStorage, actual resource policy, verification worker; explicit storage 503 for unavailable paths | Qualify private storage and verification end to end, no fake links. |
+| `getAttachmentAccess` | `GET /api/v1/attachments/{id}/access` | BLOCKED | IPrivateAttachmentStorage, actual resource policy, verification worker; explicit storage 503 for unavailable paths | Qualify private storage and verification end to end, no fake links. |
+| `previewNotification` | `POST /api/v1/notifications/preview` | BLOCKED | INoticeAudienceAuthority, approved publication policy; actual worker/push provider for delivery | Qualify preview/send separately; publication and push independently accepted. |
+| `getSupportSummary` | `GET /api/v1/tickets/summary` | BLOCKED | Approved SupportInformationOptions and current authorized summary scope | Provide approved contact and scope; qualify original support screens. |
+| `getSupportContact` | `GET /api/v1/support/contact` | BLOCKED | Approved SupportInformationOptions and current authorized summary scope | Provide approved contact and scope; qualify original support screens. |
+| `completeAttachmentUpload` | `POST /api/v1/attachments/uploads/{id}/complete` | BLOCKED | IPrivateAttachmentStorage, actual resource policy, verification worker; explicit storage 503 for unavailable paths | Qualify private storage and verification end to end, no fake links. |
+| `getAttachmentUploadState` | `GET /api/v1/attachments/uploads/{id}` | BLOCKED | IPrivateAttachmentStorage, actual resource policy, verification worker; explicit storage 503 for unavailable paths | Qualify private storage and verification end to end, no fake links. |
+
+## ADM-01 — issue #21 (feature owner)
+
+| Operation | Route | Status | Dependency / gate | Next smallest action |
+|---|---|---|---|---|
+| `getDashboard` | `GET /api/v1/dashboard` | BLOCKED | IReportDataScope, IDashboardReportSource with actual fleet/trips/finance/alerts/reviews | Bind real source and current fence; opt-in original Control-01 widget qualified at edd6bf5, chart still unbound. |
+| `queryReport` | `POST /api/v1/reports/query` | BLOCKED | IReportDataScope + IReportRows complete authorized per-operation source | Implement real filtered source, pagination and original report/filter journey. |
+| `createExport` | `POST /api/v1/reports/exports` | BLOCKED | Real report scope/rows, approved worker/retention, private storage root and HTTPS gateway; PDF renderer or explicit format policy | Qualify durable queue, authenticated download, retention schedules and original export screens. |
+| `getExport` | `GET /api/v1/reports/exports/{id}` | BLOCKED | Real report scope/rows, approved worker/retention, private storage root and HTTPS gateway; PDF renderer or explicit format policy | Qualify durable queue, authenticated download, retention schedules and original export screens. |
+| `listEvents` | `GET /api/v1/events` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped event stream | Provide durable cursor/permission/source authority and original event screen. |
+| `getReportSummary` | `POST /api/v1/reports/summary` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped aggregates/history | Qualify complete metrics and exact filters; original screens. |
+| `getDemandForecast` | `GET /api/v1/demand-forecast` | BLOCKED | IReportDataScope + IDashboardReportSource, actual fleet/history and approved ForecastPolicy | Qualify composite freshness, sample assumptions and original forecast screen. |
+| `getAnalyticsSummary` | `GET /api/v1/dashboard/analytics` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped aggregates/history | Qualify complete metrics and exact filters; original screens. |
+| `getTripReport` | `POST /api/v1/reports/trips/summary` | BLOCKED | IReportDataScope + ITripReportSource / TRP and FIN exact cohort | Provide real trip and financial evidence; qualify original trip screen. |
+| `getRevenueReport` | `POST /api/v1/reports/revenue/summary` | BLOCKED | IReportDataScope + IOperationalReportSource / FIN realized ledger/payment facts | Qualify real ledger source and original detail screens. |
+| `getCaptainReport` | `POST /api/v1/reports/captains/summary` | BLOCKED | IReportDataScope + IOperationalReportSource / DSP duty history ratings | Qualify complete authorized denominators and original captain report. |
+| `getRiderReport` | `POST /api/v1/reports/riders/summary` | BLOCKED | IReportDataScope + IOperationalReportSource / ID-02 identity, TRP cohort and ENG-02 classified support | Retain exact support bridge evidence; supply actual rider/trip scope. |
+| `getPaymentReport` | `POST /api/v1/reports/payments/summary` | BLOCKED | IReportDataScope + IOperationalReportSource / FIN realized ledger/payment facts | Qualify real ledger source and original detail screens. |
+
+## ADM-01 acceptance closure (#21)
+
+| Issue criterion | Status and evidence | Owner/dependency / smallest action |
+|---|---|---|
+| Authorized filters and stable pagination | DONE for qualified domain/HTTP test composition; BLOCKED for production source | ADM + ID-02: implement actual IReportDataScope and exact IReportRows, verify source-specific access. |
+| Aggregation definitions and explicit forecast assumptions | DONE as implemented/tested algorithms, BLOCKED on approved definitions and real history | ADM + TRP/FIN/DSP/CAP/MAP/ENG/ID-02: approve denominators, time windows, currency, forecast sample/threshold policy and provide actual facts. |
+| Async exports and expiry | DONE for queue, CSV, owner/expiry/retention on real PG/filesystem test composition; BLOCKED on production | ADM/deployment: approve private root/gateway/schedules/session policy and Arabic PDF renderer or explicit unsupported-format product decision; qualify real report data. |
+| Versioned API/DTO and original screen traceability | DONE for 13 prepared operations, generated-client controller, opt-in Control-01 textual fields and widget test; REMAINING for other screens/chart and canonical 503 | ADM + serial runtime owner: no static sample graph interpreted as data; map audited slots and test. Generator/clients need exact claim and coordinated review. |
+| Functional/integration/authorization/failure tests | DONE for prepared module and real PG integration under explicitly controlled authorities; REMAINING production provider and whole journey | ADM + QA: run actual composition, deny missing/invalid scope and stale evidence; no mocks as production proof. |
+| CI/review/Trello before closure | REMAINING: exact edd6bf5 green, merged baseline batch16 green, latest synchronized branch requires exact CI/review; PR49 old feature head is stale | Supervisor + ADM: reconcile PR description against serial evidence, create/review appropriate actual integration diff, update Trello; do not close incomplete issue. |
+
+## Serial activation order (proposal; no operation enabled by this record)
+
+1. Freeze exact qualified baseline plus current main, verify historical migration bytes and schema upgrade on real PostgreSQL; retain migrations and shared bundle owner. No concurrent generation or rewriting history.
+2. Candidate independently separable reads: CAP listCategories (separate from updateVehicle if not accepted), ENG-02 listNotifications/readNotification (no push worker required). Confirm exact policy, original journey and existing registration preflight; do not map grouped unqualified writes. Keep listPricing unchanged.
+3. Qualify actual CAP/ID-02 review, zone and identity authorities before dependent fleet/MAP/PRC; then qualified catalog/promotion/referral/support reads and writes separately. TRP/DSP/FIN actual domain and durable ownership before trip, settlement, reporting aggregate/forecast or event operations.
+4. Before each approved increment, reserve canonical generator and regenerated paths as necessary; explicitly add typed 503 only for verified unavailable paths and regenerate/check both clients. In one serial commit register exact required services and only accepted Program endpoints, synchronize manifest/OpenAPI via canonical generation, test registered route set and negative unselected routes, migrations, real data and original widgets. No implicit worker or gateway activation.
+5. Original shared runtime: PRC accepted donor pin edd6bf5 and includes it in a5e0e0e; ADM has no further unpublished edits to the two shared files. Request exact supervisor-approved CAS handoff PRC then MAP then ENG-02, preserve Control-01 and session invalidation; ADM retains control test and reporting controllers. No transfer until approval is recorded.
+
+Reference: issues #9, #10, #11, #19, #20, #21; supervisor closure directive on #21 (2026-12-14 00:24Z).
