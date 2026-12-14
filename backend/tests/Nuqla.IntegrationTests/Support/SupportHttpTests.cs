@@ -396,6 +396,26 @@ public sealed class SupportHttpTests
             storage.InvalidSignedUrl = true;
             await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
             storage.InvalidSignedUrl = false;
+            foreach (var invalidHeaders in new UploadHeader[][]
+            {
+                [new("Content-Type", "application/pdf"), new("content-type", "application/pdf")],
+                [new("Authorization", "private-signed-token")],
+                [new("Proxy-Authorization", "private-signed-token")],
+                [new("Host", "storage.example.invalid")],
+                [new("Transfer-Encoding", "chunked")],
+                [new("Content-Type", "image/png")],
+                [new("Content-Length", "101")],
+                [new("X-Signature", "value\r\nInjected: value")],
+                [new("Invalid Name", "value")]
+            })
+            {
+                storage.Headers = invalidHeaders;
+                await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            }
+            storage.Headers = null;
+            storage.UrlOverride = "https://storage.example.invalid/put#private-signed-token";
+            await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            storage.UrlOverride = null;
             var upload = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
             await using (var retryScope = app.Services.CreateAsyncScope())
             {
@@ -465,6 +485,11 @@ public sealed class SupportHttpTests
             storage.InvalidSignedUrl = true;
             await AssertStorageUnavailable(await rider.GetAsync(accessPath));
             storage.InvalidSignedUrl = false;
+            storage.UrlOverride = "https://user@storage.example.invalid/read";
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            storage.UrlOverride = "https://storage.example.invalid/read#private-signed-token";
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            storage.UrlOverride = null;
             Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await rider.GetAsync(accessPath))).ExpiresAt);
             Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(accessPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
@@ -741,21 +766,23 @@ public sealed class SupportHttpTests
         public bool FailScan { get; set; }
         public bool Unavailable { get; set; }
         public bool InvalidSignedUrl { get; set; }
+        public IReadOnlyList<UploadHeader>? Headers { get; set; }
+        public string? UrlOverride { get; set; }
         public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct)
         {
             if (Unavailable) throw new AttachmentStorageUnavailableException();
-            return Task.FromResult(new UploadTicket(a.Id, InvalidSignedUrl
+            return Task.FromResult(new UploadTicket(a.Id, UrlOverride ?? (InvalidSignedUrl
                 ? "http://storage.example.invalid/put?private-signed-token"
-                : "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType,
-                [new UploadHeader("Content-Type", a.ContentType)]));
+                : "https://storage.example.invalid/put"), a.ExpiresAt, "PUT", a.ContentType,
+                Headers ?? [new UploadHeader("Content-Type", a.ContentType)]));
         }
         public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
         {
             if (Unavailable) throw new AttachmentStorageUnavailableException();
             LastReadVersion = objectVersion;
-            return Task.FromResult(new AttachmentAccess(InvalidSignedUrl
+            return Task.FromResult(new AttachmentAccess(UrlOverride ?? (InvalidSignedUrl
                 ? "http://storage.example.invalid/read?private-signed-token"
-                : "https://storage.example.invalid/read", expiresAt));
+                : "https://storage.example.invalid/read"), expiresAt));
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
