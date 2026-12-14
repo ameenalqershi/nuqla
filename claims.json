@@ -179,7 +179,10 @@
       "issue": 15,
       "agent": "saf01-agent6-20261215-0035",
       "paths": [
+        "backend/src/Nuqla.Application/Safety",
         "backend/src/Nuqla.Domain/Safety",
+        "backend/src/Nuqla.Infrastructure/Safety",
+        "backend/tests/Nuqla.IntegrationTests/Safety",
         "backend/tests/Nuqla.UnitTests/Safety"
       ],
       "claimedAt": "2026-12-14T21:36:48.553Z"
