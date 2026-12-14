@@ -39,7 +39,10 @@ public sealed class FleetGeographyService(ITrackingRepository tracking, IZoneRep
         var latest = await tracking.GetLatestAsync(captainId, ct);
         if (!Fresh(latest) || latest != accepted) return null;
         return new(captainId, zone.Id, zone.Version, accepted.RecordedAt, accepted.Sequence,
-            result.DistanceMeters, result.DurationSeconds, result.CalculatedAt);
+            result.DistanceMeters, result.DurationSeconds, result.CalculatedAt)
+        {
+            CommitEvidence = new(captainId, accepted, canonicalPickup, zone, matches[1]!, result)
+        };
     }
 
     private bool Fresh(LocationObservation? value)

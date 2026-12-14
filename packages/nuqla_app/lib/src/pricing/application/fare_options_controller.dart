@@ -16,6 +16,24 @@ final class FareOptionsController extends ChangeNotifier {
   }
   final NuqlaClient api;
   final DateTime Function() _now;
+  // A backwards wall-clock adjustment must not extend a displayed quote's
+  // validity or revive an already expired quote. The server remains the
+  // authoritative booking-time validator.
+  final Stopwatch _elapsed = Stopwatch()..start();
+  DateTime? _observedTime;
+  Duration _observedElapsed = Duration.zero;
+
+  DateTime _effectiveNow() {
+    final elapsed = _elapsed.elapsed;
+    final wall = _now();
+    final previous = _observedTime;
+    final floor = previous?.add(elapsed - _observedElapsed);
+    final effective = floor != null && floor.isAfter(wall) ? floor : wall;
+    _observedTime = effective;
+    _observedElapsed = elapsed;
+    return effective;
+  }
+
   final AuthController? _auth;
   Session? _session;
   bool get _sessionUsable => !_disposed && (_auth == null ||
@@ -41,9 +59,13 @@ final class FareOptionsController extends ChangeNotifier {
   Timer? _expiry;
   FareRequest? _request;
 
-  List<FareQuote> get quotes => !_sessionUsable ? const [] : List.unmodifiable(
-    _quotes.where((q) => q.available && q.expiresAt.isAfter(_now())),
-  );
+  List<FareQuote> get quotes {
+    if (!_sessionUsable) return const [];
+    final now = _effectiveNow();
+    return List.unmodifiable(
+      _quotes.where((q) => q.available && q.expiresAt.isAfter(now)),
+    );
+  }
   FareQuote? get selected {
     for (final quote in quotes) {
       if (quote.id == _selectedId) return quote;
@@ -109,9 +131,11 @@ final class FareOptionsController extends ChangeNotifier {
 
   bool select(String id) {
     if (_disposed || busy || !quotes.any((q) => q.id == id)) return false;
+    final generation = _generation;
     _selectedId = id;
     notifyListeners();
-    return true;
+    // A host listener may synchronously change the route or revoke the session.
+    return _current(generation) && selected?.id == id;
   }
 
   void _scheduleExpiry() {
@@ -122,7 +146,7 @@ final class FareOptionsController extends ChangeNotifier {
       (a, b) => a.isBefore(b) ? a : b,
     );
     final generation = _generation;
-    final remaining = earliest.difference(_now());
+    final remaining = earliest.difference(_effectiveNow());
     _expiry = Timer(remaining.isNegative ? Duration.zero : remaining, () {
       if (!_current(generation)) return;
       if (selected == null) _selectedId = null;
@@ -147,6 +171,7 @@ final class FareOptionsController extends ChangeNotifier {
   @override
   void dispose() {
     _auth?.removeListener(_sessionChanged);
+    _elapsed.stop();
     _session = null;
     _disposed = true;
     ++_generation;
