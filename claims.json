@@ -263,7 +263,9 @@
       "issue": 32,
       "agent": "nuqla-owner-takeover-01",
       "paths": [
-        "docs/quality/takeover-checkpoint.md"
+        "docs/architecture/parallel-agent-coordination.md",
+        "docs/quality/takeover-checkpoint.md",
+        "tools/agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
     }
