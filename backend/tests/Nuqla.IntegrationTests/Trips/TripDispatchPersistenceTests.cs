@@ -2,6 +2,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
+using Nuqla.Application.Fleet;
+using Nuqla.Application.Geography;
+using Nuqla.Application.Pricing;
+using Nuqla.Application.Promotions;
+using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Geography;
+using Nuqla.Domain.Promotions;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Geography;
+using Nuqla.Infrastructure.Pricing;
+using Nuqla.Infrastructure.Promotions;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Identity;
@@ -60,6 +71,22 @@ public sealed class TripDispatchPersistenceTests
         var tripId = Guid.NewGuid();
         var offer = Guid.NewGuid();
         var clock = new FixedClock();
+        var payment = Guid.NewGuid();
+        TripBookingParticipant Booking(NuqlaDbContext db)
+        {
+            var repo = new PricingRepository(db);
+            var bindings = new CouponQuoteBindingStore(db);
+            var coupons = new PersistedCouponBookingParticipant(new CouponBookingService(
+                new PromotionRepository(db,new UnusedTripFacts(),new CouponQuoteFactsAdapter(new CouponFareFactsReader(repo,clock))),
+                clock,DiscountRounding.NearestTiesUp),bindings);
+            var catalog = new EfFleetCatalogStore(db);
+            var fleet = new FleetDispatchService(catalog,new EfFleetDutyStore(db),new UnusedEligibility(),clock);
+            var pricing = new PricingService(repo,new EfUnitOfWork(db),clock,
+                new PromotionBookingCouponGuard(bindings,coupons),
+                new PricingZoneCommitGuard(db,new ZoneEvidenceGuard(new ZoneRepository(db),new PostgresZoneCatalogReadFence(db))),
+                new PricingFleetCommitGuard(db,fleet));
+            return new(db,pricing,new ControlledPayment(payment),clock);
+        }
         var riderActor = new AuthenticatedActor(rider,Guid.NewGuid(),"rider",[]);
         var captainActor = new AuthenticatedActor(captain,Guid.NewGuid(),"captain",[]);
         var otherActor = new AuthenticatedActor(other,Guid.NewGuid(),"captain",[]);
@@ -82,10 +109,55 @@ public sealed class TripDispatchPersistenceTests
             var tariff = new FareTariff(Guid.NewGuid(),zone,category,1,100,200,60,0,30,10000,1250,Now,true);
             var quote = FareCalculator.Issue(rider,Guid.NewGuid(),Guid.NewGuid(),zone,category,4,1500,90,
                 false,tariff,Now,TimeSpan.FromMinutes(5));
-            quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,2,15.35,44.2,15.4,44.3,Now));
-            quote.MarkConsumed(tripId,Now.AddSeconds(1));
-            setup.AddRange(tariff,quote,TripLifecycle.CreateSearching(tripId,rider,Guid.NewGuid(),quote));
+            quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,1,15.35,44.2,15.4,44.3,Now));
+            setup.AddRange(tariff,quote,new FleetCategory(category,"Test",4,true,null));
+            new ZoneRepository(setup).Add(new ServiceZone(zone,Guid.NewGuid(),"Test",
+                [new(15.1,44.1),new(15.1,44.6),new(15.6,44.6),new(15.6,44.1)],true,10000));
             await setup.SaveChangesAsync();
+            var context = new ResolvedFareContext(quote.PickupId,quote.DestinationId,zone,category,4,
+                1500,90,false,quote.RouteEvidence);
+            Task<TripLifecycle> Stage(NuqlaDbContext db,Guid method) =>
+                Booking(db).StagePlainBookingAsync(riderActor,tripId,quote.Id,method,context,TimeSpan.FromMinutes(1),default);
+            await using (var db = Open())
+                await Assert.ThrowsAsync<InvalidOperationException>(() => Stage(db,payment));
+            await using (var db = Open())
+            {
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripBookingTransaction.LockKey(rider),default);
+                var denied = await Assert.ThrowsAsync<AppFault>(()=>Stage(db,Guid.NewGuid()));
+                Assert.Equal(403,denied.Status);
+            }
+            await using (var db = Open())
+            {
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripBookingTransaction.LockKey(rider),default);
+                var staged = await Stage(db,payment);
+                Assert.Equal(quote.Id,staged.QuoteId);
+                Assert.Equal(quote.Seats,staged.Passengers);
+                Assert.Equal(quote.AmountMinorUnits,staged.QuotedFareMinor);
+                await db.SaveChangesAsync();
+                // Roll back quote consumption and trip together.
+            }
+            await using (var db = Open())
+            {
+                Assert.Null((await db.Set<FareQuote>().AsNoTracking().SingleAsync(q=>q.Id==quote.Id)).ConsumedBookingId);
+                Assert.False(await db.Set<TripLifecycle>().AnyAsync(x=>x.Id==tripId));
+            }
+            async Task<int> Book()
+            {
+                await using var db = Open();
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripBookingTransaction.LockKey(rider),default);
+                try
+                {
+                    await Stage(db,payment);
+                    await tx.CommitAsync(default);
+                    return 200;
+                }
+                catch (AppFault fault) { return fault.Status; }
+            }
+            var bookings = await Task.WhenAll(Book(),Book());
+            Assert.Single(bookings,x=>x==200);
+            Assert.Single(bookings,x=>x==409);
+            await using (var db = Open())
+                Assert.Equal(tripId,(await db.Set<FareQuote>().AsNoTracking().SingleAsync(q=>q.Id==quote.Id)).ConsumedBookingId);
 
             await using (var db = Open())
             {
@@ -104,16 +176,16 @@ public sealed class TripDispatchPersistenceTests
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     p.ReadUnderTripLockAsync(riderActor,tripId,default));
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                    p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(2),default));
+                    p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(3),default));
                 await using var wrong = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(Guid.NewGuid()),default);
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                    p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(2),default));
+                    p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(3),default));
             }
             await using (var db = Open())
             {
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),default);
                 var p = new TripDispatchParticipant(db,clock);
-                Assert.Equal(2,await p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(2),default));
+                Assert.Equal(2,await p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(3),default));
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     p.ReadUnderTripLockAsync(captainActor,tripId,default));
                 await db.SaveChangesAsync();
@@ -129,7 +201,7 @@ public sealed class TripDispatchPersistenceTests
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),default);
                 try
                 {
-                    await new TripDispatchParticipant(db,clock).StageAssignmentAsync(tripId,1,actor,offerId,Now.AddSeconds(2),default);
+                    await new TripDispatchParticipant(db,clock).StageAssignmentAsync(tripId,1,actor,offerId,Now.AddSeconds(3),default);
                     await tx.CommitAsync(default);
                     return 200;
                 }
@@ -158,6 +230,23 @@ public sealed class TripDispatchPersistenceTests
             }
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
+    }
+
+    // Controlled boundary, no production PAY authority claimed.
+    private sealed class ControlledPayment(Guid payment) : ITripBookingPaymentAuthority
+    {
+        public Task<bool> IsCashMethodAllowedAsync(AuthenticatedActor actor,Guid paymentMethodId,CancellationToken ct)
+            => Task.FromResult(actor.Role == "rider" && paymentMethodId == payment);
+    }
+    private sealed class UnusedTripFacts : IRiderCouponTripFactsSource
+    {
+        public Task<RiderCouponTripFacts> ReadAsync(Guid riderId,CancellationToken ct)
+            => throw new InvalidOperationException("Plain booking must not infer coupon eligibility.");
+    }
+    private sealed class UnusedEligibility : IFleetEligibilitySource
+    {
+        public Task<FleetEligibility?> GetAsync(Guid captainId,CancellationToken ct)
+            => throw new InvalidOperationException("Category fence must not infer captain approval.");
     }
 
     private sealed class FixedClock : TimeProvider
