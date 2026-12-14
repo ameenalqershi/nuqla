@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Trips;
+using Nuqla.Application.Identity;
+using Nuqla.Domain.Identity;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Persistence;
 
@@ -11,7 +13,7 @@ namespace Nuqla.Infrastructure.Trips;
 /// <summary>Reads persisted trip facts and stages only the TRP half of assignment.
 /// DSP must independently prove offer, actor, fleet and GPS evidence before commit.
 /// Not registered in the production host.</summary>
-public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider clock) : ITripDispatchParticipant
+public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider clock) : ITripDispatchParticipant, ITripParticipantReader
 {
     public async Task<DispatchableTripFacts?> ReadDispatchableAsync(Guid tripId, CancellationToken ct)
     {
@@ -46,6 +48,39 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
             throw new AppFault(409, "state_conflict", "الرحلة لم تعد متاحة للإسناد");
         }
         return trip.Version;
+    }
+
+    public async Task<TripParticipantFacts?> ReadAsync(AuthenticatedActor actor, Guid tripId, CancellationToken ct)
+    {
+        if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || tripId == Guid.Empty ||
+            actor.Role is not ("rider" or "captain")) return null;
+        var now = clock.GetUtcNow();
+        // One database statement checks the actual current session, account
+        // and current participant. No cached caller permissions or global scan.
+        var facts = await (from trip in db.Set<TripLifecycle>().AsNoTracking()
+            from session in db.Set<LoginSession>().AsNoTracking()
+            join account in db.Set<UserAccount>().AsNoTracking() on session.ActorId equals account.Id
+            where trip.Id == tripId && session.Id == actor.SessionId &&
+                session.ActorId == actor.Id && session.RevokedAt == null &&
+                session.UsedAt == null && session.CreatedAt <= now && session.AccessExpiresAt > now &&
+                account.Status == "active" && account.Role == actor.Role &&
+                ((actor.Role == "rider" && trip.RiderId == actor.Id) ||
+                 (actor.Role == "captain" && trip.CaptainId == actor.Id))
+            select new TripParticipantFacts(trip.Id, trip.RiderId, trip.CaptainId,
+                trip.Status, trip.Version, trip.AssignedAt)).SingleOrDefaultAsync(ct);
+        return facts;
+    }
+
+    public async Task<TripParticipantFacts?> ReadUnderTripLockAsync(AuthenticatedActor actor, Guid tripId,
+        CancellationToken ct)
+    {
+        await RequireTripLockAsync(tripId, ct);
+        // Reading before staged mutations are flushed would expose old facts.
+        db.ChangeTracker.DetectChanges();
+        if (db.ChangeTracker.Entries<TripLifecycle>().Any(x => x.Entity.Id == tripId &&
+            x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            throw new InvalidOperationException("Flush staged trip mutations before reading participant facts.");
+        return await ReadAsync(actor, tripId, ct);
     }
 
     private async Task RequireTripLockAsync(Guid tripId, CancellationToken ct)
