@@ -20,7 +20,7 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
     {
         await new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct);
         if (db.ChangeTracker.Entries().Any(e =>
-            e.Entity is DocumentReview or CaptainReviewRevision or UserAccount or RegisteredVehicle &&
+            e.Entity is DocumentReview or CaptainReviewRevision or ReviewDecisionRecord or UserAccount or RegisteredVehicle &&
             e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Flush staged review, identity and vehicle changes before reading evidence.");
     }
@@ -120,9 +120,19 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
             throw new InvalidOperationException("Vehicle revision changed.");
         var revision = await db.Set<CaptainReviewRevision>().FindAsync([captainId], ct)
             ?? throw new InvalidOperationException("Review revision missing.");
-        if (revoke) document.Revoke(expectedVersion, reviewerId, auditId, clock.GetUtcNow(), reason ?? "");
-        else document.Decide(expectedVersion, approve, reviewerId, auditId, clock.GetUtcNow(), reason);
+        await RequireUnusedAuditAsync(auditId, ct);
+        var at = clock.GetUtcNow();
+        if (revoke) document.Revoke(expectedVersion, reviewerId, auditId, at, reason ?? "");
+        else document.Decide(expectedVersion, approve, reviewerId, auditId, at, reason);
         revision.Invalidate();
+        db.Add(new ReviewDecisionRecord(auditId, captainId, documentId, revision.Version, reviewerId,
+            revoke ? "revoke" : approve ? "approve" : "reject", reason, at));
+    }
+
+    private async Task RequireUnusedAuditAsync(Guid auditId, CancellationToken ct)
+    {
+        if (auditId == Guid.Empty || await db.Set<ReviewDecisionRecord>().AnyAsync(x => x.AuditId == auditId, ct))
+            throw new InvalidOperationException("New authorization audit reference required.");
     }
 
     public async Task StageCaptainApprovalAsync(Guid captainId, long expectedVersion, Guid reviewerId, Guid auditId,
@@ -134,6 +144,9 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
             throw new InvalidOperationException("Current approved captain documents required.");
         var revision = await db.Set<CaptainReviewRevision>().FindAsync([captainId], ct)
             ?? throw new InvalidOperationException("Review revision missing.");
+        await RequireUnusedAuditAsync(auditId, ct);
         revision.Approve(expectedVersion, policy.Id, policy.Version, reviewerId, auditId);
+        db.Add(new ReviewDecisionRecord(auditId, captainId, null, revision.Version, reviewerId,
+            "approveCaptain", null, clock.GetUtcNow()));
     }
 }

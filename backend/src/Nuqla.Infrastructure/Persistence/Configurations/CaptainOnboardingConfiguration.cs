@@ -63,5 +63,30 @@ public static class CaptainOnboardingConfiguration
         d.HasIndex(x => new { x.CaptainId, x.VehicleId, x.DetailsVersion, x.Kind, x.SubmittedAt }).IsUnique()
             .HasFilter("\"VehicleId\" IS NOT NULL");
         d.HasOne<CaptainReviewRevision>().WithMany().HasForeignKey(x => x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+        // Historical references remain after the current decision is replaced.
+        d.HasAlternateKey(x => new { x.Id, x.CaptainId });
+        var history = model.Entity<ReviewDecisionRecord>();
+        history.ToTable("review_decisions", schema, t =>
+        {
+            t.HasCheckConstraint("ck_review_decision_record", """
+                "AuditId" <> '00000000-0000-0000-0000-000000000000'
+                AND "ReviewerId" <> '00000000-0000-0000-0000-000000000000'
+                AND "ReviewerId" <> "CaptainId" AND "ReviewVersion" > 1
+                AND (("DocumentId" IS NULL AND "Decision" = 'approveCaptain')
+                  OR ("DocumentId" IS NOT NULL AND "Decision" IN ('approve','reject','revoke')))
+                AND (("Decision" IN ('reject','revoke') AND "Reason" IS NOT NULL AND length(btrim("Reason")) > 0)
+                  OR ("Decision" IN ('approve','approveCaptain') AND "Reason" IS NULL))
+                """);
+        });
+        history.HasKey(x => x.AuditId);
+        history.Property(x => x.AuditId).ValueGeneratedNever();
+        history.Property(x => x.Decision).HasMaxLength(16);
+        history.Property(x => x.Reason).HasMaxLength(500);
+        history.HasIndex(x => new { x.CaptainId, x.ReviewVersion }).IsUnique();
+        history.HasOne<CaptainReviewRevision>().WithMany().HasForeignKey(x => x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+        history.HasOne<DocumentReview>().WithMany()
+            .HasForeignKey(x => new { x.DocumentId, x.CaptainId })
+            .HasPrincipalKey(x => new { x.Id, x.CaptainId }).OnDelete(DeleteBehavior.Restrict);
+
     }
 }

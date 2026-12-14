@@ -6,6 +6,7 @@ using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Infrastructure.CaptainOnboarding;
+using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Persistence.Configurations;
 using Npgsql;
 
@@ -28,6 +29,7 @@ public sealed class CaptainReviewPersistenceTests
             new UserAccountConfiguration().Configure(model.Entity<UserAccount>());
             model.Entity<UserAccount>().ToTable("accounts", Schema);
             FleetCatalogConfiguration.Configure(model, Schema);
+            FleetDutyConfiguration.Configure(model.Entity<FleetDutyRecord>(), Schema);
             CaptainOnboardingConfiguration.Configure(model, Schema);
         }
     }
@@ -76,6 +78,8 @@ public sealed class CaptainReviewPersistenceTests
         var reviewer = Guid.NewGuid();
         var identityDocument = Guid.NewGuid();
         var vehicleDocument = Guid.NewGuid();
+        var replacementDocument = Guid.NewGuid();
+        var rolledBackAudit = Guid.NewGuid();
         var clock = new Clock();
         var policy = new DocumentRequirements(Guid.NewGuid(), 1, ["id"], ["vehicle"]);
         var ct = CancellationToken.None;
@@ -123,6 +127,16 @@ public sealed class CaptainReviewPersistenceTests
                     Assert.True(await authority.VehicleDocumentsVerifiedAsync(captain, vehicle, 1, ct));
                     Assert.False(await authority.VehicleDocumentsVerifiedAsync(captain, vehicle, 2, ct));
                     Assert.False(await authority.VehicleDocumentsVerifiedAsync(other, vehicle, 1, ct));
+                    var car = await db.Set<RegisteredVehicle>().SingleAsync(x => x.Id == vehicle, ct);
+                    car.Review(1, true, category, true);
+                    await db.SaveChangesAsync(ct);
+                    var eligibility = new CatalogEligibilitySource(new EfFleetCatalogStore(db), authority);
+                    var current = (await eligibility.GetAsync(captain, ct))!;
+                    var duties = new EfFleetDutyStore(db);
+                    var duty = await duties.LoadAsync(captain, ct);
+                    duty.GoOnline(1, current.CaptainApproved, current.Vehicle!, Now);
+                    await duties.StageAsync(duty, 1, ct);
+                    await db.SaveChangesAsync(ct);
                     await tx.CommitAsync(ct);
                 }
             }
@@ -139,10 +153,12 @@ public sealed class CaptainReviewPersistenceTests
                 clock.Current = Now.AddMinutes(30);
                 Assert.False(await authority.VehicleDocumentsVerifiedAsync(captain, vehicle, 1, ct));
                 clock.Current = Now.AddMinutes(1);
-                await store.StageDecisionAsync(captain, identityDocument, 2, false, true,
-                    reviewer, Guid.NewGuid(), "revoked", ct);
-                await db.SaveChangesAsync(ct);
+                Assert.True(await new CaptainReviewDutyParticipant(db, policy, clock).StageDecisionAsync(
+                    captain, identityDocument, 2, false, true, reviewer, rolledBackAudit, "revoked", ct));
                 Assert.False(await authority.CaptainApprovedAsync(captain, ct));
+                Assert.Equal(DutyState.Offline, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
+                Assert.Equal(4, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
+                Assert.True(await db.Set<ReviewDecisionRecord>().AnyAsync(x => x.AuditId == rolledBackAudit, ct));
                 // Dispose without commit: both review and aggregate revision roll back.
             }
             await using (var db = Open(cs))
@@ -151,9 +167,13 @@ public sealed class CaptainReviewPersistenceTests
                 var store = new CaptainReviewStore(db, policy, clock);
                 Assert.True((await store.CaptainAsync(captain, ct))!.Approved);
                 Assert.Equal(approvedRevision, (await store.CaptainAsync(captain, ct))!.ReviewVersion);
-                await store.StageSubmissionAsync(new DocumentReview(Guid.NewGuid(), captain, null, null, "id",
-                    Guid.NewGuid(), clock.Current, Now.AddHours(2)), ct);
-                await db.SaveChangesAsync(ct);
+                Assert.Equal(DutyState.Online, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
+                Assert.False(await db.Set<ReviewDecisionRecord>().AnyAsync(x => x.AuditId == rolledBackAudit, ct));
+                Assert.Equal(3, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
+                Assert.True(await new CaptainReviewDutyParticipant(db, policy, clock).StageSubmissionAsync(
+                    new DocumentReview(replacementDocument, captain, null, null, "id",
+                    Guid.NewGuid(), clock.Current, Now.AddHours(2)), ct));
+                Assert.Equal(DutyState.Offline, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
                 Assert.False((await store.CaptainAsync(captain, ct))!.Approved);
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     store.StageDecisionAsync(captain, identityDocument, 2, false, true,
@@ -168,6 +188,48 @@ public sealed class CaptainReviewPersistenceTests
                 Assert.False(current.Approved);
                 Assert.True(current.ReviewVersion > approvedRevision);
                 Assert.Null(current.ValidUntil);
+                Assert.Equal(DutyState.Offline, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
+                Assert.Equal(3, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
+                var firstAudit = await db.Set<ReviewDecisionRecord>().Where(x => x.DocumentId == identityDocument)
+                    .Select(x => x.AuditId).SingleAsync(ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => store.StageDecisionAsync(
+                    captain, replacementDocument, 1, true, false, reviewer, firstAudit, null, ct));
+                await store.StageDecisionAsync(captain, replacementDocument, 1, true, false,
+                    reviewer, Guid.NewGuid(), null, ct);
+                await db.SaveChangesAsync(ct);
+                var revision = (await store.CaptainAsync(captain, ct))!.ReviewVersion;
+                await store.StageCaptainApprovalAsync(captain, revision, reviewer, Guid.NewGuid(), ct);
+                await db.SaveChangesAsync(ct);
+                var catalog = new EfFleetCatalogStore(db);
+                var duties = new EfFleetDutyStore(db);
+                var eligibility = new CatalogEligibilitySource(catalog, new ReviewedFleetApprovalAuthority(store, clock));
+                var facts = (await eligibility.GetAsync(captain, ct))!;
+                var duty = await duties.LoadAsync(captain, ct);
+                var version = duty.Snapshot.Version;
+                duty.GoOnline(version, facts.CaptainApproved, facts.Vehicle!, clock.Current);
+                await duties.StageAsync(duty, version, ct);
+                await db.SaveChangesAsync(ct);
+                var trip = Guid.NewGuid();
+                var assigned = await new FleetDispatchService(catalog, duties, eligibility, clock)
+                    .StageAssignmentAsync(captain, trip, facts.Vehicle!.CategoryId, 1,
+                        duty.Snapshot.Version, TimeSpan.FromMinutes(2), ct);
+                Assert.Equal(DutyState.Busy, assigned.State);
+                await db.SaveChangesAsync(ct);
+                Assert.False(await new CaptainReviewDutyParticipant(db, policy, clock).StageDecisionAsync(
+                    captain, replacementDocument, 2, false, true, reviewer, Guid.NewGuid(), "revoked", ct));
+                Assert.False((await store.CaptainAsync(captain, ct))!.Approved);
+                var busy = (await duties.ReadAsync(captain, ct)).Snapshot;
+                Assert.Equal(DutyState.Busy, busy.State);
+                Assert.Equal(trip, busy.AssignedTrip);
+                Assert.Equal(6, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
+                await tx.CommitAsync(ct);
+            }
+            await using (var db = Open(cs))
+            await using (var tx = await Begin(db))
+            {
+                Assert.False((await new CaptainReviewStore(db, policy, clock).CaptainAsync(captain, ct))!.Approved);
+                Assert.Equal(DutyState.Busy, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
+                Assert.Equal(2, await db.Set<ReviewDecisionRecord>().CountAsync(x => x.DocumentId == replacementDocument, ct));
             }
         }
         finally
