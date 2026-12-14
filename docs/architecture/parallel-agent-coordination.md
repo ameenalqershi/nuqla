@@ -29,3 +29,13 @@ The shared EF migration directory/snapshot, composition, Program and contract im
 - If no recipient is ready, release exact unused paths with `node tools/agent-claims.mjs release-paths 11 pricing-agent path/to/file`. Never release paths with unintegrated changes unless the pinned handoff has been recorded.
 - Transfer is one compare-and-swap update; both claims remain. Only the current recorded claimant invokes it after recipient acknowledgement. No expiry, automatic transfer, or silent claim stealing. An ancestor directory and retained child cannot be separated by this operation.
 - A qualification branch may combine immutable feature snapshots for build/test evidence. It is not a production merge authorization and does not confer ownership of the feature files. Shared integration owner prepares a coordinated migration and registration increment only for ready operations. Keep unimplemented operations disabled.
+
+## Owner-mediated recovery
+
+After explicit owner authorization, record the stop-write check, final donor refs,
+clean working copies or verified preservation of unpublished work in an issue
+comment. Use `recover ISSUE NEW_AGENT PREVIOUS_AGENT EXPECTED_REGISTRY_SHA EVIDENCE_URL`.
+The command preserves the issue scope and ancestry, checks the old claimant and
+exact audited registry SHA, and records the prior identity and evidence URL.
+The tool does not authenticate owner consent. The executor must verify that consent
+and the preservation audit before calling it. Never infer consent from elapsed time.

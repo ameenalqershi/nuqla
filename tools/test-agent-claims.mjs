@@ -114,3 +114,25 @@ test('shared paths can be handed off atomically without relinquishing either iss
     fail(call(b,'release-paths','10','agent-two','backend/migrations'),/overlap retained/);
   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
 });
+
+test('owner recovery preserves scope and rejects stale identity, head and missing evidence',()=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'nuqla-recovery-'));
+  try {
+    const remote=path.join(tmp,'remote.git'), clone=path.join(tmp,'clone');
+    git(tmp,'init','--bare',remote); git(tmp,'clone',remote,clone);
+    git(clone,'config','user.name','Recovery test');
+    git(clone,'config','user.email','test@example.invalid');
+    const first=success(call(clone,'claim','5','previous-agent','backend/auth'));
+    const evidence='https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-123';
+    fail(call(clone,'recover','5','successor-agent','wrong-agent',first.commit,evidence),/previous claimant/);
+    fail(call(clone,'recover','5','successor-agent','previous-agent','bad-head',evidence),/head changed/);
+    fail(call(clone,'recover','5','successor-agent','previous-agent',first.commit),/audit URL/);
+    const result=success(call(clone,'recover','5','successor-agent','previous-agent',first.commit,evidence));
+    assert.deepEqual(result.claims[0].paths,['backend/auth']);
+    assert.equal(result.claims[0].agent,'successor-agent');
+    assert.equal(result.claims[0].recoveredFrom,'previous-agent');
+    assert.equal(result.claims[0].recoveryEvidence,evidence);
+    assert.equal(git(remote,'rev-parse',result.commit+'^'),first.commit);
+    fail(call(clone,'release','5','previous-agent'),/recorded claimant/);
+  } finally {fs.rmSync(tmp,{recursive:true,force:true});}
+});
