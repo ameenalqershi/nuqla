@@ -111,9 +111,12 @@ public sealed class TripDispatchPersistenceTests
                 false,tariff,Now,TimeSpan.FromMinutes(5));
             quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,1,15.35,44.2,15.4,44.3,Now));
             setup.AddRange(tariff,quote,new FleetCategory(category,"Test",4,true,null));
-            new ZoneRepository(setup).Add(new ServiceZone(zone,Guid.NewGuid(),"Test",
-                [new(15.1,44.1),new(15.1,44.6),new(15.6,44.6),new(15.6,44.1)],true,10000));
-            await setup.SaveChangesAsync();
+            await using (var seed = await new EfUnitOfWork(setup).BeginAsync(ZoneCatalogTransaction.LockKey,default))
+            {
+                new ZoneRepository(setup).Add(new ServiceZone(zone,Guid.NewGuid(),"Test",
+                    [new(15.1,44.1),new(15.1,44.6),new(15.6,44.6),new(15.6,44.1)],true,10000));
+                await seed.CommitAsync(default);
+            }
             var context = new ResolvedFareContext(quote.PickupId,quote.DestinationId,zone,category,4,
                 1500,90,false,quote.RouteEvidence);
             Task<TripLifecycle> Stage(NuqlaDbContext db,Guid method) =>
@@ -165,6 +168,7 @@ public sealed class TripDispatchPersistenceTests
                 var facts = Assert.IsType<DispatchableTripFacts>(await p.ReadDispatchableAsync(tripId,default));
                 Assert.Equal(rider,facts.RiderId);
                 Assert.Equal(category,facts.CategoryId);
+                Assert.Equal(quote.RouteEvidence!.CategoryVersion,facts.CategoryVersion);
                 Assert.Equal(4,facts.Passengers);
                 Assert.Equal(15.35,facts.CanonicalPickup.Latitude);
                 Assert.Equal(1,facts.Version);

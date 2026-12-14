@@ -21,7 +21,7 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
         var trip = await db.Set<TripLifecycle>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == tripId && x.Status == TripLifecycleStatus.Searching, ct);
         return trip is null ? null : new(trip.Id, trip.RiderId, trip.Version, "searching",
-            trip.PickupPoint, trip.CategoryId, trip.Passengers);
+            trip.PickupPoint, trip.CategoryId, trip.Passengers, trip.CategoryVersion);
     }
 
     public async Task<long> StageAssignmentAsync(Guid tripId, long expectedTripVersion, Guid captainId,
