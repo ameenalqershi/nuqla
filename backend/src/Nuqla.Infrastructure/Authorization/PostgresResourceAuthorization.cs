@@ -39,7 +39,7 @@ public sealed class PostgresResourceAuthorization(DbContext db, TimeProvider clo
             SELECT "Id" AS "Value" FROM identity.sessions WHERE "Id" = {actor.SessionId} AND "ActorId" = {actor.Id} FOR SHARE
             """).ToListAsync(ct)).Count != 1) throw AppFault.Forbidden();
         if ((await db.Database.SqlQuery<long>($"""
-            SELECT "Version" AS "Value" FROM authorization.resource_grants
+            SELECT "Version" AS "Value" FROM "authorization".resource_grants
             WHERE "ActorId" = {actor.Id} AND "Permission" = {permission}
               AND "ResourceKind" = {resourceKind} AND "ResourceId" = {resourceId} FOR SHARE
             """).ToListAsync(ct)).Count != 1) throw AppFault.Forbidden();

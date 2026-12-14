@@ -262,7 +262,8 @@ public sealed class DispatchAcceptanceTests
             await Reject(actors[2], 1, true);
             Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[2], 1, true))).Status);
             Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[2], 2, true))).Status);
-            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Command(2, estimates[2]))).Status);
+            Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Command(2, estimates[2], 1))).Status);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Command(2, estimates[2], 2))).Status);
             await using (var check = Open())
             {
                 var rejected = await check.Set<DispatchOffer>().SingleAsync(x => x.Id == offers[2].Id);
