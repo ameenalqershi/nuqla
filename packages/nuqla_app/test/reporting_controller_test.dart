@@ -471,4 +471,48 @@ void main() {
     expect(c.exportId, isNull);
   });
 
+  test('suspend rejects queued session events, direct binding and late report or export results', () async {
+    final sessions = StreamController<Session?>.broadcast();
+    addTearDown(sessions.close);
+    final delayed = Completer<http.Response>();
+    var queryCalls = 0;
+    var exportCalls = 0;
+    final c = makeController(MockClient((r) async {
+      if (r.url.path == '/api/v1/reports/query') {
+        queryCalls++;
+        return page([row(firstId)]);
+      }
+      exportCalls++;
+      return delayed.future;
+    }), sessions.stream, key: () => 'test-export-key-0001');
+    await c.load(selection());
+    expect(c.rows.single.id, firstId);
+    final export = c.createExport('csv');
+    await Future<void>.delayed(Duration.zero);
+    expect(exportCalls, 1);
+    sessions.add(admin());
+    c.suspendSession();
+    c.bindSession(admin());
+    await Future<void>.delayed(Duration.zero);
+    expect(c.rows, isEmpty);
+    expect(c.exportId, isNull);
+    expect(c.exportReady, isFalse);
+    await c.load(selection());
+    await c.createExport('csv');
+    expect(queryCalls, 1);
+    expect(exportCalls, 1);
+    // Only the completed authoritative session can reopen; no old grants.
+    c.resumeSession(admin(permissions: ['adm-01.queryReport']));
+    delayed.complete(job('ready'));
+    await export;
+    expect(c.exportId, isNull);
+    expect(c.exportReady, isFalse);
+    expect(c.rows, isEmpty);
+    await c.load(selection());
+    expect(queryCalls, 2);
+    expect(c.rows.single.id, firstId);
+    await c.createExport('csv');
+    expect(exportCalls, 1);
+  });
+
 }
