@@ -3417,6 +3417,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -3553,6 +3566,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable"
             ]
           }
         },
@@ -6609,6 +6635,20 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable",
+              "storage_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -6634,7 +6674,7 @@
           "control"
         ],
         "x-work-item": "PRC-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "prc-01.listPricing",
         "security": [
           {
@@ -12785,6 +12825,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "storage_unavailable"
+            ]
           }
         }
       },
@@ -13214,6 +13267,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "storage_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -13349,6 +13415,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "storage_unavailable"
             ]
           }
         }
@@ -14963,6 +15042,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         }
       }
@@ -15256,6 +15348,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_format_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -15547,6 +15652,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
             ]
           }
         }
@@ -16525,6 +16643,20 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable",
+              "storage_unavailable"
             ]
           }
         },
@@ -19964,6 +20096,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "storage_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -20115,6 +20260,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "storage_unavailable"
             ]
           }
         },
@@ -23590,6 +23748,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -23735,6 +23906,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
             ]
           }
         }
@@ -24179,6 +24363,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         }
       }
@@ -24458,6 +24655,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -24594,6 +24804,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
             ]
           }
         },
@@ -24732,6 +24955,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -24869,6 +25105,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -25005,6 +25254,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "report_source_unavailable"
             ]
           }
         },
@@ -25780,6 +26042,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable"
+            ]
           }
         },
         "requestBody": {
@@ -26055,6 +26330,19 @@
             },
             "x-error-codes": [
               "rate_limited"
+            ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable"
             ]
           }
         }

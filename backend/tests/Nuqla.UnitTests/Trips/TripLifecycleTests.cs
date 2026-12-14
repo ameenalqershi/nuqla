@@ -1,0 +1,90 @@
+using Nuqla.Domain.Geography;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Trips;
+
+namespace Nuqla.UnitTests.Trips;
+
+public sealed class TripLifecycleTests
+{
+    private static readonly DateTimeOffset Now = new(2026,12,14,1,0,0,TimeSpan.Zero);
+    private static readonly Guid Rider = Guid.NewGuid(), TripId = Guid.NewGuid(),
+        Payment = Guid.NewGuid(), Captain = Guid.NewGuid(), Offer = Guid.NewGuid();
+
+    private static FareQuote Quote(bool verified = true, bool consumed = true)
+    {
+        var zone = Guid.NewGuid();
+        var category = Guid.NewGuid();
+        var tariff = new FareTariff(Guid.NewGuid(),zone,category,1,100,200,60,0,30,10000,1250,Now,true);
+        var quote = FareCalculator.Issue(Rider,Guid.NewGuid(),Guid.NewGuid(),zone,category,4,1500,90,
+            false,tariff,Now,TimeSpan.FromMinutes(5));
+        if (verified) quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,2,15.35,44.2,15.4,44.3,Now));
+        if (consumed) quote.MarkConsumed(TripId,Now.AddSeconds(1));
+        return quote;
+    }
+
+    private static TripLifecycle Trip() => TripLifecycle.CreateSearching(TripId,Rider,Payment,Quote());
+
+    [Fact]
+    public void Booking_copies_only_consumed_server_quote_and_canonical_route()
+    {
+        var quote=Quote();
+        var trip=TripLifecycle.CreateSearching(TripId,Rider,Payment,quote);
+        Assert.Equal(quote.Id,trip.QuoteId);
+        Assert.Equal(quote.AmountMinorUnits,trip.QuotedFareMinor);
+        Assert.Equal(quote.CommissionMinorUnits,trip.QuotedCommissionMinor);
+        Assert.Equal(quote.Seats,trip.Passengers);
+        Assert.Equal(quote.CategoryId,trip.CategoryId);
+        Assert.Equal(2,trip.CategoryVersion);
+        Assert.Equal(new GeoCoordinate(15.35,44.2),trip.PickupPoint);
+        Assert.Equal(new GeoCoordinate(15.4,44.3),trip.DestinationPoint);
+        Assert.Equal(quote.ConsumedAt,trip.BookedAt);
+        Assert.Equal(TripLifecycleStatus.Searching,trip.Status);
+        Assert.Equal(1,trip.Version);
+        Assert.Null(trip.CaptainId);
+    }
+
+    [Fact]
+    public void Cannot_book_unconsumed_unverified_foreign_or_differently_consumed_quote()
+    {
+        Assert.Throws<InvalidOperationException>(()=>TripLifecycle.CreateSearching(TripId,Rider,Payment,Quote(consumed:false)));
+        Assert.Throws<InvalidOperationException>(()=>TripLifecycle.CreateSearching(TripId,Rider,Payment,Quote(verified:false)));
+        Assert.Throws<InvalidOperationException>(()=>TripLifecycle.CreateSearching(TripId,Guid.NewGuid(),Payment,Quote()));
+        Assert.Throws<InvalidOperationException>(()=>TripLifecycle.CreateSearching(Guid.NewGuid(),Rider,Payment,Quote()));
+    }
+
+    [Fact]
+    public void Assignment_and_arrival_advance_version_and_retain_actual_participants()
+    {
+        var trip=Trip();
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        Assert.Equal(Captain,trip.CaptainId);
+        Assert.Equal(Offer,trip.OfferId);
+        Assert.Equal(Now.AddSeconds(2),trip.AssignedAt);
+        Assert.Equal(2,trip.Version);
+        trip.MarkArriving(2,Captain,Now.AddSeconds(3));
+        Assert.Equal(TripLifecycleStatus.Arriving,trip.Status);
+        trip.MarkArrived(3,Captain,Now.AddSeconds(4));
+        Assert.Equal(TripLifecycleStatus.Arrived,trip.Status);
+        Assert.Equal(4,trip.Version);
+        Assert.Equal(Now.AddSeconds(4),trip.ArrivedAt);
+    }
+
+    [Fact]
+    public void Rejected_assignment_and_transition_leave_state_unchanged()
+    {
+        var trip=Trip();
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkArrived(1,Captain,Now.AddSeconds(2)));
+        Assert.Throws<InvalidOperationException>(()=>trip.Assign(2,Captain,Offer,Now.AddSeconds(2)));
+        Assert.Throws<InvalidOperationException>(()=>trip.Assign(1,Captain,Offer,Now));
+        Assert.Equal(1,trip.Version);
+        Assert.Null(trip.CaptainId);
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        Assert.Throws<InvalidOperationException>(()=>trip.Assign(2,Guid.NewGuid(),Guid.NewGuid(),Now.AddSeconds(3)));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkArrived(2,Guid.NewGuid(),Now.AddSeconds(3)));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkArrived(1,Captain,Now.AddSeconds(3)));
+        Assert.Equal(2,trip.Version);
+        Assert.Equal(TripLifecycleStatus.Assigned,trip.Status);
+        Assert.Equal(Captain,trip.CaptainId);
+        Assert.Null(trip.ArrivedAt);
+    }
+}
