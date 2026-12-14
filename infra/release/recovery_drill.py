@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 DB = re.compile(r"[a-z][a-z0-9_]{0,47}_test\Z")
-MIGRATIONS = 'SELECT "MigrationId" FROM "__EFMigrationsHistory" ORDER BY "MigrationId"'
+MIGRATIONS = 'SELECT "MigrationId" FROM foundation.__ef_migrations ORDER BY "MigrationId"'
 
 def drill(socket, port, user, source, target):
     # The drill intentionally supports only a private Unix-domain test socket.
