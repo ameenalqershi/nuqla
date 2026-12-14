@@ -14,11 +14,11 @@ const second = GeoPoint(latitude: 12.8, longitude: 45.0);
 const cityId = '12345678-1234-4234-8234-123456789ab1';
 
 http.Response contextResponse(GeoPoint point, {String city = 'صنعاء'}) =>
-    http.Response(jsonEncode({
+    http.Response.bytes(utf8.encode(jsonEncode({
       'cityId': cityId,
       'cityName': city,
       'point': point.toJson(),
-    }), 200);
+    })), 200, headers: {'content-type': 'application/json; charset=utf-8'});
 
 Session session(String token, {String role = 'rider', List<String> permissions = const []}) =>
     Session(accessToken: token, refreshToken: 'refresh-$token',
@@ -112,6 +112,7 @@ void main() {
     await f.change(session('allowed', role: 'control', permissions: ['map-01.getMapContext']));
     await f.controller.resolve(first);
     expect(calls, 1);
+    expect(f.controller.context?.cityName, 'صنعاء');
     await f.change(session('revoked', role: 'control'));
     expect(f.controller.context, isNull);
     expect(f.controller.point, isNull);
