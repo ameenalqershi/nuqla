@@ -84,6 +84,6 @@ export function finalizeScreenContracts({dto,schemas,paths,ops,add,schema}) {
  temporaryUnavailable(['createExport'],['report_format_unavailable']);
  temporaryUnavailable(['quoteFare','quoteFareOptions'],['maps_unavailable','storage_unavailable']);
  temporaryUnavailable(['createAttachmentUpload','getAttachmentAccess','listPromotions','checkCoupon','getReferral'],['storage_unavailable']);
- temporaryUnavailable(['searchLocations','reverseGeocode','getTripRoute'],['maps_unavailable']);
+ temporaryUnavailable(['searchLocations','reverseGeocode','getTripRoute','getMapContext'],['maps_unavailable']);
 
 }

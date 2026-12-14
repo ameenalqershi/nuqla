@@ -35,7 +35,7 @@ const requiredUnavailable = {
   quoteFare:['maps_unavailable','storage_unavailable'],quoteFareOptions:['maps_unavailable','storage_unavailable'],
   createAttachmentUpload:['storage_unavailable'],getAttachmentAccess:['storage_unavailable'],
   listPromotions:['storage_unavailable'],checkCoupon:['storage_unavailable'],getReferral:['storage_unavailable'],
-  searchLocations:['maps_unavailable'],reverseGeocode:['maps_unavailable'],getTripRoute:['maps_unavailable'],
+  searchLocations:['maps_unavailable'],reverseGeocode:['maps_unavailable'],getTripRoute:['maps_unavailable'],getMapContext:['maps_unavailable'],
 };
 for(const [id,codes] of Object.entries(requiredUnavailable)) {
   const unavailable=operations.get(id)?.responses['503'];

@@ -26042,6 +26042,19 @@
             "x-error-codes": [
               "rate_limited"
             ]
+          },
+          "503": {
+            "description": "Required service temporarily unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "maps_unavailable"
+            ]
           }
         },
         "requestBody": {
