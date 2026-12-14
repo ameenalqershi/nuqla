@@ -1,4 +1,5 @@
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../application/notice_inbox_controller.dart';
 
 /// Nonvisual adapter for the three original rows of R58 and C19.
@@ -27,6 +28,28 @@ final class NoticeInboxSlots {
     final index = _actions[role]!.indexOf(actionId);
     if (index < 0 || controller.busy || !controller.canRead) return null;
     return _notice(index, offset);
+  }
+
+  /// Keep the original card geometry and back action, but expose only
+  /// authorized, populated cards as interactive accessibility targets.
+  /// Even if a host accidentally follows a projected target, no sample
+  /// trip/payment/promotion/document destination remains on the card.
+  List<ScreenAction> actionsFor(ScreenSpec screen, {int offset = 0}) {
+    if (screen.number != (role == 'rider' ? 58 : 19)) {
+      return screen.actions;
+    }
+    final actions = <ScreenAction>[];
+    for (final original in screen.actions) {
+      if (!handlesAction(original.id)) {
+        actions.add(original);
+        continue;
+      }
+      final notice = noticeForAction(original.id, offset: offset);
+      if (notice == null) continue;
+      actions.add(ScreenAction(original.id, notice.title, original.rect, null,
+        visible: original.visible));
+    }
+    return List.unmodifiable(actions);
   }
 
   Notice? _notice(int index, int offset) {
