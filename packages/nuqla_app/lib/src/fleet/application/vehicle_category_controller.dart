@@ -52,9 +52,10 @@ final class VehicleCategoryController extends ChangeNotifier {
         !_items.any((item) => item.id == id && (_role == 'control' || item.enabled))) {
       return false;
     }
+    final generation = _generation;
     _selectedId = id;
     notifyListeners();
-    return true;
+    return _current(generation) && selected?.id == id;
   }
 
   void _acceptSession(Session? session) {
