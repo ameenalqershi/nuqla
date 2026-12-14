@@ -18,7 +18,7 @@ public class RouteRegistrationTests
             .OfType<RouteEndpoint>()
             .Where(e => (e.RoutePattern.RawText ?? "").StartsWith("/api/v1/", StringComparison.Ordinal))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
-                .Select(m => m.ToUpperInvariant() + " " + e.RoutePattern.RawText))
+                .Select(m => m.ToUpperInvariant() + " " + e.RoutePattern.RawText!.Replace("{id:guid}", "{id}", StringComparison.Ordinal)))
             .ToHashSet(StringComparer.Ordinal);
         var implemented = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in contract.RootElement.GetProperty("paths").EnumerateObject())

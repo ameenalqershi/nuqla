@@ -5487,7 +5487,7 @@
           "control"
         ],
         "x-work-item": "CAP-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "cap-02.listCategories",
         "security": [
           {
@@ -13590,7 +13590,7 @@
           "control"
         ],
         "x-work-item": "ENG-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "eng-02.listNotifications",
         "security": [
           {
@@ -13887,7 +13887,7 @@
           "control"
         ],
         "x-work-item": "ENG-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "eng-02.readNotification",
         "security": [
           {
