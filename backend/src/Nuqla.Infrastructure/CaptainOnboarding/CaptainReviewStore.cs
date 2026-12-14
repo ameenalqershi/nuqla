@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Fleet;
 using Nuqla.Domain.CaptainOnboarding;
@@ -25,8 +28,36 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
             throw new InvalidOperationException("Flush staged review, identity and vehicle changes before reading evidence.");
     }
 
-    private Task<UserAccount?> Account(Guid captain, CancellationToken ct) =>
-        db.Set<UserAccount>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == captain && x.Role == "captain", ct);
+    // Fleet's cooperative advisory lock cannot fence a concurrent identity writer
+    // that does not take it. Hold a PostgreSQL SHARE row lock on the actual account
+    // until the caller's transaction ends. Writers that also need fleet eligibility
+    // must acquire fleet:eligibility before changing the account (not the reverse).
+    private async Task<UserAccount?> Account(Guid captain, CancellationToken ct)
+    {
+        if (captain == Guid.Empty) return null;
+        var entity = db.Model.FindEntityType(typeof(UserAccount))
+            ?? throw new InvalidOperationException("Account mapping is missing.");
+        var table = entity.GetTableName() ?? throw new InvalidOperationException("Account table is missing.");
+        var schema = entity.GetSchema();
+        var store = StoreObjectIdentifier.Table(table, schema);
+        var property = entity.FindProperty(nameof(UserAccount.Id))?.GetColumnName(store)
+            ?? throw new InvalidOperationException("Account identity mapping is missing.");
+        var sql = db.GetService<ISqlGenerationHelper>();
+        // Identifiers are from the trusted EF model; the caller ID is parameterized.
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        command.CommandText = "SELECT " + sql.DelimitIdentifier(property) + " FROM " +
+            sql.DelimitIdentifier(table, schema) + " WHERE " + sql.DelimitIdentifier(property) +
+            " = @captain_id FOR SHARE";
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = "captain_id";
+        parameter.Value = captain;
+        command.Parameters.Add(parameter);
+        if (db.Database.GetCommandTimeout() is { } timeout) command.CommandTimeout = timeout;
+        if (await command.ExecuteScalarAsync(ct) is null) return null;
+        return await db.Set<UserAccount>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == captain && x.Role == "captain", ct);
+    }
 
     private Task<RegisteredVehicle?> Vehicle(Guid captain, Guid vehicle, CancellationToken ct) =>
         db.Set<RegisteredVehicle>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == vehicle && x.CaptainId == captain, ct);

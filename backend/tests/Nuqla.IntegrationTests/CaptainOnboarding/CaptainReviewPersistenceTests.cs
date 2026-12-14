@@ -97,6 +97,19 @@ public sealed class CaptainReviewPersistenceTests
             await Task.Delay(20, ct);
     }
 
+    private static async Task WaitForAccountWriter(string cs, int pid, CancellationToken ct)
+    {
+        await using var observer = new NpgsqlConnection(cs);
+        await observer.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = @pid
+                AND NOT granted AND locktype IN ('transactionid', 'tuple'))
+            """, observer);
+        command.Parameters.AddWithValue("pid", pid);
+        while (!(bool)(await command.ExecuteScalarAsync(ct))!)
+            await Task.Delay(20, ct);
+    }
+
     [Fact]
     public void PrivateMappingAndPolicyHaveNoImplicitApproval()
     {
@@ -202,6 +215,32 @@ public sealed class CaptainReviewPersistenceTests
                 Assert.Null(db.Database.CurrentTransaction);
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct));
+            }
+            // A writer using only identity storage (not the advisory fleet lock)
+            // cannot suspend the account between a verified review and assignment.
+            await using (var holder = Open(cs))
+            await using (var held = await Begin(holder))
+            {
+                var source = new CaptainReviewStore(holder, policy, clock);
+                Assert.True((await source.CaptainAsync(captain, ct))!.Approved);
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                await using var writer = Open(cs);
+                await writer.Database.OpenConnectionAsync(deadline.Token);
+                var pid = ((NpgsqlConnection)writer.Database.GetDbConnection()).ProcessID;
+                async Task AttemptSuspend()
+                {
+                    await using var writerTx = await writer.Database.BeginTransactionAsync(deadline.Token);
+                    var account = await writer.Set<UserAccount>().SingleAsync(x => x.Id == captain, deadline.Token);
+                    account.Suspend();
+                    await writer.SaveChangesAsync(deadline.Token);
+                    // Roll back deliberately: preserve the later revocation race fixture.
+                }
+                var competing = AttemptSuspend();
+                await WaitForAccountWriter(cs, pid, deadline.Token);
+                Assert.False(competing.IsCompleted);
+                Assert.True((await source.CaptainAsync(captain, deadline.Token))!.Approved);
+                await held.CommitAsync(deadline.Token);
+                await competing;
             }
             long approvedRevision;
             await using (var db = Open(cs))
@@ -331,6 +370,24 @@ public sealed class CaptainReviewPersistenceTests
                 Assert.False((await new CaptainReviewStore(db, policy, clock).CaptainAsync(captain, ct))!.Approved);
                 Assert.Equal(DutyState.Busy, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
                 Assert.Equal(2, await db.Set<ReviewDecisionRecord>().CountAsync(x => x.DocumentId == replacementDocument, ct));
+            }
+            // A committed independent identity change is read freshly and never
+            // treated as an active account, even if historical approvals remain.
+            await using (var db = Open(cs))
+            {
+                var account = await db.Set<UserAccount>().SingleAsync(x => x.Id == captain, ct);
+                account.Suspend();
+                await db.SaveChangesAsync(ct);
+            }
+            await using (var db = Open(cs))
+            await using (var tx = await Begin(db))
+            {
+                var source = new CaptainReviewStore(db, policy, clock);
+                var evidence = (await source.CaptainAsync(captain, ct))!;
+                Assert.False(evidence.AccountActive);
+                Assert.False(evidence.Approved);
+                Assert.Null(await source.VehicleAsync(captain, vehicle, ct));
+                Assert.Equal(DutyState.Busy, (await new EfFleetDutyStore(db).ReadAsync(captain, ct)).Snapshot.State);
             }
         }
         finally
