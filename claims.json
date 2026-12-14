@@ -12,6 +12,19 @@
       "claimedAt": "2026-12-13T07:55:21.295Z"
     },
     {
+      "issue": 8,
+      "agent": "cap01-onboarding-agent-20261214-0439",
+      "paths": [
+        "backend/src/Nuqla.Application/CaptainOnboarding",
+        "backend/src/Nuqla.Domain/CaptainOnboarding",
+        "backend/src/Nuqla.Infrastructure/CaptainOnboarding",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/CaptainOnboardingConfiguration.cs",
+        "backend/tests/Nuqla.IntegrationTests/CaptainOnboarding",
+        "backend/tests/Nuqla.UnitTests/CaptainOnboarding"
+      ],
+      "claimedAt": "2026-12-14T01:41:24.889Z"
+    },
+    {
       "issue": 9,
       "agent": "cap02-fleet-agent-20261213-0652",
       "paths": [
