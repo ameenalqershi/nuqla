@@ -131,6 +131,19 @@
       "claimedAt": "2026-12-14T01:52:31.478Z"
     },
     {
+      "issue": 13,
+      "agent": "trp01-agent-20261214-0450",
+      "paths": [
+        "backend/src/Nuqla.Application/Trips",
+        "backend/src/Nuqla.Domain/Trips",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Trips",
+        "backend/tests/Nuqla.IntegrationTests/Trips",
+        "backend/tests/Nuqla.UnitTests/Trips"
+      ],
+      "claimedAt": "2026-12-14T01:53:07.843Z"
+    },
+    {
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
