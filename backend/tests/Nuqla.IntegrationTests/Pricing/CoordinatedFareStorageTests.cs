@@ -212,7 +212,7 @@ public sealed class CoordinatedFareStorageTests
             app.UseAuthentication();
             app.UseRateLimiter();
             app.UseAuthorization();
-            app.MapVerifiedFareRequests();
+            app.MapVerifiedFareRequests("quoteFare", "quoteFareOptions");
             await app.StartAsync();
             string token, captainToken;
             await using (var scope = app.Services.CreateAsyncScope())

@@ -11,4 +11,8 @@ public interface IFleetGeography
 
 public sealed record PickupEstimate(Guid CaptainId, Guid ZoneId, long ZoneVersion,
     DateTimeOffset LocationRecordedAt, long LocationSequence, long DistanceMeters,
-    int DurationSeconds, DateTimeOffset CalculatedAt);
+    int DurationSeconds, DateTimeOffset CalculatedAt)
+{
+    // In-process trusted evidence, not transport or a public GPS projection.
+    internal PickupLocationEvidence? CommitEvidence { get; init; }
+}
