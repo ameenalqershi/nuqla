@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.CaptainOnboarding;
+using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Fleet;
@@ -37,16 +38,63 @@ public sealed class CaptainReviewPersistenceTests
     private static ReviewContext Open(string cs) =>
         new(new DbContextOptionsBuilder<ReviewContext>().UseNpgsql(cs).Options);
 
-    private static async Task<IDbContextTransaction> Begin(ReviewContext db)
+    private static async Task<IDbContextTransaction> Begin(ReviewContext db, CancellationToken ct = default)
     {
-        var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+        var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))");
+                $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
             return tx;
         }
         catch { await tx.DisposeAsync(); throw; }
+    }
+
+    // Test-local transaction adapter for the isolated schema. The actual candidate
+    // service, review store, catalog, duty store and PostgreSQL lock are unchanged.
+    private sealed class ReviewWork(ReviewContext db) : IUnitOfWork
+    {
+        public async Task<IWorkTransaction> BeginAsync(string lockKey, CancellationToken ct)
+        {
+            if (lockKey != FleetTransaction.LockKey) throw new InvalidOperationException("Unexpected lock.");
+            return new Transaction(db, await Begin(db, ct));
+        }
+        public async Task SaveAsync(CancellationToken ct) => await db.SaveChangesAsync(ct);
+        private sealed class Transaction(ReviewContext db, IDbContextTransaction tx) : IWorkTransaction
+        {
+            public async Task CommitAsync(CancellationToken ct)
+            {
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            public ValueTask DisposeAsync() => tx.DisposeAsync();
+        }
+    }
+
+    private static FleetDispatchService Dispatch(ReviewContext db, DocumentRequirements policy, TimeProvider clock)
+    {
+        var catalog = new EfFleetCatalogStore(db);
+        var authority = new ReviewedFleetApprovalAuthority(new CaptainReviewStore(db, policy, clock), clock);
+        return new FleetDispatchService(catalog, new EfFleetDutyStore(db),
+            new CatalogEligibilitySource(catalog, authority), clock);
+    }
+
+    // Observe a real queued PostgreSQL advisory-lock request, rather than assume
+    // a Task.Delay implies the second writer has reached the transaction fence.
+    private static async Task WaitForFleetLock(string cs, int pid, CancellationToken ct)
+    {
+        await using var observer = new NpgsqlConnection(cs);
+        await observer.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = @pid
+                AND locktype = 'advisory' AND NOT granted AND objsubid = 1
+                AND classid::bigint = ((hashtextextended(@key, 0) >> 32) & 4294967295)
+                AND objid::bigint = (hashtextextended(@key, 0) & 4294967295))
+            """, observer);
+        command.Parameters.AddWithValue("pid", pid);
+        command.Parameters.AddWithValue("key", FleetTransaction.LockKey);
+        while (!(bool)(await command.ExecuteScalarAsync(ct))!)
+            await Task.Delay(20, ct);
     }
 
     [Fact]
@@ -80,6 +128,7 @@ public sealed class CaptainReviewPersistenceTests
         var vehicleDocument = Guid.NewGuid();
         var replacementDocument = Guid.NewGuid();
         var rolledBackAudit = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
         var clock = new Clock();
         var policy = new DocumentRequirements(Guid.NewGuid(), 1, ["id"], ["vehicle"]);
         var ct = CancellationToken.None;
@@ -89,7 +138,7 @@ public sealed class CaptainReviewPersistenceTests
             await using (var db = Open(cs))
             {
                 await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
-                var category = new FleetCategory(Guid.NewGuid(), "Category", 4, true, null);
+                var category = new FleetCategory(categoryId, "Category", 4, true, null);
                 db.Add(category);
                 db.Add(new UserAccount(captain, "+967700000001", "captain", Now));
                 db.Add(new UserAccount(other, "+967700000002", "captain", Now));
@@ -140,6 +189,20 @@ public sealed class CaptainReviewPersistenceTests
                     await tx.CommitAsync(ct);
                 }
             }
+            FleetCandidate initialCandidate;
+            await using (var db = Open(cs))
+            {
+                var dispatch = Dispatch(db, policy, clock);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    dispatch.FindCandidatesAsync(categoryId, 1, null, 10, TimeSpan.FromMinutes(2), ct));
+                initialCandidate = Assert.Single((await dispatch.FindCandidatesWithEvidenceAsync(
+                    new ReviewWork(db), categoryId, 1, null, 10, TimeSpan.FromMinutes(2), ct)).Candidates);
+                Assert.Equal(captain, initialCandidate.CaptainId);
+                Assert.Equal(vehicle, initialCandidate.VehicleId);
+                Assert.Null(db.Database.CurrentTransaction);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct));
+            }
             long approvedRevision;
             await using (var db = Open(cs))
             await using (var tx = await Begin(db))
@@ -178,7 +241,30 @@ public sealed class CaptainReviewPersistenceTests
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     store.StageDecisionAsync(captain, identityDocument, 2, false, true,
                         reviewer, Guid.NewGuid(), "old", ct));
-                await tx.CommitAsync(ct);
+                // Replacement wins the shared lock. A competing assignment carrying
+                // the prior candidate version must see the committed ineligibility.
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                await using var waiter = Open(cs);
+                await waiter.Database.OpenConnectionAsync(deadline.Token);
+                var pid = ((NpgsqlConnection)waiter.Database.GetDbConnection()).ProcessID;
+                async Task<AppFault> AttemptAssignment()
+                {
+                    await using var waitingTx = await Begin(waiter, deadline.Token);
+                    return await Assert.ThrowsAsync<AppFault>(() => Dispatch(waiter, policy, clock)
+                        .StageAssignmentAsync(captain, Guid.NewGuid(), categoryId, 1,
+                            initialCandidate.DutyVersion, TimeSpan.FromMinutes(2), deadline.Token));
+                }
+                var competing = AttemptAssignment();
+                await WaitForFleetLock(cs, pid, deadline.Token);
+                Assert.False(competing.IsCompleted);
+                await tx.CommitAsync(deadline.Token);
+                Assert.Equal(412, (await competing).Status);
+            }
+            await using (var db = Open(cs))
+            {
+                Assert.Empty((await Dispatch(db, policy, clock).FindCandidatesWithEvidenceAsync(
+                    new ReviewWork(db), categoryId, 1, null, 10, TimeSpan.FromMinutes(2), ct)).Candidates);
+                Assert.Null(db.Database.CurrentTransaction);
             }
             await using (var db = Open(cs))
             await using (var tx = await Begin(db))
@@ -215,14 +301,29 @@ public sealed class CaptainReviewPersistenceTests
                         duty.Snapshot.Version, TimeSpan.FromMinutes(2), ct);
                 Assert.Equal(DutyState.Busy, assigned.State);
                 await db.SaveChangesAsync(ct);
-                Assert.False(await new CaptainReviewDutyParticipant(db, policy, clock).StageDecisionAsync(
-                    captain, replacementDocument, 2, false, true, reviewer, Guid.NewGuid(), "revoked", ct));
-                Assert.False((await store.CaptainAsync(captain, ct))!.Approved);
-                var busy = (await duties.ReadAsync(captain, ct)).Snapshot;
-                Assert.Equal(DutyState.Busy, busy.State);
-                Assert.Equal(trip, busy.AssignedTrip);
-                Assert.Equal(6, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
-                await tx.CommitAsync(ct);
+                // Assignment wins the lock. Revocation must wait, then preserve
+                // the matching committed active trip while denying future eligibility.
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                await using var waiter = Open(cs);
+                await waiter.Database.OpenConnectionAsync(deadline.Token);
+                var pid = ((NpgsqlConnection)waiter.Database.GetDbConnection()).ProcessID;
+                async Task RevokeAfterAssignment()
+                {
+                    await using var waitingTx = await Begin(waiter, deadline.Token);
+                    Assert.False(await new CaptainReviewDutyParticipant(waiter, policy, clock).StageDecisionAsync(
+                        captain, replacementDocument, 2, false, true, reviewer, Guid.NewGuid(), "revoked", deadline.Token));
+                    Assert.False((await new CaptainReviewStore(waiter, policy, clock).CaptainAsync(captain, deadline.Token))!.Approved);
+                    var busy = (await new EfFleetDutyStore(waiter).ReadAsync(captain, deadline.Token)).Snapshot;
+                    Assert.Equal(DutyState.Busy, busy.State);
+                    Assert.Equal(trip, busy.AssignedTrip);
+                    Assert.Equal(6, await waiter.Set<ReviewDecisionRecord>().CountAsync(deadline.Token));
+                    await waitingTx.CommitAsync(deadline.Token);
+                }
+                var competing = RevokeAfterAssignment();
+                await WaitForFleetLock(cs, pid, deadline.Token);
+                Assert.False(competing.IsCompleted);
+                await tx.CommitAsync(deadline.Token);
+                await competing;
             }
             await using (var db = Open(cs))
             await using (var tx = await Begin(db))
