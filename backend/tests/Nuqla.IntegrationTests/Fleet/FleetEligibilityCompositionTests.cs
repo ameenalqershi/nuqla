@@ -72,6 +72,18 @@ public sealed class FleetEligibilityCompositionTests
         Assert.Equal(before, services.ToArray());
     }
 
+    [Fact]
+    public void AutoResumeMaintenanceRejectsMissingCompositionAndInvalidPresenceAtomically()
+    {
+        var services = Services();
+        var before = services.ToArray();
+        var schedule = new FleetAutoResumeSchedule(TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(30), 10, TimeSpan.FromMinutes(2));
+        Assert.Throws<InvalidOperationException>(() => services.AddFleetAutoResumeMaintenance(schedule));
+        Assert.Equal(before, services.ToArray());
+        Assert.Throws<ArgumentException>(() => services.AddFleetAutoResumeMaintenance(schedule with { PresenceLimit = TimeSpan.Zero }));
+        Assert.Equal(before, services.ToArray());
+    }
+
     private static void AssertUnchanged(IServiceCollection services)
     {
         var before = services.ToArray();
