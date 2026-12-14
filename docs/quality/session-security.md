@@ -8,7 +8,8 @@ cross-cutting security, financial, load or recovery backlog.
 ## Reserved scope
 
 - Agent: `qa01-session-agent-20261213-71af`.
-- Branch: `feature/qa01-session-security-71af`, based on `559eb547`.
+- Branch: `feature/qa01-session-security-71af`, initially based on `559eb547`,
+  reconciled by ordinary merge with main `2e34cdcb` on 2026-12-14.
 - Atomic reservation: `0188e254cb4c97b39ca67fd9bdc708d723c21f89`.
 - Files: `backend/tests/Nuqla.IntegrationTests/Security/` and this document.
 
@@ -51,6 +52,19 @@ described in `docs/development.md`. Set `NUQLA_TEST_POSTGRES` to its connection
 string and `NUQLA_REQUIRE_POSTGRES=1` so missing database configuration cannot
 silently skip these tests.
 
+`SessionSecuritySupport` parses the connection string with
+`NpgsqlConnectionStringBuilder` and rejects a missing, malformed, or non-`*_test`
+database before constructing the host. The raw advisory-lock and observer
+connections use the same validation before opening. This addresses ARC-01's
+independent review finding on PR #51; the check in `PostgresFoundationTests`
+does not protect a separately filtered security run. Error messages do not echo
+connection values or parser details.
+
+The 16 `TestDatabaseValidationTests` cases run without PostgreSQL or environment
+mutation. They cover absent/empty names, default-database fallback, misleading
+suffixes in other fields, duplicate database keys, malformed syntax/options,
+case-sensitive suffix checks, valid quoted names, and credential redaction.
+
 ```sh
 dotnet test backend/tests/Nuqla.IntegrationTests --configuration Release \
   --filter FullyQualifiedName~Nuqla.IntegrationTests.Security
@@ -58,11 +72,24 @@ dotnet test backend/tests/Nuqla.IntegrationTests --configuration Release \
 
 ## Validation and limits
 
-Local validation used .NET SDK 10.0.405 and PostgreSQL 17. The targeted suite
-passed all 11 tests; the full solution passed 3,866 unit and 32 integration tests,
+Local review-fix validation used .NET SDK 10.0.405 and PostgreSQL 17. The 16
+connection-string-only cases passed without database configuration. Against
+main `2e34cdcb`, the full solution passed 3,866 unit and 57 integration-project
+tests, including all 11 database security cases and all 16 validation cases,
 with zero failures or skips. The original-design, contract and screen audit
 guards passed, retaining all 188 original screens. Remote CI results are recorded
 with the tested commit in [PR #51](https://github.com/ameenalqershi/nuqla/pull/51).
+
+## Acceptance ownership
+
+| State | Item | Owner and next action |
+| --- | --- | --- |
+| DONE locally | Session boundaries, revocation, family isolation and real lock races | QA-01; exact-head CI and independent review are tracked in PR #51. |
+| DONE locally | Reject unsafe database targets before host/connection/migration | QA-01; ARC-01 reviewer rechecks the correction and 16 pure validation cases. |
+| REMAINING | Integrate the qualified session increment into main | QA-01 and coordination reviewer; merge only after the correction's CI and independent review, then verify main and release only the QA claim. Do not close the broader issue. |
+| REMAINING | Actual restored-session/logout journeys in the original screens | PRC-01 owns the shared runtime after handoff `b09ccb2`; coordinate subsequent MAP/ENG-02 handoffs. Pass the restored session explicitly and invalidate private state before awaiting logout/account changes. Controller tests alone are not original-screen acceptance. |
+| BLOCKED | Actual approval/permission and captain-onboarding qualification | ID-02 #5 / CAP-01 #8 implementation owners; obtain the real authorities and exact ready operations before cross-module acceptance. |
+| BLOCKED | Redis, financial invariants, load and provider recovery | Respective feature/provider owners and QA-01; require actual deployed components and approved operating policy, then reserve the smallest relevant qualification scope. |
 
 Existing CI discovers the new tests automatically. This increment changes no
 production service, route, generated model, migration or Flutter file. Financial
