@@ -52,6 +52,25 @@ public static class TrackingEndpoints
         }).ForOperation("updateLocation").RequireRateLimiting("maps");
     }
 
+    // Explicit integration only, after real fleet eligibility and live session
+    // authority are qualified. Map instead of the isolated location route.
+    public static IServiceCollection AddCoordinatedFleetLocationUpdates(this IServiceCollection services)
+    {
+        services.AddScoped<IFleetLocationTransaction, PostgresFleetLocationTransaction>();
+        services.AddScoped<FleetLocationUpdateService>();
+        return services;
+    }
+
+    public static void MapCoordinatedFleetLocationUpdates(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/v1/captains/me/location", async (JsonElement body, HttpContext c,
+            FleetLocationUpdateService service, CancellationToken ct) =>
+        {
+            await service.UpdateAsync(Actor(c), RequestContracts.Decode<LocationUpdate>(body), ct);
+            return Results.NoContent();
+        }).ForOperation("updateLocation").RequireRateLimiting("maps");
+    }
+
     private static void MapLegacyZoneQualification(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/zones", async (HttpContext c, ZoneService service, Guid? cityId, string? cursor, int? limit, CancellationToken ct) =>
