@@ -310,4 +310,68 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets(
+    'original destination selection cannot quote or book without pickup',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final requests = <http.Request>[];
+      final vault = MemoryVault()..value = session();
+      final deps = AppDependencies(
+        role: 'rider',
+        baseUri: Uri.parse('https://api.test'),
+        vault: vault,
+        transport: MockClient((r) async {
+          requests.add(r);
+          expect(r.headers['authorization'], 'Bearer access-token-verified');
+          switch (r.url.path) {
+            case '/api/v1/me/places':
+              return jsonResponse({'items': []});
+            case '/api/v1/locations/search':
+              expect(jsonDecode(r.body)['query'], 'صنعاء');
+              return jsonResponse(AddressPage(items: [address]).toJson());
+            default:
+              throw StateError('Unexpected request: ${r.url.path}');
+          }
+        }),
+      );
+      addTearDown(deps.dispose);
+      await tester.pumpWidget(
+        NuqlaRuntimeApp(
+          role: 'rider',
+          screens: nuqlaScreens,
+          start: 1,
+          home: 2,
+          dependencies: deps,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('screen-2')), findsOneWidget);
+      await tapKey(tester, 'rider-02-fig-19:1982');
+      await tester.enterText(
+        find.byKey(const ValueKey('design-field-query')),
+        'صنعاء',
+      );
+      await tapKey(tester, 'design-search-submit');
+      expect(find.byKey(const ValueKey('screen-29')), findsOneWidget);
+      await tapKey(tester, 'rider-29-fig-19:2046');
+      expect(find.byKey(const ValueKey('screen-4')), findsNothing);
+      expect(find.byKey(const ValueKey('screen-5')), findsNothing);
+      expect(find.byKey(const ValueKey('screen-6')), findsNothing);
+      expect(
+        requests.where((r) => r.url.path == '/api/v1/locations/search'),
+        hasLength(1),
+      );
+      expect(
+        requests.where(
+          (r) =>
+              r.url.path.contains('fare-quotes') ||
+              r.url.path.contains('bookings'),
+        ),
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }
