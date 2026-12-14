@@ -225,6 +225,14 @@
         "docs/quality/session-security.md"
       ],
       "claimedAt": "2026-12-13T08:01:22.394Z"
+    },
+    {
+      "issue": 31,
+      "agent": "rel01-agent5-20261215-0034",
+      "paths": [
+        "infra/release"
+      ],
+      "claimedAt": "2026-12-14T21:36:16.685Z"
     }
   ]
 }
