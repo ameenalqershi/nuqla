@@ -64,7 +64,7 @@ public sealed class DispatchAcceptanceTests
         quote.BindRouteEvidence(new(zone.Id, 1, 10000, zone.Id, 1, 10000, category.Version,
             pickup.Latitude, pickup.Longitude, 15.5, 44.5, now));
         quote.MarkConsumed(trip, now.AddSeconds(1));
-        var actors = Enumerable.Range(0, 2).Select(_ =>
+        var actors = Enumerable.Range(0, 3).Select(_ =>
             new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "captain", [])).ToArray();
         var vehicles = actors.Select(a => new RegisteredVehicle(Guid.NewGuid(), a.Id, category,
             "Make", "Model", Guid.NewGuid().ToString("N")[..8], "White", 4, 2020)).ToArray();
@@ -121,7 +121,7 @@ public sealed class DispatchAcceptanceTests
                 Assert.Null(discovery.Database.CurrentTransaction);
                 discovered = actors.Select(a => Assert.Single(page.Candidates, c => c.CaptainId == a.Id)).ToArray();
             }
-            var estimates = new[] { await Estimate(0), await Estimate(1) };
+            var estimates = new[] { await Estimate(0), await Estimate(1), await Estimate(2) };
             async Task<DispatchOffer> Issue(FleetCandidate candidate, PickupEstimate estimate, bool commit)
             {
                 await using var db = Open();
@@ -148,6 +148,7 @@ public sealed class DispatchAcceptanceTests
                 Assert.False(await check.Set<DispatchOffer>().AnyAsync());
             offers.Add(await Issue(discovered[0], estimates[0], true));
             offers.Add(await Issue(discovered[1], estimates[1], true));
+            offers.Add(await Issue(discovered[2], estimates[2], true));
             Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
                 Issue(discovered[0], estimates[0], true))).Status);
             Assert.All(offers, o =>
@@ -244,6 +245,33 @@ public sealed class DispatchAcceptanceTests
             await using (var check = Open())
                 Assert.False(await check.IdempotencyRecords.AnyAsync(x =>
                     x.OperationId == DispatchAcceptanceCommand.Operation));
+            async Task Reject(AuthenticatedActor actor, long version, bool commit)
+            {
+                await using var db = Open();
+                await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(trip), default);
+                var participant = new DispatchRejectionParticipant(new EfDispatchOfferStore(db),
+                    new PostgresDispatchAcceptanceFence(db, clock), clock);
+                await participant.StageRejectAsync(actor, trip, offers[2].Id, version, default);
+                if (commit) await tx.CommitAsync(default);
+            }
+            Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[0], 1, true))).Status);
+            Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[2], 2, true))).Status);
+            await Reject(actors[2], 1, false);
+            await using (var check = Open())
+                Assert.Equal(DispatchOfferState.Pending, (await check.Set<DispatchOffer>().SingleAsync(x => x.Id == offers[2].Id)).State);
+            await Reject(actors[2], 1, true);
+            Assert.Equal(412, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[2], 1, true))).Status);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Reject(actors[2], 2, true))).Status);
+            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Command(2, estimates[2]))).Status);
+            await using (var check = Open())
+            {
+                var rejected = await check.Set<DispatchOffer>().SingleAsync(x => x.Id == offers[2].Id);
+                Assert.Equal(DispatchOfferState.Rejected, rejected.State);
+                Assert.Equal(2L, rejected.Version);
+                Assert.Null(rejected.AssignedTripVersion);
+                Assert.Equal(TripLifecycleStatus.Searching, (await check.Set<TripLifecycle>().SingleAsync()).Status);
+                Assert.Equal(DutyState.Online, (await new EfFleetDutyStore(check).ReadAsync(actors[2].Id, default)).Snapshot.State);
+            }
             async Task<DispatchAcceptance?> TryAccept(int i)
             {
                 try { return await Command(i, estimates[i]); }
@@ -259,6 +287,7 @@ public sealed class DispatchAcceptanceTests
             var rows = await verify.Set<DispatchOffer>().AsNoTracking().ToListAsync();
             Assert.Equal(winner.OfferId, Assert.Single(rows, x => x.State == DispatchOfferState.Accepted).Id);
             Assert.Single(rows, x => x.State == DispatchOfferState.Superseded);
+            Assert.Equal(offers[2].Id, Assert.Single(rows, x => x.State == DispatchOfferState.Rejected).Id);
             foreach (var actor in actors)
             {
                 var duty = (await new EfFleetDutyStore(verify).ReadAsync(actor.Id, default)).Snapshot;
@@ -282,7 +311,7 @@ public sealed class DispatchAcceptanceTests
                 await revoke.SaveChangesAsync();
             }
             Assert.Equal(401, (await Assert.ThrowsAsync<AppFault>(() => Command(winnerIndex, null))).Status);
-            Assert.Equal(2, roads.Calls); // no provider calls under acceptance locks
+            Assert.Equal(3, roads.Calls); // no provider calls under acceptance locks
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
     }
