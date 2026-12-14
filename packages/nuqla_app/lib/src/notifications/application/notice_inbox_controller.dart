@@ -4,22 +4,37 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shared/error_message.dart';
 
 /// State only. Bind the authoritative session stream and initial session;
-/// the original runtime must also invalidate synchronously at logout/account
-/// transition start and reset when leaving the notification journey.
+/// the original runtime must call suspendSession synchronously at logout/account
+/// transition start, and resumeSession only with the authoritative completed
+/// login/restore snapshot. Reset when leaving the notification journey.
 /// Read acknowledgments have no timestamp; refresh from the server rather than
 /// inventing a local readAt or changing another user's cached data.
 final class NoticeInboxController extends ChangeNotifier {
   NoticeInboxController(this.api, {
     required Stream<Session?> sessionChanges,
     Session? initialSession,
-  }) {
+  }) : _sessionChanges = sessionChanges {
     _acceptSession(initialSession);
-    _subscription = sessionChanges.listen(bindSession, onError: (Object _) {
-      bindSession(null);
-    }, onDone: () => bindSession(null));
+    _listen();
   }
   final NuqlaClient api;
-  late final StreamSubscription<Session?> _subscription;
+  StreamSubscription<Session?>? _subscription;
+  final Stream<Session?> _sessionChanges;
+  bool _suspended = false;
+  int _subscriptionGeneration = 0;
+
+  void _listen() {
+    final generation = ++_subscriptionGeneration;
+    bool current() => !_disposed && !_suspended &&
+        generation == _subscriptionGeneration;
+    _subscription = _sessionChanges.listen((session) {
+      if (current()) bindSession(session);
+    }, onError: (Object _) {
+      if (current()) bindSession(null);
+    }, onDone: () {
+      if (current()) bindSession(null);
+    });
+  }
   String? _role;
   Set<String> _permissions = const {};
   List<Notice> _items = const [];
@@ -38,7 +53,7 @@ final class NoticeInboxController extends ChangeNotifier {
   bool get canList => _allows('listNotifications');
   bool get canRead => _allows('readNotification');
 
-  bool _allows(String operation) => !_disposed &&
+  bool _allows(String operation) => !_disposed && !_suspended &&
       (_role == 'rider' || _role == 'captain' ||
         (_role == 'control' && _permissions.contains('eng-02.$operation')));
 
@@ -48,14 +63,39 @@ final class NoticeInboxController extends ChangeNotifier {
         ? Set.unmodifiable(session!.permissions) : const {};
   }
 
-  /// Runtime may call bindSession(null) immediately when logout begins.
+  /// Ordinary session updates, not a transition fence.
   void bindSession(Session? session) {
-    if (_disposed) return;
+    if (_disposed || _suspended) return;
     _acceptSession(session);
     reset();
   }
 
-  bool _current(int generation) => !_disposed && generation == _generation;
+  /// Stop listening before any awaited auth work. Cancel rather than pause:
+  /// paused subscriptions could replay a queued old-account session.
+  void suspendSession() {
+    if (_disposed || _suspended) return;
+    _suspended = true;
+    ++_subscriptionGeneration;
+    final old = _subscription;
+    _subscription = null;
+    if (old != null) unawaited(old.cancel());
+    _acceptSession(null);
+    reset();
+  }
+
+  /// The runtime supplies the actual authenticated result, not a cached event.
+  /// The repository uses a broadcast stream; single-subscription sources
+  /// cannot safely rebind and remain denied.
+  void resumeSession(Session session) {
+    if (_disposed || !_suspended || !_sessionChanges.isBroadcast) return;
+    _acceptSession(session);
+    _suspended = false;
+    _listen();
+    reset();
+  }
+
+  bool _current(int generation) => !_disposed && !_suspended &&
+      generation == _generation;
 
   Future<void> load({bool more = false}) async {
     if (!canList || (more && (busy || _cursor == null))) return;
@@ -158,7 +198,10 @@ final class NoticeInboxController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
-    _subscription.cancel();
+    ++_subscriptionGeneration;
+    final old = _subscription;
+    _subscription = null;
+    if (old != null) unawaited(old.cancel());
     _acceptSession(null);
     _clear();
     super.dispose();

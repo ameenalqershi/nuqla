@@ -229,7 +229,10 @@ public sealed class SupportHttpTests
                 db.AddRange(own.Cast<object>().Append(foreign).Append(staffNotice));
                 await db.SaveChangesAsync();
             }
-            var page = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2"));
+            var firstPage = await owner.GetAsync(Notices + "?limit=2");
+            Assert.True(firstPage.Headers.CacheControl?.Private);
+            Assert.True(firstPage.Headers.CacheControl?.NoStore);
+            var page = await Read<NoticePage>(firstPage);
             Assert.Equal(own.Take(2).Select(x => x.Id), page.Items.Select(x => x.Id));
             Assert.NotNull(page.NextCursor);
             var tail = await Read<NoticePage>(await owner.GetAsync(Notices + "?limit=2&cursor=" + page.NextCursor));
@@ -244,7 +247,11 @@ public sealed class SupportHttpTests
             Assert.Equal(HttpStatusCode.Forbidden, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
             var attempts = await Task.WhenAll(owner.PostAsync(ReadPath(own[0].Id), null),
                 owner.PostAsync(ReadPath(own[0].Id), null));
-            Assert.All(attempts, response => Assert.Equal(HttpStatusCode.NoContent, response.StatusCode));
+            Assert.All(attempts, response =>
+            {
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+                Assert.True(response.Headers.CacheControl?.NoStore);
+            });
             await using (var check = app.Services.CreateAsyncScope())
             {
                 var db = check.ServiceProvider.GetRequiredService<NuqlaDbContext>();
@@ -252,6 +259,38 @@ public sealed class SupportHttpTests
                 Assert.Equal(Now, rows.Single(x => x.Id == own[0].Id).ReadAt);
                 Assert.All(rows.Where(x => x.Id != own[0].Id), x => Assert.Null(x.ReadAt));
                 Assert.Empty(await db.OutboxMessages.ToListAsync());
+            }
+            // Every request must consult current persisted permissions and account state,
+            // even while the original access token is still valid.
+            await using (var change = app.Services.CreateAsyncScope())
+            {
+                var db = change.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account = await db.Set<UserAccount>().SingleAsync(x => x.Id == controlSession.ActorId);
+                account.SetPermissions(["eng-02.readNotification"]);
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, (await control.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await control.PostAsync(ReadPath(own[1].Id), null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
+            await using (var change = app.Services.CreateAsyncScope())
+            {
+                var db = change.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account = await db.Set<UserAccount>().SingleAsync(x => x.Id == controlSession.ActorId);
+                account.SetPermissions([]);
+                var captain = await db.Set<UserAccount>().SingleAsync(x => x.Id == otherSession.ActorId);
+                captain.Suspend();
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.Forbidden, (await control.PostAsync(ReadPath(staffNotice.Id), null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync(Notices)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await other.PostAsync(ReadPath(foreign.Id), null)).StatusCode);
+            await using (var check = app.Services.CreateAsyncScope())
+            {
+                var db = check.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var rows = await db.Set<RecipientNotice>().AsNoTracking().ToListAsync();
+                Assert.Equal(Now, rows.Single(x => x.Id == staffNotice.Id).ReadAt);
+                Assert.Null(rows.Single(x => x.Id == foreign.Id).ReadAt);
+                Assert.Null(rows.Single(x => x.Id == own[1].Id).ReadAt);
             }
             Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(Tickets)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync(Notices + "/preview", null)).StatusCode);
@@ -396,6 +435,26 @@ public sealed class SupportHttpTests
             storage.InvalidSignedUrl = true;
             await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
             storage.InvalidSignedUrl = false;
+            foreach (var invalidHeaders in new UploadHeader[][]
+            {
+                [new("Content-Type", "application/pdf"), new("content-type", "application/pdf")],
+                [new("Authorization", "private-signed-token")],
+                [new("Proxy-Authorization", "private-signed-token")],
+                [new("Host", "storage.example.invalid")],
+                [new("Transfer-Encoding", "chunked")],
+                [new("Content-Type", "image/png")],
+                [new("Content-Length", "101")],
+                [new("X-Signature", "value\r\nInjected: value")],
+                [new("Invalid Name", "value")]
+            })
+            {
+                storage.Headers = invalidHeaders;
+                await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            }
+            storage.Headers = null;
+            storage.UrlOverride = "https://storage.example.invalid/put#private-signed-token";
+            await AssertStorageUnavailable(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
+            storage.UrlOverride = null;
             var upload = await Read<UploadTicket>(await Send(rider, HttpMethod.Post, uploads, uploadInput, uploadKey));
             await using (var retryScope = app.Services.CreateAsyncScope())
             {
@@ -465,6 +524,11 @@ public sealed class SupportHttpTests
             storage.InvalidSignedUrl = true;
             await AssertStorageUnavailable(await rider.GetAsync(accessPath));
             storage.InvalidSignedUrl = false;
+            storage.UrlOverride = "https://user@storage.example.invalid/read";
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            storage.UrlOverride = "https://storage.example.invalid/read#private-signed-token";
+            await AssertStorageUnavailable(await rider.GetAsync(accessPath));
+            storage.UrlOverride = null;
             Assert.Equal(Now.AddMinutes(2), (await Read<AttachmentAccess>(await rider.GetAsync(accessPath))).ExpiresAt);
             Assert.Equal(HttpStatusCode.NotFound, (await staff.GetAsync(accessPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(accessPath)).StatusCode);
@@ -741,21 +805,23 @@ public sealed class SupportHttpTests
         public bool FailScan { get; set; }
         public bool Unavailable { get; set; }
         public bool InvalidSignedUrl { get; set; }
+        public IReadOnlyList<UploadHeader>? Headers { get; set; }
+        public string? UrlOverride { get; set; }
         public Task<UploadTicket> SignPutAsync(SupportAttachment a, CancellationToken ct)
         {
             if (Unavailable) throw new AttachmentStorageUnavailableException();
-            return Task.FromResult(new UploadTicket(a.Id, InvalidSignedUrl
+            return Task.FromResult(new UploadTicket(a.Id, UrlOverride ?? (InvalidSignedUrl
                 ? "http://storage.example.invalid/put?private-signed-token"
-                : "https://storage.example.invalid/put", a.ExpiresAt, "PUT", a.ContentType,
-                [new UploadHeader("Content-Type", a.ContentType)]));
+                : "https://storage.example.invalid/put"), a.ExpiresAt, "PUT", a.ContentType,
+                Headers ?? [new UploadHeader("Content-Type", a.ContentType)]));
         }
         public Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct)
         {
             if (Unavailable) throw new AttachmentStorageUnavailableException();
             LastReadVersion = objectVersion;
-            return Task.FromResult(new AttachmentAccess(InvalidSignedUrl
+            return Task.FromResult(new AttachmentAccess(UrlOverride ?? (InvalidSignedUrl
                 ? "http://storage.example.invalid/read?private-signed-token"
-                : "https://storage.example.invalid/read", expiresAt));
+                : "https://storage.example.invalid/read"), expiresAt));
         }
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :

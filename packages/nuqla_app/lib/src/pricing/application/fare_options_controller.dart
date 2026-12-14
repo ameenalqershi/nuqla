@@ -74,6 +74,7 @@ final class FareOptionsController extends ChangeNotifier {
   }
 
   bool get empty => loaded && !busy && error == null && quotes.isEmpty;
+  bool get successfulEmptyResponse => loaded && !busy && error == null && _quotes.isEmpty;
 
   Future<void> load(FareRequest request) async {
     if (_disposed) return;

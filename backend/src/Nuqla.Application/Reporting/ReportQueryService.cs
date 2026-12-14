@@ -49,35 +49,42 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
 
         var page = await rows.ReadAsync(actor, "queryReport", selection, after, limit + 1, ct);
         if (page is null || page.Count > limit + 1) throw new InvalidOperationException("Report source exceeded requested page size.");
+        // Snapshot the exact validated values before the final asynchronous
+        // authorization check. A provider-owned list must not change what
+        // was validated or the cursor while that check is in progress.
+        var validated = new List<ReportRow>(limit + 1);
         var previous = after;
         long bytes = 0;
         var metrics = 0;
         foreach (var row in page)
         {
-            if (row is null || row.Id == Guid.Empty || (previous is { } p && row.Id.CompareTo(p) <= 0))
+            if (validated.Count >= limit + 1 || row is null || row.Id == Guid.Empty || (previous is { } p && row.Id.CompareTo(p) <= 0))
                 throw new InvalidOperationException("Report source returned an invalid keyset order.");
             if (row.Label is null || row.Label.Length > ReportExportWorker.MaxCellChars ||
                 row.Metrics is null || row.Metrics.Count > ReportExportWorker.MaxMetrics - metrics)
                 throw new InvalidOperationException("Report source exceeded row limits.");
-            metrics += row.Metrics.Count;
+            var rowMetrics = new List<Metric>();
             bytes += 36 + System.Text.Encoding.UTF8.GetByteCount(row.Label);
             foreach (var metric in row.Metrics)
             {
-                if (metric is null || metric.Key is null || metric.Unit is null ||
+                if (metrics >= ReportExportWorker.MaxMetrics || metric is null || metric.Key is null || metric.Unit is null ||
                     metric.Key.Length > ReportExportWorker.MaxCellChars || metric.Unit.Length > ReportExportWorker.MaxCellChars ||
                     !double.IsFinite(metric.Value))
                     throw new InvalidOperationException("Report source returned an invalid metric.");
                 bytes += 32 + System.Text.Encoding.UTF8.GetByteCount(metric.Key) + System.Text.Encoding.UTF8.GetByteCount(metric.Unit);
                 if (bytes > ReportExportWorker.MaxBytes)
                     throw new InvalidOperationException("Report source exceeded page budget.");
+                rowMetrics.Add(metric);
+                metrics++;
             }
             if (bytes > ReportExportWorker.MaxBytes)
                 throw new InvalidOperationException("Report source exceeded page budget.");
+            validated.Add(row with { Metrics = rowMetrics.AsReadOnly() });
             previous = row.Id;
         }
 
         if (!await scope.AllowsAsync(actor, "queryReport", selection, ct)) throw AppFault.Forbidden();
-        var items = page.Take(limit).ToArray();
-        return new ReportRowPage(items, page.Count > limit ? items[^1].Id.ToString("N") + "." + binding : null);
+        var items = validated.Take(limit).ToList().AsReadOnly();
+        return new ReportRowPage(items, validated.Count > limit ? items[^1].Id.ToString("N") + "." + binding : null);
     }
 }

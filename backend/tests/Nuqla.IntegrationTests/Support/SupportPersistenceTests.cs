@@ -129,7 +129,18 @@ public sealed class SupportPersistenceTests
                 var request = Assert.Single(await db.Set<OutboxMessage>().ToListAsync());
                 Assert.Equal(notice.Id, request.Id);
                 Assert.Equal("Support reply", notice.Title);
+                Assert.Equal("A support agent replied to your ticket.", notice.Body);
+                Assert.Equal(owner, notice.RecipientId);
+                Assert.Equal(ticket.Id, notice.ResourceId);
+                Assert.Equal("ticket", notice.ResourceKind);
                 Assert.Equal(NoticeDeliveryStatus.Pending, notice.DeliveryStatus);
+                Assert.Null(notice.DeliveryUpdatedAt);
+                Assert.Null(request.PublishedAt);
+                Assert.Equal("support.notice.push.requested", request.EventType);
+                using var payload = System.Text.Json.JsonDocument.Parse(request.Payload);
+                Assert.Equal(2, payload.RootElement.EnumerateObject().Count());
+                Assert.Equal(notice.Id, payload.RootElement.GetProperty("noticeId").GetGuid());
+                Assert.Equal(owner, payload.RootElement.GetProperty("recipientId").GetGuid());
                 Assert.DoesNotContain("Private", request.Payload);
                 var recipient = await db.Set<UserAccount>().SingleAsync();
                 recipient.UpdatePreferences("ar", false, false);
@@ -140,10 +151,30 @@ public sealed class SupportPersistenceTests
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
             }
+            await using (var db = new SupportTestContext(options))
+            {
+                var recipient = await db.Set<UserAccount>().SingleAsync();
+                recipient.Suspend();
+                await db.SaveChangesAsync();
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await new SupportNoticePublisher(new SupportNoticeStore(db))
+                    .StageAsync(ticket, SupportNoticeKind.StaffReply, now, default);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
             await using var verify = new SupportTestContext(options);
-            Assert.Equal(2, await verify.Set<RecipientNotice>().CountAsync());
-            Assert.Equal(1, await verify.Set<OutboxMessage>().CountAsync());
-            Assert.True(await verify.Set<RecipientNotice>().AnyAsync(n => n.Title == "إغلاق التذكرة"));
+            var notices = await verify.Set<RecipientNotice>().ToListAsync();
+            Assert.Equal(2, notices.Count);
+            Assert.Single(await verify.Set<OutboxMessage>().ToListAsync());
+            var localized = Assert.Single(notices, n => n.Title == "إغلاق التذكرة");
+            Assert.Equal("تم إغلاق تذكرة الدعم الخاصة بك.", localized.Body);
+            Assert.All(notices, n =>
+            {
+                Assert.Equal(owner, n.RecipientId);
+                Assert.Equal(NoticeDeliveryStatus.Pending, n.DeliveryStatus);
+                Assert.Null(n.DeliveryUpdatedAt);
+                Assert.DoesNotContain("Private", n.Body);
+            });
         }
         finally
         {

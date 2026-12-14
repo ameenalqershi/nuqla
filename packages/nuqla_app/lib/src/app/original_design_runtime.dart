@@ -10,6 +10,8 @@ import '../places/data/api_places_repository.dart';
 import '../geography/application/location_search_controller.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
+import '../pricing/application/fare_options_controller.dart';
+import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
@@ -19,7 +21,18 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
     places = PlacesController(ApiPlacesRepository(dependencies.api));
-    locations = LocationSearchController(dependencies.api);
+    final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
+    locations = LocationSearchController(dependencies.api, auth: fareConfig == null ? null : auth);
+    if (fareConfig != null) {
+      final controller = FareOptionsController(dependencies.api, auth: auth);
+      _fareSlots = RiderFareSlots(controller,
+        economyCategoryId: fareConfig.economyCategoryId,
+        taxiCategoryId: fareConfig.taxiCategoryId,
+        familyCategoryId: fareConfig.familyCategoryId);
+      _fareSession = auth.session;
+      controller.addListener(_changed);
+      auth.addListener(_syncFareSession);
+    }
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
       _reporting = ReportingController(dependencies.api,
@@ -37,6 +50,86 @@ final class OriginalDesignRuntime extends DesignRuntime {
   late final ProfileController profile;
   late final PlacesController places;
   late final LocationSearchController locations;
+  RiderFareSlots? _fareSlots;
+  Session? _fareSession;
+  Address? _farePickup, _fareDestination;
+  int _fareGeneration = 0;
+  bool _fareLoading = false;
+  FareOptionsController? get _fare => _fareSlots?.controller;
+
+  void _clearFare() {
+    ++_fareGeneration;
+    _fareLoading = false;
+    _farePickup = null;
+    _fareDestination = null;
+    _fare?.reset();
+  }
+
+  void _syncFareSession() {
+    if (_disposed) return;
+    final session = auth.busy ? null : auth.session;
+    if (!identical(session, _fareSession)) {
+      _fareSession = session;
+      _clearFare();
+    }
+  }
+
+  bool _fareCurrent(BuildContext c, int generation, Session session) =>
+      !_disposed && c.mounted && ModalRoute.of(c)?.isCurrent == true &&
+      generation == _fareGeneration && !auth.busy &&
+      identical(auth.session, session);
+
+  Future<void> _loadFare(BuildContext c, Address destination, {bool replace = false}) async {
+    final controller = _fare;
+    final session = auth.session;
+    final config = dependencies.riderFareQualification;
+    if (controller == null || config == null || session == null ||
+        session.role != 'rider' || auth.busy || _fareLoading) return;
+    _clearFare();
+    final generation = _fareGeneration;
+    _fareDestination = destination;
+    _fareLoading = true;
+    try {
+      final pickup = await config.confirmedPickup(session);
+      if (!_fareCurrent(c, generation, session)) return;
+      if (pickup == null || pickup.id == destination.id || pickup.point == destination.point) {
+        _notice(c, 'حدد نقطة انطلاق مختلفة أولاً');
+        return;
+      }
+      _farePickup = pickup;
+      _fareDestination = destination;
+      await controller.load(FareRequest(pickup: pickup, destination: destination));
+      if (!_fareCurrent(c, generation, session)) return;
+      if (controller.error != null) {
+        _notice(c, controller.error!);
+        return;
+      }
+      final slots = _fareSlots!;
+      if (slots.hasUnmappedOptions) {
+        _notice(c, 'فئات الرحلات غير مهيأة');
+        return;
+      }
+      final screen = slots.firstAvailableScreen;
+      if (screen != null) {
+        _go(c, screen, replace: replace);
+      } else if (slots.showNoVehicles) {
+        _go(c, 42, replace: replace);
+      } else {
+        _notice(c, 'انتهت صلاحية العروض، أعد البحث');
+      }
+    } catch (e) {
+      if (_fareCurrent(c, generation, session)) {
+        controller.reset();
+        _notice(c, errorMessage(e));
+      }
+    } finally {
+      if (!_disposed && generation == _fareGeneration) {
+        _fareLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
   ReportingController? _reporting;
   Session? _reportSession;
   int? _reportScreen;
@@ -177,6 +270,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
       hintText: hint ?? '',
       hintStyle: original.style,
     ),
+    onChanged: key == 'query' && _fare != null ? (value) {
+      _clearFare();
+      locations.queryChanged(value);
+    } : null,
     onSubmitted: key == 'query' ? (_) => _submitSearch?.call() : null,
   );
 
@@ -196,6 +293,27 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('fare-')) {
+      final slots = _fareSlots;
+      if (key == 'fare-empty-title' || key == 'fare-empty-description') {
+        final noVehicles = !_fareLoading && slots?.showNoVehicles == true;
+        if (noVehicles) return _replacement(original, original.data ?? '—');
+        final title = _fareLoading ? 'جارٍ البحث' : 'تعذر جلب العروض';
+        return _replacement(original, key == 'fare-empty-title'
+          ? title : 'أعد المحاولة بعد التحقق من الموقع والخدمة');
+      }
+      final parts = key.split('-');
+      final screen = int.tryParse(parts.last);
+      final text = switch (key) {
+        'fare-pickup' => _farePickup?.label ?? '—',
+        'fare-destination' => _fareDestination?.label ?? '—',
+        'fare-payment' => 'الدفع غير متاح',
+        _ when screen != null && parts[1] == 'price' => slots?.priceText(screen) ?? '—',
+        _ when screen != null && parts[1] == 'eta' => slots?.etaText(screen) ?? '—',
+        _ => '—',
+      };
+      return _replacement(original, text);
+    }
     switch (key) {
       case 'phone':
         return _input(
@@ -899,8 +1017,33 @@ final class OriginalDesignRuntime extends DesignRuntime {
           Navigator.of(
             c,
           ).popUntil((r) => r.settings.name == '/screen/$_editor' || r.isFirst);
+        } else if (_fare != null) {
+          await _loadFare(c, selected);
         } else {
           _notice(c, 'تم تحديد الوجهة، الحجز غير متاح بعد');
+        }
+        return true;
+      }
+      if (_fareSlots != null && [4, 5, 6].contains(screen)) {
+        if (t == null) { _clearFare(); return false; }
+        if ([4, 5, 6].contains(t)) {
+          if (_fareSlots!.selectScreen(t!)) {
+            _go(c, t, replace: true);
+          } else {
+            _notice(c, 'العرض غير متاح أو انتهت صلاحيته');
+          }
+          return true;
+        }
+        // No payment or booking call until TRP/FIN acceptance.
+        _notice(c, 'الحجز والدفع غير متاحين بعد');
+        return true;
+      }
+      if (_fareSlots != null && screen == 42) {
+        if (t == null) { _clearFare(); return false; }
+        if (t == 32 && _fareDestination != null) {
+          await _loadFare(c, _fareDestination!, replace: true);
+        } else {
+          _notice(c, 'تغيير نقطة الانطلاق يتطلب تحديد الموقع');
         }
         return true;
       }
@@ -1006,6 +1149,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
   @override
   void dispose() {
     _disposed = true;
+    auth.removeListener(_syncFareSession);
+    _fare?.removeListener(_changed);
+    _fare?.dispose();
     auth.removeListener(_syncReportSession);
     _reporting?.removeListener(_changed);
     _reporting?.dispose();
