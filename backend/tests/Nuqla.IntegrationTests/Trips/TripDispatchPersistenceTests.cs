@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
@@ -59,6 +60,9 @@ public sealed class TripDispatchPersistenceTests
         var tripId = Guid.NewGuid();
         var offer = Guid.NewGuid();
         var clock = new FixedClock();
+        var riderActor = new AuthenticatedActor(rider,Guid.NewGuid(),"rider",[]);
+        var captainActor = new AuthenticatedActor(captain,Guid.NewGuid(),"captain",[]);
+        var otherActor = new AuthenticatedActor(other,Guid.NewGuid(),"captain",[]);
         await using var setup = Open();
         var created = false;
         try
@@ -70,6 +74,9 @@ public sealed class TripDispatchPersistenceTests
             setup.AddRange(new UserAccount(rider,IdentityTestHost.Phone(),"rider",Now),
                 new UserAccount(captain,IdentityTestHost.Phone(),"captain",Now),
                 new UserAccount(other,IdentityTestHost.Phone(),"captain",Now));
+            foreach (var actor in new[] { riderActor,captainActor,otherActor })
+                setup.Add(new LoginSession(actor.SessionId,actor.Id,Guid.NewGuid(),
+                    Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"),Now));
             var zone = Guid.NewGuid();
             var category = Guid.NewGuid();
             var tariff = new FareTariff(Guid.NewGuid(),zone,category,1,100,200,60,0,30,10000,1250,Now,true);
@@ -89,6 +96,13 @@ public sealed class TripDispatchPersistenceTests
                 Assert.Equal(4,facts.Passengers);
                 Assert.Equal(15.35,facts.CanonicalPickup.Latitude);
                 Assert.Equal(1,facts.Version);
+                var riderFacts = Assert.IsType<TripParticipantFacts>(await p.ReadAsync(riderActor,tripId,default));
+                Assert.Equal(TripLifecycleStatus.Searching,riderFacts.Status);
+                Assert.Null(await p.ReadAsync(captainActor,tripId,default));
+                Assert.Null(await p.ReadAsync(riderActor with { SessionId = captainActor.SessionId },tripId,default));
+                Assert.Null(await p.ReadAsync(riderActor with { Role = "control" },tripId,default));
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    p.ReadUnderTripLockAsync(riderActor,tripId,default));
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(2),default));
                 await using var wrong = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(Guid.NewGuid()),default);
@@ -100,7 +114,10 @@ public sealed class TripDispatchPersistenceTests
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),default);
                 var p = new TripDispatchParticipant(db,clock);
                 Assert.Equal(2,await p.StageAssignmentAsync(tripId,1,captain,offer,Now.AddSeconds(2),default));
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    p.ReadUnderTripLockAsync(captainActor,tripId,default));
                 await db.SaveChangesAsync();
+                Assert.Equal(captain,(await p.ReadUnderTripLockAsync(captainActor,tripId,default))!.CaptainId);
                 // Dispose without commit: staged assignment must not survive.
             }
             await using (var db = Open())
@@ -128,7 +145,16 @@ public sealed class TripDispatchPersistenceTests
                 Assert.Equal(TripLifecycleStatus.Assigned,trip.Status);
                 Assert.Contains(trip.CaptainId!.Value,new[] { captain,other });
                 Assert.NotNull(trip.OfferId);
-                Assert.Null(await new TripDispatchParticipant(verify,clock).ReadDispatchableAsync(tripId,default));
+                var participant = new TripDispatchParticipant(verify,clock);
+                Assert.Null(await participant.ReadDispatchableAsync(tripId,default));
+                var assigned = trip.CaptainId == captain ? captainActor : otherActor;
+                var notAssigned = trip.CaptainId == captain ? otherActor : captainActor;
+                Assert.NotNull(await participant.ReadAsync(assigned,tripId,default));
+                Assert.Null(await participant.ReadAsync(notAssigned,tripId,default));
+                var login = await verify.Set<LoginSession>().SingleAsync(x => x.Id == assigned.SessionId);
+                login.Revoke(Now.AddSeconds(3));
+                await verify.SaveChangesAsync();
+                Assert.Null(await participant.ReadAsync(assigned,tripId,default));
             }
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
