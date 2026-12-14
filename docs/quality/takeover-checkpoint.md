@@ -18,15 +18,67 @@
 
 Local qualification `3219254` passed 3,997 unit + 499 integration-project tests with required PostgreSQL 17 and zero failures/skips. After the saved-place merge, [PR #62 CI](https://github.com/ameenalqershi/nuqla/actions/runs/49407362276/job/152073055114) passed 4,011 unit + 500 integration-project tests with required PostgreSQL 17 and zero failures/skips. Three Flutter targets and design/contract checks passed. The serial migration test proved upgrade, repeat upgrade, rollback and re-upgrade on a disposable database while comparing historical rows and migration IDs. The local default host passed the seven health-gate tests and an actual loopback smoke, with unauthenticated pricing returning 401 and unselected fare quotes returning 404.
 
-Separate qualification `50fbc6b` combines current CAP-01, DSP-01, TRP-01, ENG-02 and SAF-01 donors without additional default-host or migration changes. PostgreSQL run: 4,025 unit and 509 integration-project tests passed, one integration failure, zero skipped. Dispatch acceptance sends stale offer version 1 after rejection advanced it to version 2. The participant correctly returns 412 before checking availability. [DSP-01 diagnosis](https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7715914199) records the two required assertions and preservation of the concurrency/rollback checks. Keep this pin in the qualification branch.
+## Current takeover qualification
+
+`cfb8899` integrates the preserved CAP-01, DSP-01, TRP-01, ENG-02, SAF-01,
+ID-02 and REL-01 donors into PR #62. On PostgreSQL 17, the final solution run
+passed **4,032 unit + 512 integration-project tests**, zero failed or skipped.
+Evidence is retained at `/workspace/qa01-results/takeover-final` and its adjacent
+log. The original 188-screen guard, 188-operation/232-schema contract check,
+screen audit and four atomic reservation tests also passed locally.
+
+Owner-mediated recovery is now implemented and tested in `tools/agent-claims.mjs`
+(`2052895`). It preserves prior owners, scopes and registry ancestry and rejects
+stale heads/identities and missing evidence. Claims #5, #12, #31 and #11 were
+recovered using the new `nuqla-owner-takeover-01` identity, following clean donor
+checks and the prior preservation audit. Evidence:
+[#1](https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715963453),
+[#11](https://github.com/ameenalqershi/nuqla/issues/11#issuecomment-7716073678).
+No historical identity was reused and no donor checkout was reset or deleted.
+
+Resolved qualification defects:
+
+- Quote the reserved PostgreSQL `"authorization"` schema in the locking query;
+  existing scope, revocation and transaction integration tests now pass.
+- Dispatch rejection advances the offer version. Verify stale version returns
+  412 and current rejected version returns 409; preserve all race/rollback tests.
+- The first pricing storage test previously left a fixed polygon in the shared
+  database, making reruns fail with a legitimate overlap rejection. It now uses
+  an owned disposable database with cleanup, like the adjacent test. The final
+  complete run reused the previously populated test server and passed.
+- Recovery now reads `foundation.__ef_migrations`, not EF's default table.
+  Two real PostgreSQL tests passed with zero skips, including a quiescent
+  application-migrated database whose table names, row counts and canonical row
+  digests were compared before and after restore. Existing target contents and
+  foreign-key enforcement are also tested. Seven health-gate tests passed.
+  Evidence: `/workspace/qa01-results/recovery-real.log`. This remains a test
+  recovery drill, not production backup/RPO/RTO qualification.
+
+Recovery is extracted from the broad integration candidate into
+[PR #63](https://github.com/ameenalqershi/nuqla/pull/63), head `ed2b947`, from
+latest main `742dcc3`. It preserves donor `cf9d45f` and adds the verified repair.
+CI and merge status must be checked before recording it as delivered.
 
 ## Resume in dependency order
 
-1. Keep PR #62 in review until the original Control pricing journey is bound and qualified, or extract its activation into a separate reviewed increment. Its backend route and serial migrations are qualified. The required live binding on the original pricing screens is outstanding.
-2. ID-02 #61 exact `b4c92fb` has a PostgreSQL blocker: quote the reserved `authorization` schema in the raw locking query, then rerun existing exact-scope, revocation and transaction tests. [Failure and handoff record](https://github.com/ameenalqershi/nuqla/issues/5#issuecomment-7715786206). Complete grant administration, independent approval and audit before dependent activation.
-3. Compare exact outstanding donors, including CAP-01 `62196b0`, DSP-01 `e7cab94`, TRP-01 `9567ec6`, SAF-01 `a30dcfb`, ENG-02 `4163aa7`, REL-01 recovery `cf9d45f`, and default-host qualification PR #55. In recovery PR #60, the new script reads the default EF history table and its test fabricates that table. The application uses `foundation.__ef_migrations`. Qualify the drill against a database migrated by NUQLA before merging. Keep scoped authorization and assigned-trip facts authoritative across modules.
-4. Connect actual captain review and private document sources, then dispatch, booking, trip transitions and cash settlement. Preserve all original Figma screens. Paid provider and wallet behavior requires the product scope and provider decisions described below.
-5. Complete end-to-end journeys on original rider, captain and control applications, including device and accessibility verification. Qualify Redis, provider sandbox, production backup and restore, telemetry, deployment and rollout.
+1. Finish CI/review/merge and post-merge checks for recovery #63. Supersede #60
+   only once the corrected implementation is safely merged. Keep #31 open.
+2. Keep PR #62 in review until the original Control pricing journey is bound
+   and qualified, or extract its activation into a separate reviewed increment.
+   Its backend route and serial migrations are qualified; live binding on the
+   original pricing screens is outstanding. Review latest CI at the exact head.
+3. ID-02 SQL blocker is fixed, but grant administration, independent approval
+   and audit remain prerequisites for dependent production activation. Serialized
+   TRP, DSP and ID-02 migrations and composition must still be completed under
+   a recovered shared-file reservation. Do not infer schema/activation readiness
+   from passing isolated feature tests.
+4. Connect actual captain review and private document sources, then dispatch,
+   booking, trip transitions and cash settlement. Preserve all original Figma
+   screens. Paid provider and wallet behavior requires the product scope and
+   provider decisions described below.
+5. Complete end-to-end journeys on original rider, captain and control apps,
+   including device and accessibility verification. Qualify Redis, provider
+   sandbox, production backup/restore, telemetry, deployment and rollout.
 
 ## Release evidence and external decisions
 
