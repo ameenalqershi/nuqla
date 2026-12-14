@@ -24,9 +24,9 @@ public sealed class ReportQueryServiceTests
         var actor = Actor();
         var first = await service.QueryAsync(actor, Request, null, 2, Ct);
         Assert.NotNull(first.NextCursor);
-        Assert.Equal(rows.Data.Take(2), first.Items);
+        AssertRows(rows.Data.Take(2), first.Items);
         var second = await service.QueryAsync(actor, Request, first.NextCursor, 2, Ct);
-        Assert.Equal(rows.Data.Skip(2), second.Items);
+        AssertRows(rows.Data.Skip(2), second.Items);
         Assert.Null(second.NextCursor);
         Assert.Equal(3, rows.LastTake);
         Assert.Equal("queryReport", rows.LastOperation);
@@ -38,6 +38,56 @@ public sealed class ReportQueryServiceTests
         fault = await Assert.ThrowsAsync<AppFault>(() => service.QueryAsync(actor with { SessionId = Guid.NewGuid() }, Request, first.NextCursor, 2, Ct));
         Assert.Equal(400, fault.Status);
         Assert.Equal(2, rows.Calls);
+    }
+
+    [Fact]
+    public async Task Page_and_cursor_retain_validated_values_when_source_changes_during_scope_recheck()
+    {
+        var rows = new Rows();
+        var metrics = new List<Metric> { new("count", 1, "count") };
+        var first = rows.Data[0] with { Metrics = metrics };
+        var page = new List<ReportRow> { first, rows.Data[1], rows.Data[2] };
+        rows.Override = page;
+        var scope = new Scope();
+        scope.OnRecheck = () =>
+        {
+            metrics[0] = new Metric("count", double.NaN, "count");
+            page.Clear();
+            page.Add(new ReportRow(Guid.NewGuid(), "unvalidated", []));
+        };
+        var result = await new ReportQueryService(rows, scope).QueryAsync(Actor(), Request, null, 2, Ct);
+        Assert.Equal(2, result.Items.Count);
+        Assert.Equal(first.Id, result.Items[0].Id);
+        Assert.Equal(new Metric("count", 1, "count"), Assert.Single(result.Items[0].Metrics));
+        Assert.Equal(rows.Data[1].Id, result.Items[1].Id);
+        Assert.StartsWith(rows.Data[1].Id.ToString("N") + ".", result.NextCursor);
+        Assert.DoesNotContain(result.Items, row => row.Label == "unvalidated");
+        Assert.Throws<NotSupportedException>(() => ((IList<Metric>)result.Items[0].Metrics).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<ReportRow>)result.Items).Clear());
+    }
+
+    [Fact]
+    public async Task Scope_revocation_after_validated_read_still_denies_entire_page()
+    {
+        var rows = new Rows();
+        var scope = new Scope();
+        scope.OnRecheck = () => scope.Allowed = false;
+        var fault = await Assert.ThrowsAsync<AppFault>(() =>
+            new ReportQueryService(rows, scope).QueryAsync(Actor(), Request, null, 2, Ct));
+        Assert.Equal(403, fault.Status);
+        Assert.Equal(1, rows.Calls);
+    }
+
+    private static void AssertRows(IEnumerable<ReportRow> expected, IReadOnlyList<ReportRow> actual)
+    {
+        var values = expected.ToArray();
+        Assert.Equal(values.Length, actual.Count);
+        for (var i = 0; i < values.Length; i++)
+        {
+            Assert.Equal(values[i].Id, actual[i].Id);
+            Assert.Equal(values[i].Label, actual[i].Label);
+            Assert.Equal(values[i].Metrics.AsEnumerable(), actual[i].Metrics.AsEnumerable());
+        }
     }
 
     [Fact]
@@ -110,7 +160,13 @@ public sealed class ReportQueryServiceTests
     private sealed class Scope : IReportScope
     {
         public bool Allowed { get; set; } = true;
-        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct) => Task.FromResult(Allowed);
+        public Action? OnRecheck { get; set; }
+        private int checks;
+        public Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct)
+        {
+            if (++checks == 2) OnRecheck?.Invoke();
+            return Task.FromResult(Allowed);
+        }
     }
 
     private sealed class Rows : IReportRows
@@ -120,6 +176,7 @@ public sealed class ReportQueryServiceTests
         public int Calls { get; private set; }
         public int LastTake { get; private set; }
         public string? LastOperation { get; private set; }
+        public IReadOnlyList<ReportRow>? Override { get; set; }
         public bool Oversized { get; set; }
         public bool Broken { get; set; }
         public bool Nonfinite { get; set; }
@@ -130,9 +187,9 @@ public sealed class ReportQueryServiceTests
             LastTake = take;
             LastOperation = operation;
             Assert.Equal("queryReport", operation);
-            IReadOnlyList<ReportRow> result = Oversized ? [Data[0] with { Label = new string('x', ReportExportWorker.MaxCellChars + 1) }] : Broken ? [Data[0], Data[0]] :
+            IReadOnlyList<ReportRow> result = Override ?? (Oversized ? [Data[0] with { Label = new string('x', ReportExportWorker.MaxCellChars + 1) }] : Broken ? [Data[0], Data[0]] :
                 Nonfinite ? [Data[0] with { Metrics = [new Metric("bad", double.NaN, "count")] }] :
-                Data.Where(x => after is null || x.Id.CompareTo(after.Value) > 0).Take(take).ToArray();
+                Data.Where(x => after is null || x.Id.CompareTo(after.Value) > 0).Take(take).ToArray());
             return Task.FromResult(result);
         }
     }

@@ -283,6 +283,34 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
             Assert.Equal(3, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
             Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
+            // MAP failure is a temporary dependency fault, not an empty fleet.
+            // The canonical 503 Problem must never commit a partial quote or replay.
+            var unavailableKey = Guid.NewGuid().ToString("N");
+            io.Unavailable = true;
+            using (var failedOptions = await Post(optionsPath, request, token))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, failedOptions.StatusCode);
+                Assert.Equal("maps_unavailable", wire.Decode<Problem>(await failedOptions.Content.ReadAsStringAsync()).Code);
+                Assert.True(failedOptions.Headers.CacheControl?.NoStore);
+            }
+            using (var failedQuote = await Post(quotePath, selected, token, unavailableKey))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, failedQuote.StatusCode);
+                Assert.Equal("maps_unavailable", wire.Decode<Problem>(await failedQuote.Content.ReadAsStringAsync()).Code);
+                Assert.True(failedQuote.Headers.CacheControl?.NoStore);
+            }
+            Assert.Equal(3, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
+            Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
+            io.Unavailable = false;
+            using (var recovered = await Post(quotePath, selected, token, unavailableKey))
+            {
+                recovered.EnsureSuccessStatusCode();
+                Assert.Equal(490, wire.Decode<WireQuote>(await recovered.Content.ReadAsStringAsync()).Amount.MinorUnits);
+            }
+            Assert.Equal(4, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
+            Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
+            calls = io.RouteCalls;
+            policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.
             // No further provider work or persistence is permitted by a denied request.
             var rateLimited = false;
@@ -347,6 +375,7 @@ public sealed class CoordinatedFareStorageTests
         private int routeCalls, tripRouteCalls;
         public int TripRouteCalls => tripRouteCalls;
         public int RouteCalls => routeCalls;
+        public bool Unavailable { get; set; }
         public Address Pickup { get; } = new(Guid.NewGuid(), "pickup", "test pickup", new(-47.3, -125.2));
         public Address Destination { get; } = new(Guid.NewGuid(), "destination", "test destination", new(-47.4, -125.3));
         public Task<Address?> ReverseAsync(GeoPoint point, CancellationToken ct) =>
@@ -356,6 +385,7 @@ public sealed class CoordinatedFareStorageTests
         public Task<RoadRouteMetrics> ComputeAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct)
         {
             Interlocked.Increment(ref routeCalls);
+            if (Unavailable) throw new AppFault(503, "maps_unavailable", "خدمة تحديد المسار غير متاحة");
             if (origin != captain) Interlocked.Increment(ref tripRouteCalls);
             return Task.FromResult(origin == captain ? new RoadRouteMetrics(700, 45, now) : new RoadRouteMetrics(1500, 90, now));
         }
