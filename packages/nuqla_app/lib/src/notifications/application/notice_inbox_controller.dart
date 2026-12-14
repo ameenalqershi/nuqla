@@ -1,14 +1,27 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shared/error_message.dart';
 
-/// State only; the original Figma runtime owns the screen and must call reset
-/// before every session/role/account change (including logout).
+/// State only. Bind the authoritative session stream and initial session;
+/// the original runtime must also invalidate synchronously at logout/account
+/// transition start and reset when leaving the notification journey.
 /// Read acknowledgments have no timestamp; refresh from the server rather than
 /// inventing a local readAt or changing another user's cached data.
 final class NoticeInboxController extends ChangeNotifier {
-  NoticeInboxController(this.api);
+  NoticeInboxController(this.api, {
+    required Stream<Session?> sessionChanges,
+    Session? initialSession,
+  }) {
+    _acceptSession(initialSession);
+    _subscription = sessionChanges.listen(bindSession, onError: (Object _) {
+      bindSession(null);
+    }, onDone: () => bindSession(null));
+  }
   final NuqlaClient api;
+  late final StreamSubscription<Session?> _subscription;
+  String? _role;
+  Set<String> _permissions = const {};
   List<Notice> _items = const [];
   String? _cursor;
   final Set<String> _usedCursors = {};
@@ -22,16 +35,37 @@ final class NoticeInboxController extends ChangeNotifier {
   bool get hasMore => _cursor != null;
   bool get empty => loaded && !busy && error == null && _items.isEmpty;
 
+  bool get canList => _allows('listNotifications');
+  bool get canRead => _allows('readNotification');
+
+  bool _allows(String operation) => !_disposed &&
+      (_role == 'rider' || _role == 'captain' ||
+        (_role == 'control' && _permissions.contains('eng-02.$operation')));
+
+  void _acceptSession(Session? session) {
+    _role = session == null || session.actorId.isEmpty ? null : session.role;
+    _permissions = _role == 'control'
+        ? Set.unmodifiable(session!.permissions) : const {};
+  }
+
+  /// Runtime may call bindSession(null) immediately when logout begins.
+  void bindSession(Session? session) {
+    if (_disposed) return;
+    _acceptSession(session);
+    reset();
+  }
+
   bool _current(int generation) => !_disposed && generation == _generation;
 
   Future<void> load({bool more = false}) async {
-    if (_disposed || (more && (busy || _cursor == null))) return;
+    if (!canList || (more && (busy || _cursor == null))) return;
     final generation = ++_generation;
     final cursor = more ? _cursor : null;
     if (!more) _clear();
     busy = true;
     error = null;
     notifyListeners();
+    if (!_current(generation) || !canList) return;
     try {
       final page = await api.listNotifications(cursor: cursor, limit: 25);
       if (!_current(generation)) return;
@@ -47,11 +81,12 @@ final class NoticeInboxController extends ChangeNotifier {
   }
 
   Future<bool> markRead(String id) async {
-    if (_disposed || busy || !_items.any((n) => n.id == id)) return false;
+    if (!canRead || !canList || busy || !_items.any((n) => n.id == id)) return false;
     final generation = ++_generation;
     busy = true;
     error = null;
     notifyListeners();
+    if (!_current(generation) || !canRead || !canList) return false;
     try {
       await api.readNotification(id: id);
       if (!_current(generation)) return false;
@@ -104,6 +139,9 @@ final class NoticeInboxController extends ChangeNotifier {
     // Fail closed: do not display stale private data after auth, transport,
     // or response validation errors. Refresh starts from the first page.
     _clear();
+    if (e is ApiException && e.statusCode == 401) {
+      _acceptSession(null);
+    }
     error = errorMessage(e);
   }
 
@@ -120,6 +158,8 @@ final class NoticeInboxController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
+    _subscription.cancel();
+    _acceptSession(null);
     _clear();
     super.dispose();
   }

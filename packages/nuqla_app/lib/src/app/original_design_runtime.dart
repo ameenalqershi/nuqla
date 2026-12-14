@@ -9,6 +9,7 @@ import '../places/application/places_controller.dart';
 import '../places/data/api_places_repository.dart';
 import '../geography/application/location_search_controller.dart';
 import '../shared/error_message.dart';
+import '../reporting/application/reporting_controller.dart';
 import 'app_dependencies.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
@@ -19,6 +20,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
     profile = ProfileController(ProfileRepository(dependencies.api));
     places = PlacesController(ApiPlacesRepository(dependencies.api));
     locations = LocationSearchController(dependencies.api);
+    if (role == 'control' && dependencies.enableReportingDashboard) {
+      _reportSession = auth.busy ? null : auth.session;
+      _reporting = ReportingController(dependencies.api,
+        initialSession: _reportSession, sessionChanges: dependencies.sessionChanges);
+      _reporting!.addListener(_changed);
+      auth.addListener(_syncReportSession);
+    }
     for (final c in [auth, profile, places, locations]) {
       c.addListener(_changed);
     }
@@ -29,6 +37,73 @@ final class OriginalDesignRuntime extends DesignRuntime {
   late final ProfileController profile;
   late final PlacesController places;
   late final LocationSearchController locations;
+  ReportingController? _reporting;
+  Session? _reportSession;
+  int? _reportScreen;
+
+  void _syncReportSession() {
+    if (_disposed) return;
+    final session = auth.busy ? null : auth.session;
+    if (!identical(_reportSession, session)) {
+      _reportSession = session;
+      _reporting?.bindSession(session);
+    }
+  }
+
+  bool get _dashboardAllowed => _reporting != null && !auth.busy &&
+    auth.session?.role == 'control' &&
+    (auth.session?.permissions.contains('adm-01.getDashboard') ?? false);
+
+  Future<void> _loadDashboard(BuildContext c) async {
+    if (!_dashboardAllowed || !c.mounted || ModalRoute.of(c)?.settings.name != '/screen/1') return;
+    _reportScreen = 1;
+    final reporting = _reporting!;
+    await reporting.loadDashboard();
+    if (c.mounted && ModalRoute.of(c)?.isCurrent == true && _dashboardAllowed) {
+      final error = reporting.overviewError('getDashboard');
+      if (error != null) _notice(c, error);
+    }
+  }
+
+  String _money(Money amount) {
+    if (amount.currency != 'YER') return '—';
+    final units = amount.minorUnits;
+    final sign = units < 0 ? '-' : '';
+    final absolute = units.abs();
+    return '$sign${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')} ر.ي';
+  }
+
+  String _change(int basisPoints) {
+    final value = basisPoints / 100;
+    return '${value > 0 ? '+' : ''}${value.toStringAsFixed(2)}%';
+  }
+
+  // These exact existing text slots belong to control-01. Preserve original
+  // geometry/typography and do not infer a count or render static samples.
+  String? _dashboardText(String? slot) {
+    if (_reportScreen != 1 || !_dashboardAllowed) return null;
+    final d = _reporting?.dashboard;
+    if (slot == 'صنعاء • التحديث الآن') {
+      if (_reporting!.overviewBusy('getDashboard')) return 'جارٍ تحميل البيانات';
+      if (d == null) return 'اضغط للتحديث';
+      final local = d.generatedAt.toLocal();
+      return '${d.cityName} • ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    }
+    if (d == null) return null;
+    return switch (slot) {
+      '1,284' => d.todayTrips.toString(),
+      '↑ 14%' => _change(d.tripChangeBasisPoints),
+      '1.8M' => _money(d.todayRevenue),
+      '↑ 9%' => _change(d.revenueChangeBasisPoints),
+      '386' => d.availableCaptains.toString(),
+      'متصل الآن' => 'متاح الآن',
+      '24' => d.pendingTrips.toString(),
+      'تحتاج متابعة' => 'رحلات معلقة',
+      '3 تنبيهات تحتاج إجراء' => '${d.openAlerts} تنبيهات تحتاج إجراء',
+      '12 قيد المراجعة' => '${d.pendingCaptainReviews} قيد المراجعة',
+      _ => null,
+    };
+  }
   final _fields = <String, TextEditingController>{};
   TextEditingController field(String id) =>
       _fields.putIfAbsent(id, TextEditingController.new);
@@ -229,6 +304,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
       case 'dashboard-chart-label':
         return _replacement(original, 'الأداء — غير متاح');
       case 'unavailable':
+        return _replacement(original, _dashboardText(original.data) ?? '—');
       case 'current-location':
       case 'recent-0':
       case 'recent-1':
@@ -402,6 +478,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (_reporting != null) {
+      if (_reportScreen != screen) {
+        _reportScreen = screen;
+        _reporting!.reset();
+      }
+      if (screen == 1 && _dashboardAllowed) _loadDashboard(context);
+    }
     if (auth.session == null) return;
     if (role == 'rider') {
       if (screen == 8 || screen == 13)
@@ -609,6 +692,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
       ]);
     }
     if (role == 'control' && screen.number == 1) {
+      if (_dashboardAllowed) {
+        list.add(const ScreenAction('design-dashboard-refresh', 'تحديث لوحة العمليات',
+          Rect.fromLTWH(20, 98, 350, 14), null));
+      }
       list.add(
         const ScreenAction(
           'design-logout',
@@ -658,7 +745,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
         ],
       ),
     );
-    if (yes == true) await auth.logout();
+    if (yes == true) {
+      _reportSession = null;
+      _reporting?.bindSession(null);
+      await auth.logout();
+    }
   }
 
   @override
@@ -764,6 +855,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
         return false;
       }
       _notice(c, 'هذه العملية غير متاحة بعد');
+      return true;
+    }
+    if (action.id == 'design-dashboard-refresh') {
+      await _loadDashboard(c);
       return true;
     }
     if (action.id == 'design-logout') {
@@ -911,6 +1006,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
   @override
   void dispose() {
     _disposed = true;
+    auth.removeListener(_syncReportSession);
+    _reporting?.removeListener(_changed);
+    _reporting?.dispose();
     for (final c in [auth, profile, places, locations]) {
       c.removeListener(_changed);
     }
