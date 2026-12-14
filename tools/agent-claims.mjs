@@ -46,7 +46,7 @@ function publish(head,claims,message) {
 }
 try {
   const [cmd,rawIssue,agent,...rawPaths]=process.argv.slice(2);
-  if(!['list','claim','extend','release','release-paths','handoff'].includes(cmd)) throw new Error('Usage: node tools/agent-claims.mjs list | claim ISSUE AGENT PATH... | extend ISSUE AGENT PATH... | release ISSUE AGENT | release-paths ISSUE AGENT PATH... | handoff ISSUE AGENT TARGET_ISSUE TARGET_AGENT PATH...');
+  if(!['list','claim','extend','release','release-paths','handoff','recover'].includes(cmd)) throw new Error('Usage: node tools/agent-claims.mjs list | claim ISSUE AGENT PATH... | extend ISSUE AGENT PATH... | release ISSUE AGENT | release-paths ISSUE AGENT PATH... | handoff ISSUE AGENT TARGET_ISSUE TARGET_AGENT PATH...');
   git(['rev-parse','--git-dir']);
   const {head,claims}=read();
   if(cmd==='list') { console.log(JSON.stringify({head,claims},null,2)); }
@@ -54,7 +54,17 @@ try {
     const issue=Number(rawIssue);
     if(!/^[1-9]\d*$/.test(rawIssue??'')||!Number.isSafeInteger(issue)||!agent||!/^[a-zA-Z0-9_-]{8,80}$/.test(agent)) throw new Error('Provide issue number and stable unique agent ID (8–80 letters/digits/_/-).');
     const own=claims.find(c=>c.issue===issue);
-    if(cmd==='release') {
+    if(cmd==='recover') {
+      const [previousAgent,expectedHead,evidence,...extra]=rawPaths;
+      if(extra.length || !own || own.agent!==previousAgent || agent===previousAgent)
+        throw new Error('Recovery requires the exact previous claimant and a new identity.');
+      if(expectedHead!==head) throw new Error('Recovery registry head changed; audit again.');
+      if(!/^https:\/\/github\.com\/ameenalqershi\/nuqla\/issues\/\d+#issuecomment-\d+$/.test(evidence??''))
+        throw new Error('Recovery requires a recorded owner authorization and preservation audit URL.');
+      const recovered={...own,agent,recoveredFrom:previousAgent,recoveryEvidence:evidence};
+      publish(head,claims.map(c=>c.issue===issue?recovered:c),
+        'Owner-mediated recovery #'+issue+' from '+previousAgent+' to '+agent+' '+evidence);
+    } else if(cmd==='release') {
       if(rawPaths.length||!own||own.agent!==agent) throw new Error('Only the recorded claimant may release its issue.');
       publish(head,claims.filter(c=>c.issue!==issue),'Release issue #'+issue+' by '+agent);
     } else if(cmd==='release-paths'||cmd==='handoff') {
