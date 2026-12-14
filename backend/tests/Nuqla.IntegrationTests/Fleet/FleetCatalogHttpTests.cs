@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -43,6 +44,105 @@ public sealed class FleetCatalogHttpTests
         Assert.Contains("fleet.captain_duty", script);
         Assert.Contains("ck_duty_trip", script);
         Assert.Contains("geography.captain_locations", script);
+    }
+
+    [Fact]
+    public async Task CategoryCatalogMappingDoesNotExposeVehicleMutation()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Services.AddFleetCatalog();
+        await using var app = builder.Build();
+        app.MapFleetCategoryCatalog();
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>().ToArray();
+        var catalog = Assert.Single(endpoints);
+        Assert.Equal("/api/v1/vehicle-categories", catalog.RoutePattern.RawText);
+        Assert.Equal(new[] { "GET" }, catalog.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+    }
+
+    [PostgresFact]
+    public async Task ReadOnlyCatalogUsesLiveSessionsAndLeavesUnselectedWritesUnavailable()
+    {
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var connection = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        connection.Database = "nuqla_catalog_read_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, connection.ConnectionString);
+        await using var setup = new NuqlaDbContext(options.Options);
+        var created = false;
+        try
+        {
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            await DatabaseMigrator.MigrateAsync(setup);
+            var enabled = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+            var disabled = new FleetCategory(Guid.NewGuid(), "Unavailable", 6, false, null);
+            setup.AddRange(enabled, disabled);
+            await setup.SaveChangesAsync();
+
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+            builder.WebHost.UseTestServer();
+            builder.Configuration["ConnectionStrings:Nuqla"] = connection.ConnectionString;
+            builder.AddNuqla();
+            builder.Services.AddFleetCatalog();
+            await using var app = builder.Build();
+            app.UseExceptionHandler();
+            app.UseRouting();
+            app.UseAuthentication();
+            app.UseRateLimiter();
+            app.UseAuthorization();
+            app.MapFleetCategoryCatalog();
+            await app.StartAsync();
+            var captain = await Seed(app, "captain");
+            var rider = await Seed(app, "rider");
+            var control = await Seed(app, "control", "cap-02.listCategories", "cap-02.updateCategory", "cap-02.reviewVehicle");
+            var restricted = await Seed(app, "control");
+            using var client = app.GetTestClient();
+            const string categories = "/api/v1/vehicle-categories";
+            using var anonymous = await Send(client, HttpMethod.Get, categories, null);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            foreach (var actor in new[] { captain, rider })
+            {
+                using var response = await Send(client, HttpMethod.Get, categories, actor.AccessToken);
+                var category = Assert.Single((await Read<VehicleCategoryPage>(response)).Items);
+                Assert.Equal(enabled.Id, category.Id);
+                Assert.Equal(4, category.Seats);
+                Assert.Equal(1L, category.Version);
+            }
+            using var listed = await Send(client, HttpMethod.Get, categories, control.AccessToken);
+            Assert.Equal(2, (await Read<VehicleCategoryPage>(listed)).Items.Count);
+            using var denied = await Send(client, HttpMethod.Get, categories, restricted.AccessToken);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            using var ownWrite = await Send(client, HttpMethod.Put, "/api/v1/captains/me/vehicle",
+                captain.AccessToken, new VehicleInput(enabled.Id, "Make", "Model", "1234", "White", 4, 2020), "1");
+            Assert.Equal(HttpStatusCode.NotFound, ownWrite.StatusCode);
+            using var categoryWrite = await Send(client, HttpMethod.Put, categories + "/" + enabled.Id,
+                control.AccessToken, new VehicleCategoryInput("Changed", 4, false, null), "1");
+            Assert.Equal(HttpStatusCode.NotFound, categoryWrite.StatusCode);
+            using var review = await Send(client, HttpMethod.Post, "/api/v1/vehicles/" + Guid.NewGuid() + "/decision",
+                control.AccessToken, new { decision = "approve" }, "1", Guid.NewGuid().ToString("N"));
+            Assert.Equal(HttpStatusCode.NotFound, review.StatusCode);
+            await using (var db = new NuqlaDbContext(options.Options))
+            {
+                var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == control.ActorId);
+                account.SetPermissions([]);
+                await db.SaveChangesAsync();
+            }
+            using var revoked = await Send(client, HttpMethod.Get, categories, control.AccessToken);
+            Assert.Equal(HttpStatusCode.Forbidden, revoked.StatusCode);
+            await using var verify = new NuqlaDbContext(options.Options);
+            Assert.Equal(2, await verify.Set<FleetCategory>().CountAsync());
+            var unchanged = await verify.Set<FleetCategory>().SingleAsync(c => c.Id == enabled.Id);
+            Assert.True(unchanged.Enabled);
+            Assert.Equal(1L, unchanged.Version);
+            Assert.Empty(await verify.Set<RegisteredVehicle>().ToListAsync());
+        }
+        finally
+        {
+            if (created) await setup.Database.EnsureDeletedAsync();
+        }
     }
 
     [PostgresFact]
@@ -113,7 +213,8 @@ public sealed class FleetCatalogHttpTests
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication();
             app.UseRateLimiter(); app.UseAuthorization();
-            app.MapFleetCatalog();
+            app.MapFleetCategoryCatalog();
+            app.MapOwnFleetVehicle();
             app.MapScopedFleetVehicleReader();
             app.MapFleetVehicleReview();
             app.MapScopedFleetCategoryAdministration();

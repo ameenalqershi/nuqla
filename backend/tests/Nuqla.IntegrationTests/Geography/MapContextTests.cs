@@ -126,6 +126,30 @@ public sealed class MapContextTests
             Actor(),Point,default))).Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Incomplete_catalog_never_discloses_city_and_reports_maps_unavailable(bool finalScan)
+    {
+        var f = new Fixture();
+        // The test port deliberately ignores its keyset cursor. A full page
+        // repeated by a broken repository must never be treated as complete,
+        // even when the requested point already matched an enabled zone.
+        var incomplete = new[] { f.Zone }.Concat(Enumerable.Range(0,99)
+            .Select(_ => new ServiceZone(Guid.NewGuid(),f.Zone.CityId,"Disabled",
+                f.Zone.Polygon,false,10000))).ToArray();
+        if (finalScan)
+            f.Zones.OnRead = () => { if (f.Zones.Reads == 3) f.Zones.Items = incomplete; };
+        else
+            f.Zones.Items = incomplete;
+        var fault = await Assert.ThrowsAsync<AppFault>(() =>
+            f.Service.ResolveAsync(Actor(),Point,default));
+        Assert.Equal(503,fault.Status);
+        Assert.Equal("maps_unavailable",fault.Code);
+        Assert.Equal(finalScan ? 2 : 0,f.Cities.Calls);
+        Assert.Equal(finalScan ? 4 : 2,f.Zones.Reads);
+    }
+
     private sealed class Fixture
     {
         public ServiceZone Zone { get; } = new(Guid.NewGuid(), Guid.NewGuid(), "Zone A",

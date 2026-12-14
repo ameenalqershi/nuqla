@@ -108,7 +108,7 @@ public sealed class SessionLockTests
 
         public static async Task<FamilyLock> Acquire(Guid family)
         {
-            var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+            var connection = new NpgsqlConnection(TestDatabaseConnection());
             await connection.OpenAsync();
             try
             {
@@ -129,7 +129,7 @@ public sealed class SessionLockTests
         public async Task WaitForWaiters(int count)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await using var observer = new NpgsqlConnection(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+            await using var observer = new NpgsqlConnection(TestDatabaseConnection());
             await observer.OpenAsync(deadline.Token);
             await using var command = new NpgsqlCommand("""
                 SELECT count(*)::integer FROM pg_stat_activity

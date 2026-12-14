@@ -291,7 +291,7 @@ void main() {
     await c.load();
     expect(c.items.single.id, first);
     // Required shared-runtime ordering, not an implicit repository guarantee.
-    c.bindSession(null);
+    c.suspendSession();
     final pending = repo.logout();
     await logoutStarted.future;
     expect(c.items, isEmpty);
@@ -305,5 +305,43 @@ void main() {
     expect(vault.value, isNull);
     expect(await repo.accessToken(), isNull);
     expect(c.canRead, isFalse);
+  });
+
+  test('transition fence drops queued sessions before and during logout', () async {
+    final changes = StreamController<Session?>.broadcast();
+    var calls = 0;
+    final c = controller(MockClient((_) async {
+      calls++;
+      return page([notice(first)]);
+    }), changes: changes);
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.items.single.id, first);
+    // The asynchronous stream has an old session event queued for delivery.
+    changes.add(session('rider'));
+    c.suspendSession();
+    changes.add(session('rider'));
+    c.bindSession(session('rider')); // A direct late update is also ignored.
+    await Future<void>.delayed(Duration.zero);
+    expect(c.canList, isFalse);
+    expect(c.canRead, isFalse);
+    expect(c.items, isEmpty);
+    await c.load();
+    expect(calls, 1);
+    changes.add(session('rider'));
+    // Only the actual new authentication result can reopen the controller.
+    c.resumeSession(session('control', actor: second,
+      permissions: ['eng-02.listNotifications']));
+    await Future<void>.delayed(Duration.zero);
+    expect(c.canList, isTrue);
+    expect(c.canRead, isFalse);
+    expect(c.items, isEmpty);
+    await c.load();
+    expect(calls, 2);
+    changes.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.items, isEmpty);
+    expect(c.canList, isFalse);
   });
 }

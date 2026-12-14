@@ -64,10 +64,7 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
         var signed = await SignAsync(() => storage.SignPutAsync(attachment, ct));
         if (signed is null || signed.RequiredHeaders is null || signed.UploadId != id || signed.Method != "PUT" || signed.ContentType != attachment.ContentType ||
             signed.ExpiresAt > attachment.ExpiresAt || signed.ExpiresAt <= clock.GetUtcNow() ||
-            !Https(signed.UploadUrl) || signed.RequiredHeaders.Any(h =>
-                h is null || string.IsNullOrWhiteSpace(h.Name) ||
-                h.Name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
-                h.Name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)))
+            !Https(signed.UploadUrl) || !SafeUploadHeaders(signed.RequiredHeaders, attachment))
             throw StorageUnavailable();
         return signed;
     }
@@ -138,8 +135,40 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
         return row;
     }
 
-    private static bool Https(string url) => Uri.TryCreate(url, UriKind.Absolute, out var parsed)
-        && parsed.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(parsed.UserInfo);
+    private static bool Https(string url) =>
+        !string.IsNullOrWhiteSpace(url) && !url.Any(char.IsWhiteSpace) &&
+        !url.Any(char.IsControl) && !url.Contains('\\') &&
+        Uri.TryCreate(url, UriKind.Absolute, out var parsed) &&
+        parsed.Scheme == Uri.UriSchemeHttps && parsed.Host.Length > 0 &&
+        string.IsNullOrEmpty(parsed.UserInfo) && string.IsNullOrEmpty(parsed.Fragment);
+
+    // Provider-specific signature headers are allowed, but never credentials,
+    // routing/framing overrides or ambiguous duplicate names.
+    private static bool SafeUploadHeaders(IEnumerable<UploadHeader> headers, SupportAttachment attachment)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var header in headers)
+        {
+            if (header is null || string.IsNullOrEmpty(header.Name) ||
+                !header.Name.All(c => char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c)) ||
+                !names.Add(header.Name) || header.Value is null ||
+                header.Value.Any(c => char.IsControl(c) || c > 126))
+                return false;
+            var name = header.Name.ToLowerInvariant();
+            if (name is "authorization" or "cookie" or "cookie2" or "set-cookie" or
+                "host" or "connection" or "keep-alive" or "transfer-encoding" or
+                "te" or "trailer" or "upgrade" or "expect" or "origin" or "referer" ||
+                name.StartsWith("proxy-", StringComparison.Ordinal) ||
+                name.StartsWith("sec-", StringComparison.Ordinal))
+                return false;
+            if (name == "content-type" && header.Value != attachment.ContentType)
+                return false;
+            if (name == "content-length" &&
+                header.Value != attachment.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                return false;
+        }
+        return true;
+    }
 
     private static void Require(AuthenticatedActor actor, string operation)
     {
