@@ -108,12 +108,16 @@ public static class SupportEndpoints
             case "listNotifications":
                 app.MapGet("/api/v1/notifications", async (HttpContext c, NoticeInboxService s,
                     string? cursor, int? limit, CancellationToken ct) =>
-                    Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listNotifications").WithMetadata(new SupportOperation(operation));
+                {
+                    c.Response.Headers.CacheControl = "private, no-store";
+                    return Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct));
+                }).ForOperation("listNotifications").WithMetadata(new SupportOperation(operation));
                 break;
             case "readNotification":
                 app.MapPost("/api/v1/notifications/{id:guid}/read", async (Guid id, HttpContext c,
                     NoticeInboxService s, CancellationToken ct) =>
                 {
+                    c.Response.Headers.CacheControl = "private, no-store";
                     await s.MarkReadAsync(Actor(c), id, ct);
                     return Results.NoContent();
                 }).ForOperation("readNotification").WithMetadata(new SupportOperation(operation));
