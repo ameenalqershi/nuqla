@@ -105,20 +105,6 @@
       "claimedAt": "2026-12-13T03:50:12.269Z"
     },
     {
-      "issue": 19,
-      "agent": "eng01-promotions-agent-0654",
-      "paths": [
-        "backend/src/Nuqla.Api/Promotions",
-        "backend/src/Nuqla.Application/Promotions",
-        "backend/src/Nuqla.Domain/Promotions",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PromotionConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Promotions",
-        "backend/tests/Nuqla.IntegrationTests/Promotions",
-        "backend/tests/Nuqla.UnitTests/Promotions"
-      ],
-      "claimedAt": "2026-12-13T03:53:50.403Z"
-    },
-    {
       "issue": 20,
       "agent": "eng02-support-agent-20261213-0652",
       "paths": [
