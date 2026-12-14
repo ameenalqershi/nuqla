@@ -177,6 +177,14 @@ public sealed class CaptainCommandPersistenceTests
                 Assert.Equal(3, ports.Decisions);
                 Assert.Equal(2, await db.Set<ReviewDecisionRecord>().CountAsync(ct));
                 Assert.Equal(3, await db.IdempotencyRecords.CountAsync(ct));
+                var operations = await db.IdempotencyRecords.Select(x => x.OperationId).OrderBy(x => x).ToArrayAsync(ct);
+                Assert.Equal(new[] { "captain.approve.internal.v1", "captain.document.approve.internal.v1",
+                    "captain.document.submit.internal.v1" }, operations);
+                // A canonical public operation may eventually use the same client
+                // key, but it must never retrieve or deserialize our GUID receipt.
+                Assert.Null(await db.IdempotencyRecords.FindAsync([captain.Id, "submitDocument", submitKey], ct));
+                Assert.Null(await db.IdempotencyRecords.FindAsync([control.Id, "reviewDocument", reviewKey], ct));
+                Assert.Null(await db.IdempotencyRecords.FindAsync([control.Id, "reviewCaptain", approveKey], ct));
                 Assert.True((await db.Set<CaptainReviewRevision>().SingleAsync(ct)).ApprovedFor(policy.Id, policy.Version));
                 Assert.All(await db.IdempotencyRecords.ToListAsync(ct), row =>
                     Assert.True(Guid.TryParse(System.Text.Json.JsonSerializer.Deserialize<string>(row.ResponseJson), out _)));

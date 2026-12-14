@@ -13,6 +13,12 @@ namespace Nuqla.Infrastructure.CaptainOnboarding;
 public sealed class CaptainReviewCommands(IIdempotentCommand commands,
     AuthorizedCaptainReviewParticipant participant, ICaptainCommandAccess access)
 {
+    // Internal receipts are GUIDs, not canonical API response DTOs. Never share
+    // replay records with a future public command that has a different contract.
+    public const string SubmitOperation = "captain.document.submit.internal.v1";
+    public const string DocumentApprovalOperation = "captain.document.approve.internal.v1";
+    public const string CaptainApprovalOperation = "captain.approve.internal.v1";
+
     public async Task<Guid> SubmitAsync(AuthenticatedActor actor, DocumentInput request, string key,
         CancellationToken ct)
     {
@@ -21,7 +27,7 @@ public sealed class CaptainReviewCommands(IIdempotentCommand commands,
             request.Kind.Length > 128 || request.Kind != request.Kind.Trim() || request.Kind.Any(char.IsControl))
             throw Invalid();
         if (!await access.CanSubmitAsync(actor, request.UploadId, ct)) throw AppFault.Forbidden();
-        var id = await commands.ExecuteAsync(actor.Id, "submitDocument", key, request,
+        var id = await commands.ExecuteAsync(actor.Id, SubmitOperation, key, request,
             FleetTransaction.LockKey, async () =>
             {
                 var document = await participant.StageSubmissionAsync(actor, Guid.NewGuid(), request, ct);
@@ -39,7 +45,7 @@ public sealed class CaptainReviewCommands(IIdempotentCommand commands,
         Require(actor, "control", "cap-01.reviewDocument");
         if (documentId == Guid.Empty || version < 1) throw Invalid();
         if (!await access.CanReviewDocumentAsync(actor, documentId, ct)) throw AppFault.Forbidden();
-        var id = await commands.ExecuteAsync(actor.Id, "reviewDocument", key,
+        var id = await commands.ExecuteAsync(actor.Id, DocumentApprovalOperation, key,
             new { DocumentId = documentId, Version = version, Decision = "approve" }, FleetTransaction.LockKey,
             async () =>
             {
@@ -57,7 +63,7 @@ public sealed class CaptainReviewCommands(IIdempotentCommand commands,
         if (captainId == Guid.Empty || version < 1) throw Invalid();
         if (captainId == actor.Id) throw AppFault.Forbidden();
         if (!await access.CanReviewCaptainAsync(actor, captainId, ct)) throw AppFault.Forbidden();
-        var id = await commands.ExecuteAsync(actor.Id, "reviewCaptain", key,
+        var id = await commands.ExecuteAsync(actor.Id, CaptainApprovalOperation, key,
             new { CaptainId = captainId, Version = version, Decision = "approve" }, FleetTransaction.LockKey,
             async () =>
             {

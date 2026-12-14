@@ -78,7 +78,13 @@ public sealed class CaptainReviewCommandTests
         var allowed = new Access(true, true);
         Assert.Equal(receipt, await Run(new CaptainReviewCommands(replay, null!, allowed)));
         Assert.Equal(actor.Id, replay.Actor);
-        Assert.Equal(operation, replay.Operation);
+        Assert.Equal(operation switch
+        {
+            "submitDocument" => "captain.document.submit.internal.v1",
+            "reviewDocument" => "captain.document.approve.internal.v1",
+            _ => "captain.approve.internal.v1"
+        }, replay.Operation);
+        Assert.NotEqual(operation, replay.Operation);
         Assert.Equal(FleetTransaction.LockKey, replay.Lock);
         Assert.Equal(resource, allowed.Resource);
         Assert.Equal(2, allowed.Calls);
