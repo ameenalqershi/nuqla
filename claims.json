@@ -173,7 +173,7 @@
     },
     {
       "issue": 13,
-      "agent": "trp01-agent-20261214-0450",
+      "agent": "nuqla-owner-resume-20261216",
       "paths": [
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
@@ -182,7 +182,9 @@
         "backend/tests/Nuqla.IntegrationTests/Trips",
         "backend/tests/Nuqla.UnitTests/Trips"
       ],
-      "claimedAt": "2026-12-14T01:53:07.843Z"
+      "claimedAt": "2026-12-14T01:53:07.843Z",
+      "recoveredFrom": "trp01-agent-20261214-0450",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/13#issuecomment-7752697106"
     },
     {
       "issue": 15,
