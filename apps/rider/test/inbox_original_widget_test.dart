@@ -204,12 +204,18 @@ void main() {
     expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
     expect(find.byKey(const ValueKey(emptyAction)), findsNothing);
     expect(calls, ['GET /api/v1/notifications']);
+    // R58 has an unread indicator and a timestamp, not a notice body slot.
+    expect(find.text('•'), findsOneWidget);
+    await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const ValueKey(firstAction)));
       await tester.pump();
       await Future<void>.delayed(const Duration(milliseconds: 80));
     });
-    await until(tester, () => find.text('تمت القراءة').evaluate().isNotEmpty);
+    await until(tester, () => readDone.isCompleted &&
+      find.text('إشعار من مسار التشغيل').evaluate().isNotEmpty &&
+      find.text('•').evaluate().isEmpty);
+    expect(find.text('•'), findsNothing);
     expect(readDone.isCompleted, isTrue);
     expect(calls, ['GET /api/v1/notifications', 'POST /api/v1/notifications/$noticeId/read',
       'GET /api/v1/notifications']);
