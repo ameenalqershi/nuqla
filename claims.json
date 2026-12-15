@@ -212,6 +212,19 @@
       "claimedAt": "2026-12-15T23:15:11.134Z"
     },
     {
+      "issue": 17,
+      "agent": "nuqla-owner-resume-20261216",
+      "paths": [
+        "backend/src/Nuqla.Application/Payments",
+        "backend/src/Nuqla.Domain/Payments",
+        "backend/src/Nuqla.Infrastructure/Payments",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PaymentConfiguration.cs",
+        "backend/tests/Nuqla.IntegrationTests/Payments",
+        "backend/tests/Nuqla.UnitTests/Payments"
+      ],
+      "claimedAt": "2026-12-15T23:31:10.886Z"
+    },
+    {
       "issue": 20,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
