@@ -803,6 +803,109 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Payments.PaymentEventReceipt", b =>
+                {
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BodyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("ProviderId", "EventId");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique();
+
+                    b.ToTable("event_receipts", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_event", "\"BodyHash\" ~ '^[0-9a-f]{64}$' AND \"Result\" IN ('Succeeded','Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PaymentOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EvidenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvidenceId")
+                        .IsUnique();
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("RiderId");
+
+                    b.HasIndex("Kind", "ReferenceId")
+                        .IsUnique();
+
+                    b.HasIndex("TripId", "Kind")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" IN ('Fare','Tip') AND \"Status\" <> 'Failed'");
+
+                    b.ToTable("operations", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_shape", "\"AmountMinor\" > 0 AND \"Version\" > 0 AND \"UpdatedAt\" >= \"CreatedAt\"\nAND \"ProviderId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"ReferenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"EvidenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND ((\"Kind\" = 'Refund' AND \"ParentId\" IS NOT NULL AND \"ParentId\" <> \"Id\")\n  OR (\"Kind\" IN ('Fare','Tip') AND \"ParentId\" IS NULL))\nAND ((\"Status\" = 'Pending' AND \"Version\" = 1)\n  OR (\"Status\" IN ('Succeeded','Failed') AND \"Version\" = 2))");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Places.SavedLocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2038,6 +2141,35 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PaymentEventReceipt", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Payments.PaymentOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PaymentOperation", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Payments.PaymentOperation", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RiderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
