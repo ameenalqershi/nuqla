@@ -202,6 +202,50 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Authorization.ResourceGrant", b =>
+                {
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Permission")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ResourceKind")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GrantedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ActorId", "Permission", "ResourceKind", "ResourceId");
+
+                    b.ToTable("resource_grants", "authorization", t =>
+                        {
+                            t.HasCheckConstraint("ck_resource_grant_ids", "\"ActorId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"ResourceId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"GrantedBy\" <> '00000000-0000-0000-0000-000000000000' AND \"ActorId\" <> \"GrantedBy\"");
+
+                            t.HasCheckConstraint("ck_resource_grant_keys", "\"Permission\" ~ '^[A-Za-z0-9._-]{1,128}$' AND\n\"ResourceKind\" ~ '^[A-Za-z0-9._-]{1,128}$'");
+
+                            t.HasCheckConstraint("ck_resource_grant_state", "(\"RevokedAt\" IS NULL AND \"RevokedBy\" IS NULL AND \"Version\" = 1)\nOR (\"RevokedAt\" IS NOT NULL AND \"RevokedAt\" >= \"GrantedAt\" AND \"RevokedBy\" IS NOT NULL AND\n\"RevokedBy\" <> '00000000-0000-0000-0000-000000000000' AND \"Version\" = 2)");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.CaptainReviewRevision", b =>
                 {
                     b.Property<Guid>("CaptainId")

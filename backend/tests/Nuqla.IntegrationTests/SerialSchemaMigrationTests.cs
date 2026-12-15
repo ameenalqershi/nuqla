@@ -5,6 +5,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Nuqla.Application.CaptainOnboarding;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Domain.Authorization;
+using Nuqla.Infrastructure.Authorization;
 using Nuqla.Application.Fleet;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Fleet;
@@ -160,6 +164,86 @@ public sealed class SerialSchemaMigrationTests
         }
     }
 
+    [PostgresFact]
+    public async Task ScopedAuthorizationUpgradePreservesHistoryAndEnforcesLiveRevocation()
+    {
+        const string previous = "20261214022716_CaptainOnboardingStorage";
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var pg = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", pg.Database ?? "", StringComparison.Ordinal);
+        pg.Database = "nuqla_scope_serial_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, pg.ConnectionString);
+        await using var db = new NuqlaDbContext(options.Options);
+        var created = false;
+        try
+        {
+            await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            await db.GetService<IMigrator>().MigrateAsync(previous);
+            const string permission = "cap-01.reviewCaptain";
+            var account = new UserAccount(Guid.NewGuid(), "admin:scope-serial", "control", Now);
+            account.SetPermissions([permission]);
+            var session = new LoginSession(Guid.NewGuid(), account.Id, Guid.NewGuid(),
+                new string('c', 64), new string('d', 64), Now);
+            db.AddRange(account, session);
+            await db.SaveChangesAsync();
+            var before = await Snapshot(pg.ConnectionString, ["authorization"]);
+            var priorHistory = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            await DatabaseMigrator.MigrateAsync(db);
+            await DatabaseMigrator.MigrateAsync(db);
+            Assert.False(db.Database.HasPendingModelChanges());
+            var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            Assert.Equal(priorHistory, history.Take(priorHistory.Length));
+            Assert.EndsWith("_ResourceAuthorizationStorage", history.Last());
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+
+            var issuer = Guid.NewGuid();
+            var resource = Guid.NewGuid();
+            var grant = new ResourceGrant(account.Id, permission, "captain", resource, issuer, Now);
+            db.Add(grant);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var actor = new AuthenticatedActor(account.Id, session.Id, "control", [permission]);
+            var authority = new PostgresResourceAuthorization(db, new Clock());
+            await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
+            {
+                Assert.Equal(1L, await authority.RequireAsync(actor, permission, "captain", resource, default));
+                var denied = await Assert.ThrowsAsync<AppFault>(() =>
+                    authority.RequireAsync(actor, permission, "captain", Guid.NewGuid(), default));
+                Assert.Equal(403, denied.Status);
+                await tx.CommitAsync();
+            }
+            var stored = await db.Set<ResourceGrant>().SingleAsync();
+            stored.Revoke(issuer, 1, Now.AddSeconds(1));
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
+            {
+                var denied = await Assert.ThrowsAsync<AppFault>(() =>
+                    authority.RequireAsync(actor, permission, "captain", resource, default));
+                Assert.Equal(403, denied.Status);
+            }
+            var invalid = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
+                "UPDATE \"authorization\".resource_grants SET \"Version\" = 0"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            await db.GetService<IMigrator>().MigrateAsync(previous);
+            Assert.Equal(priorHistory, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            await DatabaseMigrator.MigrateAsync(db);
+            db.ChangeTracker.Clear();
+            Assert.Empty(await db.Set<ResourceGrant>().ToListAsync());
+            Assert.Equal(history, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+        }
+        finally
+        {
+            if (created) await db.Database.EnsureDeletedAsync();
+        }
+    }
+
     private static async Task<IDbContextTransaction> Begin(NuqlaDbContext db)
     {
         var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
@@ -172,20 +256,24 @@ public sealed class SerialSchemaMigrationTests
         catch { await tx.DisposeAsync(); throw; }
     }
 
-    private static async Task<string[]> Snapshot(string cs)
+    private static async Task<string[]> Snapshot(string cs, string[]? excludedSchemas = null)
     {
         await using var conn = new NpgsqlConnection(cs);
         await conn.OpenAsync();
         var tables = new List<(string Schema,string Name)>();
         await using (var command = new NpgsqlCommand("""
             SELECT schemaname, tablename FROM pg_tables
-            WHERE schemaname NOT IN ('pg_catalog','information_schema','captain_onboarding')
+            WHERE schemaname NOT IN ('pg_catalog','information_schema')
+              AND NOT (schemaname = ANY(@excluded))
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
             ORDER BY schemaname, tablename
             """, conn))
-        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            command.Parameters.AddWithValue("excluded", excludedSchemas ?? ["captain_onboarding", "authorization"]);
+            await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync()) tables.Add((reader.GetString(0),reader.GetString(1)));
+        }
         var rows = new List<string>();
         using var identifier = new NpgsqlCommandBuilder();
         foreach (var (schema,name) in tables)
