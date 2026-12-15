@@ -1519,6 +1519,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RiderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1561,15 +1564,50 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("trips", "trips", t =>
                         {
-                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" = 'Arrived' AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" <> 'Arrived' AND \"ArrivedAt\" IS NULL)))");
+                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" = 'InProgress' AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" <> 'InProgress' AND \"StartedAt\" IS NULL)))");
 
                             t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
 
                             t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
 
-                            t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))");
+                            t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))\nAND (\"StartedAt\" IS NULL OR (\"ArrivedAt\" IS NOT NULL AND\n\"StartedAt\" BETWEEN \"ArrivedAt\" AND \"UpdatedAt\"))");
 
                             t.HasCheckConstraint("ck_trip_versions", "\"Version\" > 0 AND \"CategoryVersion\" > 0 AND \"TariffVersion\" > 0 AND \"Passengers\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripStartChallenge", b =>
+                {
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Nonce")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<long>("TripVersion")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TripId");
+
+                    b.ToTable("start_challenges", "trips", t =>
+                        {
+                            t.HasCheckConstraint("ck_trip_start_challenge", "\"TripVersion\" > 0 AND \"AttemptLimit\" BETWEEN 1 AND 10\nAND \"FailedAttempts\" BETWEEN 0 AND \"AttemptLimit\"\nAND octet_length(\"Nonce\") = 32 AND \"ExpiresAt\" > \"IssuedAt\"\nAND (\"ConsumedAt\" IS NULL OR \"ConsumedAt\" >= \"IssuedAt\" AND \"ConsumedAt\" < \"ExpiresAt\")");
                         });
                 });
 
@@ -2027,6 +2065,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuoteId", "RiderId", "QuotedFareMinor")
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripStartChallenge", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Trips.TripStartChallenge", "TripId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

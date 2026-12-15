@@ -39,6 +39,7 @@ public sealed class TripLifecycle
     public Guid? OfferId { get; private set; }
     public DateTimeOffset? AssignedAt { get; private set; }
     public DateTimeOffset? ArrivedAt { get; private set; }
+    public DateTimeOffset? StartedAt { get; private set; }
 
     public GeoCoordinate PickupPoint => new(PickupLatitude, PickupLongitude);
     public GeoCoordinate DestinationPoint => new(DestinationLatitude, DestinationLongitude);
@@ -102,6 +103,18 @@ public sealed class TripLifecycle
         var (version, timestamp) = Next(expectedVersion, at);
         ArrivedAt = timestamp;
         Apply(TripLifecycleStatus.Arrived, version, timestamp);
+    }
+
+    /// <summary>Caller must verify and consume the current start-code challenge
+    /// in the same transaction. Domain transition alone is not authorization.</summary>
+    public void MarkStarted(long expectedVersion, Guid captainId, DateTimeOffset at)
+    {
+        RequireCaptain(captainId);
+        if (Status != TripLifecycleStatus.Arrived || ArrivedAt is null)
+            throw new InvalidOperationException("Trip must be at pickup.");
+        var (version, timestamp) = Next(expectedVersion, at);
+        StartedAt = timestamp;
+        Apply(TripLifecycleStatus.InProgress, version, timestamp);
     }
 
     private void RequireCaptain(Guid captainId)

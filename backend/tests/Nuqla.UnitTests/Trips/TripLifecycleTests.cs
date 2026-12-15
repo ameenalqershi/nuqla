@@ -87,4 +87,52 @@ public sealed class TripLifecycleTests
         Assert.Equal(Captain,trip.CaptainId);
         Assert.Null(trip.ArrivedAt);
     }
+
+    [Fact]
+    public void Start_requires_arrival_owner_current_version_and_monotonic_time()
+    {
+        var trip = Trip();
+        trip.Assign(1, Captain, Offer, Now.AddSeconds(2));
+        Assert.Throws<InvalidOperationException>(() => trip.MarkStarted(2, Captain, Now.AddSeconds(3)));
+        trip.MarkArrived(2, Captain, Now.AddSeconds(4));
+        Assert.Throws<InvalidOperationException>(() => trip.MarkStarted(3, Guid.NewGuid(), Now.AddSeconds(5)));
+        Assert.Throws<InvalidOperationException>(() => trip.MarkStarted(2, Captain, Now.AddSeconds(5)));
+        Assert.Throws<InvalidOperationException>(() => trip.MarkStarted(3, Captain, Now.AddSeconds(3)));
+        Assert.Null(trip.StartedAt);
+        Assert.Equal(3, trip.Version);
+        trip.MarkStarted(3, Captain, Now.AddSeconds(5));
+        Assert.Equal(TripLifecycleStatus.InProgress, trip.Status);
+        Assert.Equal(4, trip.Version);
+        Assert.Equal(Now.AddSeconds(5), trip.StartedAt);
+        Assert.Throws<InvalidOperationException>(() => trip.MarkStarted(4, Captain, Now.AddSeconds(6)));
+    }
+
+    [Fact]
+    public void Challenge_attempts_survive_expiry_and_renewal_and_consumption_is_single_use()
+    {
+        var lifetime = TimeSpan.FromMinutes(1);
+        var challenge = new TripStartChallenge(TripId, 3, new byte[32], Now, lifetime, 3);
+        challenge.Fail(3, Now.AddSeconds(1));
+        Assert.False(challenge.IsUsable(3, Now.AddMinutes(1)));
+        Assert.Throws<InvalidOperationException>(() => challenge.Renew(3, new byte[32], Now, lifetime));
+        challenge.Renew(3, new byte[32], Now.AddMinutes(1), lifetime);
+        Assert.Equal(1, challenge.FailedAttempts);
+        Assert.False(challenge.IsUsable(4, Now.AddMinutes(1)));
+        challenge.Fail(3, Now.AddMinutes(1));
+        challenge.Consume(3, Now.AddMinutes(1));
+        Assert.False(challenge.IsUsable(3, Now.AddMinutes(1)));
+        Assert.Throws<InvalidOperationException>(() => challenge.Consume(3, Now.AddMinutes(1)));
+        Assert.Throws<InvalidOperationException>(() => challenge.Renew(3, new byte[32], Now.AddMinutes(2), lifetime));
+    }
+
+    [Fact]
+    public void Challenge_exhaustion_cannot_be_reset_by_reissue()
+    {
+        var challenge = new TripStartChallenge(TripId, 3, new byte[32], Now, TimeSpan.FromMinutes(1), 1);
+        challenge.Fail(3, Now);
+        Assert.True(challenge.Exhausted);
+        Assert.Throws<InvalidOperationException>(() => challenge.Consume(3, Now));
+        Assert.Throws<InvalidOperationException>(() => challenge.Renew(3, new byte[32], Now.AddMinutes(2), TimeSpan.FromMinutes(1)));
+    }
+
 }

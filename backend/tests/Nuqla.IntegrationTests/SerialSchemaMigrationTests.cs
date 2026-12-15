@@ -289,16 +289,32 @@ public sealed class SerialSchemaMigrationTests
             Assert.Equal(oldHistory.Append(tripMigration), await db.Database.GetAppliedMigrationsAsync());
             Assert.Equal(oldRows, await Snapshot(pg.ConnectionString, ["trips", "dispatch"]));
             var trip = TripLifecycle.CreateSearching(tripId, rider.Id, Guid.NewGuid(), quote);
-            db.Add(trip);
-            await db.SaveChangesAsync();
+            // Seed the exact historical schema, which does not yet have StartedAt.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO trips.trips ("Id","RiderId","QuoteId","PaymentMethodId","PickupId","DestinationId",
+                    "PickupLatitude","PickupLongitude","DestinationLatitude","DestinationLongitude",
+                    "ZoneId","CategoryId","CategoryVersion","Passengers","TariffId","TariffVersion",
+                    "QuotedFareMinor","QuotedCommissionMinor","BookedAt","UpdatedAt","Status","Version")
+                VALUES ({trip.Id},{trip.RiderId},{trip.QuoteId},{trip.PaymentMethodId},{trip.PickupId},{trip.DestinationId},
+                    {trip.PickupLatitude},{trip.PickupLongitude},{trip.DestinationLatitude},{trip.DestinationLongitude},
+                    {trip.ZoneId},{trip.CategoryId},{trip.CategoryVersion},{trip.Passengers},{trip.TariffId},{trip.TariffVersion},
+                    {trip.QuotedFareMinor},{trip.QuotedCommissionMinor},{trip.BookedAt},{trip.UpdatedAt},{trip.Status.ToString()},{trip.Version})
+                """);
             db.ChangeTracker.Clear();
-            var withTrip = await Snapshot(pg.ConnectionString, ["dispatch"]);
+            var withTrip = await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true);
             await migrator.MigrateAsync(dispatchMigration);
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration), await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
             await DatabaseMigrator.MigrateAsync(db);
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
             Assert.False(db.Database.HasPendingModelChanges());
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration), await db.Database.GetAppliedMigrationsAsync());
-            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            var startMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_TripStartVerificationStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration),
+                await db.Database.GetAppliedMigrationsAsync());
+            Assert.Null((await db.Set<TripLifecycle>().AsNoTracking().SingleAsync()).StartedAt);
+            Assert.Empty(await db.Set<TripStartChallenge>().AsNoTracking().ToListAsync());
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
             var a = new DispatchOffer(Guid.NewGuid(), tripId, rider.Id, captain.Id, Guid.NewGuid(), category.Id,
                 1, category.Version, 1, 2, trip.PickupPoint, Now.AddSeconds(1), Now.AddMinutes(1));
             var b = new DispatchOffer(Guid.NewGuid(), tripId, rider.Id, other.Id, Guid.NewGuid(), category.Id,
@@ -337,9 +353,12 @@ public sealed class SerialSchemaMigrationTests
             var invalid = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE trips.trips SET \"Version\" = 0 WHERE \"Id\" = {tripId}"));
             Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
-            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
+            await migrator.MigrateAsync(dispatchMigration);
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration), await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
             await migrator.MigrateAsync(tripMigration);
-            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
             Assert.Equal(oldHistory.Append(tripMigration), await db.Database.GetAppliedMigrationsAsync());
             await migrator.MigrateAsync(previous);
             Assert.Equal(oldHistory, await db.Database.GetAppliedMigrationsAsync());
@@ -369,7 +388,7 @@ public sealed class SerialSchemaMigrationTests
         catch { await tx.DisposeAsync(); throw; }
     }
 
-    private static async Task<string[]> Snapshot(string cs, string[]? excludedSchemas = null)
+    private static async Task<string[]> Snapshot(string cs, string[]? excludedSchemas = null, bool historicalTripShape = false)
     {
         await using var conn = new NpgsqlConnection(cs);
         await conn.OpenAsync();
@@ -391,9 +410,12 @@ public sealed class SerialSchemaMigrationTests
         using var identifier = new NpgsqlCommandBuilder();
         foreach (var (schema,name) in tables)
         {
+            if (historicalTripShape && schema == "trips" && name == "start_challenges") continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
+            var row = historicalTripShape && schema == "trips" && name == "trips"
+                ? "(to_jsonb(t) - 'StartedAt')" : "to_jsonb(t)";
             await using var cmd = new NpgsqlCommand(
-                $"SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), '[]'::jsonb)::text FROM {table} t",conn);
+                $"SELECT COALESCE(jsonb_agg({row} ORDER BY {row}::text), '[]'::jsonb)::text FROM {table} t",conn);
             rows.Add(table + ":" + (string?)await cmd.ExecuteScalarAsync());
         }
         return rows.ToArray();

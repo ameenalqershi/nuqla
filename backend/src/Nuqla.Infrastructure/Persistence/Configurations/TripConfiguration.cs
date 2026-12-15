@@ -31,15 +31,19 @@ public static class TripConfiguration
                 "AssignedAt" BETWEEN "BookedAt" AND "UpdatedAt")
                 AND ("ArrivedAt" IS NULL OR ("AssignedAt" IS NOT NULL AND
                 "ArrivedAt" BETWEEN "AssignedAt" AND "UpdatedAt"))
+                AND ("StartedAt" IS NULL OR ("ArrivedAt" IS NOT NULL AND
+                "StartedAt" BETWEEN "ArrivedAt" AND "UpdatedAt"))
                 """);
             // Only implemented lifecycle states can be persisted for now.
             t.HasCheckConstraint("ck_trip_assignment_state", """
                 ("Status" = 'Searching' AND "CaptainId" IS NULL AND "OfferId" IS NULL
-                 AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL)
-                OR ("Status" IN ('Assigned','Arriving','Arrived') AND "CaptainId" IS NOT NULL
+                 AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL AND "StartedAt" IS NULL)
+                OR ("Status" IN ('Assigned','Arriving','Arrived','InProgress') AND "CaptainId" IS NOT NULL
                  AND "CaptainId" <> "RiderId" AND "OfferId" IS NOT NULL AND "AssignedAt" IS NOT NULL
-                 AND (("Status" = 'Arrived' AND "ArrivedAt" IS NOT NULL)
-                   OR ("Status" <> 'Arrived' AND "ArrivedAt" IS NULL)))
+                 AND (("Status" IN ('Arrived','InProgress') AND "ArrivedAt" IS NOT NULL)
+                   OR ("Status" IN ('Assigned','Arriving') AND "ArrivedAt" IS NULL))
+                 AND (("Status" = 'InProgress' AND "StartedAt" IS NOT NULL)
+                   OR ("Status" <> 'InProgress' AND "StartedAt" IS NULL)))
                 """);
         });
         b.HasKey(x => x.Id);
@@ -60,6 +64,20 @@ public static class TripConfiguration
         b.HasOne<FareQuote>().WithMany()
             .HasForeignKey(x => new { x.QuoteId, x.RiderId, x.QuotedFareMinor })
             .HasPrincipalKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits })
+            .OnDelete(DeleteBehavior.Restrict);
+        var code = model.Entity<TripStartChallenge>();
+        code.ToTable("start_challenges", "trips", t =>
+        {
+            t.HasCheckConstraint("ck_trip_start_challenge", """
+                "TripVersion" > 0 AND "AttemptLimit" BETWEEN 1 AND 10
+                AND "FailedAttempts" BETWEEN 0 AND "AttemptLimit"
+                AND octet_length("Nonce") = 32 AND "ExpiresAt" > "IssuedAt"
+                AND ("ConsumedAt" IS NULL OR "ConsumedAt" >= "IssuedAt" AND "ConsumedAt" < "ExpiresAt")
+                """);
+        });
+        code.HasKey(x => x.TripId);
+        code.Property(x => x.TripId).ValueGeneratedNever();
+        code.HasOne<TripLifecycle>().WithOne().HasForeignKey<TripStartChallenge>(x => x.TripId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
