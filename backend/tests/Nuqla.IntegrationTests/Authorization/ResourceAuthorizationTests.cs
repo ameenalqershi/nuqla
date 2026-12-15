@@ -45,7 +45,7 @@ public sealed class ResourceAuthorizationTests
         var connection = cs.ConnectionString;
         var now = DateTimeOffset.UtcNow;
         var actorId = Guid.NewGuid(); var issuer = Guid.NewGuid(); var resource = Guid.NewGuid();
-        var sessionId = Guid.NewGuid(); const string permission = "cap-01.reviewCaptain";
+        var sessionId = Guid.NewGuid(); var futureSessionId = Guid.NewGuid(); const string permission = "cap-01.reviewCaptain";
         var actor = new AuthenticatedActor(actorId, sessionId, "control", [permission]);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var ct = timeout.Token;
@@ -57,6 +57,7 @@ public sealed class ResourceAuthorizationTests
             account.SetPermissions([permission]);
             setup.Add(account);
             setup.Add(new LoginSession(sessionId, actorId, Guid.NewGuid(), "access", "refresh", now));
+            setup.Add(new LoginSession(futureSessionId, actorId, Guid.NewGuid(), "future-access", "future-refresh", now.AddHours(1)));
             setup.Add(new ResourceGrant(actorId, permission, "captain", resource, issuer, now));
             await setup.SaveChangesAsync(ct);
 
@@ -78,6 +79,7 @@ public sealed class ResourceAuthorizationTests
             await Denied(actor, permission, "vehicle", resource);
             await Denied(actor with { SessionId = Guid.NewGuid() }, permission, "captain", resource);
             await Denied(actor with { Role = "captain" }, permission, "captain", resource);
+            await Denied(actor with { SessionId = futureSessionId }, permission, "captain", resource);
 
             // Persisted permission is authoritative even when the caller carries stale claims.
             await using (var changed = Open(connection))

@@ -2,7 +2,7 @@
 
 ## Source and custody
 
-- Integration branch: `integration/owner-takeover` ([PR #62](https://github.com/ameenalqershi/nuqla/pull/62)). Its starting main was `f5865e4` (session QA #51 and deployment health gate #58 already merged). Reconciled main: `742dcc3`.
+- Integration branch: `integration/owner-takeover` ([PR #62](https://github.com/ameenalqershi/nuqla/pull/62)). Its starting main was `f5865e4` (session QA #51 and deployment health gate #58 already merged). Reconciled main: `1769ae3` (recovery #63 and coordination #64 merged).
 - Approved shared baseline: `5865f5d1dd1d81c5815fa78c1687c634df56b478`. Preserve existing migration files. The baseline adds ten ordered migrations through CaptainOnboardingStorage and updates the EF snapshot. Keep the later TRP, DSP and ID-02 schema slices serialized.
 - Inspected GitHub open issues and PRs, Trello's 32 work cards, remote refs, local worktrees and the VPS NUQLA checkouts. Private verified VPS backup: `/root/nuqla-takeover-backup.VZChZ5`. It preserves Git refs from 27 checkouts and the tracked, staged and nonignored untracked changes found in the foundation, runtime and SAF checkouts. Retain the original checkouts and branches while their final status is reconciled.
 - [Stop-write and final source request](https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715741579). Recheck remote refs and donor working copies before transferring any previous reservation. Use the recorded owner-mediated protocol and the new takeover identity. The #32 documentation reservation was acquired at `0084c01`.
@@ -53,24 +53,35 @@ Resolved qualification defects:
   foreign-key enforcement are also tested. Seven health-gate tests passed.
   Evidence: `/workspace/qa01-results/recovery-real.log`. This remains a test
   recovery drill, not production backup/RPO/RTO qualification.
+  Repeated successfully after the ID-02 serial migration: two cases, zero skips
+  (`/workspace/qa01-results/scope-recovery.log`).
 
 Recovery is extracted from the broad integration candidate into
 [PR #63](https://github.com/ameenalqershi/nuqla/pull/63), head `ed2b947`, from
 latest main `742dcc3`. It preserves donor `cf9d45f` and adds the verified repair.
-CI and merge status must be checked before recording it as delivered.
+Merged as `0be3cae`; all post-merge workflows passed, including [NUQLA CI](https://github.com/ameenalqershi/nuqla/actions/runs/49655720250). #60 was closed as superseded with its donor branch retained. Coordination recovery was separately merged through #64 as `1769ae3`; all post-merge workflows passed, including [NUQLA CI](https://github.com/ameenalqershi/nuqla/actions/runs/49657885210).
 
 ## Resume in dependency order
 
-1. Finish CI/review/merge and post-merge checks for recovery #63. Supersede #60
-   only once the corrected implementation is safely merged. Keep #31 open.
+1. Verify #64 post-merge checks. Keep #31 open for production release requirements.
 2. Keep PR #62 in review until the original Control pricing journey is bound
    and qualified, or extract its activation into a separate reviewed increment.
    Its backend route and serial migrations are qualified; live binding on the
    original pricing screens is outstanding. Review latest CI at the exact head.
 3. ID-02 SQL blocker is fixed, but grant administration, independent approval
    and audit remain prerequisites for dependent production activation. Serialized
-   TRP, DSP and ID-02 migrations and composition must still be completed under
-   a recovered shared-file reservation. Do not infer schema/activation readiness
+   TRP/DSP migrations and composition remain. Shared reservation #21 was recovered
+   after clean VPS donor checks with evidence in issue #21 comment 7751141146.
+   `a752b52` adds ResourceAuthorizationStorage after CaptainOnboardingStorage.
+   Seven targeted PostgreSQL cases and the complete solution (4,032 unit +513
+   integration-project cases, zero failed/skipped) passed. Logs are in
+   `/workspace/qa01-results/scope-migration` and `scope-full`.
+   A subsequent security regression proved that future-created persisted sessions
+   were accepted by resource authorization. Added the missing CreatedAt check;
+   all seven targeted authorization/serial-migration cases passed after the fix.
+   Red/green logs are `/workspace/qa01-results/scope-future-red.log` and
+   `scope-future-green.log`. Latest-head CI must be checked after pushing.
+   Do not infer schema/activation readiness
    from passing isolated feature tests.
 4. Connect actual captain review and private document sources, then dispatch,
    booking, trip transitions and cash settlement. Preserve all original Figma

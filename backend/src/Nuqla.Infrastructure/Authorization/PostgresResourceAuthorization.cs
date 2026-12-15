@@ -52,7 +52,7 @@ public sealed class PostgresResourceAuthorization(DbContext db, TimeProvider clo
         var now = clock.GetUtcNow();
         if (account is not { Role: "control", Status: "active" } ||
             !account.Permissions.Contains(permission, StringComparer.Ordinal) ||
-            session is null || session.RevokedAt is not null || session.UsedAt is not null || session.AccessExpiresAt <= now ||
+            session is null || session.RevokedAt is not null || session.UsedAt is not null || session.CreatedAt > now || session.AccessExpiresAt <= now ||
             grant is null || !grant.Allows(actor.Id, permission, resourceKind, resourceId, now))
             throw AppFault.Forbidden();
         return grant.Version;
