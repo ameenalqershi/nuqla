@@ -405,6 +405,91 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Dispatch.DispatchOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("AssignedTripVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DutyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Passengers")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("PickupLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("PickupLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TripVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TripId", "State");
+
+                    b.HasIndex("TripId", "TripVersion")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Accepted'");
+
+                    b.HasIndex("CaptainId", "State", "ExpiresAt");
+
+                    b.HasIndex("TripId", "TripVersion", "CaptainId")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Pending'");
+
+                    b.ToTable("offers", "dispatch", t =>
+                        {
+                            t.HasCheckConstraint("ck_offer_deadline", "\"ExpiresAt\" > \"IssuedAt\" AND (\"ResolvedAt\" IS NULL OR \"ResolvedAt\" >= \"IssuedAt\")");
+
+                            t.HasCheckConstraint("ck_offer_evidence", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND\n\"TripId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"RiderId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"CaptainId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"VehicleId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"CategoryId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"RiderId\" <> \"CaptainId\" AND \"TripVersion\" > 0 AND\n\"CategoryVersion\" > 0 AND \"DutyVersion\" > 0 AND \"Passengers\" > 0");
+
+                            t.HasCheckConstraint("ck_offer_point", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("ck_offer_state", "(\"State\" = 'Pending' AND \"Version\" = 1 AND \"ResolvedAt\" IS NULL AND \"AssignedTripVersion\" IS NULL)\nOR (\"State\" = 'Accepted' AND \"Version\" = 2 AND \"ResolvedAt\" IS NOT NULL AND\n    \"ResolvedAt\" < \"ExpiresAt\" AND \"AssignedTripVersion\" IS NOT NULL AND \"AssignedTripVersion\" > \"TripVersion\")\nOR (\"State\" IN ('Rejected','Superseded') AND \"Version\" = 2 AND \"ResolvedAt\" IS NOT NULL AND\n    \"ResolvedAt\" < \"ExpiresAt\" AND \"AssignedTripVersion\" IS NULL)\nOR (\"State\" = 'Expired' AND \"Version\" = 2 AND \"ResolvedAt\" IS NOT NULL AND\n    \"ResolvedAt\" >= \"ExpiresAt\" AND \"AssignedTripVersion\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Fleet.FleetCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1372,6 +1457,122 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripLifecycle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArrivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("BookedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("DestinationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("DestinationLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("DestinationLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid?>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Passengers")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PaymentMethodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PickupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("PickupLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("PickupLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("QuotedCommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("QuotedFareMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("TariffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TariffVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId")
+                        .IsUnique()
+                        .HasFilter("\"CaptainId\" IS NOT NULL AND \"Status\" IN ('Assigned','Arriving','Arrived','InProgress')");
+
+                    b.HasIndex("OfferId")
+                        .IsUnique()
+                        .HasFilter("\"OfferId\" IS NOT NULL");
+
+                    b.HasIndex("QuoteId")
+                        .IsUnique();
+
+                    b.HasIndex("RiderId", "Id");
+
+                    b.HasIndex("Status", "Id");
+
+                    b.HasIndex("QuoteId", "RiderId", "QuotedFareMinor");
+
+                    b.ToTable("trips", "trips", t =>
+                        {
+                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" = 'Arrived' AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" <> 'Arrived' AND \"ArrivedAt\" IS NULL)))");
+
+                            t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
+
+                            t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
+
+                            t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))");
+
+                            t.HasCheckConstraint("ck_trip_versions", "\"Version\" > 0 AND \"CategoryVersion\" > 0 AND \"TariffVersion\" > 0 AND \"Passengers\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -1807,6 +2008,27 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripLifecycle", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RiderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Pricing.FareQuote", null)
+                        .WithMany()
+                        .HasForeignKey("QuoteId", "RiderId", "QuotedFareMinor")
+                        .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Infrastructure.Geography.CaptainLocationRow", b =>

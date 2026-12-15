@@ -25,16 +25,6 @@ namespace Nuqla.IntegrationTests.Dispatch;
 
 public sealed class DispatchAcceptanceTests
 {
-    public sealed class CombinedModel(ModelCustomizerDependencies dependencies) : RelationalModelCustomizer(dependencies)
-    {
-        public override void Customize(ModelBuilder modelBuilder, DbContext context)
-        {
-            base.Customize(modelBuilder, context);
-            TripConfiguration.Apply(modelBuilder);
-            DispatchConfiguration.Apply(modelBuilder);
-        }
-    }
-
     [PostgresFact]
     public async Task Actual_participants_commit_single_winner_and_rollback_on_stale_location()
     {
@@ -45,7 +35,6 @@ public sealed class DispatchAcceptanceTests
         cs.Database = "nuqla_accept_" + Guid.NewGuid().ToString("N") + "_test";
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
         NuqlaDbContext.Configure(options, cs.ConnectionString);
-        options.ReplaceService<IModelCustomizer, CombinedModel>();
         NuqlaDbContext Open() => new(options.Options);
         var now = new DateTimeOffset(2026, 12, 14, 1, 0, 0, TimeSpan.Zero);
         var clock = new Clock(now.AddSeconds(2));
@@ -75,7 +64,8 @@ public sealed class DispatchAcceptanceTests
         {
             await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
             created = true;
-            await setup.Database.EnsureCreatedAsync();
+            await DatabaseMigrator.MigrateAsync(setup);
+            Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
             await using (var tx = await new EfUnitOfWork(setup).BeginAsync(FleetTransaction.LockKey, default))
             {
                 setup.AddRange(category, tariff, quote, TripLifecycle.CreateSearching(trip, rider, Guid.NewGuid(), quote));

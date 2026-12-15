@@ -27,12 +27,18 @@ public sealed class DispatchOfferPersistenceTests
     }
 
     [Fact]
-    public void Default_shared_context_does_not_discover_unapproved_dispatch_mapping()
+    public void Default_shared_context_explicitly_includes_migrated_dispatch_mapping()
     {
         using var db = new Nuqla.Infrastructure.Persistence.NuqlaDbContext(
             new DbContextOptionsBuilder<Nuqla.Infrastructure.Persistence.NuqlaDbContext>()
                 .UseNpgsql("Host=localhost;Database=nuqla_test;Username=nuqla_test").Options);
-        Assert.Null(db.Model.FindEntityType(typeof(DispatchOffer)));
+        var entity = db.Model.FindEntityType(typeof(DispatchOffer));
+        Assert.NotNull(entity);
+        Assert.Equal("dispatch", entity.GetSchema());
+        Assert.Equal("offers", entity.GetTableName());
+        Assert.True(entity.FindProperty(nameof(DispatchOffer.Version))!.IsConcurrencyToken);
+        Assert.Contains(db.Database.GetMigrations(), m => m.EndsWith("_DispatchOfferStorage", StringComparison.Ordinal));
+        Assert.False(db.Database.HasPendingModelChanges());
     }
 
     [PostgresFact]

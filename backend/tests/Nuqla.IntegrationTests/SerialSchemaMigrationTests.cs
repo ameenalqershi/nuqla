@@ -16,6 +16,8 @@ using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Reporting;
 using Nuqla.Domain.Support;
+using Nuqla.Domain.Trips;
+using Nuqla.Domain.Dispatch;
 using Nuqla.Infrastructure.CaptainOnboarding;
 using Nuqla.Infrastructure.Persistence;
 
@@ -189,15 +191,16 @@ public sealed class SerialSchemaMigrationTests
                 new string('c', 64), new string('d', 64), Now);
             db.AddRange(account, session);
             await db.SaveChangesAsync();
-            var before = await Snapshot(pg.ConnectionString, ["authorization"]);
+            var before = await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]);
             var priorHistory = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             await DatabaseMigrator.MigrateAsync(db);
             await DatabaseMigrator.MigrateAsync(db);
             Assert.False(db.Database.HasPendingModelChanges());
             var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             Assert.Equal(priorHistory, history.Take(priorHistory.Length));
-            Assert.EndsWith("_ResourceAuthorizationStorage", history.Last());
-            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            Assert.EndsWith("_ResourceAuthorizationStorage", history[priorHistory.Length]);
+            Assert.Equal(db.Database.GetMigrations().ToArray(), history);
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]));
 
             var issuer = Guid.NewGuid();
             var resource = Guid.NewGuid();
@@ -228,15 +231,125 @@ public sealed class SerialSchemaMigrationTests
             var invalid = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
                 "UPDATE \"authorization\".resource_grants SET \"Version\" = 0"));
             Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
-            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]));
             await db.GetService<IMigrator>().MigrateAsync(previous);
             Assert.Equal(priorHistory, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
-            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]));
             await DatabaseMigrator.MigrateAsync(db);
             db.ChangeTracker.Clear();
             Assert.Empty(await db.Set<ResourceGrant>().ToListAsync());
             Assert.Equal(history, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
-            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization"]));
+            Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]));
+        }
+        finally
+        {
+            if (created) await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [PostgresFact]
+    public async Task TripAndDispatchUpgradePreservesPriorRowsAndEnforcesAtomicAssignment()
+    {
+        const string previous = "20261215215713_ResourceAuthorizationStorage";
+        const string tripMigration = "20261215222041_TripLifecycleStorage";
+        const string dispatchMigration = "20261215222115_DispatchOfferStorage";
+        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var pg = new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test", pg.Database ?? "", StringComparison.Ordinal);
+        pg.Database = "nuqla_trip_serial_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, pg.ConnectionString);
+        await using var db = new NuqlaDbContext(options.Options);
+        var created = false;
+        try
+        {
+            await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created = true;
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(previous);
+            var rider = new UserAccount(Guid.NewGuid(), "+967700000011", "rider", Now);
+            var captain = new UserAccount(Guid.NewGuid(), "+967700000012", "captain", Now);
+            var other = new UserAccount(Guid.NewGuid(), "+967700000013", "captain", Now);
+            var reviewer = new UserAccount(Guid.NewGuid(), "admin:trip-serial", "control", Now);
+            var category = new FleetCategory(Guid.NewGuid(), "Historical category", 4, true, null);
+            var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), category.Id, 1, 100, 200, 30, 100, 0, 10000, 500, Now.AddDays(-1), true);
+            var quote = FareCalculator.Issue(rider.Id, Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId,
+                category.Id, 2, 1000, 60, false, tariff, Now, TimeSpan.FromMinutes(5));
+            quote.BindRouteEvidence(new(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, category.Version,
+                15.34, 44.21, 15.4, 44.3, Now));
+            var tripId = Guid.NewGuid();
+            quote.MarkConsumed(tripId, Now.AddSeconds(1));
+            var grant = new ResourceGrant(reviewer.Id, "cap-01.reviewCaptain", "captain", captain.Id, Guid.NewGuid(), Now);
+            db.AddRange(rider, captain, other, reviewer, category, tariff, quote, grant);
+            await db.SaveChangesAsync();
+            var oldRows = await Snapshot(pg.ConnectionString, ["trips", "dispatch"]);
+            var oldHistory = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            await migrator.MigrateAsync(tripMigration);
+            Assert.Equal(oldHistory.Append(tripMigration), await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(oldRows, await Snapshot(pg.ConnectionString, ["trips", "dispatch"]));
+            var trip = TripLifecycle.CreateSearching(tripId, rider.Id, Guid.NewGuid(), quote);
+            db.Add(trip);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var withTrip = await Snapshot(pg.ConnectionString, ["dispatch"]);
+            await migrator.MigrateAsync(dispatchMigration);
+            await DatabaseMigrator.MigrateAsync(db);
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+            Assert.False(db.Database.HasPendingModelChanges());
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration), await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            var a = new DispatchOffer(Guid.NewGuid(), tripId, rider.Id, captain.Id, Guid.NewGuid(), category.Id,
+                1, category.Version, 1, 2, trip.PickupPoint, Now.AddSeconds(1), Now.AddMinutes(1));
+            var b = new DispatchOffer(Guid.NewGuid(), tripId, rider.Id, other.Id, Guid.NewGuid(), category.Id,
+                1, category.Version, 1, 2, trip.PickupPoint, Now.AddSeconds(1), Now.AddMinutes(1));
+            db.AddRange(a, b);
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var at = Now.AddSeconds(2);
+            await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
+            {
+                var loadedTrip = await db.Set<TripLifecycle>().SingleAsync(x => x.Id == tripId);
+                var loadedOffer = await db.Set<DispatchOffer>().SingleAsync(x => x.Id == a.Id);
+                loadedTrip.Assign(1, captain.Id, a.Id, at);
+                loadedOffer.Accept(captain.Id, 1, loadedTrip.Version, at);
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+            }
+            db.ChangeTracker.Clear();
+            Assert.Equal(TripLifecycleStatus.Searching, (await db.Set<TripLifecycle>().SingleAsync()).Status);
+            Assert.All(await db.Set<DispatchOffer>().ToListAsync(), x => Assert.Equal(DispatchOfferState.Pending, x.State));
+            db.ChangeTracker.Clear();
+            await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted))
+            {
+                var loadedTrip = await db.Set<TripLifecycle>().SingleAsync();
+                var loadedOffer = await db.Set<DispatchOffer>().SingleAsync(x => x.Id == a.Id);
+                loadedTrip.Assign(1, captain.Id, a.Id, at);
+                loadedOffer.Accept(captain.Id, 1, loadedTrip.Version, at);
+                await db.SaveChangesAsync();
+                var competitor = await db.Set<DispatchOffer>().SingleAsync(x => x.Id == b.Id);
+                competitor.Accept(other.Id, 1, loadedTrip.Version, at);
+                var duplicate = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(duplicate.InnerException).SqlState);
+                await tx.RollbackAsync();
+            }
+            db.ChangeTracker.Clear();
+            var invalid = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE trips.trips SET \"Version\" = 0 WHERE \"Id\" = {tripId}"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            await migrator.MigrateAsync(tripMigration);
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"]));
+            Assert.Equal(oldHistory.Append(tripMigration), await db.Database.GetAppliedMigrationsAsync());
+            await migrator.MigrateAsync(previous);
+            Assert.Equal(oldHistory, await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(oldRows, await Snapshot(pg.ConnectionString, ["trips", "dispatch"]));
+            await DatabaseMigrator.MigrateAsync(db);
+            db.ChangeTracker.Clear();
+            Assert.Empty(await db.Set<TripLifecycle>().ToListAsync());
+            Assert.Empty(await db.Set<DispatchOffer>().ToListAsync());
+            Assert.Equal(oldRows, await Snapshot(pg.ConnectionString, ["trips", "dispatch"]));
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         }
         finally
         {
@@ -270,7 +383,7 @@ public sealed class SerialSchemaMigrationTests
             ORDER BY schemaname, tablename
             """, conn))
         {
-            command.Parameters.AddWithValue("excluded", excludedSchemas ?? ["captain_onboarding", "authorization"]);
+            command.Parameters.AddWithValue("excluded", excludedSchemas ?? ["captain_onboarding", "authorization", "trips", "dispatch"]);
             await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync()) tables.Add((reader.GetString(0),reader.GetString(1)));
         }
