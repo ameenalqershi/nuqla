@@ -40,6 +40,15 @@ public sealed class TripLifecycle
     public DateTimeOffset? AssignedAt { get; private set; }
     public DateTimeOffset? ArrivedAt { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
+    public Guid? CompletionEvidenceId { get; private set; }
+    public Guid? CompletionPolicyId { get; private set; }
+    public long? ActualDistanceMeters { get; private set; }
+    public int? ActualDurationSeconds { get; private set; }
+    public bool? FinalPeakApplies { get; private set; }
+    public long? FinalFareMinor { get; private set; }
+    public long? FinalCommissionMinor { get; private set; }
+
 
     public GeoCoordinate PickupPoint => new(PickupLatitude, PickupLongitude);
     public GeoCoordinate DestinationPoint => new(DestinationLatitude, DestinationLongitude);
@@ -115,6 +124,43 @@ public sealed class TripLifecycle
         var (version, timestamp) = Next(expectedVersion, at);
         StartedAt = timestamp;
         Apply(TripLifecycleStatus.InProgress, version, timestamp);
+    }
+
+    /// <summary>Only an approved server-side metered policy, with verified
+    /// actual measurements and the booked tariff revision. No payment posting,
+    /// wait surcharge, coupon or fixed-fare assumption is made here.</summary>
+    public void MarkCompleted(long expectedVersion, Guid captainId,
+        MeteredCompletionEvidence evidence, FareTariff tariff, DateTimeOffset at)
+    {
+        RequireCaptain(captainId);
+        ArgumentNullException.ThrowIfNull(evidence);
+        ArgumentNullException.ThrowIfNull(tariff);
+        if (Status != TripLifecycleStatus.InProgress || StartedAt is not { } started ||
+            evidence.TripId != Id || evidence.TripVersion != Version ||
+            evidence.EvidenceId == Guid.Empty || evidence.PolicyId == Guid.Empty ||
+            evidence.DistanceMeters <= 0 || evidence.DurationSeconds <= 0 ||
+            evidence.MeasuredThrough <= started || evidence.MeasuredThrough > at ||
+            TimeSpan.FromSeconds(evidence.DurationSeconds) > evidence.MeasuredThrough - started ||
+            tariff.Id != TariffId || tariff.Version != TariffVersion ||
+            tariff.ZoneId != ZoneId || tariff.CategoryId != CategoryId)
+            throw new InvalidOperationException("Verified completion evidence and booked tariff required.");
+        var (version, timestamp) = Next(expectedVersion, at);
+        // Reuse the existing exact minor-unit fare arithmetic for this explicit
+        // policy, not the estimated amount. This transient calculation is not
+        // a new quote and is never persisted or offered to the rider.
+        var measured = FareCalculator.Issue(RiderId, PickupId, DestinationId,
+            ZoneId, CategoryId, Passengers, evidence.DistanceMeters,
+            evidence.DurationSeconds, evidence.PeakApplies, tariff, BookedAt,
+            TimeSpan.FromMinutes(1));
+        CompletedAt = timestamp;
+        CompletionEvidenceId = evidence.EvidenceId;
+        CompletionPolicyId = evidence.PolicyId;
+        ActualDistanceMeters = evidence.DistanceMeters;
+        ActualDurationSeconds = evidence.DurationSeconds;
+        FinalPeakApplies = evidence.PeakApplies;
+        FinalFareMinor = measured.AmountMinorUnits;
+        FinalCommissionMinor = measured.CommissionMinorUnits;
+        Apply(TripLifecycleStatus.Completed, version, timestamp);
     }
 
     private void RequireCaptain(Guid captainId)

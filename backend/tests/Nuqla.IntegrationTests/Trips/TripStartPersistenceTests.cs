@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
+using Nuqla.Application.Trips;
+using Nuqla.Application.Fleet;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
@@ -28,6 +30,22 @@ public sealed class TripStartPersistenceTests
 
     [PostgresFact]
     public Task Exhausted_attempts_survive_new_contexts_and_expiry() => Exercise(true);
+
+    private sealed class CompletionAuthority(MeteredCompletionEvidence? evidence) : ITripCompletionAuthority
+    {
+        public Task<MeteredCompletionEvidence?> ReadApprovedMeteredAsync(AuthenticatedActor actor,
+            Guid tripId,long tripVersion,Guid vehicleId,CancellationToken ct) => Task.FromResult(evidence);
+    }
+    private sealed class NoEligibility : IFleetEligibilitySource
+    {
+        public Task<FleetEligibility?> GetAsync(Guid captainId,CancellationToken ct) =>
+            Task.FromResult<FleetEligibility?>(null);
+    }
+    private sealed class BrokenEligibility : IFleetEligibilitySource
+    {
+        public Task<FleetEligibility?> GetAsync(Guid captainId,CancellationToken ct) =>
+            throw new InvalidOperationException("Test-only failure after staged completion.");
+    }
 
     private static async Task Exercise(bool exhaust)
     {
@@ -133,6 +151,57 @@ public sealed class TripStartPersistenceTests
                 Assert.Equal(persisted.StartedAt,challenge.ConsumedAt);
                 Assert.Equal(1,challenge.FailedAttempts);
                 Assert.Equal(412,(await Assert.ThrowsAsync<AppFault>(()=>Start(captain,renewed.Code))).Status);
+                // Complete using the original tariff and explicit measured policy.
+                // Test-only evidence authority; no live GPS/financial adapter claim.
+                clock.Now = clock.Now.AddSeconds(90);
+                var evidence = new MeteredCompletionEvidence(tripId,4,Guid.NewGuid(),Guid.NewGuid(),
+                    2500,60,false,clock.Now);
+                var authority = new CompletionAuthority(evidence);
+                async Task<TripCompletionService.CompletionReceipt> Finish(AuthenticatedActor actor,
+                    ITripCompletionAuthority source, IFleetEligibilitySource? fleet = null, long version = 4)
+                {
+                    await using var context = Open();
+                    return await new TripCompletionService(context,clock,source,
+                        fleet ?? new NoEligibility(),TimeSpan.FromMinutes(1))
+                        .CompleteAsync(actor,tripId,version,default);
+                }
+                Assert.Equal(404,(await Assert.ThrowsAsync<AppFault>(()=>Finish(foreign,authority))).Status);
+                Assert.Equal(412,(await Assert.ThrowsAsync<AppFault>(()=>Finish(captain,authority,version:3))).Status);
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>Finish(captain,new CompletionAuthority(null)))).Status);
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>Finish(captain,
+                    new CompletionAuthority(evidence with { TripVersion=3 })))).Status);
+                await Assert.ThrowsAsync<InvalidOperationException>(()=>Finish(captain,authority,new BrokenEligibility()));
+                await using (var check = Open())
+                {
+                    Assert.Equal(TripLifecycleStatus.InProgress,(await check.Set<TripLifecycle>().AsNoTracking().SingleAsync()).Status);
+                    Assert.Null((await check.Set<TripLifecycle>().AsNoTracking().SingleAsync()).FinalFareMinor);
+                    Assert.Equal(DutyState.Busy,(await check.Set<FleetDutyRecord>().AsNoTracking().SingleAsync()).State);
+                }
+                var receipts = await Task.WhenAll(Finish(captain,authority),Finish(captain,authority));
+                Assert.Equal(receipts[0],receipts[1]);
+                Assert.Equal(5,receipts[0].Version);
+                Assert.Equal(660,receipts[0].FinalFareMinor);
+                Assert.Equal(83,receipts[0].FinalCommissionMinor);
+                Assert.Equal(evidence.EvidenceId,receipts[0].EvidenceId);
+                await using (var check = Open())
+                {
+                    var final = await check.Set<TripLifecycle>().AsNoTracking().SingleAsync();
+                    Assert.Equal(TripLifecycleStatus.Completed,final.Status);
+                    Assert.Equal(660,final.FinalFareMinor);
+                    Assert.Equal(quote.AmountMinorUnits,final.QuotedFareMinor);
+                    var duty = await check.Set<FleetDutyRecord>().AsNoTracking().SingleAsync();
+                    Assert.Equal(DutyState.Offline,duty.State);
+                    Assert.Null(duty.AssignedTrip);
+                    Assert.Empty(await check.OutboxMessages.ToListAsync());
+                    var invalid = await Assert.ThrowsAsync<PostgresException>(()=>check.Database.ExecuteSqlInterpolatedAsync(
+                        $"UPDATE trips.trips SET \"FinalFareMinor\" = NULL WHERE \"Id\" = {tripId}"));
+                    Assert.Equal(PostgresErrorCodes.CheckViolation,invalid.SqlState);
+                    var login = await check.Set<LoginSession>().SingleAsync(x=>x.Id==captain.SessionId);
+                    login.Revoke(clock.Now);
+                    await check.SaveChangesAsync();
+                }
+                Assert.Equal(401,(await Assert.ThrowsAsync<AppFault>(()=>Finish(captain,authority))).Status);
+
             }
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }

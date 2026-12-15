@@ -33,19 +33,37 @@ public static class TripConfiguration
                 "ArrivedAt" BETWEEN "AssignedAt" AND "UpdatedAt"))
                 AND ("StartedAt" IS NULL OR ("ArrivedAt" IS NOT NULL AND
                 "StartedAt" BETWEEN "ArrivedAt" AND "UpdatedAt"))
+                AND ("CompletedAt" IS NULL OR ("StartedAt" IS NOT NULL AND
+                "CompletedAt" BETWEEN "StartedAt" AND "UpdatedAt"))
                 """);
             // Only implemented lifecycle states can be persisted for now.
             t.HasCheckConstraint("ck_trip_assignment_state", """
                 ("Status" = 'Searching' AND "CaptainId" IS NULL AND "OfferId" IS NULL
                  AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL AND "StartedAt" IS NULL)
-                OR ("Status" IN ('Assigned','Arriving','Arrived','InProgress') AND "CaptainId" IS NOT NULL
+                OR ("Status" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND "CaptainId" IS NOT NULL
                  AND "CaptainId" <> "RiderId" AND "OfferId" IS NOT NULL AND "AssignedAt" IS NOT NULL
-                 AND (("Status" IN ('Arrived','InProgress') AND "ArrivedAt" IS NOT NULL)
+                 AND (("Status" IN ('Arrived','InProgress','Completed') AND "ArrivedAt" IS NOT NULL)
                    OR ("Status" IN ('Assigned','Arriving') AND "ArrivedAt" IS NULL))
-                 AND (("Status" = 'InProgress' AND "StartedAt" IS NOT NULL)
-                   OR ("Status" <> 'InProgress' AND "StartedAt" IS NULL)))
+                 AND (("Status" IN ('InProgress','Completed') AND "StartedAt" IS NOT NULL)
+                   OR ("Status" NOT IN ('InProgress','Completed') AND "StartedAt" IS NULL)))
+                """);
+            t.HasCheckConstraint("ck_trip_completion", """
+                ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL
+                 AND "CompletionEvidenceId" IS NOT NULL AND "CompletionPolicyId" IS NOT NULL
+                 AND "ActualDistanceMeters" IS NOT NULL AND "ActualDistanceMeters" > 0
+                 AND "ActualDurationSeconds" IS NOT NULL AND "ActualDurationSeconds" > 0
+                 AND "ActualDurationSeconds" <= EXTRACT(EPOCH FROM ("CompletedAt" - "StartedAt"))
+                 AND "FinalPeakApplies" IS NOT NULL
+                 AND "FinalFareMinor" IS NOT NULL AND "FinalFareMinor" >= 0
+                 AND "FinalCommissionMinor" IS NOT NULL
+                 AND "FinalCommissionMinor" BETWEEN 0 AND "FinalFareMinor")
+                OR ("Status" <> 'Completed' AND "CompletedAt" IS NULL
+                 AND "CompletionEvidenceId" IS NULL AND "CompletionPolicyId" IS NULL
+                 AND "ActualDistanceMeters" IS NULL AND "ActualDurationSeconds" IS NULL
+                 AND "FinalPeakApplies" IS NULL AND "FinalFareMinor" IS NULL AND "FinalCommissionMinor" IS NULL)
                 """);
         });
+        b.HasIndex(x => x.CompletionEvidenceId).IsUnique();
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Version).IsConcurrencyToken();

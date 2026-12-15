@@ -135,4 +135,40 @@ public sealed class TripLifecycleTests
         Assert.Throws<InvalidOperationException>(() => challenge.Renew(3, new byte[32], Now.AddMinutes(2), TimeSpan.FromMinutes(1)));
     }
 
+
+    [Fact]
+    public void Completion_uses_actual_measurements_and_booked_tariff_not_quote()
+    {
+        var quote = Quote();
+        var trip = TripLifecycle.CreateSearching(TripId,Rider,Payment,quote);
+        var tariff = new FareTariff(quote.TariffId,quote.ZoneId,quote.CategoryId,
+            quote.TariffVersion,100,200,60,0,30,10000,1250,Now,true);
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        trip.MarkArrived(2,Captain,Now.AddSeconds(3));
+        trip.MarkStarted(3,Captain,Now.AddSeconds(4));
+        var end = Now.AddSeconds(94);
+        var evidence = new MeteredCompletionEvidence(TripId,4,Guid.NewGuid(),Guid.NewGuid(),2500,60,false,end);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(4,Guid.NewGuid(),evidence,tariff,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(3,Captain,evidence,tariff,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(4,Captain,evidence with { DurationSeconds=91 },tariff,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(4,Captain,evidence with { PolicyId=Guid.Empty },tariff,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(4,Captain,evidence with { MeasuredThrough=end.AddSeconds(1) },tariff,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(4,Captain,evidence,
+            new FareTariff(quote.TariffId,quote.ZoneId,quote.CategoryId,2,999,999,999,0,0,10000,1000,Now,true),end));
+        Assert.Null(trip.FinalFareMinor);
+        Assert.Equal(TripLifecycleStatus.InProgress,trip.Status);
+        trip.MarkCompleted(4,Captain,evidence,tariff,end);
+        Assert.Equal(TripLifecycleStatus.Completed,trip.Status);
+        Assert.Equal(5,trip.Version);
+        Assert.Equal(end,trip.CompletedAt);
+        Assert.Equal(2500,trip.ActualDistanceMeters);
+        Assert.Equal(60,trip.ActualDurationSeconds);
+        Assert.Equal(660,trip.FinalFareMinor);
+        Assert.Equal(83,trip.FinalCommissionMinor);
+        Assert.NotEqual(quote.AmountMinorUnits,trip.FinalFareMinor);
+        Assert.Equal(quote.AmountMinorUnits,trip.QuotedFareMinor);
+        Assert.Equal(evidence.EvidenceId,trip.CompletionEvidenceId);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(5,Captain,evidence,tariff,end));
+    }
+
 }

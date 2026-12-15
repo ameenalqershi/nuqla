@@ -1462,6 +1462,12 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("ActualDistanceMeters")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("ActualDurationSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset?>("ArrivedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1480,6 +1486,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<long>("CategoryVersion")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CompletionEvidenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CompletionPolicyId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("DestinationId")
                         .HasColumnType("uuid");
 
@@ -1488,6 +1503,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.Property<double>("DestinationLongitude")
                         .HasColumnType("double precision");
+
+                    b.Property<long?>("FinalCommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("FinalFareMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool?>("FinalPeakApplies")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("OfferId")
                         .HasColumnType("uuid");
@@ -1549,6 +1573,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"CaptainId\" IS NOT NULL AND \"Status\" IN ('Assigned','Arriving','Arrived','InProgress')");
 
+                    b.HasIndex("CompletionEvidenceId")
+                        .IsUnique();
+
                     b.HasIndex("OfferId")
                         .IsUnique()
                         .HasFilter("\"OfferId\" IS NOT NULL");
@@ -1564,13 +1591,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("trips", "trips", t =>
                         {
-                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" = 'InProgress' AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" <> 'InProgress' AND \"StartedAt\" IS NULL)))");
+                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))");
+
+                            t.HasCheckConstraint("ck_trip_completion", "(\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CompletionEvidenceId\" IS NOT NULL AND \"CompletionPolicyId\" IS NOT NULL\n AND \"ActualDistanceMeters\" IS NOT NULL AND \"ActualDistanceMeters\" > 0\n AND \"ActualDurationSeconds\" IS NOT NULL AND \"ActualDurationSeconds\" > 0\n AND \"ActualDurationSeconds\" <= EXTRACT(EPOCH FROM (\"CompletedAt\" - \"StartedAt\"))\n AND \"FinalPeakApplies\" IS NOT NULL\n AND \"FinalFareMinor\" IS NOT NULL AND \"FinalFareMinor\" >= 0\n AND \"FinalCommissionMinor\" IS NOT NULL\n AND \"FinalCommissionMinor\" BETWEEN 0 AND \"FinalFareMinor\")\nOR (\"Status\" <> 'Completed' AND \"CompletedAt\" IS NULL\n AND \"CompletionEvidenceId\" IS NULL AND \"CompletionPolicyId\" IS NULL\n AND \"ActualDistanceMeters\" IS NULL AND \"ActualDurationSeconds\" IS NULL\n AND \"FinalPeakApplies\" IS NULL AND \"FinalFareMinor\" IS NULL AND \"FinalCommissionMinor\" IS NULL)");
 
                             t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
 
                             t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
 
-                            t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))\nAND (\"StartedAt\" IS NULL OR (\"ArrivedAt\" IS NOT NULL AND\n\"StartedAt\" BETWEEN \"ArrivedAt\" AND \"UpdatedAt\"))");
+                            t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))\nAND (\"StartedAt\" IS NULL OR (\"ArrivedAt\" IS NOT NULL AND\n\"StartedAt\" BETWEEN \"ArrivedAt\" AND \"UpdatedAt\"))\nAND (\"CompletedAt\" IS NULL OR (\"StartedAt\" IS NOT NULL AND\n\"CompletedAt\" BETWEEN \"StartedAt\" AND \"UpdatedAt\"))");
 
                             t.HasCheckConstraint("ck_trip_versions", "\"Version\" > 0 AND \"CategoryVersion\" > 0 AND \"TariffVersion\" > 0 AND \"Passengers\" > 0");
                         });

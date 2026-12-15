@@ -310,8 +310,14 @@ public sealed class SerialSchemaMigrationTests
             Assert.False(db.Database.HasPendingModelChanges());
             var startMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_TripStartVerificationStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration),
+            var completionMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_TripCompletionStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            var upgraded = await db.Set<TripLifecycle>().AsNoTracking().SingleAsync();
+            Assert.Null(upgraded.CompletedAt);
+            Assert.Null(upgraded.FinalFareMinor);
+            Assert.Null(upgraded.CompletionEvidenceId);
             Assert.Null((await db.Set<TripLifecycle>().AsNoTracking().SingleAsync()).StartedAt);
             Assert.Empty(await db.Set<TripStartChallenge>().AsNoTracking().ToListAsync());
             Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
@@ -353,6 +359,9 @@ public sealed class SerialSchemaMigrationTests
             var invalid = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE trips.trips SET \"Version\" = 0 WHERE \"Id\" = {tripId}"));
             Assert.Equal(PostgresErrorCodes.CheckViolation, invalid.SqlState);
+            Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
+            await migrator.MigrateAsync(startMigration);
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration), await db.Database.GetAppliedMigrationsAsync());
             Assert.Equal(withTrip, await Snapshot(pg.ConnectionString, ["dispatch"], historicalTripShape: true));
             await migrator.MigrateAsync(dispatchMigration);
             Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration), await db.Database.GetAppliedMigrationsAsync());
@@ -413,7 +422,7 @@ public sealed class SerialSchemaMigrationTests
             if (historicalTripShape && schema == "trips" && name == "start_challenges") continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
             var row = historicalTripShape && schema == "trips" && name == "trips"
-                ? "(to_jsonb(t) - 'StartedAt')" : "to_jsonb(t)";
+                ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor'])" : "to_jsonb(t)";
             await using var cmd = new NpgsqlCommand(
                 $"SELECT COALESCE(jsonb_agg({row} ORDER BY {row}::text), '[]'::jsonb)::text FROM {table} t",conn);
             rows.Add(table + ":" + (string?)await cmd.ExecuteScalarAsync());
