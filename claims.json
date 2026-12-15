@@ -199,6 +199,19 @@
       "claimedAt": "2026-12-14T21:36:48.553Z"
     },
     {
+      "issue": 16,
+      "agent": "nuqla-owner-resume-20261216",
+      "paths": [
+        "backend/src/Nuqla.Application/Wallets",
+        "backend/src/Nuqla.Domain/Wallets",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/WalletLedgerConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Wallets",
+        "backend/tests/Nuqla.IntegrationTests/Wallets",
+        "backend/tests/Nuqla.UnitTests/Wallets"
+      ],
+      "claimedAt": "2026-12-15T23:15:11.134Z"
+    },
+    {
       "issue": 20,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
