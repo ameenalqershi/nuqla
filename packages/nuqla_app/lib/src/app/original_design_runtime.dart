@@ -12,6 +12,9 @@ import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
 import '../pricing/application/fare_options_controller.dart';
 import '../pricing/application/control_pricing_controller.dart';
+import '../fleet/application/vehicle_category_controller.dart';
+import '../notifications/application/notice_inbox_controller.dart';
+import '../notifications/presentation/notice_inbox_slots.dart';
 import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 
@@ -45,6 +48,18 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _reporting!.addListener(_changed);
       auth.addListener(_syncReportSession);
     }
+    if (role == 'rider' || role == 'captain') {
+      _inbox = NoticeInboxController(dependencies.api, sessionChanges: dependencies.sessionChanges);
+      _inboxSlots = NoticeInboxSlots(_inbox!, role: role);
+      _inbox!.suspendSession();
+      _inbox!.addListener(_changed);
+    } else if (role == 'control') {
+      _categories = VehicleCategoryController(dependencies.api, sessionChanges: dependencies.sessionChanges);
+      _categories!.suspendSession();
+      _categories!.addListener(_changed);
+    }
+    auth.addListener(_syncReadSessions);
+    _syncReadSessions();
     for (final c in [auth, profile, places, locations]) {
       c.addListener(_changed);
     }
@@ -133,6 +148,104 @@ final class OriginalDesignRuntime extends DesignRuntime {
         notifyListeners();
       }
     }
+  }
+
+  NoticeInboxController? _inbox;
+  NoticeInboxSlots? _inboxSlots;
+  VehicleCategoryController? _categories;
+  Session? _readSession;
+  int _noticeOffset = 0;
+  int _categoryGeneration = 0;
+  bool _categoryComplete = false;
+  bool _categoryLoading = false;
+
+  int get _inboxScreen => role == 'rider' ? 58 : 19;
+  bool get _readSessionCurrent => !_disposed && !auth.busy && !auth.restoring &&
+      _readSession != null && identical(auth.session, _readSession) &&
+      _readSession!.role == role &&
+      _readSession!.expiresAt.isAfter(DateTime.now().toUtc());
+
+  void _syncReadSessions() {
+    if (_disposed) return;
+    final next = auth.busy || auth.restoring ? null : auth.session;
+    if (identical(next, _readSession)) return;
+    _readSession = next;
+    _noticeOffset = 0;
+    ++_categoryGeneration;
+    _categoryComplete = false;
+    _categoryLoading = false;
+    // Cancel old stream subscription before admitting the completed snapshot.
+    _inbox?.suspendSession();
+    _categories?.suspendSession();
+    if (next != null && next.role == role && next.expiresAt.isAfter(DateTime.now().toUtc())) {
+      _inbox?.resumeSession(next);
+      _categories?.resumeSession(next);
+    }
+  }
+
+  void _resetCategories() {
+    ++_categoryGeneration;
+    _categoryComplete = false;
+    _categoryLoading = false;
+    _categories?.reset();
+  }
+
+  Future<void> _loadCategories() async {
+    final controller = _categories;
+    if (controller == null) return;
+    _resetCategories();
+    if (!_readSessionCurrent || !controller.canList) return;
+    final generation = _categoryGeneration;
+    _categoryLoading = true;
+    notifyListeners();
+    try {
+      await controller.load();
+      // The original rows identify explicit category IDs, not ordering.
+      // Inspect every page before publishing; fail closed on a bounded result.
+      for (var pages = 1; controller.hasMore && pages < 20; pages++) {
+        if (!_readSessionCurrent || generation != _categoryGeneration) return;
+        await controller.load(more: true);
+      }
+      if (!_readSessionCurrent || generation != _categoryGeneration) return;
+      _categoryComplete = controller.loaded && controller.error == null && !controller.hasMore;
+    } finally {
+      if (!_disposed && generation == _categoryGeneration) {
+        _categoryLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  VehicleCategory? _categoryAt(int index) {
+    final scope = dependencies.controlPricingScope;
+    final controller = _categories;
+    if (!_readSessionCurrent || !_categoryComplete || _categoryLoading ||
+        scope == null || !scope.valid || controller == null || !controller.canList ||
+        controller.busy || controller.error != null || index < 0 || index > 2) return null;
+    final id = scope.categoryIds[index];
+    return controller.items.where((x) => x.id.toLowerCase() == id).firstOrNull;
+  }
+
+  String _categoryText(String key) {
+    if (key == 'category-save') return 'التعديل غير متاح';
+    if (key == 'category-expired-count' || key.startsWith('category-count-')) {
+      // Catalog counts are not registered vehicle or document counts.
+      return 'العدد غير متاح';
+    }
+    if (key.startsWith('category-name-')) {
+      final i = int.parse(key.split('-').last);
+      if (_categoryLoading) return 'جارٍ التحميل';
+      return _categoryAt(i)?.name ?? 'غير متاح';
+    }
+    final item = _readSessionCurrent && _categoryComplete ? _categories?.selected : null;
+    if (item == null) return 'غير متاح';
+    return switch (key) {
+      'category-name' => item.name,
+      'category-seats' => item.seats.toString(),
+      'category-status' => item.enabled ? 'مفعلة' : 'متوقفة',
+      'category-requirements' => item.vehicleRequirements ?? 'غير محددة',
+      _ => '—',
+    };
   }
 
   ControlPricingController? _controlPricing;
@@ -340,6 +453,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('inbox-')) {
+      if (!_readSessionCurrent) {
+        return _replacement(original, key.endsWith('-1-title') ? 'الإشعارات غير متاحة' : '');
+      }
+      return _replacement(original, _inboxSlots?.textFor(key, offset: _noticeOffset) ?? '');
+    }
+    if (key.startsWith('category-')) return _replacement(original, _categoryText(key));
     if (key.startsWith('control-pricing-')) return _replacement(original, _controlPricingText(key));
     if (key.startsWith('fare-')) {
       final slots = _fareSlots;
@@ -644,6 +764,18 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (_inbox != null) {
+      _noticeOffset = 0;
+      _inbox!.reset();
+      if (screen == _inboxScreen && _readSessionCurrent) _inbox!.load();
+    }
+    if (_categories != null) {
+      if (screen == 11) {
+        _loadCategories();
+      } else if (screen != 59) {
+        _resetCategories();
+      }
+    }
     if (role == 'control' && _controlPricing != null) {
       if (screen == 13) {
         _controlPricing!.load();
@@ -778,6 +910,32 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   List<ScreenAction> actions(ScreenSpec screen) {
+    if (_inboxSlots != null && screen.number == _inboxScreen) {
+      if (!_readSessionCurrent) {
+        return screen.actions.where((a) => !_inboxSlots!.handlesAction(a.id)).toList();
+      }
+      return _inboxSlots!.actionsFor(screen, offset: _noticeOffset);
+    }
+    if (role == 'control' && screen.number == 11) {
+      const rows = {
+        'control-11-fig-32:2832': 0,
+        'control-11-fig-32:2834': 1,
+        'control-11-fig-32:2836': 2,
+      };
+      final result = <ScreenAction>[];
+      for (final a in screen.actions) {
+        final index = rows[a.id];
+        if (index != null) {
+          final category = _categoryAt(index);
+          if (category != null) {
+            result.add(ScreenAction(a.id, category.name, a.rect, null, visible: a.visible));
+          }
+        } else if (a.target == null) {
+          result.add(a);
+        }
+      }
+      return result;
+    }
     final list = [...screen.actions];
     if (role == 'rider') {
       if (screen.number == 3) {
@@ -927,6 +1085,26 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    final inbox = _inbox;
+    if (inbox != null && screen == _inboxScreen) {
+      if (!_readSessionCurrent || velocity.abs() < 100 || inbox.busy ||
+          ModalRoute.of(c)?.isCurrent != true) return;
+      final session = _readSession;
+      if (velocity < 0) {
+        if (_noticeOffset + NoticeInboxSlots.pageSize >= inbox.items.length && inbox.hasMore) {
+          await inbox.load(more: true);
+        }
+        if (!_readSessionCurrent || !identical(session, _readSession) ||
+            !c.mounted || ModalRoute.of(c)?.isCurrent != true) return;
+        if (_noticeOffset + NoticeInboxSlots.pageSize < inbox.items.length) {
+          _noticeOffset += NoticeInboxSlots.pageSize;
+        }
+      } else {
+        _noticeOffset = (_noticeOffset - NoticeInboxSlots.pageSize).clamp(0, inbox.items.length);
+      }
+      if (!_disposed) notifyListeners();
+      return;
+    }
     if (role != 'rider' || velocity.abs() < 100) return;
     if (screen == 21) {
       if (velocity < 0) {
@@ -1030,7 +1208,57 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
     }
+    if (_inboxSlots != null) {
+      if (screen == _inboxScreen) {
+        if (_inboxSlots!.handlesAction(action.id)) {
+          final item = _inboxSlots!.noticeForAction(action.id, offset: _noticeOffset);
+          if (_readSessionCurrent && item != null && action.label == item.title &&
+              ModalRoute.of(c)?.isCurrent == true) {
+            final session = _readSession;
+            final ok = await _inbox!.markRead(item.id);
+            if (_readSessionCurrent && identical(session, _readSession) && c.mounted &&
+                ModalRoute.of(c)?.isCurrent == true) {
+              _noticeOffset = 0;
+              notifyListeners();
+              if (!ok && _inbox!.error != null) _notice(c, _inbox!.error!);
+            }
+          }
+          return true;
+        }
+        if (t == null) {
+          _noticeOffset = 0;
+          _inbox!.reset();
+          return false;
+        }
+        return true;
+      }
+      if ((role == 'rider' && screen == 2 && action.id == 'rider-02-fig-32:2538') ||
+          (role == 'captain' && screen == 15 && action.id == 'captain-15-fig-32:2712') ||
+          (role == 'captain' && screen == 53 && action.id == 'captain-53-fig-32:2688') ||
+          (role == 'captain' && screen == 1 && action.id == 'captain-01-fig-32:2672')) return false;
+    }
     if (role == 'control') {
+      if (screen == 26 && action.id == 'control-26-fig-19:2368') return false;
+      if (screen == 6 && action.id == 'control-06-fig-19:2238') return false;
+      if (screen == 11) {
+        final index = const {
+          'control-11-fig-32:2832': 0,
+          'control-11-fig-32:2834': 1,
+          'control-11-fig-32:2836': 2,
+        }[action.id];
+        if (index != null) {
+          final category = _categoryAt(index);
+          if (category != null && action.label == category.name &&
+              _categories?.select(category.id) == true) _go(c, 59);
+          return true;
+        }
+        if (t == null) { _resetCategories(); return false; }
+        return true;
+      }
+      if (screen == 59 && t != null) {
+        _notice(c, 'عرض فقط؛ تعديل الفئة غير متاح بعد');
+        return true;
+      }
       if (screen == 1 && action.id == 'control-01-fig-19:2431') return false;
       if (screen == 26 && action.id == 'control-26-fig-19:2374') return false;
       if (screen == 13 && t != null) {
@@ -1230,6 +1458,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _fare?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
+    auth.removeListener(_syncReadSessions);
+    _inbox?.removeListener(_changed);
+    _inbox?.dispose();
+    _categories?.removeListener(_changed);
+    _categories?.dispose();
     auth.removeListener(_syncReportSession);
     _reporting?.removeListener(_changed);
     _reporting?.dispose();

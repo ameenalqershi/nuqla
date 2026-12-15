@@ -304,4 +304,57 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('original C11/C59 catalog resolves explicit category identity and disables writes', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final initial = session();
+    final vault = MemoryVault()..value = Session(
+      accessToken: initial.accessToken, refreshToken: initial.refreshToken,
+      expiresAt: initial.expiresAt, actorId: initial.actorId, role: initial.role,
+      permissions: ['cap-02.listCategories']);
+    final calls = <String>[];
+    const scope = ControlPricingScope(zoneId: addressId, economyCategoryId: actor,
+      taxiCategoryId: challenge, familyCategoryId: placeId);
+    final deps = AppDependencies(role: 'control', baseUri: Uri.parse('https://api.test'),
+      vault: vault, controlPricingScope: scope, transport: MockClient((r) async {
+        calls.add('${r.method} ${r.url.path}');
+        expect(r.method, 'GET');
+        expect(r.url.path, '/api/v1/vehicle-categories');
+        expect(r.headers['authorization'], 'Bearer access-token-verified');
+        // Returned order is deliberately different from the Figma positions.
+        return jsonResponse(const VehicleCategoryPage(items: [
+          VehicleCategory(id: challenge, name: 'فئة ثانية فعلية', seats: 6, enabled: false, version: 2),
+          VehicleCategory(id: actor, name: 'فئة أولى فعلية', seats: 3, enabled: true,
+            version: 4, vehicleRequirements: 'وثائق معتمدة'),
+        ]).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens,
+      start: 38, home: 1, dependencies: deps));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'control-01-fig-19:2431');
+    await tapKey(tester, 'control-26-fig-19:2368');
+    await tapKey(tester, 'control-06-fig-19:2238');
+    for (var attempt = 0; attempt < 50 && find.text('فئة أولى فعلية').evaluate().isEmpty; attempt++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.byKey(const ValueKey('screen-11')), findsOneWidget);
+    expect(find.text('فئة أولى فعلية'), findsOneWidget);
+    expect(find.text('142 مركبة'), findsNothing);
+    expect(find.text('8 مركبات'), findsNothing);
+    expect(find.byKey(const ValueKey('control-11-fig-32:2836')), findsNothing);
+    await tapKey(tester, 'control-11-fig-32:2832');
+    expect(find.byKey(const ValueKey('screen-59')), findsOneWidget);
+    expect(find.text('فئة أولى فعلية'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('وثائق معتمدة'), findsOneWidget);
+    expect(find.text('التعديل غير متاح'), findsOneWidget);
+    await tapKey(tester, 'control-59-fig-32:2922');
+    expect(find.byKey(const ValueKey('screen-59')), findsOneWidget);
+    expect(calls, ['GET /api/v1/vehicle-categories']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
 }

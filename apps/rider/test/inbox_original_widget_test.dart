@@ -8,6 +8,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/src/notifications/application/notice_inbox_controller.dart';
 import 'package:nuqla_app/src/notifications/presentation/notice_inbox_slots.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_rider/navigation_registry.dart';
 
 const role = 'rider';
@@ -69,6 +70,17 @@ Future<void> until(WidgetTester tester, bool Function() ready) async {
     if (ready()) return;
   }
   fail('Inbox widget did not reach the expected state');
+}
+
+final class _Vault implements SessionVault {
+  _Vault(this.value);
+  Session? value;
+  @override
+  Future<Session?> read() async => value;
+  @override
+  Future<void> write(Session session) async { value = session; }
+  @override
+  Future<void> clear() async { value = null; }
 }
 
 void main() {
@@ -158,4 +170,57 @@ void main() {
       expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
+  testWidgets('production original inbox reads, acknowledges the actual ID, and clears on logout', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final session = Session(accessToken: 'live-session-token', refreshToken: 'live-refresh-token',
+      expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+      actorId: noticeId, role: role, permissions: const []);
+    final calls = <String>[];
+    final readDone = Completer<void>();
+    var read = false;
+    final deps = AppDependencies(role: role, baseUri: Uri.parse('https://api.test'),
+      vault: _Vault(session), transport: MockClient((r) async {
+        calls.add('${r.method} ${r.url.path}');
+        expect(r.headers['authorization'], 'Bearer live-session-token');
+        if (r.url.path == '/api/v1/auth/logout') return http.Response('', 204);
+        if (r.method == 'POST') {
+          expect(r.url.path, '/api/v1/notifications/$noticeId/read');
+          read = true;
+          return http.Response('', 204);
+        }
+        expect(r.url.path, '/api/v1/notifications');
+        if (read && !readDone.isCompleted) readDone.complete();
+        return http.Response(jsonEncode(NoticePage(items: [Notice(id: noticeId,
+          title: 'إشعار من مسار التشغيل', body: read ? 'تمت القراءة' : 'تفاصيل فعلية',
+          kind: 'support', createdAt: now,
+          readAt: read ? now.add(const Duration(seconds: 1)) : null)]).toJson()), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: role, screens: nuqlaScreens,
+      start: 1, home: screen, dependencies: deps));
+    await until(tester, () => find.text('إشعار من مسار التشغيل').evaluate().isNotEmpty);
+    expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey(emptyAction)), findsNothing);
+    expect(calls, ['GET /api/v1/notifications']);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey(firstAction)));
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
+    await until(tester, () => find.text('تمت القراءة').evaluate().isNotEmpty);
+    expect(readDone.isCompleted, isTrue);
+    expect(calls, ['GET /api/v1/notifications', 'POST /api/v1/notifications/$noticeId/read',
+      'GET /api/v1/notifications']);
+    expect(find.byKey(ValueKey('screen-$screen')), findsOneWidget);
+    await tester.runAsync(() async { await deps.auth.logout(); });
+    await tester.pumpAndSettle();
+    expect(find.text('إشعار من مسار التشغيل'), findsNothing);
+    expect(find.byKey(const ValueKey(firstAction)), findsNothing);
+    expect(calls.last, 'POST /api/v1/auth/logout');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
 }
