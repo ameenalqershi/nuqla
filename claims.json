@@ -130,7 +130,7 @@
     },
     {
       "issue": 11,
-      "agent": "nuqla-owner-takeover-01",
+      "agent": "nuqla-owner-resume-20261216",
       "paths": [
         "apps/rider/lib/features/design/generated/screen_04.dart",
         "apps/rider/lib/features/design/generated/screen_05.dart",
@@ -150,8 +150,8 @@
         "packages/nuqla_app/test/fare_options_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:50:12.269Z",
-      "recoveredFrom": "prc01-agent-20261213-0649",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/11#issuecomment-7716073678"
+      "recoveredFrom": "nuqla-owner-takeover-01",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/11#issuecomment-7751959741"
     },
     {
       "issue": 12,
