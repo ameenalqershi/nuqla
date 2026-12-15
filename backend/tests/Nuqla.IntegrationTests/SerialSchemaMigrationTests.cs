@@ -312,8 +312,11 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_TripStartVerificationStorage", StringComparison.Ordinal));
             var completionMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_TripCompletionStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration),
+            var walletMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_WalletLedgerStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Wallets.WalletPosting>().AsNoTracking().ToListAsync());
             var upgraded = await db.Set<TripLifecycle>().AsNoTracking().SingleAsync();
             Assert.Null(upgraded.CompletedAt);
             Assert.Null(upgraded.FinalFareMinor);
@@ -404,7 +407,7 @@ public sealed class SerialSchemaMigrationTests
         var tables = new List<(string Schema,string Name)>();
         await using (var command = new NpgsqlCommand("""
             SELECT schemaname, tablename FROM pg_tables
-            WHERE schemaname NOT IN ('pg_catalog','information_schema')
+            WHERE schemaname NOT IN ('pg_catalog','information_schema','wallet')
               AND NOT (schemaname = ANY(@excluded))
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')

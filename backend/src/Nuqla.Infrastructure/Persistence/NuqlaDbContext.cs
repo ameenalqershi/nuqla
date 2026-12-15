@@ -23,6 +23,7 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
         Configurations.ResourceAuthorizationConfiguration.Apply(modelBuilder);
         Configurations.TripConfiguration.Apply(modelBuilder);
         Configurations.DispatchConfiguration.Apply(modelBuilder);
+        Configurations.WalletLedgerConfiguration.Apply(modelBuilder);
         // Cross-module integrity belongs to the serial shared model, not the
         // standalone module mapping. Preserve exact owner and immutable gross fare.
         modelBuilder.Entity<FareQuote>()

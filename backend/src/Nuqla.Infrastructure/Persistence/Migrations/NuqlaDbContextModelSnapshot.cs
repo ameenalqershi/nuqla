@@ -1640,6 +1640,64 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Wallets.WalletPosting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("EvidenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FromBucket")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("FromOwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReferenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToBucket")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("ToOwnerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvidenceId")
+                        .IsUnique();
+
+                    b.HasIndex("FromOwnerId", "FromBucket");
+
+                    b.HasIndex("Kind", "ReferenceId")
+                        .IsUnique();
+
+                    b.HasIndex("ToOwnerId", "ToBucket");
+
+                    b.ToTable("postings", "wallet", t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_amount", "\"AmountMinor\" > 0 AND \"ReferenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"EvidenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("ck_wallet_legs", "(\"Kind\" = 'Funding' AND \"FromOwnerId\" IS NULL AND \"FromBucket\" = 'Clearing' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Transfer' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" <> \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Hold' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Held')\nOR (\"Kind\" = 'Release' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Held' AND \"ToBucket\" = 'Available')");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -2103,6 +2161,20 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
                         .WithOne()
                         .HasForeignKey("Nuqla.Domain.Trips.TripStartChallenge", "TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Wallets.WalletPosting", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("FromOwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ToOwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
