@@ -11,6 +11,7 @@ import '../geography/application/location_search_controller.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
 import '../pricing/application/fare_options_controller.dart';
+import '../pricing/application/control_pricing_controller.dart';
 import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 
@@ -32,6 +33,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _fareSession = auth.session;
       controller.addListener(_changed);
       auth.addListener(_syncFareSession);
+    }
+    if (role == 'control') {
+      _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
+      _controlPricing!.addListener(_changed);
     }
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
@@ -129,6 +134,48 @@ final class OriginalDesignRuntime extends DesignRuntime {
       }
     }
   }
+
+  ControlPricingController? _controlPricing;
+  static const _pricingLabels = ['اقتصادي', 'تاكسي', 'عائلي'];
+
+  String _controlPricingText(String key) {
+    final pricing = _controlPricing;
+    if (key == 'control-pricing-save' || key == 'control-pricing-commission') {
+      return 'التعديل غير متاح';
+    }
+    if (pricing == null || !pricing.canRead) return 'غير متاح';
+    if (pricing.busy) return 'جارٍ التحميل';
+    if (pricing.error != null) return 'تعذر التحميل';
+    if (key.startsWith('control-pricing-base-')) {
+      final index = int.parse(key.split('-').last);
+      final rule = pricing.ruleAt(index);
+      return rule == null ? 'غير متاح' : 'سعر البداية ${_money(rule.baseFare)}';
+    }
+    if (key == 'control-pricing-waiting' || key == 'control-pricing-peak') {
+      final rows = [for (var i = 0; i < 3; i++) pricing.ruleAt(i)];
+      if (rows.any((r) => r == null)) return 'غير متاح';
+      if (key == 'control-pricing-waiting') {
+        final values = rows.map((r) => r!.waitingPerMinute.minorUnits).toSet();
+        return values.length == 1 ? '${_money(rows.first!.waitingPerMinute)} / دقيقة' : 'حسب الفئة';
+      }
+      final values = rows.map((r) => r!.peakMultiplierBasisPoints).toSet();
+      return values.length == 1 ? _pricingMultiplier(values.single) : 'حسب الفئة';
+    }
+    final rule = pricing.selected;
+    if (rule == null) return '—';
+    return switch (key) {
+      'control-pricing-category' => _pricingLabels[pricing.selectedIndex!],
+      'control-pricing-detail-base' => _money(rule.baseFare),
+      'control-pricing-detail-km' => _money(rule.perKm),
+      'control-pricing-detail-minute' => _money(rule.perMinute),
+      'control-pricing-detail-minimum' => _money(rule.minimumFare),
+      'control-pricing-detail-peak' => _pricingMultiplier(rule.peakMultiplierBasisPoints),
+      _ => '—',
+    };
+  }
+
+  String _pricingMultiplier(int basisPoints) =>
+      (basisPoints / 10000).toStringAsFixed(4).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
 
   ReportingController? _reporting;
   Session? _reportSession;
@@ -293,6 +340,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('control-pricing-')) return _replacement(original, _controlPricingText(key));
     if (key.startsWith('fare-')) {
       final slots = _fareSlots;
       if (key == 'fare-empty-title' || key == 'fare-empty-description') {
@@ -596,6 +644,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (role == 'control' && _controlPricing != null) {
+      if (screen == 13) {
+        _controlPricing!.load();
+      } else if (screen != 30) {
+        _controlPricing!.reset();
+      }
+    }
     if (_reporting != null) {
       if (_reportScreen != screen) {
         _reportScreen = screen;
@@ -975,6 +1030,27 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
     }
+    if (role == 'control') {
+      if (screen == 1 && action.id == 'control-01-fig-19:2431') return false;
+      if (screen == 26 && action.id == 'control-26-fig-19:2374') return false;
+      if (screen == 13 && t != null) {
+        final index = const {
+          'control-13-fig-19:2272': 0,
+          'control-13-fig-19:2274': 1,
+          'control-13-fig-19:2276': 2,
+        }[action.id];
+        if (index != null && _controlPricing?.select(index) == true) {
+          _go(c, 30);
+        } else {
+          _notice(c, 'هذه البيانات أو التعديلات غير متاحة بعد');
+        }
+        return true;
+      }
+      if (screen == 30 && t != null) {
+        _notice(c, 'عرض فقط؛ تعديل التسعير غير متاح بعد');
+        return true;
+      }
+    }
     if (action.id == 'design-dashboard-refresh') {
       await _loadDashboard(c);
       return true;
@@ -1152,6 +1228,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     auth.removeListener(_syncFareSession);
     _fare?.removeListener(_changed);
     _fare?.dispose();
+    _controlPricing?.removeListener(_changed);
+    _controlPricing?.dispose();
     auth.removeListener(_syncReportSession);
     _reporting?.removeListener(_changed);
     _reporting?.dispose();

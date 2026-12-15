@@ -5,6 +5,8 @@ import '../authentication/data/api_session_repository.dart';
 import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
+import '../pricing/application/control_pricing_controller.dart';
+export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
 
 /// Qualification-only configuration. The caller must provide a pickup
 /// explicitly confirmed by the current rider via the actual location flow.
@@ -19,7 +21,8 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.riderFareQualification}) {
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.riderFareQualification, ControlPricingScope? controlPricingScope}) :
+    controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
@@ -30,6 +33,7 @@ final class AppDependencies {
   /// Explicit qualification switch. Production entry points do not enable it.
   final bool enableReportingDashboard;
   final RiderFareQualification? riderFareQualification;
+  final ControlPricingScope? controlPricingScope;
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
   late final ApiSessionRepository _repository;

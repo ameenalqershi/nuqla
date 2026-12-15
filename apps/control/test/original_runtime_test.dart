@@ -224,4 +224,84 @@ void main() {
     }
   });
 
+  testWidgets('original C13/C30 pricing reads explicit live rule and never performs mutation', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const scope = ControlPricingScope(
+      zoneId: addressId, economyCategoryId: actor,
+      taxiCategoryId: challenge, familyCategoryId: placeId);
+    final initial = session();
+    final vault = MemoryVault()..value = Session(
+      accessToken: initial.accessToken, refreshToken: initial.refreshToken,
+      expiresAt: initial.expiresAt, actorId: initial.actorId, role: initial.role,
+      permissions: ['prc-01.listPricing']);
+    final requests = <http.Request>[];
+    final deps = AppDependencies(role: 'control', baseUri: Uri.parse('https://api.test'),
+      vault: vault, controlPricingScope: scope, transport: MockClient((r) async {
+        requests.add(r);
+        expect(r.method, 'GET');
+        expect(r.url.path, '/api/v1/pricing-rules');
+        expect(r.headers['authorization'], 'Bearer access-token-verified');
+        return jsonResponse(PricingRulePage(items: [PricingRule(
+          id: '55555555-5555-4555-8555-555555555555',
+          zoneId: addressId, categoryId: actor,
+          baseFare: const Money(minorUnits: 12345, currency: 'YER'),
+          perKm: const Money(minorUnits: 250, currency: 'YER'),
+          perMinute: const Money(minorUnits: 100, currency: 'YER'),
+          minimumFare: const Money(minorUnits: 15000, currency: 'YER'),
+          commissionBasisPoints: 1000, enabled: true, version: 2,
+          waitingPerMinute: const Money(minorUnits: 200, currency: 'YER'),
+          peakMultiplierBasisPoints: 12000,
+          effectiveFrom: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+        )]).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens,
+      start: 38, home: 1, dependencies: deps));
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'control-01-fig-19:2431');
+    await tapKey(tester, 'control-26-fig-19:2374');
+    for (var attempt = 0; attempt < 50 && find.text('سعر البداية 123.45 ر.ي').evaluate().isEmpty; attempt++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.byKey(const ValueKey('screen-13')), findsOneWidget);
+    expect(find.text('سعر البداية 123.45 ر.ي'), findsOneWidget);
+    expect(find.text('سعر البداية 400 ر.ي'), findsNothing);
+    expect(find.text('سعر البداية 500 ر.ي'), findsNothing);
+    expect(requests.length, 1);
+    await tapKey(tester, 'control-13-fig-19:2272');
+    expect(find.byKey(const ValueKey('screen-30')), findsOneWidget);
+    expect(find.text('123.45 ر.ي'), findsOneWidget);
+    expect(find.text('400'), findsNothing);
+    expect(find.text('التعديل غير متاح'), findsOneWidget);
+    await tapKey(tester, 'control-30-fig-32:2878');
+    expect(find.byKey(const ValueKey('screen-30')), findsOneWidget);
+    expect(requests.length, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original pricing does not show fixtures without deployment scope', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final initial = session();
+    final vault = MemoryVault()..value = Session(
+      accessToken: initial.accessToken, refreshToken: initial.refreshToken,
+      expiresAt: initial.expiresAt, actorId: initial.actorId, role: initial.role,
+      permissions: ['prc-01.listPricing']);
+    final deps = AppDependencies(role: 'control', baseUri: Uri.parse('https://api.test'),
+      vault: vault, transport: MockClient((_) async => throw StateError('unexpected transport')));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens,
+      start: 38, home: 13, dependencies: deps));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-13')), findsOneWidget);
+    expect(find.text('سعر البداية 400 ر.ي'), findsNothing);
+    expect(find.text('سعر البداية 500 ر.ي'), findsNothing);
+    expect(find.text('غير متاح'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
 }
