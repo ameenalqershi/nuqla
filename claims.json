@@ -160,6 +160,7 @@
       "issue": 12,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "backend/src/Nuqla.Api/Dispatch",
         "backend/src/Nuqla.Application/Dispatch",
         "backend/src/Nuqla.Domain/Dispatch",
         "backend/src/Nuqla.Infrastructure/Dispatch",
@@ -167,9 +168,7 @@
         "backend/tests/Nuqla.IntegrationTests/Dispatch",
         "backend/tests/Nuqla.UnitTests/Dispatch"
       ],
-      "claimedAt": "2026-12-14T01:52:31.478Z",
-      "recoveredFrom": "nuqla-owner-takeover-01",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7751750865"
+      "claimedAt": "2026-12-14T01:52:31.478Z"
     },
     {
       "issue": 13,
