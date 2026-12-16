@@ -21,14 +21,57 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
 {
     public async Task<Trip> GetAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
     {
+        Validate(actor,id);
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
+        var (trip,session)=await ReadOwnedAsync(actor,id,"trp-01.getTrip",ct);
+        var quote=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId &&
+            q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
+        var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
+        var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
+            a.Id==trip.CaptainId).ToListAsync(ct);
+        var result=Project(trip,quote,snapshot,people);
+        CheckSession(session);
+        return result;
+    }
+
+    // A receipt is a distinct protected resource operation. It attests to
+    // cash reported received by the captain, never a provider settlement.
+    public async Task<TripReceipt> GetCashReceiptAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
+    {
+        Validate(actor,id);
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({Nuqla.Infrastructure.Payments.PaymentService.LockKey},0))",ct);
+        var (trip,session)=await ReadOwnedAsync(actor,id,"trp-02.getReceipt",ct);
+        if(trip.Status!=TripLifecycleStatus.Completed||trip.PaymentMethodId!=InitialCashPolicy.MethodId||
+            trip.CashConfirmedAt is not {} confirmed||trip.FinalFareMinor is not {} amount||
+            trip.FinalCommissionMinor is not {} commission||amount<=0||commission<0||commission>amount||
+            trip.CompletedAt is null||confirmed<trip.CompletedAt||
+            await db.Set<PaymentOperation>().AnyAsync(p=>p.TripId==id&&p.Kind==PaymentKind.Fare&&p.Status!=PaymentStatus.Failed,ct)||
+            await db.Set<Nuqla.Application.Promotions.QuotedCoupon>().AnyAsync(q=>q.QuoteId==trip.QuoteId,ct))
+            throw new AppFault(409,"state_conflict","إيصال التحصيل النقدي غير متاح");
+        // This path is restricted to the plain cash completion policy:
+        // there is no tip, waiting surcharge, coupon or external collection.
+        CheckSession(session);
+        return new TripReceipt(id,"NU-R-"+id.ToString("N"),new(amount,"YER"),
+            new(0,"YER"),new(0,"YER"),new(0,"YER"),new(amount,"YER"),
+            new(InitialCashPolicy.MethodId,"cash","نقداً",true),confirmed);
+    }
+
+    private void Validate(AuthenticatedActor actor,Guid id)
+    {
         if(actor.Role is not ("rider" or "captain" or "control") ||
             actor.Id==Guid.Empty || actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
         if(id==Guid.Empty)throw AppFault.Invalid("معرف الرحلة غير صحيح");
         if(db.Database.CurrentTransaction is not null || db.ChangeTracker.HasChanges())
             throw new InvalidOperationException("Trip read owns a clean transaction.");
-        await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
+    }
+
+    private async Task<(TripLifecycle Trip,LoginSession Session)> ReadOwnedAsync(
+        AuthenticatedActor actor,Guid id,string permission,CancellationToken ct)
+    {
         if(actor.Role=="control")
-            await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,"trp-01.getTrip","trip",id,ct);
+            await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,permission,"trip",id,ct);
         var accounts=await db.Set<UserAccount>().FromSqlInterpolated($"""
             SELECT * FROM identity.accounts WHERE "Id"={actor.Id} FOR SHARE
             """).AsNoTracking().ToListAsync(ct);
@@ -42,14 +85,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         var trip=await db.Set<TripLifecycle>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==id &&
             (actor.Role=="control" || actor.Role=="rider" && t.RiderId==actor.Id ||
                 actor.Role=="captain" && t.CaptainId==actor.Id),ct)??throw AppFault.Missing();
-        var quote=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId &&
-            q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
-        var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
-        var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
-            a.Id==trip.CaptainId).ToListAsync(ct);
-        var result=Project(trip,quote,snapshot,people);
         CheckSession(session);
-        return result;
+        return (trip,session);
     }
 
     internal static Trip Project(TripLifecycle trip,StoredQuote? quote,FareQuotePresentation? snapshot,

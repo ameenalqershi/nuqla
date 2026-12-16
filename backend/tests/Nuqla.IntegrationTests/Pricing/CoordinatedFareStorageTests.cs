@@ -305,6 +305,7 @@ public sealed class CoordinatedFareStorageTests
             app.MapVerifiedMeteredLocationUpdates();
             app.MapCashConfirmation();
             app.MapTripRead();
+            app.MapCashTripReceipt();
             await app.StartAsync();
             string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -846,6 +847,31 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal("succeeded",paid.PaymentStatus);Assert.Equal(6,paid.Version);
             }
             Assert.Empty(await verify.Set<Nuqla.Domain.Wallets.WalletPosting>().AsNoTracking().ToListAsync());
+            async Task<HttpResponseMessage> Receipt(string bearer)
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{fourth.Id}/receipt");
+                request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(request);
+            }
+            using(var foreignReceipt=await Receipt(otherCaptainToken))
+                Assert.Equal(HttpStatusCode.NotFound,foreignReceipt.StatusCode);
+            using(var receiptResponse=await Receipt(token))
+            {
+                receiptResponse.EnsureSuccessStatusCode();
+                Assert.True(receiptResponse.Headers.CacheControl?.NoStore);
+                var receipt=wire.Decode<TripReceipt>(await receiptResponse.Content.ReadAsStringAsync());
+                Assert.Equal(completed.FinalFare,receipt.Paid);
+                Assert.Equal("NU-R-"+fourth.Id.ToString("N"),receipt.ReceiptNumber);
+                Assert.Equal(0,receipt.Discount.MinorUnits);
+            }
+            clock.Now=clock.Now.AddSeconds(1);
+            var cashSummary=await new Nuqla.Infrastructure.Finance.CashReconciliationService(verify,clock)
+                .ReadAsync(now.AddMinutes(-1),clock.Now,default);
+            Assert.True(cashSummary.Balanced);
+            Assert.Equal(1,cashSummary.ConfirmedTrips);
+            Assert.Equal(expectedFare.AmountMinorUnits,(long)cashSummary.AttestedGrossMinor);
+            Assert.Equal(expectedFare.CommissionMinorUnits,(long)cashSummary.RecordedCommissionMinor);
+            Assert.Empty(await verify.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

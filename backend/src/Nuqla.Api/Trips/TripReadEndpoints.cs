@@ -7,6 +7,19 @@ namespace Nuqla.Api.Trips;
 
 public static class TripReadEndpoints
 {
+    // Explicit qualification route. Do not advertise before original
+    // receipt screen and approved cash policy are qualified.
+    public static void MapCashTripReceipt(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/trips/{id:guid}/receipt",async(Guid id,HttpContext c,TripReadService service,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            var actor=new AuthenticatedActor(c.ActorId(),Guid.Parse(c.User.FindFirstValue("sid")!),
+                c.User.FindFirstValue(ClaimTypes.Role)!,c.User.FindAll("permission").Select(p=>p.Value).ToArray());
+            return Results.Ok(await service.GetCashReceiptAsync(actor,id,ct));
+        }).ForOperation("getReceipt");
+    }
+
     public static void MapTripRead(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/trips/{id:guid}",async(Guid id,HttpContext c,TripReadService service,CancellationToken ct)=>

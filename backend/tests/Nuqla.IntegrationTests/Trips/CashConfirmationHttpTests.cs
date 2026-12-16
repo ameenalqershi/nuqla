@@ -210,6 +210,40 @@ public sealed class CashConfirmationHttpTests
             Assert.Empty(await setup.Set<PaymentOperation>().ToListAsync());
             Assert.Empty(await setup.Set<WalletPosting>().ToListAsync());
             Assert.Empty(await setup.Set<CaptainEarning>().ToListAsync());
+            // Receipt authority is independent of the trip-read permission.
+            var operatorLogin=await setup.Set<LoginSession>().AsNoTracking().SingleAsync(x=>x.ActorId==operatorSession.ActorId);
+            var receiptOperator=new AuthenticatedActor(operatorSession.ActorId,operatorLogin.Id,"control",["trp-02.getReceipt"]);
+            var operatorAccount=await setup.Set<UserAccount>().SingleAsync(x=>x.Id==operatorSession.ActorId);
+            operatorAccount.SetPermissions(["trp-01.getTrip","trp-02.getReceipt"]);
+            await setup.SaveChangesAsync();
+            var captainLogin=await setup.Set<LoginSession>().AsNoTracking().SingleAsync(x=>x.ActorId==c.ActorId);
+            var captainActor=new AuthenticatedActor(c.ActorId,captainLogin.Id,"captain",[]);
+            await using(var check=new NuqlaDbContext(options.Options))
+            {
+                var reader=new Nuqla.Infrastructure.Trips.TripReadService(check,TimeProvider.System);
+                var receipt=await reader.GetCashReceiptAsync(actor,cash.Id,default);
+                Assert.Equal("NU-R-"+cash.Id.ToString("N"),receipt.ReceiptNumber);
+                Assert.Equal(first.Amount,receipt.Paid);
+                Assert.Equal(first.ConfirmedAt,receipt.IssuedAt);
+                Assert.Equal(receipt,await reader.GetCashReceiptAsync(captainActor,cash.Id,default));
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>reader.GetCashReceiptAsync(receiptOperator,cash.Id,default))).Status);
+                var receiptGrant=new ResourceGrant(receiptOperator.Id,"trp-02.getReceipt","trip",cash.Id,issuer.Id,DateTimeOffset.UtcNow);
+                setup.Add(receiptGrant);await setup.SaveChangesAsync();
+                Assert.Equal(receipt,await reader.GetCashReceiptAsync(receiptOperator,cash.Id,default));
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>reader.GetCashReceiptAsync(receiptOperator,other.Id,default))).Status);
+                receiptGrant.Revoke(issuer.Id,1,DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>reader.GetCashReceiptAsync(receiptOperator,cash.Id,default))).Status);
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>reader.GetCashReceiptAsync(actor,other.Id,default))).Status);
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>reader.GetCashReceiptAsync(actor,nonCash.Id,default))).Status);
+                var summary=await new Nuqla.Infrastructure.Finance.CashReconciliationService(check,TimeProvider.System)
+                    .ReadAsync(now.AddMinutes(-1),DateTimeOffset.UtcNow,default);
+                Assert.True(summary.Balanced);
+                Assert.Equal(1,summary.ConfirmedTrips);
+                Assert.Equal(1,summary.UnconfirmedTrips);
+                Assert.Equal(660m,summary.AttestedGrossMinor);
+                Assert.Equal(83m,summary.RecordedCommissionMinor);
+                Assert.Equal(577m,summary.NetAfterCommissionMinor);
+            }
             var login=await setup.Set<LoginSession>().SingleAsync(x=>x.ActorId==c.ActorId);
             login.Revoke(DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
             Assert.Equal(HttpStatusCode.Unauthorized,(await Confirm(captain,cash.Id,5,key)).StatusCode);
