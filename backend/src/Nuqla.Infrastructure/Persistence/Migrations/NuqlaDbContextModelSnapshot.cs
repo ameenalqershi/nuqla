@@ -1981,6 +1981,66 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripMeter", b =>
+                {
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("DistanceMillimeters")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("EvidenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Invalidated")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("LastRecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PolicyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Samples")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SealedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("TripVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TripId");
+
+                    b.HasIndex("EvidenceId")
+                        .IsUnique();
+
+                    b.ToTable("trip_meters", "trips", t =>
+                        {
+                            t.HasCheckConstraint("ck_trip_meter_shape", "\"TripVersion\" > 0 AND \"PolicyVersion\" > 0 AND \"LastSequence\" >= 0\nAND \"DistanceMillimeters\" >= 0 AND \"Samples\" BETWEEN 1 AND 20000\nAND \"PolicyHash\" ~ '^[0-9a-f]{64}$'\nAND (\"SealedAt\" IS NULL OR (NOT \"Invalidated\" AND \"Samples\" >= 2 AND \"DistanceMillimeters\" >= 1000\n    AND \"LastRecordedAt\" > \"StartedAt\" AND \"SealedAt\" >= \"LastRecordedAt\"))");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Trips.TripStartChallenge", b =>
                 {
                     b.Property<Guid>("TripId")
@@ -2670,6 +2730,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuoteId", "RiderId", "QuotedFareMinor")
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripMeter", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Trips.TripMeter", "TripId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

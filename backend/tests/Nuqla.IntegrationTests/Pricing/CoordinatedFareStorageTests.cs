@@ -284,6 +284,10 @@ public sealed class CoordinatedFareStorageTests
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1));
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
+            var meterPolicy=new MeteredTripPolicy(Guid.NewGuid(),1,30,10,50,3600,1000,100,false);
+            builder.Services.AddVerifiedTripMetering(meterPolicy);
+            builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
+            builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
             var startSecret=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
             builder.Services.AddVerifiedTripLifecycle(new VerifiedTripArrivalPolicy(Guid.NewGuid(),1,100),
                 startSecret,TimeSpan.FromMinutes(2),3,limits.PresenceLimit);
@@ -298,6 +302,9 @@ public sealed class CoordinatedFareStorageTests
             app.MapPreStartCancellation();
             app.MapVerifiedDispatch();
             app.MapVerifiedTripStartCode();
+            app.MapVerifiedMeteredLocationUpdates();
+            app.MapCashConfirmation();
+            app.MapTripRead();
             await app.StartAsync();
             string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -755,12 +762,90 @@ public sealed class CoordinatedFareStorageTests
                 System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {tripId=fourth.Id,version=3L,
                     request=new TripAction("start",StartCode:code.Code)},ContractJson.CreateOptions())));
             Assert.NotEqual(publicHash,receipts.Single(r=>r.Key==startKey).RequestHash);
-            // The production measurement authority is intentionally absent.
-            // It must not use the quoted trip distance as completed evidence.
-            using(var incomplete=await Transition(new("complete"),captainToken,4,Guid.NewGuid().ToString("N")))
+            var openedMeter=await verify.Set<TripMeter>().AsNoTracking().SingleAsync(m=>m.TripId==fourth.Id);
+            Assert.Equal(1,openedMeter.Samples);Assert.Equal(0,openedMeter.DistanceMillimeters);
+            Assert.Equal(3,openedMeter.LastSequence);Assert.Equal(4,openedMeter.TripVersion);
+            var finishKey=Guid.NewGuid().ToString("N");
+            using(var incomplete=await Transition(new("complete"),captainToken,4,finishKey))
                 Assert.Equal(HttpStatusCode.Conflict,incomplete.StatusCode);
             var ongoing=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==fourth.Id);
             Assert.Equal(TripLifecycleStatus.InProgress,ongoing.Status);Assert.Null(ongoing.FinalFareMinor);
+            // Stream actual accepted position updates through the canonical
+            // coordinated endpoint. No injected completion evidence, quote
+            // distance substitution, or client-supplied fare.
+            async Task<HttpResponseMessage> Position(LocationUpdate update,string bearer)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Post,"/api/v1/captains/me/location")
+                    {Content=JsonContent.Create(update)};
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(msg);
+            }
+            var previousPoint=new GeoCoordinate(io.Pickup.Point.Latitude,io.Pickup.Point.Longitude);
+            var startedAt=started.StartedAt!.Value;
+            long expectedMillimeters=0;
+            LocationUpdate? latest=null;
+            for(var step=1;step<=20;step++)
+            {
+                clock.Now=startedAt.AddSeconds(30*step);
+                var fraction=step/20d;
+                var position=new GeoCoordinate(io.Pickup.Point.Latitude+
+                    (io.Destination.Point.Latitude-io.Pickup.Point.Latitude)*fraction,
+                    io.Pickup.Point.Longitude+(io.Destination.Point.Longitude-io.Pickup.Point.Longitude)*fraction);
+                expectedMillimeters+=(long)Math.Floor(Math.Max(0,previousPoint.DistanceMetersTo(position)-10)*1000);
+                latest=new(new(position.Latitude,position.Longitude),clock.Now,5,3+step);
+                if(step==1)
+                {
+                    using var forbidden=await Position(latest,token);
+                    Assert.Equal(HttpStatusCode.Forbidden,forbidden.StatusCode);
+                }
+                using var update=await Position(latest,captainToken);
+                Assert.Equal(HttpStatusCode.NoContent,update.StatusCode);
+                previousPoint=position;
+            }
+            using(var duplicate=await Position(latest!,captainToken))
+                Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
+            var measured=await verify.Set<TripMeter>().AsNoTracking().SingleAsync(m=>m.TripId==fourth.Id);
+            Assert.Equal(21,measured.Samples);
+            Assert.Equal(expectedMillimeters,measured.DistanceMillimeters);
+            Assert.False(measured.Invalidated);Assert.Null(measured.SealedAt);
+            var completions=await Task.WhenAll(Transition(new("complete"),captainToken,4,finishKey),
+                Transition(new("complete"),captainToken,4,finishKey));
+            Assert.All(completions,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));
+            var completed=wire.Decode<Trip>(await completions[0].Content.ReadAsStringAsync());
+            Assert.Equal("completed",completed.Status);Assert.Equal(5,completed.Version);
+            Assert.Equal(600,completed.ActualDurationSeconds);
+            Assert.Equal(expectedMillimeters/1000,completed.ActualDistanceMeters);
+            Assert.NotEqual(recoveredQuote.DistanceMeters,completed.ActualDistanceMeters);
+            var persistedTariff=await verify.Set<FareTariff>().AsNoTracking().SingleAsync(t=>t.Id==ongoing.TariffId&&t.Version==ongoing.TariffVersion);
+            var expectedFare=FareCalculator.Issue(ongoing.RiderId,ongoing.PickupId,ongoing.DestinationId,
+                ongoing.ZoneId,ongoing.CategoryId,ongoing.Passengers,expectedMillimeters/1000,600,false,
+                persistedTariff,ongoing.BookedAt,TimeSpan.FromMinutes(1));
+            Assert.Equal(expectedFare.AmountMinorUnits,completed.FinalFare!.MinorUnits);
+            Assert.Equal("pending",completed.PaymentStatus);
+            Assert.NotNull((await verify.Set<TripMeter>().AsNoTracking().SingleAsync(m=>m.TripId==fourth.Id)).SealedAt);
+            Assert.Equal(DutyState.Online,(await new EfFleetDutyStore(verify).ReadAsync(fourthOffer.CaptainId,default)).Snapshot.State);
+            var meterTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE trips.trip_meters SET \"DistanceMillimeters\"=0 WHERE \"TripId\"={fourth.Id}"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,meterTamper.SqlState);
+            // Cash confirmation is direct attestation, not a wallet settlement.
+            using(var cash=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{fourth.Id}/cash-confirmation"))
+            {
+                cash.Headers.Authorization=new AuthenticationHeaderValue("Bearer",captainToken);
+                cash.Headers.TryAddWithoutValidation("If-Match","\"5\"");
+                cash.Headers.Add("Idempotency-Key",Guid.NewGuid().ToString("N"));
+                using var response=await client.SendAsync(cash);
+                response.EnsureSuccessStatusCode();
+                Assert.Equal(completed.FinalFare,wire.Decode<TripCashConfirmation>(await response.Content.ReadAsStringAsync()).Amount);
+            }
+            using(var read=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{fourth.Id}"))
+            {
+                read.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                using var response=await client.SendAsync(read);
+                response.EnsureSuccessStatusCode();
+                var paid=wire.Decode<Trip>(await response.Content.ReadAsStringAsync());
+                Assert.Equal("succeeded",paid.PaymentStatus);Assert.Equal(6,paid.Version);
+            }
+            Assert.Empty(await verify.Set<Nuqla.Domain.Wallets.WalletPosting>().AsNoTracking().ToListAsync());
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

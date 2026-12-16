@@ -24,7 +24,7 @@ namespace Nuqla.Infrastructure.Trips;
 /// commit an internal outcome, not a successful public Trip response.</summary>
 public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
     IDispatchAcceptanceFence fence,ITripArrivalAuthority arrival,TripStartService start,
-    TripCompletionService? completion=null)
+    TripCompletionService? completion=null,TripMeteringAuthority? meter=null)
 {
     // Preserve existing qualification receipts; do not silently change the
     // namespace for cancellation already executed by previous hosts.
@@ -100,6 +100,7 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
                 await tx.CommitAsync(ct);
                 throw StartFault(result.Error!);
             }
+            if(meter is not null)await meter.StageStartAsync(actor,trip,ct);
         }
         else
         {

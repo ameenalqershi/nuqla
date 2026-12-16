@@ -126,6 +126,19 @@ public static class TripConfiguration
             .HasForeignKey<TripLifecycle>(x=>new{x.CancellationQuoteId,TripId=x.Id,ReasonCode=x.CancellationReasonCode})
             .HasPrincipalKey<TripCancellationQuote>(x=>new{x.Id,x.TripId,x.ReasonCode})
             .OnDelete(DeleteBehavior.Restrict);
+        var meter=model.Entity<TripMeter>();
+        meter.ToTable("trip_meters","trips",t=>t.HasCheckConstraint("ck_trip_meter_shape","""
+            "TripVersion" > 0 AND "PolicyVersion" > 0 AND "LastSequence" >= 0
+            AND "DistanceMillimeters" >= 0 AND "Samples" BETWEEN 1 AND 20000
+            AND "PolicyHash" ~ '^[0-9a-f]{64}$'
+            AND ("SealedAt" IS NULL OR (NOT "Invalidated" AND "Samples" >= 2 AND "DistanceMillimeters" >= 1000
+                AND "LastRecordedAt" > "StartedAt" AND "SealedAt" >= "LastRecordedAt"))
+            """));
+        meter.HasKey(x=>x.TripId);
+        meter.Property(x=>x.TripId).ValueGeneratedNever();
+        meter.Property(x=>x.PolicyHash).HasMaxLength(64);
+        meter.HasIndex(x=>x.EvidenceId).IsUnique();
+        meter.HasOne<TripLifecycle>().WithOne().HasForeignKey<TripMeter>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
         var code = model.Entity<TripStartChallenge>();
         code.ToTable("start_challenges", "trips", t =>
         {
