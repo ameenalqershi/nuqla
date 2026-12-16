@@ -91,9 +91,17 @@ jobs:
           metadata="$ANDROID_HOME/ndk/$version/source.properties"
           valid() { test -f "$metadata" && grep -Eq "^Pkg.Revision[[:space:]]*=[[:space:]]*28\.2\.13676358[[:space:]]*$" "$metadata"; }
           if valid; then exit 0; fi
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$manager" ]; then
+            manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -perm -u+x | sort -V | tail -n 1)"
+          fi
+          if [ -z "$manager" ] || [ ! -x "$manager" ]; then
+            echo "::error::Android SDK command-line tools are missing"
+            exit 1
+          fi
           for attempt in 1 2 3; do
             echo "Install NDK $version (attempt $attempt/3)"
-            if sdkmanager --install "ndk;$version" && valid; then exit 0; fi
+            if "$manager" --sdk_root="$ANDROID_HOME" --install "ndk;$version" && valid; then exit 0; fi
             if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 5))"; fi
           done
           echo "::error::Required Flutter NDK could not be installed after three attempts"
