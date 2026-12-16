@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import 'navigation_registry.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'document_image_picker.dart';
 import 'firebase_push_source.dart';
+import 'phone_dialer.dart';
 
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
     : NuqlaRuntimeApp(role: 'rider', screens: nuqlaScreens, start: 1, home: 2,
-        dependencies: AppDependencies(role: 'rider', pushTokens: FirebasePushSource.fromEnvironment())));
+        dependencies: AppDependencies(role: 'rider', documentImages: pickDocumentImage, dial: dialPhone, pushTokens: FirebasePushSource.fromEnvironment())));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

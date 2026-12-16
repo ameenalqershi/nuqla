@@ -562,10 +562,11 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/tickets', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Ticket.fromJson(result!);
   }
-  Future<TicketPage> listTickets({String? cursor, int? limit}) async {
+  Future<TicketPage> listTickets({String? cursor, int? limit, String? status}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/tickets', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    if (status != null) WireValidator.requireParameter({"type":"string"}, status, "status");
+    final result = await _send('GET', '/api/v1/tickets', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (status != null) "status": status.toString()});
     return TicketPage.fromJson(result!);
   }
   Future<Ticket> getTicket({required String id}) async {

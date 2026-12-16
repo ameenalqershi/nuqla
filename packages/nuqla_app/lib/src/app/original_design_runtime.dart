@@ -27,6 +27,8 @@ import '../trips/trip_rating_controller.dart';
 import '../captains/captain_documents_controller.dart';
 import '../captains/captain_joining_controller.dart';
 import '../staff/audit_log_controller.dart';
+import '../support/support_desk.dart';
+import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/control_captains_controller.dart';
@@ -132,6 +134,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
           scanInterval:dependencies.documentScanInterval);
       _ownDocuments!.addListener(_changed);
+    }
+    if(dependencies.enableSupport) {
+      _support=dependencies.supportDesk();
+      _support!.addListener(_changed);
     }
     if(dependencies.enableStaffAccess&&role=='control') {
       _staff=StaffAccessController(auth,dependencies.sessionApi);
@@ -534,6 +540,173 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
   DocumentReviewController? _review;
+  SupportDesk? _support;
+  String _supportText(String key){
+    final x=_support;
+    if(x==null)return key.endsWith('-0')||!key.contains('-row-')?'غير متاح':'';
+    if(key.startsWith('support-row-')){
+      final index=int.parse(key.split('-').last),size=role=='rider'?2:3,rows=x.window(size);
+      if(index<rows.length){
+        final t=rows[index];
+        return role=='rider'?(key.contains('title')?t.subject:'${t.referenceNumber} • ${supportStatus(t)}'):
+            key.contains('title')?'${t.referenceNumber} • ${supportStatus(t)}':'${t.subject} • ${t.requesterDisplayName??'العميل'}';
+      }
+      if(index!=0||!key.contains('title'))return '';
+      return x.busy?'جارٍ التحميل':!x.may('listTickets')?'التذاكر غير متاحة':x.error!=null?'تعذر تحميل التذاكر':'لا توجد تذاكر';
+    }
+    final t=x.ticket;
+    return switch(key){
+      'support-subject'=>supportCategories[x.category]??'اختر الموضوع',
+      'support-trip'=>x.tripLabel??'اختياري',
+      'support-message'=>_text('support-message').isEmpty?'اضغط للكتابة':_text('support-message').replaceAll('\n',' '),
+      'support-attachment'=>x.image==null?'إرفاق صورة (اختياري)':'صورة جاهزة للإرسال',
+      'support-closed-title'=>x.closedList?'العودة إلى التذاكر الجارية':'التذاكر المغلقة',
+      'support-closed-note'=>x.closedThisWeek==null?'':'أغلقت ${x.closedThisWeek} هذا الأسبوع',
+      'support-ticket-title'=>t==null?'التذكرة':'تذكرة ${t.referenceNumber}',
+      'support-ticket-reference'=>t?.referenceNumber??'—',
+      'support-ticket-status'=>t==null?(x.busy?'جارٍ التحميل':'—'):supportStatus(t),
+      'support-ticket-subject'=>t?.subject??'—',
+      'support-ticket-requester'=>t?.requesterDisplayName??'—',
+      'support-ticket-trip'=>t==null?'—':t.tripReference??'غير مرتبطة برحلة',
+      'support-ticket-staff'=>t==null?'—':t.assignedStaffName??'لم تُسند بعد',
+      'support-ticket-reply'=>t==null?'—':role=='control'?t.messages.last.body.replaceAll('\n',' '):
+          t.messages.where((m)=>m.senderId!=x.actorId).lastOrNull?.body.replaceAll('\n',' ')??'بانتظار رد الدعم',
+      'support-ticket-files'=>switch(t?.messages.expand((m)=>m.attachments??const <Attachment>[]).length??0){0=>'لا توجد مرفقات',1=>'صورة واحدة',final n=>'$n صور'},
+      'support-edit-status'=>switch(x.editStatus){'open'=>'إعادة إلى الانتظار','inProgress'=>'قيد المعالجة','closed'=>'إغلاق التذكرة',_=>'—'},
+      'support-edit-staff'=>x.editStatus=='open'?'بلا مسؤول':x.staffName??'—',
+      _=>'—',
+    };
+  }
+  void _beginSupport(String? category,[Trip? trip]){_support!.begin(category,trip:trip);field('support-message').clear();}
+  Future<void> _supportContact(BuildContext c)async{
+    final contact=await _support!.contact();
+    if(!_currentRoute(c))return;
+    final phone=contact?.phone,text=phone??contact?.uri;
+    if(text==null){_notice(c,'رقم الدعم غير متاح الآن. افتح تذكرة وسنرد عليك.');return;}
+    final call=await showDialog<bool>(context:c,builder:(d)=>AlertDialog(title:const Text('الاتصال بالدعم'),
+      content:SelectableText(text,textDirection:TextDirection.ltr),actions:[
+        TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('إغلاق')),
+        if(phone!=null&&dependencies.dial!=null)FilledButton(key:const ValueKey('support-call'),onPressed:()=>Navigator.pop(d,true),child:const Text('اتصال')),
+      ]));
+    if(call==true&&!await dependencies.dial!(phone!)&&_currentRoute(c))_notice(c,'تعذر فتح الاتصال. اطلب الرقم $phone');
+  }
+  Future<void> _writeSupportMessage(BuildContext c)async{
+    final value=await showDialog<String>(context:c,builder:(_)=>_MessageEditor(field('support-message').text));
+    if(value==null||_disposed)return;
+    field('support-message').text=value;notifyListeners();
+  }
+  Future<void> _conversation(BuildContext c,{bool reply=false})=>showModalBottomSheet<void>(context:c,isScrollControlled:true,
+      builder:(_)=>TicketConversation(_support!,canReply:reply));
+  Future<bool> _activateSupport(BuildContext c,int screen,ScreenAction action)async{
+    final x=_support!;
+    if(x.busy)return true;
+    void failed(String text){if(_currentRoute(c))_notice(c,x.error??text);}
+    switch(action.id){
+      case 'support-category':
+        final value=await chooseFrom(c,'نوع المشكلة',[for(final e in supportCategories.entries)(e.key,e.value)]);
+        if(value!=null)x.chooseCategory(value);
+        return true;
+      case 'support-trip':
+        final trips=await x.recentTrips();
+        if(!_currentRoute(c))return true;
+        if(trips.isEmpty){failed('لا توجد رحلات');return true;}
+        final trip=await chooseFrom(c,'اختر الرحلة',[for(final t in trips)(t,'${t.destination.label} • ${_historyStatus(t)}')]);
+        if(trip!=null)x.chooseTrip(trip);
+        return true;
+      case 'support-message':await _writeSupportMessage(c);return true;
+      case 'support-image':
+        final image=await _pickDocumentImage(c);
+        if(image!=null)x.setImage(image);
+        return true;
+      case 'support-conversation'||'support-conversation-files':
+        if(x.ticket!=null)await _conversation(c);
+        return true;
+      case 'support-status':
+        final value=await chooseFrom(c,'الحالة',[('inProgress','قيد المعالجة'),if(x.may('closeTicket'))('closed','إغلاق التذكرة'),('open','إعادة إلى الانتظار')]);
+        if(value!=null)x.chooseStatus(value);
+        return true;
+      case 'support-staff':
+        final people=await x.colleagues();
+        if(!_currentRoute(c))return true;
+        final person=await chooseFrom(c,'المسؤول',[for(final p in people)(p,p.$2)]);
+        if(person!=null)x.chooseStaff(person.$1,person.$2);
+        return true;
+    }
+    if(action.id.startsWith('support-row-')){
+      final rows=x.window(2),index=int.parse(action.id.split('-').last);
+      if(index<rows.length){
+        if(!await x.open(rows[index].id)){failed('تعذر فتح التذكرة');}
+        else if(_currentRoute(c)){x.begin(null);await _conversation(c,reply:true);}
+      }
+      return true;
+    }
+    final t=action.target;
+    if(role=='rider'&&screen==41){
+      if(t==59)return false;
+      if(action.id=='rider-41-fig-32:2602'){
+        await _supportContact(c);
+        if(!_currentRoute(c))return true;
+        _beginSupport('safety',_cashBooking?.trip);
+        _go(c,54);return true;
+      }
+      _beginSupport(switch(action.id){'rider-41-fig-32:2600'=>'trip','rider-41-fig-32:2604'=>'payment',_=>null});
+      return false;
+    }
+    if(role=='rider'&&screen==59){_beginSupport(null);return false;}
+    if(role=='captain'&&screen==17){
+      if(t==27){_beginSupport(null);return false;}
+      if(action.id=='captain-17-fig-19:2188'){await _supportContact(c);return true;}
+      await x.load();
+      if(!_currentRoute(c))return true;
+      final rows=x.reader.items;
+      if(rows.isEmpty){failed('لا توجد تذاكر بعد');return true;}
+      final id=rows.length==1?rows.single.id:await chooseFrom(c,'تذاكري',[for(final r in rows)(r.id,'${r.subject} • ${supportStatus(r)}')]);
+      if(id==null)return true;
+      if(await x.open(id)){if(_currentRoute(c))_go(c,35);}else{failed('تعذر فتح التذكرة');}
+      return true;
+    }
+    if(role=='captain'&&screen==35){
+      if(x.ticket==null)return true;
+      if(x.ticket!.status=='closed'){_notice(c,'التذكرة مغلقة. افتح تذكرة جديدة إذا احتجت المساعدة.');return true;}
+      _beginSupport(null);return false;
+    }
+    if(role=='control'&&screen==19){
+      if(action.id=='control-19-fig-19:2324'){await x.load(closed:!x.closedList);if(x.error!=null)failed('');return true;}
+      final rows=x.window(3),index=const{'control-19-fig-19:2318':0,'control-19-fig-19:2320':1,'control-19-fig-19:2322':2}[action.id]??9;
+      if(index>=rows.length)return true;
+      if(await x.open(rows[index].id)){if(_currentRoute(c))_go(c,41);}else{failed('تعذر فتح التذكرة');}
+      return true;
+    }
+    if(role=='control'&&screen==41){
+      if(x.ticket==null)return true;
+      if(x.ticket!.status=='closed'){_notice(c,'التذكرة مغلقة');return true;}
+      if(!x.may('updateTicket')||!x.may('addTicketMessage')){_notice(c,'الرد على التذاكر خارج صلاحياتك');return true;}
+      field('support-message').clear();return false;
+    }
+    final message=_text('support-message');
+    if(role=='control'&&screen==64){
+      if(x.editStatus=='closed'&&message.isEmpty){_notice(c,'اكتب للعميل سبب الإغلاق أو الحل');return true;}
+      final done=await x.save(message);
+      if(!_currentRoute(c))return true;
+      if(done){field('support-message').clear();Navigator.of(c).pop();}else{failed('تعذر حفظ التذكرة');}
+      return true;
+    }
+    if(message.isEmpty||screen!=46&&x.category==null){_notice(c,screen==46?'اكتب ردك أولًا':'اختر الموضوع واكتب التفاصيل');return true;}
+    if(screen==46){
+      final sent=await x.reply(x.ticket!.id,message);
+      if(!_currentRoute(c))return true;
+      if(sent){field('support-message').clear();Navigator.of(c).pop();}else{failed('تعذر إرسال الرد');}
+      return true;
+    }
+    final created=await x.submit(message);
+    if(!_currentRoute(c))return true;
+    if(created==null){failed('تعذر إرسال الطلب');return true;}
+    field('support-message').clear();
+    _notice(c,'وصل طلبك إلى الدعم برقم ${created.referenceNumber}');
+    if(role=='captain')await x.open(created.id);
+    if(_currentRoute(c))_go(c,t!,replace:true);
+    return true;
+  }
   AuditLogController? _audit;
   static const _auditRows={'control-24-fig-32:2870':0,'control-24-fig-32:2872':1,'control-24-fig-32:2874':2,'control-24-fig-32:2876':3};
   String _auditText(String key){
@@ -2135,6 +2308,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('support-'))return _replacement(original,_supportText(key));
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
     if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
@@ -2499,6 +2673,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(_support!=null&&(role=='rider'&&screen==59||role=='control'&&screen==19)){
+      unawaited(_support!.load().then((_){if(_support!.error!=null&&_currentRoute(context))_notice(context,_support!.error!);}));
+    }
     if(_audit!=null&&(screen==24||screen==75)){
       final x=_audit!;
       unawaited((screen==24?x.load():x.open()).then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
@@ -2764,6 +2941,20 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(a.target==null)a
       else if(_documentKindAt(_ownDocumentRows[a.id]??-1) case final kind?)
         ScreenAction(a.id,_ownDocuments!.kinds[kind]!,a.rect,a.target,visible:a.visible)];
+    if(_support!=null){
+      ScreenAction at(String id,String label,double y,[double h=65])=>ScreenAction('support-$id',label,Rect.fromLTWH(20,y,350,h),screen.number);
+      final extra=switch((role,screen.number)){
+        ('rider',54)=>[at('category','الموضوع',126,75),at('trip','رقم الرحلة',217,75),at('message','الوصف',308,75),at('image','مرفقات',399,75)],
+        ('rider',59)=>[at('row-0','التذكرة الأولى',120),at('row-1','التذكرة الثانية',196)],
+        ('captain',27)=>[at('category','نوع المشكلة',125,75),at('message','الوصف',216,75),at('image','مرفقات',307,75)],
+        ('captain',35)=>[at('conversation','المحادثة',272),at('conversation-files','المرفقات',348)],
+        ('captain',46)=>[at('message','الرسالة',217,75),at('image','المرفق',308,75)],
+        ('control',41)=>[at('conversation','المحادثة',500)],
+        ('control',64)=>[at('status','الحالة',217,75),at('staff','المسؤول',308,75),at('message','الرد',399,75)],
+        _=>const <ScreenAction>[],
+      };
+      if(extra.isNotEmpty)return [...list,...extra];
+    }
     if(_audit!=null&&screen.number==75)return [...list,
       const ScreenAction('control-75-value-before','القيمة السابقة كاملة',Rect.fromLTWH(20,272,350,65),75),
       const ScreenAction('control-75-value-after','القيمة الجديدة كاملة',Rect.fromLTWH(20,348,350,65),75)];
@@ -3060,6 +3251,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
       notifyListeners();return;
     }
+    if(_support!=null&&(role=='rider'&&screen==59||role=='control'&&screen==19)){
+      if(velocity.abs()>=100)await _support!.move(role=='rider'?2:3,velocity<0);
+      return;
+    }
     if(_audit!=null&&screen==24){
       if(velocity.abs()>=100){
         final x=_audit!;
@@ -3254,6 +3449,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if(_support!=null&&t!=null){
+      final opens=switch(role){'rider'=>t==41,'captain'=>t==17,_=>t==19&&screen==26};
+      if(opens)return false;
+      if(role=='captain'&&screen==30&&t==27){
+        _beginSupport('trip',_historyViewing?_history?.selected:_cashBooking?.trip);
+        return false;
+      }
+      final own=switch(role){'rider'=>const[41,54,59],'captain'=>const[17,27,35,46],_=>const[19,41,64]};
+      if(own.contains(screen))return _activateSupport(c,screen,action);
+    }
     if(_joining!=null&&role=='captain'){
       if(screen==15&&t==25)return false;
       if([23,24,25].contains(screen)&&t!=null)return _activateJoining(c,screen,action);
@@ -3843,6 +4048,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _captains?.dispose();
     _review?.removeListener(_changed);
     _review?.dispose();
+    _support?.removeListener(_changed);
+    _support?.dispose();
     _staff?.removeListener(_changed);
     _staff?.dispose();
     _audit?.removeListener(_changed);
@@ -3913,4 +4120,25 @@ class _VehicleDetailsSheetState extends State<_VehicleDetailsSheet> {
         onPressed:_category==null||_color.text.trim().isEmpty?null:()=>Navigator.pop(context,(_category!,_color.text.trim())),
         child:const Text('حفظ المركبة')),
     ]))));
+}
+
+/// The design draws a one-line box; longer text is written here.
+class _MessageEditor extends StatefulWidget {
+  const _MessageEditor(this.initial);
+  final String initial;
+  @override
+  State<_MessageEditor> createState()=>_MessageEditorState();
+}
+class _MessageEditorState extends State<_MessageEditor> {
+  late final _text=TextEditingController(text:widget.initial);
+  @override
+  void dispose(){_text.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:AlertDialog(scrollable:true,
+    content:TextField(key:const ValueKey('support-message-text'),controller:_text,autofocus:true,minLines:4,maxLines:8,maxLength:2000,
+      decoration:const InputDecoration(hintText:'اكتب التفاصيل')),
+    actions:[
+      TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),
+      FilledButton(key:const ValueKey('support-message-save'),onPressed:()=>Navigator.pop(context,_text.text.trim()),child:const Text('تم')),
+    ]));
 }

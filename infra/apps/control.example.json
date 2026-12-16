@@ -1,4 +1,5 @@
 {
+  "NUQLA_SUPPORT": true,
   "NUQLA_API_URL": "https://",
   "NUQLA_CONTROL_TRIP_READ": true,
   "NUQLA_CONTROL_REASSIGNMENT": true,

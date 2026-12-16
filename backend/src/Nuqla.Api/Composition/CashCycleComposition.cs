@@ -6,6 +6,7 @@ using Nuqla.Api.Fleet;
 using Nuqla.Api.Geography;
 using Nuqla.Api.Identity;
 using Nuqla.Api.Pricing;
+using Nuqla.Api.Support;
 using Nuqla.Api.Trips;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
@@ -158,6 +159,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
             services.AddStaff();
+            var support=builder.Configuration.GetSection("Support");
+            if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
         }
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
@@ -196,6 +199,9 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapCaptainJoining();
                 app.MapStaff();
             }
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
+                app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",
+                    "getSupportSummary","getSupportContact","createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState");
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
             app.MapTripCollection();

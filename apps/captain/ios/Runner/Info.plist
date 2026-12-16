@@ -67,8 +67,8 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>لالتقاط صورة الوثيقة المطلوبة لمراجعة حسابك.</string>
+	<string>لالتقاط صورة الوثيقة المطلوبة لمراجعة حسابك، أو صورة توضح مشكلة للدعم.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>لاختيار صورة الوثيقة المطلوبة لمراجعة حسابك.</string>
+	<string>لاختيار صورة الوثيقة المطلوبة لمراجعة حسابك، أو صورة توضح مشكلة للدعم.</string>
 </dict>
 </plist>

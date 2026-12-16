@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>لالتقاط صورة توضح المشكلة عند التواصل مع الدعم.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صورة توضح المشكلة عند التواصل مع الدعم.</string>
 </dict>
 </plist>

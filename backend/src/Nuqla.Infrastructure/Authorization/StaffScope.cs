@@ -3,6 +3,7 @@ using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Finance;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Geography;
 
@@ -19,6 +20,16 @@ public static class StaffScope
         var exact=grants.Where(g=>g.RevokedAt==null&&g.GrantedAt<=now).Select(g=>g.ResourceId);
         if(InCity(db,actor,kind) is not {} city)return exact;
         return exact.Union(city.Where(id=>!grants.Any(g=>g.ResourceId==id&&g.RevokedAt!=null)));
+    }
+
+    /// <summary>Tickets of the staff member's city. A rider has no city, so a rider
+    /// ticket without a trip is open to every city's support. Null without staff storage.</summary>
+    public static IQueryable<Guid>? Tickets(DbContext db,Guid actor)
+    {
+        if(InCity(db,actor,"trip") is not {} trips||InCity(db,actor,"captain") is not {} captains)return null;
+        var staff=db.Set<StaffAssignment>().AsNoTracking().Where(a=>a.ActorId==actor);
+        return db.Set<SupportTicket>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null)||staff.Any()&&(t.TripId!=null?trips.Contains(t.TripId.Value):
+            t.RequesterRole==TicketRequesterRole.Rider||captains.Contains(t.RequesterId))).Select(t=>t.Id);
     }
 
     private static IQueryable<Guid>? InCity(DbContext db,Guid actor,string kind)

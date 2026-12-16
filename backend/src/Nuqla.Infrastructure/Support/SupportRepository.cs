@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Support;
 using Nuqla.Domain.Support;
+using Nuqla.Infrastructure.Authorization;
 
 namespace Nuqla.Infrastructure.Support;
 
@@ -18,14 +19,37 @@ public sealed class SupportRepository(DbContext db) : ISupportRepository
     public void AddTicket(SupportTicket ticket) => db.Set<SupportTicket>().Add(ticket);
 
     public async Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId,
-        TicketRequesterRole? requesterRole, Guid? after, int take, CancellationToken ct)
+        TicketRequesterRole? requesterRole, Guid? after, int take, CancellationToken ct, TicketStatus? status = null)
     {
         var query = db.Set<SupportTicket>().AsNoTracking();
-        query = requesterRole is { } role
-            ? query.Where(t => t.RequesterId == actorId && t.RequesterRole == role)
-            : query.Where(t => t.AssignedStaffId == actorId);
-        return await query.Where(t => after == null || t.Id.CompareTo(after.Value) > 0)
-            .OrderBy(t => t.Id).Take(take).ToListAsync(ct);
+        if (requesterRole is { } role) query = query.Where(t => t.RequesterId == actorId && t.RequesterRole == role);
+        else
+        {
+            // Staff see the shared queue of their city, not only what is already theirs.
+            var scope = StaffScope.Tickets(db, actorId);
+            query = scope is null ? query.Where(t => t.AssignedStaffId == actorId)
+                : query.Where(t => t.AssignedStaffId == actorId || scope.Contains(t.Id));
+        }
+        if (status is { } wanted) query = query.Where(t => t.Status == wanted);
+        // Rank: safety, waiting, in progress, closed. A requester simply sees the newest first.
+        var ranked = query.Select(t => new { Ticket = t, Rank = requesterRole != null ? 0 : t.Status == TicketStatus.Closed ? 3 :
+            t.Category == SupportTicket.SafetyCategory ? 0 : t.Status == TicketStatus.Open ? 1 : 2 });
+        // Waiting work is served oldest first; history and personal lists newest first.
+        var newest = requesterRole is not null || status == TicketStatus.Closed;
+        if (after is { } id)
+        {
+            var last = await ranked.Where(x => x.Ticket.Id == id).Select(x => new { x.Rank, x.Ticket.CreatedAt }).SingleOrDefaultAsync(ct);
+            if (last is null) return [];
+            ranked = newest
+                ? ranked.Where(x => x.Rank > last.Rank || x.Rank == last.Rank && (x.Ticket.CreatedAt < last.CreatedAt ||
+                    x.Ticket.CreatedAt == last.CreatedAt && x.Ticket.Id.CompareTo(id) < 0))
+                : ranked.Where(x => x.Rank > last.Rank || x.Rank == last.Rank && (x.Ticket.CreatedAt > last.CreatedAt ||
+                    x.Ticket.CreatedAt == last.CreatedAt && x.Ticket.Id.CompareTo(id) > 0));
+        }
+        var ordered = ranked.OrderBy(x => x.Rank);
+        ordered = newest ? ordered.ThenByDescending(x => x.Ticket.CreatedAt).ThenByDescending(x => x.Ticket.Id)
+            : ordered.ThenBy(x => x.Ticket.CreatedAt).ThenBy(x => x.Ticket.Id);
+        return await ordered.Take(take).Select(x => x.Ticket).ToListAsync(ct);
     }
 
     public Task<RecipientNotice?> GetNoticeAsync(Guid recipientId, Guid id, CancellationToken ct) =>

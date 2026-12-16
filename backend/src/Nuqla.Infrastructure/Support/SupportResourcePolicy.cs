@@ -4,6 +4,7 @@ using Nuqla.Application.Support;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Support;
+using Nuqla.Infrastructure.Authorization;
 
 namespace Nuqla.Infrastructure.Support;
 
@@ -40,6 +41,7 @@ public sealed class SupportResourcePolicy(DbContext db, ISupportTripAuthority tr
         if (account is null || !actor.Permissions.Contains("eng-02." + operation, StringComparer.Ordinal) ||
             !account.Permissions.Contains("eng-02." + operation, StringComparer.Ordinal)) return false;
         return ticket.AssignedStaffId == actor.Id ||
+            StaffScope.Tickets(db, actor.Id) is { } scope && await scope.ContainsAsync(ticket.Id, ct) ||
             (operation == "updateTicket" && await assignment.CanTriageAsync(actor, ticket, ct));
     }
 
