@@ -123,9 +123,19 @@ public static class SupportServiceRegistration
     {
         Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(ISupportRepository), typeof(ISupportResourcePolicy), typeof(IPrivateAttachmentStorage));
         Absent(services, typeof(IAttachmentUploadStore), typeof(AttachmentUploadService), typeof(AttachmentVerificationService), typeof(AttachmentVerificationRequests), typeof(IAttachmentVerificationRequests), typeof(IAttachmentVerificationQueue), typeof(AttachmentVerificationConsumer));
-        services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<AttachmentUploadService>();
         services.AddScoped<AttachmentVerificationService>();
+        return services.AddPrivateUploads();
+    }
+
+    /// <summary>Purpose-bound private uploads and their durable verification queue,
+    /// without any ticket dependency.</summary>
+    public static IServiceCollection AddPrivateUploads(this IServiceCollection services)
+    {
+        Require(services, typeof(NuqlaDbContext), typeof(TimeProvider), typeof(IUnitOfWork), typeof(IIdempotentCommand), typeof(IPrivateAttachmentStorage));
+        Absent(services, typeof(IAttachmentUploadStore), typeof(PrivateUploadService), typeof(AttachmentVerificationConsumer));
+        services.AddScoped<IAttachmentUploadStore>(s => new AttachmentUploadStore(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<PrivateUploadService>();
         services.AddScoped<AttachmentVerificationRequests>(s => new AttachmentVerificationRequests(s.GetRequiredService<NuqlaDbContext>()));
         services.AddScoped<IAttachmentVerificationRequests>(s => s.GetRequiredService<AttachmentVerificationRequests>());
         services.AddScoped<IAttachmentVerificationQueue>(s => s.GetRequiredService<AttachmentVerificationRequests>());

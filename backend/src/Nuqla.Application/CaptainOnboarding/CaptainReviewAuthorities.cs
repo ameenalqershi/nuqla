@@ -1,10 +1,12 @@
 using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
 
 namespace Nuqla.Application.CaptainOnboarding;
 
-/// <summary>Only an immutable private, clean, purpose-bound file and independently
-/// verified document expiry may produce this evidence. Upload completion alone,
-/// client metadata and ticket attachment IDs are not authoritative.</summary>
+/// <summary>Only an immutable private, scanned, purpose-bound file may produce this
+/// evidence. Kind and expiry are the captain's declaration; they gain effect only
+/// when a reviewer who opened the file approves them. Upload completion alone and
+/// ticket attachment IDs are not authoritative.</summary>
 public sealed record VerifiedCaptainDocument(Guid UploadId, Guid VerifiedFileId, Guid CaptainId,
     string Kind, Guid? VehicleId, long? DetailsVersion, DateTimeOffset ExpiresAt,
     Guid PolicyId, long PolicyVersion);
@@ -13,7 +15,7 @@ public interface ICaptainDocumentAuthority
 {
     /// <summary>Verify the live captain session and current immutable persisted
     /// verification evidence under the caller's transaction. No provider I/O or commit.</summary>
-    Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, Guid uploadId,
+    Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, DocumentInput request,
         CancellationToken ct);
 }
 

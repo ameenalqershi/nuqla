@@ -54,7 +54,7 @@ public sealed class CaptainCommandPersistenceTests
         public Guid? Audit { get; set; } = Guid.NewGuid();
         public int FileReads { get; private set; }
         public int Decisions { get; private set; }
-        public Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, Guid uploadId, CancellationToken ct)
+        public Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, DocumentInput request, CancellationToken ct)
         {
             FileReads++;
             return Task.FromResult<VerifiedCaptainDocument?>(proof);

@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>لالتقاط صورة الوثيقة المطلوبة لمراجعة حسابك.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صورة الوثيقة المطلوبة لمراجعة حسابك.</string>
 </dict>
 </plist>

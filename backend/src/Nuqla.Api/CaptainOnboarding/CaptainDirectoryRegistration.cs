@@ -17,6 +17,14 @@ public static class CaptainDirectoryRegistration
             return Results.Ok(await service.ListAsync(Actor(c),cursor,limit??25,
                 new(cityId,availability,status,categoryId,documentStatus,query),ct));
         }).ForOperation("listCaptains");
+        app.MapGet("/api/v1/captains/{id:guid}",async(Guid id,HttpContext c,
+            CaptainDirectoryService service,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            var result=await service.GetAsync(Actor(c),id,ct);
+            c.Response.Headers.ETag=$"\"{result.Captain.Version}\"";
+            return Results.Ok(result);
+        }).ForOperation("getCaptainById");
         app.MapGet("/api/v1/captains/{id:guid}/documents",async(Guid id,HttpContext c,
             CaptainDirectoryService service,string? cursor,int? limit,CancellationToken ct)=>
         {

@@ -37,8 +37,7 @@ public sealed class CaptainReviewCommands(IIdempotentCommand commands,
         return id;
     }
 
-    // Only the bounded approval path is composed. Rejection instructions and
-    // internal revocation require separate approved contract/policy handling.
+    // Internal revocation still requires separate approved contract/policy handling.
     public async Task<Guid> ApproveDocumentAsync(AuthenticatedActor actor, Guid documentId,
         long version, string key, CancellationToken ct)
     {
@@ -53,6 +52,44 @@ public sealed class CaptainReviewCommands(IIdempotentCommand commands,
                 return documentId;
             }, ct);
         if (!await access.CanReviewDocumentAsync(actor, documentId, ct)) throw AppFault.Forbidden();
+        return id;
+    }
+
+    public const string DocumentRejectionOperation = "captain.document.reject.internal.v1";
+
+    public async Task<Guid> RejectDocumentAsync(AuthenticatedActor actor, Guid documentId, long version,
+        string reason, string? reuploadInstructions, string key, CancellationToken ct)
+    {
+        Require(actor, "control", "cap-01.reviewDocument");
+        if (documentId == Guid.Empty || version < 1) throw Invalid();
+        if (!await access.CanReviewDocumentAsync(actor, documentId, ct)) throw AppFault.Forbidden();
+        var id = await commands.ExecuteAsync(actor.Id, DocumentRejectionOperation, key,
+            new { DocumentId = documentId, Version = version, Reason = reason, Instructions = reuploadInstructions },
+            FleetTransaction.LockKey, async () =>
+            {
+                await participant.StageDocumentDecisionAsync(actor, documentId, version, "reject", reason, ct, reuploadInstructions);
+                return documentId;
+            }, ct);
+        if (!await access.CanReviewDocumentAsync(actor, documentId, ct)) throw AppFault.Forbidden();
+        return id;
+    }
+
+    /// <summary>The expected review revision is resolved inside the fleet transaction,
+    /// so an exact replay never depends on the captain's current state.</summary>
+    public async Task<Guid> ApproveCaptainAsync(AuthenticatedActor actor, Guid captainId, long projectionVersion,
+        Func<Task<long>> resolveReviewVersion, string key, CancellationToken ct)
+    {
+        Require(actor, "control", "cap-01.reviewCaptain");
+        if (captainId == Guid.Empty || projectionVersion < 1) throw Invalid();
+        if (captainId == actor.Id || !await access.CanReviewCaptainAsync(actor, captainId, ct)) throw AppFault.Forbidden();
+        var id = await commands.ExecuteAsync(actor.Id, "reviewCaptain", key,
+            new { CaptainId = captainId, Version = projectionVersion, Decision = "approve" }, FleetTransaction.LockKey,
+            async () =>
+            {
+                await participant.StageCaptainApprovalAsync(actor, captainId, await resolveReviewVersion(), ct);
+                return captainId;
+            }, ct);
+        if (!await access.CanReviewCaptainAsync(actor, captainId, ct)) throw AppFault.Forbidden();
         return id;
     }
 

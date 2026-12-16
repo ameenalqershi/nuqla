@@ -33,9 +33,10 @@ public sealed class CaptainReviewDutyParticipant
     }
 
     public async Task<bool> StageDecisionAsync(Guid captainId, Guid documentId, long expectedVersion,
-        bool approve, bool revoke, Guid reviewerId, Guid auditId, string? reason, CancellationToken ct)
+        bool approve, bool revoke, Guid reviewerId, Guid auditId, string? reason, CancellationToken ct,
+        string? reuploadInstructions = null)
     {
-        await reviews.StageDecisionAsync(captainId, documentId, expectedVersion, approve, revoke, reviewerId, auditId, reason, ct);
+        await reviews.StageDecisionAsync(captainId, documentId, expectedVersion, approve, revoke, reviewerId, auditId, reason, ct, reuploadInstructions);
         return await ReconcileAsync(captainId, ct);
     }
 

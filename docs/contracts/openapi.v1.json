@@ -28788,6 +28788,10 @@
           },
           "reuploadInstructions": {
             "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -34393,9 +34397,7 @@
           }
         },
         "required": [
-          "captain",
-          "acceptanceBasisPoints",
-          "payable"
+          "captain"
         ]
       },
       "ReportFilter": {

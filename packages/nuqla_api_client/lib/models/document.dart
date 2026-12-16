@@ -2,7 +2,7 @@
 import '../wire_validator.dart';
 import 'attachment.dart';
 final class Document {
-  const Document({required this.id, required this.kind, required this.status, this.expiresAt, this.rejectionReason, this.file, this.reuploadInstructions});
+  const Document({required this.id, required this.kind, required this.status, this.expiresAt, this.rejectionReason, this.file, this.reuploadInstructions, this.version});
   final String id;
   final String kind;
   final String status;
@@ -10,6 +10,7 @@ final class Document {
   final String? rejectionReason;
   final Attachment? file;
   final String? reuploadInstructions;
+  final int? version;
   factory Document.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("Document", json);
     return Document(
@@ -20,6 +21,7 @@ final class Document {
     rejectionReason: json["rejectionReason"] == null ? null : json["rejectionReason"] as String,
     file: json["file"] == null ? null : Attachment.fromJson(json["file"] as Map<String, dynamic>),
     reuploadInstructions: json["reuploadInstructions"] == null ? null : json["reuploadInstructions"] as String,
+    version: json["version"] == null ? null : json["version"] as int,
   );
   }
   Map<String, dynamic> toJson() {
@@ -31,6 +33,7 @@ final class Document {
     if (rejectionReason != null) "rejectionReason": rejectionReason!,
     if (file != null) "file": file!.toJson(),
     if (reuploadInstructions != null) "reuploadInstructions": reuploadInstructions!,
+    if (version != null) "version": version!,
   };
     WireValidator.requireValid("Document", json);
     return json;

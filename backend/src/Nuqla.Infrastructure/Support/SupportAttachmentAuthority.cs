@@ -11,6 +11,7 @@ public sealed class SupportAttachmentAuthority(DbContext db) : ISupportAttachmen
         IReadOnlyList<Guid> ids, CancellationToken ct) =>
         (await db.Set<SupportAttachment>().AsNoTracking()
             .Where(a => ids.Contains(a.Id) && a.OwnerId == actorId &&
+                a.Purpose == SupportAttachment.TicketPurpose &&
                 a.Status == AttachmentUploadStatus.Ready && a.ObjectVersion != null)
             .ToListAsync(ct)).Select(Map).ToArray();
 
@@ -29,6 +30,7 @@ public sealed class SupportAttachmentAuthority(DbContext db) : ISupportAttachmen
             throw new InvalidOperationException("Attachment link requires the ticket transaction.");
         var rows = await db.Set<SupportAttachment>()
             .Where(a => ids.Contains(a.Id) && a.OwnerId == actorId &&
+                a.Purpose == SupportAttachment.TicketPurpose &&
                 a.Status == AttachmentUploadStatus.Ready && a.ObjectVersion != null)
             .OrderBy(a => a.Id).ToListAsync(ct);
         if (rows.Count != ids.Count) throw AppFault.Missing();

@@ -24,7 +24,10 @@ import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
+import '../captains/captain_documents_controller.dart';
 import '../captains/control_captains_controller.dart';
+import '../captains/document_review_controller.dart';
+import '../captains/private_files.dart';
 import '../trips/operator_cancellation_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
@@ -114,6 +117,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(dependencies.enableControlCaptains&&role=='control') {
       _captains=ControlCaptainsController(auth,dependencies.sessionApi);
       _captains!.addListener(_changed);
+      if(dependencies.enableDocumentReview) {
+        _review=DocumentReviewController(auth,dependencies.sessionApi,dependencies.privateFiles,
+            dependencies.documentRejectionReasons);
+        _review!.addListener(_changed);
+      }
+    }
+    if(dependencies.enableCaptainDocuments&&role=='captain') {
+      _ownDocuments=CaptainDocumentsController(auth,dependencies.sessionApi,dependencies.privateFiles,
+          dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
+          scanInterval:dependencies.documentScanInterval);
+      _ownDocuments!.addListener(_changed);
     }
     if(dependencies.enableControlTripRead&&role=='control') {
       _controlTrips=TripHistoryController(auth,dependencies.sessionApi,role);
@@ -473,7 +487,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return row.status=='approved'&&row.availability!='offline'?
           '${_captainState(row)} • ${_captainRating(row)}':_captainState(row);
     }
-    if(key=='control-captain-document-images')return 'عرض الملفات غير متاح بعد';
+    if(key=='control-captain-document-images'){
+      final r=_review,pending=(x?.documents??const <Document>[]).where((d)=>d.status=='pending');
+      if(r==null)return 'عرض الملفات غير متاح بعد';
+      if(r.busy)return 'جارٍ التنفيذ';
+      if(!r.canOpen)return 'غير متاح';
+      return pending.isEmpty?'لا توجد وثائق بانتظار القرار':
+          pending.every(r.opened)?'فُتحت ملفات هذه الصفحة':'اضغط الوثيقة لعرض ملفها';
+    }
     if(key.startsWith('control-captain-document-')){
       final index=int.tryParse(key.split('-').last)??-1,rows=x?.documents??const <Document>[];
       final title=key.contains('-title-');
@@ -496,6 +517,153 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'control-captain-documents'=>x?.canReadDocuments==true?'عرض حالة الوثائق':'غير متاح',
       _=>'—',
     };
+  }
+  DocumentReviewController? _review;
+  CaptainDocumentsController? _ownDocuments;
+  int _documentOffset=0;
+  List<String> get _documentKinds=>dependencies.documentKindLabels.keys.toList();
+  String? _documentKindAt(int index){
+    final at=_documentOffset+index;
+    return index>=0&&at<_documentKinds.length?_documentKinds[at]:null;
+  }
+  Widget _documentValue(String key,Text original){
+    final x=_ownDocuments;
+    if(x==null)return _replacement(original,key.contains('-title-')?original.data??'':'غير متاح');
+    if(key.startsWith('captain-document-title-')||key.startsWith('captain-document-state-')){
+      final kind=_documentKindAt(int.parse(key.split('-').last));
+      if(kind==null)return _replacement(original,'');
+      if(key.contains('-title-'))return _replacement(original,x.kinds[kind]!);
+      final document=x.documentFor(kind);
+      return _replacement(original,document!=null?_documentState(document):
+          x.loaded?'لم تُرفع بعد':x.busy?'جارٍ التحميل':'تعذر التحميل');
+    }
+    if(key=='captain-document-refusal'||key=='captain-document-pending'){
+      final d=x.current,reason=d?.rejectionReason;
+      final text=key=='captain-document-pending'?'استلمنا الوثيقة. تظهر النتيجة هنا في قائمة الوثائق.':
+          d==null?'الوثيقة غير متاحة':
+          [dependencies.documentRejectionReasons[reason]??'لم تُقبل الوثيقة',?d.reuploadInstructions].join('. ');
+      return Tooltip(message:text,child:Text(text,style:original.style,textDirection:original.textDirection,
+        textAlign:original.textAlign,textHeightBehavior:original.textHeightBehavior,
+        maxLines:2,overflow:TextOverflow.ellipsis));
+    }
+    final e=x.expiry;
+    return _replacement(original,switch(key){
+      'captain-document-kind'=>x.kinds[x.kind]??'اختر الوثيقة من القائمة',
+      'captain-document-expiry'=>e==null?'اختر التاريخ':'${e.year}/${e.month.toString().padLeft(2,'0')}/${e.day.toString().padLeft(2,'0')}',
+      'captain-document-image'=>x.hasImage?'تم اختيار الصورة':'إرفاق ملف واضح',
+      'captain-document-submit'=>x.busy?'جارٍ الرفع والفحص':'إرسال للمراجعة',
+      _=>'—',
+    });
+  }
+  Future<void> _loadOwnDocuments(BuildContext c)async{
+    await _ownDocuments!.load();
+    if(_ownDocuments!.error!=null&&_currentRoute(c))_notice(c,_ownDocuments!.error!);
+  }
+  Future<void> _chooseExpiry(BuildContext c)async{
+    final now=DateTime.now(),tomorrow=DateTime(now.year,now.month,now.day+1);
+    final date=await showDatePicker(context:c,firstDate:tomorrow,lastDate:DateTime(now.year+20,now.month,now.day),
+        initialDate:tomorrow,helpText:'تاريخ انتهاء الوثيقة');
+    if(date!=null&&!_disposed&&_currentRoute(c))_ownDocuments!.setExpiry(date);
+  }
+  Future<void> _chooseDocumentImage(BuildContext c)async{
+    final camera=await showModalBottomSheet<bool>(context:c,builder:(sheet)=>SafeArea(child:Column(
+      mainAxisSize:MainAxisSize.min,children:[
+        ListTile(key:const ValueKey('document-image-camera'),leading:const Icon(Icons.photo_camera_outlined),
+          title:const Text('التقاط صورة'),onTap:()=>Navigator.pop(sheet,true)),
+        ListTile(key:const ValueKey('document-image-gallery'),leading:const Icon(Icons.photo_library_outlined),
+          title:const Text('اختيار من الصور'),onTap:()=>Navigator.pop(sheet,false)),
+      ])));
+    if(camera==null||_disposed||!_currentRoute(c))return;
+    try{
+      final bytes=await dependencies.documentImages!(camera:camera);
+      if(bytes!=null&&!_disposed&&_currentRoute(c))_ownDocuments!.setImage(PickedImage(bytes));
+    }on FormatException catch(e){if(_currentRoute(c))_notice(c,e.message);}
+    on PlatformException{if(_currentRoute(c))_notice(c,'تعذر الوصول إلى الصور. تحقق من الأذونات.');}
+  }
+  Future<bool> _activateOwnDocuments(BuildContext c,int screen,ScreenAction action)async{
+    final x=_ownDocuments!;
+    if(action.target==null)return false;
+    if(screen==16){
+      final kind=_documentKindAt(_ownDocumentRows[action.id]??-1);
+      if(kind==null||x.busy||!x.loaded)return true;
+      x.choose(kind);
+      _go(c,switch(x.current?.status){'pending'=>36,'rejected'=>37,_=>34});
+      return true;
+    }
+    if(screen==36&&action.target==16){
+      Navigator.of(c).popUntil((r)=>r.settings.name=='/screen/16'||r.isFirst);return true;
+    }
+    if(screen==37&&action.target==34)return x.kind==null;
+    if(screen==34){
+      if(!x.canEdit)return true;
+      if(action.id=='captain-34-expiry')await _chooseExpiry(c);
+      else if(action.id=='captain-34-image')await _chooseDocumentImage(c);
+      else if(!x.canSubmit)_notice(c,'اختر تاريخ الانتهاء وأرفق صورة الوثيقة');
+      else{
+        final done=await x.submit();
+        if(!_currentRoute(c))return true;
+        if(done){_notice(c,'أُرسلت الوثيقة للمراجعة');
+          Navigator.of(c).popUntil((r)=>r.settings.name=='/screen/16'||r.isFirst);}
+        else{_notice(c,x.error??'تعذر إرسال الوثيقة');}
+      }
+      return true;
+    }
+    _notice(c,'هذه العملية غير متاحة بعد');return true;
+  }
+  static const _ownDocumentRows={
+    'captain-16-fig-19:2176':0,'captain-16-fig-19:2178':1,'captain-16-fig-19:2180':2,'captain-16-fig-19:2182':3,
+  };
+  static const _reviewRowTops=[115.0,191.0,267.0];
+  Widget _reviewValue(String key,Text original){
+    final r=_review,d=r?.target;
+    if(key=='control-document-instructions')return _input(key,original,length:500,hint:'اختياري',
+        enabled:d!=null&&r?.busy!=true);
+    if(key=='control-document-reason')return PopupMenuButton<String>(
+      key:const ValueKey('design-field-document-reason'),enabled:d!=null&&r?.busy!=true,
+      padding:EdgeInsets.zero,tooltip:'سبب الرفض',
+      onSelected:(value){if(!_disposed)r?.chooseReason(value);},
+      itemBuilder:(_)=>[for(final e in (r?.reasons??const <String,String>{}).entries)
+        PopupMenuItem<String>(value:e.key,child:Text(e.value))],
+      child:_replacement(original,r?.reasons[r.reasonCode]??'اختر السبب'));
+    final captain=_captains?.selected;
+    return _replacement(original,switch(key){
+      'control-document-captain'=>captain==null?'الكابتن غير متاح':_captainName(captain),
+      'control-document-kind'=>d==null?'افتح ملف الوثيقة أولًا':dependencies.documentKindLabels[d.kind]??d.kind,
+      'control-document-confirm'=>r?.busy==true?'جارٍ التنفيذ':'تأكيد الرفض',
+      _=>'—',
+    });
+  }
+  Future<void> _openDocumentFile(BuildContext c,Document d)async{
+    final r=_review!;
+    final bytes=await r.open(d);
+    if(!_currentRoute(c))return;
+    if(bytes==null){_notice(c,r.error??'الملف غير متاح');return;}
+    await showDialog<void>(context:c,builder:(dialog)=>Dialog(
+      key:const ValueKey('document-file-viewer'),insetPadding:const EdgeInsets.all(16),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Flexible(child:InteractiveViewer(maxScale:6,child:Image.memory(bytes,fit:BoxFit.contain,
+          semanticLabel:dependencies.documentKindLabels[d.kind],
+          errorBuilder:(_,_,_)=>const Padding(padding:EdgeInsets.all(24),child:Text('تعذر عرض الصورة'))))),
+        TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('إغلاق')),
+      ])));
+  }
+  Future<void> _approveDocuments(BuildContext c)async{
+    final r=_review!;
+    if(!r.canDecide){_notice(c,'اعتماد الوثائق خارج صلاحياتك');return;}
+    final result=await r.approve();
+    if(!_currentRoute(c))return;
+    if(result==ApprovalResult.captain){_go(c,49,replace:true);return;}
+    await _captains?.loadDocuments();
+    if(_currentRoute(c))_notice(c,result==ApprovalResult.documentsOnly?
+        'اعتُمدت الوثائق، واعتماد الكابتن خارج صلاحياتك':r.error??'تعذر اعتماد الوثائق');
+  }
+  Future<void> _rejectDocument(BuildContext c)async{
+    final r=_review!;
+    if(!r.canReject){_notice(c,r.target==null?'افتح ملف الوثيقة أولًا':'اختر سبب الرفض');return;}
+    final done=await r.reject(_text('control-document-instructions'));
+    if(!_currentRoute(c))return;
+    if(done){field('control-document-instructions').clear();_go(c,49,replace:true);}
+    else{_notice(c,r.error??'تعذر رفض الوثيقة');}
   }
   Future<void> _readCaptains(BuildContext c,Future<void> Function() read)async{
     await read();
@@ -1757,6 +1925,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('control-document-'))return _reviewValue(key,original);
     if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
     if(key=='control-reassign-reason')return _reassignReason(original);
     if(key.startsWith('control-reassign-'))return _replacement(original,_reassignText(key));
@@ -2120,8 +2290,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&_captains!=null){
       if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load('approved')));
       if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
-      if(screen==8)unawaited(_readCaptains(context,_captains!.loadDocuments));
+      if(screen==8){
+        final captain=_captains!.selected;
+        if(captain!=null)_review?.begin(captain.id);
+        unawaited(_readCaptains(context,_captains!.loadDocuments));
+      }
+      if(screen==57)field('control-document-instructions').clear();
     }
+    if(_ownDocuments!=null&&screen==16){_documentOffset=0;unawaited(_loadOwnDocuments(context));}
     if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
     if(role=='control'&&screen==5&&_reassign!=null){
       final selected=_controlTrips?.selected;
@@ -2363,6 +2539,19 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return result;
     }
     final list = [...screen.actions];
+    if(_ownDocuments!=null&&screen.number==16)return [for(final a in list)
+      if(a.target==null)a
+      else if(_documentKindAt(_ownDocumentRows[a.id]??-1) case final kind?)
+        ScreenAction(a.id,_ownDocuments!.kinds[kind]!,a.rect,a.target,visible:a.visible)];
+    if(_ownDocuments!=null&&screen.number==34)return [...list,
+      const ScreenAction('captain-34-expiry','تاريخ الانتهاء',Rect.fromLTWH(20,218,350,75),34),
+      const ScreenAction('captain-34-image','الصورة',Rect.fromLTWH(20,310,350,75),34)];
+    if(_review!=null&&screen.number==8){
+      final rows=_captains!.documents;
+      return [...list,for(var i=0;i<rows.length&&i<3;i++)
+        if(rows[i].file!=null&&_review!.canOpen)ScreenAction('control-08-document-$i',
+            dependencies.documentKindLabels[rows[i].kind]??rows[i].kind,Rect.fromLTWH(20,_reviewRowTops[i],350,65),8)];
+    }
     if(role=='control'&&[67,68].contains(screen.number)){
       return list.expand<ScreenAction>((a){
         final index=_captainRows[a.id];
@@ -2632,6 +2821,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(_ownDocuments!=null&&screen==16){
+      if(velocity<=-100&&_documentOffset+4<_documentKinds.length)_documentOffset+=4;
+      if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
+      notifyListeners();return;
+    }
     if(role=='control'&&[8,67,68].contains(screen)){
       final x=_captains;
       if(x!=null&&velocity.abs()>=100&&_currentRoute(c)){
@@ -2808,6 +3002,24 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if(_ownDocuments!=null){
+      if(screen==15&&t==16)return false;
+      if([16,34,36,37].contains(screen))return _activateOwnDocuments(c,screen,action);
+    }
+    if(_review!=null&&[8,57].contains(screen)&&t!=null){
+      final r=_review!;
+      if(r.busy)return true;
+      if(screen==57){await _rejectDocument(c);return true;}
+      if(t==49){await _approveDocuments(c);return true;}
+      if(t==57){
+        if(r.target!=null)return false;
+        _notice(c,r.canDecide?'افتح ملف الوثيقة المراد رفضها أولًا':'رفض الوثائق خارج صلاحياتك');return true;
+      }
+      final rows=_captains!.documents,index=int.tryParse(action.id.split('-').last)??-1;
+      if(index>=0&&index<rows.length&&action.label==(dependencies.documentKindLabels[rows[index].kind]??rows[index].kind))
+        await _openDocumentFile(c,rows[index]);
+      return true;
+    }
     if(role=='control'&&_captains!=null){
       final x=_captains!;
       if(_captainScreens.contains(screen)){
@@ -3355,6 +3567,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _reassign?.dispose();
     _captains?.removeListener(_changed);
     _captains?.dispose();
+    _review?.removeListener(_changed);
+    _review?.dispose();
+    _ownDocuments?.removeListener(_changed);
+    _ownDocuments?.dispose();
     _controlTrips?.removeListener(_changed);
     _controlTrips?.dispose();
     _history?.removeListener(_changed);

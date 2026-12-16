@@ -50,6 +50,18 @@ public class RouteRegistrationTests
         }
     }
 
+    internal static void EnableDocuments(Dictionary<string,string?> settings)
+    {
+        settings["CashCycle:EnableDocumentReview"]="true";
+        settings["CashCycle:DocumentRejectionReasons:0"]="unclear";
+        settings["Storage:Endpoint"]="https://storage.example.invalid";
+        settings["Storage:Region"]="auto";
+        settings["Storage:Bucket"]="nuqla-private";
+        settings["Storage:AccessKeyId"]="qualification";
+        settings["Storage:SecretAccessKey"]="qualification-only";
+        settings["MalwareScanner:Host"]="scanner.example.invalid";
+    }
+
     internal static Dictionary<string,string?> QualificationSettings()=>new()
     {
         ["ConnectionStrings:Nuqla"]="Host=localhost;Database=nuqla_route_registration_test;Username=qualification;Password=unused",
@@ -114,6 +126,7 @@ public class RouteRegistrationTests
             settings["CashCycle:ReassignmentPolicyVersion"]="1";
             settings["CashCycle:MaximumReassignments"]="2";
             settings["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
+            EnableDocuments(settings);
         }
         await using var factory=new ConfiguredFactory(settings);
         using var client=factory.CreateClient();
@@ -126,12 +139,13 @@ public class RouteRegistrationTests
             .ToArray();
         var allowed=new HashSet<string>(StringComparer.Ordinal)
         {
-            "getCaptain","listCaptains","listCaptainDocuments","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
+            "getCaptain","listCaptains","listCaptainDocuments","getCaptainById","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
             "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation","getTripLocation","getTripRoute","rateTrip","listReceivedRatings",
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
-        if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates"]);
+        if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates","createDocumentUpload",
+            "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -139,7 +153,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?54:52,actual.Length);
+        Assert.Equal(reassign?63:53,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

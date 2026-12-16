@@ -2,15 +2,18 @@ namespace Nuqla.Domain.Support;
 
 public enum AttachmentUploadStatus { Pending, Verifying, Ready, Rejected, Expired }
 
-/// <summary>Private ticket attachment, bound to the verified immutable storage object.
+/// <summary>Private uploaded file for one purpose, bound to the verified immutable storage object.
 /// Only a trusted storage/scanner worker may apply verification evidence.</summary>
 public sealed class SupportAttachment
 {
     private SupportAttachment() { }
     public const long MaxBytes = 20 * 1024 * 1024;
+    public const string TicketPurpose = "ticket", IdentityPurpose = "identity", VehicleDocumentPurpose = "vehicleDocument";
     public SupportAttachment(Guid ownerId, string fileName, string contentType,
-        long sizeBytes, string sha256, DateTimeOffset now)
+        long sizeBytes, string sha256, DateTimeOffset now, string purpose = TicketPurpose)
     {
+        if (purpose is not (TicketPurpose or IdentityPurpose or VehicleDocumentPurpose))
+            throw new ArgumentException("Unsupported upload purpose.");
         if (ownerId == Guid.Empty || string.IsNullOrWhiteSpace(fileName) ||
             fileName.Length > 255 || fileName is "." or ".." ||
             fileName.Any(c => char.IsControl(c) || c is '/' or '\\' or ':'))
@@ -22,6 +25,7 @@ public sealed class SupportAttachment
             sha256.Any(c => !(c is >= '0' and <= '9' or >= 'a' and <= 'f')))
             throw new ArgumentException("Invalid digest.");
         Id = Guid.NewGuid();
+        Purpose = purpose;
         OwnerId = ownerId;
         FileName = fileName;
         ContentType = contentType;
@@ -33,6 +37,7 @@ public sealed class SupportAttachment
 
     public Guid Id { get; private set; }
     public Guid OwnerId { get; private set; }
+    public string Purpose { get; private set; } = TicketPurpose;
     public string FileName { get; private set; } = null!;
     public string ContentType { get; private set; } = null!;
     public long SizeBytes { get; private set; }
@@ -78,7 +83,7 @@ public sealed class SupportAttachment
     {
         if (actorId != OwnerId) throw new UnauthorizedAccessException();
         if (ticketId == Guid.Empty) throw new ArgumentException("Invalid ticket.");
-        if (Status != AttachmentUploadStatus.Ready || ObjectVersion is null ||
+        if (Purpose != TicketPurpose || Status != AttachmentUploadStatus.Ready || ObjectVersion is null ||
             (TicketId is not null && TicketId != ticketId))
             throw new InvalidOperationException("state_conflict");
         if (TicketId == ticketId) return;

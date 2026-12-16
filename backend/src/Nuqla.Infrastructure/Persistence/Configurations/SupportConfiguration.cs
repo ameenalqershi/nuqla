@@ -78,6 +78,7 @@ public static class SupportConfiguration
         attachments.ToTable("ticket_attachments", schema, t =>
         {
             t.HasCheckConstraint("ck_attachment_size", "\"SizeBytes\" BETWEEN 1 AND 20971520");
+            t.HasCheckConstraint("ck_attachment_purpose", "\"Purpose\" IN ('ticket','identity','vehicleDocument') AND (\"TicketId\" IS NULL OR \"Purpose\" = 'ticket')");
             t.HasCheckConstraint("ck_attachment_version", "\"Version\" >= 1");
             t.HasCheckConstraint("ck_attachment_status", "\"Status\" IN ('Pending','Verifying','Ready','Rejected','Expired')");
             t.HasCheckConstraint("ck_attachment_ready", "(\"Status\" = 'Ready') = (\"ObjectVersion\" IS NOT NULL)");
@@ -87,6 +88,7 @@ public static class SupportConfiguration
         });
         attachments.HasKey(x => x.Id);
         attachments.Property(x => x.Id).ValueGeneratedNever();
+        attachments.Property(x => x.Purpose).HasMaxLength(32).HasDefaultValue(SupportAttachment.TicketPurpose).IsRequired();
         attachments.Property(x => x.FileName).HasMaxLength(255).IsRequired();
         attachments.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
         attachments.Property(x => x.Sha256).HasMaxLength(64).IsRequired();

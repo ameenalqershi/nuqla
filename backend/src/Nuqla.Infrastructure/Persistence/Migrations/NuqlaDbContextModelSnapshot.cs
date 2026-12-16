@@ -282,6 +282,27 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.DocumentFileView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "ReviewerId");
+
+                    b.ToTable("document_file_views", "captain_onboarding");
+                });
+
             modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.DocumentReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -309,6 +330,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .UseCollation("C");
 
                     b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReuploadInstructions")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
@@ -354,6 +379,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_document_decision", "(\"State\" = 'Pending' AND \"Version\" = 1 AND \"ReviewerId\" IS NULL AND \"AuditId\" IS NULL AND \"DecidedAt\" IS NULL AND \"Reason\" IS NULL)\nOR (\"State\" IN ('Approved','Rejected','Revoked') AND \"Version\" > 1\n AND \"ReviewerId\" IS NOT NULL AND \"ReviewerId\" <> \"CaptainId\" AND \"ReviewerId\" <> '00000000-0000-0000-0000-000000000000'\n AND \"AuditId\" IS NOT NULL AND \"AuditId\" <> '00000000-0000-0000-0000-000000000000'\n AND \"DecidedAt\" IS NOT NULL AND \"DecidedAt\" >= \"SubmittedAt\"\n AND ((\"State\" = 'Approved' AND \"Reason\" IS NULL AND \"DecidedAt\" < \"ExpiresAt\")\n   OR (\"State\" IN ('Rejected','Revoked') AND \"Reason\" IS NOT NULL AND length(btrim(\"Reason\")) > 0)))");
 
                             t.HasCheckConstraint("ck_document_ids", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND \"VerifiedFileId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"CaptainId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("ck_document_instructions", "\"ReuploadInstructions\" IS NULL OR (\"State\" = 'Rejected' AND length(btrim(\"ReuploadInstructions\")) > 0)");
 
                             t.HasCheckConstraint("ck_document_kind", "length(btrim(\"Kind\")) > 0 AND \"Kind\" = btrim(\"Kind\")");
 
@@ -1808,6 +1835,13 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("ticket");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1839,6 +1873,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_attachment_expiry", "\"ExpiresAt\" > \"CreatedAt\"");
 
                             t.HasCheckConstraint("ck_attachment_link", "\"TicketId\" IS NULL OR \"Status\" = 'Ready'");
+
+                            t.HasCheckConstraint("ck_attachment_purpose", "\"Purpose\" IN ('ticket','identity','vehicleDocument') AND (\"TicketId\" IS NULL OR \"Purpose\" = 'ticket')");
 
                             t.HasCheckConstraint("ck_attachment_ready", "(\"Status\" = 'Ready') = (\"ObjectVersion\" IS NOT NULL)");
 
@@ -2856,6 +2892,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.DocumentFileView", b =>
+                {
+                    b.HasOne("Nuqla.Domain.CaptainOnboarding.DocumentReview", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -39,6 +39,7 @@ public static class CaptainOnboardingConfiguration
                  AND "DetailsVersion" IS NOT NULL AND "DetailsVersion" > 0)
                 """);
             t.HasCheckConstraint("ck_document_window", "\"ExpiresAt\" > \"SubmittedAt\"");
+            t.HasCheckConstraint("ck_document_instructions", "\"ReuploadInstructions\" IS NULL OR (\"State\" = 'Rejected' AND length(btrim(\"ReuploadInstructions\")) > 0)");
             t.HasCheckConstraint("ck_document_kind", "length(btrim(\"Kind\")) > 0 AND \"Kind\" = btrim(\"Kind\")");
             t.HasCheckConstraint("ck_document_decision", """
                 ("State" = 'Pending' AND "Version" = 1 AND "ReviewerId" IS NULL AND "AuditId" IS NULL AND "DecidedAt" IS NULL AND "Reason" IS NULL)
@@ -56,6 +57,7 @@ public static class CaptainOnboardingConfiguration
         d.Property(x => x.State).HasConversion<string>().HasMaxLength(16);
         d.Property(x => x.Kind).HasMaxLength(128).UseCollation("C");
         d.Property(x => x.Reason).HasMaxLength(500);
+        d.Property(x => x.ReuploadInstructions).HasMaxLength(500);
         d.HasIndex(x => x.VerifiedFileId).IsUnique();
         d.HasIndex(x => x.AuditId).IsUnique();
         d.HasIndex(x => new { x.CaptainId, x.Kind, x.SubmittedAt }).IsUnique()
@@ -87,6 +89,12 @@ public static class CaptainOnboardingConfiguration
         history.HasOne<DocumentReview>().WithMany()
             .HasForeignKey(x => new { x.DocumentId, x.CaptainId })
             .HasPrincipalKey(x => new { x.Id, x.CaptainId }).OnDelete(DeleteBehavior.Restrict);
+        var views = model.Entity<DocumentFileView>();
+        views.ToTable("document_file_views", schema);
+        views.HasKey(x => x.Id);
+        views.Property(x => x.Id).ValueGeneratedNever();
+        views.HasIndex(x => new { x.DocumentId, x.ReviewerId });
+        views.HasOne<DocumentReview>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
 
     }
 }
