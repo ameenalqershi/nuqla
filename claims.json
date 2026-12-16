@@ -186,6 +186,7 @@
         ".github/workflows/ci.yml",
         "apps/captain/android/app/src/main/AndroidManifest.xml",
         "apps/captain/android/app/src/main/kotlin/com/nuqla/nuqla_captain/MainActivity.kt",
+        "apps/captain/android/app/src/main/kotlin/com/nuqla/nuqla_captain/TripLocationService.kt",
         "apps/captain/lib/features/design/generated/screen_03.dart",
         "apps/captain/lib/features/design/generated/screen_04.dart",
         "apps/captain/lib/features/design/generated/screen_05.dart",
