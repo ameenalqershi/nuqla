@@ -44,7 +44,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
       auth.addListener(_syncFareSession);
     }
     if (role == 'rider' && dependencies.enableCashCycle && (fareConfig != null || dependencies.enableTripRecovery)) {
-      _cashBooking = RiderCashBookingController(dependencies.api, auth, journal:dependencies.bookingJournal,
+      _cashBooking = RiderCashBookingController(dependencies.api, auth, journal:dependencies.bookingJournal, cancellationJournal:dependencies.cancellationJournal,
         scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null);
       _cashBooking!.addListener(_changed);
     }
@@ -1999,7 +1999,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
           final ok = await booking.cancel();
           if (_currentRoute(c)) {
             if (ok && booking.trip?.status == 'cancelled') _go(c,50,replace:true);
-            else _notice(c,booking.error ?? 'تعذر تأكيد الإلغاء');
+            else if(ok && !booking.cancellationUnresolved && !booking.canRequestCancellation) {
+              final next=_riderTripScreen();
+              if(next!=null)_go(c,next,replace:true);
+            } else _notice(c,booking.error ?? 'تعذر تأكيد الإلغاء');
           }
           return true;
         }

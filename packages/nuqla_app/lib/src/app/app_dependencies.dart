@@ -8,7 +8,7 @@ import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../trips/trip_recovery.dart';
-export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking;
+export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation;
 export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
@@ -28,7 +28,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
@@ -38,6 +38,7 @@ final class AppDependencies {
     api = _repository.api; auth = AuthController(_repository);
     if(enableTripRecovery && enableCashCycle && role=='rider') {
       this.bookingJournal=bookingJournal??SecureBookingJournal(uri);
+      this.cancellationJournal=cancellationJournal??SecureCancellationJournal(uri);
     }
 
     if (role == 'captain' && enableCashCycle) {
@@ -61,6 +62,7 @@ final class AppDependencies {
   final bool enableCashCycle;
   final bool enableTripRecovery;
   BookingJournal? bookingJournal;
+  CancellationJournal? cancellationJournal;
   DeviceLocationSource? locationSource;
   CaptainLocationPolicy? locationPolicy;
   final RiderFareQualification? riderFareQualification;

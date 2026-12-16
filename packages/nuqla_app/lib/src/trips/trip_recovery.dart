@@ -86,3 +86,47 @@ Future<Trip?> findRecoverableTrip(NuqlaClient api,Session session,
     throw const FormatException('Invalid recovered trip');
   return actual;
 }
+
+/// The already confirmed zero-fee cancellation, not a new authorization.
+/// Store the exact quote, fare identity and command key; never a token/code.
+final class PendingCancellation {
+  PendingCancellation(this.quote,this.fareQuoteId,this.key) {
+    if (!quote.canCancel || quote.tripVersion<1 || quote.fee.currency!='YER' ||
+        quote.currency!='YER' || quote.fee.minorUnits!=0 ||
+        !RegExp(r'^[!-~]{16,128}$').hasMatch(key) ||
+        !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(fareQuoteId)) {
+      throw const FormatException('Invalid cancellation journal');
+    }
+  }
+  final CancellationQuote quote;
+  final String fareQuoteId,key;
+  Map<String,dynamic> toJson()=>{'quote':quote.toJson(),'fareQuoteId':fareQuoteId,'key':key};
+  factory PendingCancellation.fromJson(Map<String,dynamic> json)=>PendingCancellation(
+    CancellationQuote.fromJson(json['quote'] as Map<String,dynamic>),
+    json['fareQuoteId'] as String,json['key'] as String);
+}
+
+abstract interface class CancellationJournal {
+  Future<PendingCancellation?> read(String actor);
+  Future<void> write(String actor,PendingCancellation value);
+  Future<void> clear(String actor);
+}
+
+final class SecureCancellationJournal implements CancellationJournal {
+  SecureCancellationJournal(Uri server):_namespace=Uri.encodeComponent(server.toString());
+  final String _namespace;
+  final _storage=const FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  String _key(String actor) {
+    if(!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(actor))throw const FormatException('Invalid actor');
+    return 'nuqla.cancellation.rider.$_namespace.$actor';
+  }
+  @override
+  Future<PendingCancellation?> read(String actor) async {
+    final value=await _storage.read(key:_key(actor));
+    return value==null?null:PendingCancellation.fromJson(jsonDecode(value) as Map<String,dynamic>);
+  }
+  @override
+  Future<void> write(String actor,PendingCancellation value)=>_storage.write(key:_key(actor),value:jsonEncode(value.toJson()));
+  @override
+  Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
+}
