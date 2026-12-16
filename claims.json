@@ -236,6 +236,7 @@
       "issue": 18,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "backend/src/Nuqla.Api/Finance",
         "backend/src/Nuqla.Application/Finance",
         "backend/src/Nuqla.Domain/Finance",
         "backend/src/Nuqla.Infrastructure/Finance",
