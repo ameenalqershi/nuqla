@@ -183,6 +183,12 @@
       "issue": 13,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_03.dart",
+        "apps/captain/lib/features/design/generated/screen_04.dart",
+        "apps/captain/lib/features/design/generated/screen_05.dart",
+        "apps/captain/lib/features/design/generated/screen_06.dart",
+        "apps/captain/lib/features/design/generated/screen_07.dart",
+        "apps/captain/test/trip_original_runtime_test.dart",
         "apps/rider/lib/features/design/generated/screen_09.dart",
         "apps/rider/lib/features/design/generated/screen_22.dart",
         "apps/rider/lib/features/design/generated/screen_32.dart",
