@@ -49,6 +49,7 @@
       "issue": 8,
       "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
+        ".github/workflows/container.yml",
         "apps/captain/ios/Runner/Info.plist",
         "apps/captain/lib/document_image_picker.dart",
         "apps/captain/lib/features/design/generated/screen_16.dart",
@@ -75,6 +76,7 @@
         "apps/rider/test/push_registration_test.dart",
         "backend/.dockerignore",
         "backend/Dockerfile",
+        "backend/Dockerfile.dockerignore",
         "backend/src/Nuqla.Api/CaptainOnboarding",
         "backend/src/Nuqla.Api/Messaging",
         "backend/src/Nuqla.Application/CaptainOnboarding",
@@ -90,6 +92,7 @@
         "backend/tests/Nuqla.UnitTests/CaptainOnboarding",
         "backend/tests/Nuqla.UnitTests/Storage",
         "docs/KEYS.ar.md",
+        "infra/apps",
         "infra/docker",
         "packages/nuqla_api_client",
         "packages/nuqla_app/lib/src/captains",
