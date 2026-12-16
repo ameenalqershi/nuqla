@@ -44,7 +44,7 @@ public sealed class SerialSchemaMigrationTests
         var index = Array.FindIndex(migrations, x => x.EndsWith("_CaptainOnboardingStorage", StringComparison.Ordinal));
         Assert.True(index > 0);
         Assert.Equal(Previous, migrations[index - 1]);
-        Assert.Equal(new[] {"document_file_views","document_reviews","review_decisions","review_revisions"},
+        Assert.Equal(new[] {"document_file_views","document_reviews","registrations","review_decisions","review_revisions","vehicle_decisions"},
             db.Model.GetEntityTypes().Where(x => x.GetSchema() == "captain_onboarding")
                 .Select(x => x.GetTableName()).Order().ToArray());
     }
@@ -203,6 +203,8 @@ public sealed class SerialSchemaMigrationTests
             Assert.Equal(before, await Snapshot(pg.ConnectionString, ["authorization", "trips", "dispatch"]));
             Assert.Empty(await db.Set<DocumentFileView>().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Support.PushDevice>().ToListAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.CaptainOnboarding.CaptainRegistrationRecord>().ToListAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.CaptainOnboarding.VehicleDecisionRecord>().ToListAsync());
 
             var issuer = Guid.NewGuid();
             var resource = Guid.NewGuid();
@@ -340,13 +342,14 @@ public sealed class SerialSchemaMigrationTests
                 m=>m.EndsWith("_CaptainProjectionStampStorage",StringComparison.Ordinal));
             var assignmentPresentationMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripAssignmentPresentationStorage",StringComparison.Ordinal));
+            var registrationMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainRegistrationStorage",StringComparison.Ordinal));
             var pushDeviceMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_PushDeviceStorage",StringComparison.Ordinal));
             var documentFileMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainDocumentFileStorage",StringComparison.Ordinal));
             var releaseMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_AssignmentReleaseHistory",StringComparison.Ordinal));
             var noShowMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportedNoShowStorage",StringComparison.Ordinal));
             var ratingMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripParticipantRatingStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration),
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -461,7 +464,7 @@ public sealed class SerialSchemaMigrationTests
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
               AND NOT (schemaname = 'pricing' AND tablename = 'fare_quote_presentation')
               AND NOT (schemaname = 'fleet' AND tablename IN ('duty_observations','captain_projection_stamps'))
-              AND NOT (schemaname = 'captain_onboarding' AND tablename = 'document_file_views')
+              AND NOT (schemaname = 'captain_onboarding' AND tablename IN ('document_file_views','registrations','vehicle_decisions'))
               AND NOT (schemaname = 'support' AND tablename = 'push_devices')
             ORDER BY schemaname, tablename
             """, conn))

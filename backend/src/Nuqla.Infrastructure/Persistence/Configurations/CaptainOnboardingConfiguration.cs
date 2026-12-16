@@ -95,6 +95,23 @@ public static class CaptainOnboardingConfiguration
         views.Property(x => x.Id).ValueGeneratedNever();
         views.HasIndex(x => new { x.DocumentId, x.ReviewerId });
         views.HasOne<DocumentReview>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
-
+        var joined = model.Entity<CaptainRegistrationRecord>();
+        joined.ToTable("registrations", schema, t => t.HasCheckConstraint("ck_registration_identity", """
+            ("ProtectedNationalNumber" IS NULL) = ("NationalNumberFingerprint" IS NULL)
+            AND ("ProtectedNationalNumber" IS NULL) = ("IdentitySubmittedAt" IS NULL)
+            """));
+        joined.HasKey(x => x.CaptainId);
+        joined.Property(x => x.CaptainId).ValueGeneratedNever();
+        joined.Property(x => x.ProtectedNationalNumber).HasMaxLength(1024);
+        joined.Property(x => x.NationalNumberFingerprint).HasMaxLength(64);
+        joined.HasIndex(x => x.NationalNumberFingerprint).IsUnique();
+        joined.HasIndex(x => x.CityId);
+        joined.HasOne<Nuqla.Domain.Identity.UserAccount>().WithMany().HasForeignKey(x => x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+        var vehicles = model.Entity<VehicleDecisionRecord>();
+        vehicles.ToTable("vehicle_decisions", schema);
+        vehicles.HasKey(x => x.Id);
+        vehicles.Property(x => x.Id).ValueGeneratedNever();
+        vehicles.Property(x => x.Reason).HasMaxLength(500);
+        vehicles.HasIndex(x => new { x.VehicleId, x.VehicleVersion }).IsUnique();
     }
 }

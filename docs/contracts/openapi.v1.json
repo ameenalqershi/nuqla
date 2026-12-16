@@ -32687,12 +32687,22 @@
           "drivingLicenseUploadId": {
             "type": "string",
             "format": "uuid"
+          },
+          "identityExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "drivingLicenseExpiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "nationalNumber",
           "identityUploadId",
-          "drivingLicenseUploadId"
+          "drivingLicenseUploadId",
+          "identityExpiresAt",
+          "drivingLicenseExpiresAt"
         ]
       },
       "FileUploadRequest": {

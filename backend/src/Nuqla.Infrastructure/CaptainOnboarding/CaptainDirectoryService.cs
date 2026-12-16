@@ -135,6 +135,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
                 query.Where(a=>matching.Any(d=>d.CaptainId==a.Id&&d.State==state));
         }
         var vehicles=db.Set<RegisteredVehicle>().AsNoTracking();
+        if(filter.CityId is {} city)query=query.Where(a=>db.Set<CaptainRegistrationRecord>().Any(r=>r.CaptainId==a.Id&&r.CityId==city));
         if(filter.CategoryId is {} category)query=query.Where(a=>vehicles.Any(v=>v.CaptainId==a.Id&&v.CategoryId==category));
         if(filter.DocumentStatus is {} document)
         {
@@ -173,9 +174,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
 
     private static void Validate(CaptainFilter filter)
     {
-        // Captain cities are not recorded yet; refuse instead of ignoring the filter.
-        if(filter.CityId is not null)throw AppFault.Invalid("تصفية المدينة غير متاحة بعد");
-        if(filter.CategoryId==Guid.Empty||
+        if(filter.CityId==Guid.Empty||filter.CategoryId==Guid.Empty||
            filter.Availability is not (null or "offline" or "online" or "break" or "busy")||
            filter.Status is not (null or "pending" or "approved" or "rejected" or "suspended")||
            filter.DocumentStatus is not (null or "pending" or "approved" or "rejected" or "expired")||

@@ -849,7 +849,7 @@ public sealed class CoordinatedFareStorageTests
                 await Expect(HttpStatusCode.Forbidden,$"/{applicant}/documents");
                 await Expect(HttpStatusCode.BadRequest,"?cursor="+other.ToString("N"));
                 await Expect(HttpStatusCode.BadRequest,"?status=unknown");
-                await Expect(HttpStatusCode.BadRequest,"?cityId="+Guid.NewGuid());
+                await Expect(HttpStatusCode.BadRequest,"?cityId="+Guid.Empty);
                 var head=await Captains("?limit=1");
                 Assert.Equal(busy,Assert.Single(head.Items).Id);Assert.NotNull(head.NextCursor);
                 var tail=await Captains("?limit=1&cursor="+head.NextCursor);

@@ -23,6 +23,7 @@
   "NUQLA_GPS_MAX_ACCURACY_METERS": 30,
   "NUQLA_CAPTAIN_DOCUMENTS": true,
   "NUQLA_DOCUMENT_KINDS": "national_id=الهوية الشخصية;driving_license=رخصة القيادة;vehicle_registration=استمارة المركبة;vehicle_insurance=التأمين",
+  "NUQLA_CAPTAIN_REGISTRATION": true,
   "NUQLA_VEHICLE_DOCUMENT_KINDS": "vehicle_registration,vehicle_insurance",
   "NUQLA_DOCUMENT_REJECTION_REASONS": "unclear_photo=الصورة غير واضحة;wrong_document=الوثيقة غير مطابقة للنوع;data_mismatch=البيانات لا تطابق الحساب;expired=الوثيقة منتهية"
 }
