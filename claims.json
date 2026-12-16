@@ -62,6 +62,9 @@
       "issue": 9,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_01.dart",
+        "apps/captain/lib/features/design/generated/screen_21.dart",
+        "apps/captain/test/captain_duty_original_runtime_test.dart",
         "apps/control/lib/features/design/generated/screen_11.dart",
         "apps/control/lib/features/design/generated/screen_59.dart",
         "backend/src/Nuqla.Api/Fleet",
@@ -72,6 +75,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetDutyConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Fleet",
         "backend/tests/Nuqla.UnitTests/Fleet",
+        "packages/nuqla_app/lib/src/fleet/application/captain_duty_controller.dart",
         "packages/nuqla_app/lib/src/fleet/application/vehicle_category_controller.dart",
         "packages/nuqla_app/test/vehicle_category_controller_test.dart"
       ],
