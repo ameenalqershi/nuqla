@@ -53,6 +53,6 @@ test('alternative page is rejected',()=>rejects(dir=>{
   fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,'// substitute');
 },/Replacement page is forbidden/));
 test('preview-only original registry cannot qualify production runtime',()=>rejects(dir=>
-  mutate(dir,entry,s=>s.replace(/NuqlaRuntimeApp\s*\(role: 'rider', screens: nuqlaScreens, start: 1, home: 2\)/,'SubstitutePage()')),/production runtime must use original screens/));
+  mutate(dir,entry,s=>s.replace(/NuqlaRuntimeApp\s*\((?=role: 'rider', screens: nuqlaScreens, start: 1, home: 2\b)/,'SubstitutePage(')),/production runtime must use original screens/));
 test('wrong runtime role is rejected',()=>rejects(dir=>
   mutate(dir,entry,s=>s.replace("NuqlaRuntimeApp(role: 'rider'","NuqlaRuntimeApp(role: 'captain'")),/runtime role mismatch/));
