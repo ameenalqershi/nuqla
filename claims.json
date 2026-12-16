@@ -185,7 +185,7 @@
     },
     {
       "issue": 13,
-      "agent": "nuqla-owner-resume-20261216",
+      "agent": "nuqla-claude-reassign-20261216",
       "paths": [
         ".github/workflows/ci.yml",
         "apps/captain/android/app/build.gradle.kts",
@@ -230,7 +230,9 @@
         "packages/nuqla_app/lib/src/device_location/google_trip_map.dart",
         "packages/nuqla_app/lib/src/trips"
       ],
-      "claimedAt": "2026-12-14T01:53:07.843Z"
+      "claimedAt": "2026-12-14T01:53:07.843Z",
+      "recoveredFrom": "nuqla-owner-resume-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7782312805"
     },
     {
       "issue": 14,
