@@ -100,7 +100,8 @@
         "packages/nuqla_app/lib/src/notifications/application/push_registration_controller.dart",
         "packages/nuqla_app/pubspec.yaml",
         "tools/expand-screen-contracts.mjs",
-        "tools/generate-contracts.mjs"
+        "tools/generate-contracts.mjs",
+        "tools/test-original-design-guard.mjs"
       ],
       "claimedAt": "2026-12-14T01:41:24.889Z"
     },
