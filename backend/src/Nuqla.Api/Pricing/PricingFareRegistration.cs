@@ -19,7 +19,7 @@ public static class PricingFareRegistration
         limits.Validate();
         if (services.Any(d => d.ServiceType == typeof(FareRequestLimits) ||
             d.ServiceType == typeof(IPricingFleetCommitGuard) || d.ServiceType == typeof(IPricingZoneCommitGuard) ||
-            d.ServiceType == typeof(CoordinatedFareContextResolver) || d.ServiceType == typeof(FareQuoteCommand) ||
+            d.ServiceType == typeof(IFareCandidateDiscovery) || d.ServiceType == typeof(CoordinatedFareContextResolver) || d.ServiceType == typeof(FareQuoteCommand) ||
             d.ServiceType == typeof(FareOptionsService) || d.ServiceType == typeof(CoordinatedFareRequests)))
             throw new InvalidOperationException("Verified fare composition already configured.");
         // Validate explicit owner-supplied dependencies before adding handlers.
@@ -27,12 +27,13 @@ public static class PricingFareRegistration
         foreach (var required in new[] { typeof(IFareRequestPolicyAuthority),
             typeof(IFareGeography), typeof(IFleetGeography), typeof(IFleetCatalogStore),
             typeof(FleetDispatchService), typeof(IZoneEvidenceGuard),
-            typeof(IPricingRepository), typeof(PricingService), typeof(IIdempotentCommand) })
+            typeof(IPricingRepository), typeof(PricingService), typeof(IIdempotentCommand), typeof(IUnitOfWork) })
             if (services.Count(d => d.ServiceType == required) != 1)
                 throw new InvalidOperationException($"Exactly one {required.Name} registration is required.");
         services.AddSingleton(limits);
         services.AddScoped<IPricingFleetCommitGuard, PricingFleetCommitGuard>();
         services.AddScoped<IPricingZoneCommitGuard, PricingZoneCommitGuard>();
+        services.AddScoped<IFareCandidateDiscovery, ScopedFareCandidateDiscovery>();
         services.AddScoped<CoordinatedFareContextResolver>();
         services.AddScoped<FareQuoteCommand>();
         services.AddScoped<FareOptionsService>();

@@ -45,6 +45,16 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         var quote=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId &&
             q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
         var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
+        var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
+            a.Id==trip.CaptainId).ToListAsync(ct);
+        var result=Project(trip,quote,snapshot,people);
+        CheckSession(session);
+        return result;
+    }
+
+    internal static Trip Project(TripLifecycle trip,StoredQuote? quote,FareQuotePresentation? snapshot,
+        IReadOnlyList<UserAccount> people)
+    {
         if(quote is null || snapshot is null || quote.RouteEvidence is not {} route ||
             trip.PaymentMethodId!=InitialCashPolicy.MethodId || quote.CategoryId!=trip.CategoryId ||
             quote.TariffVersion!=trip.TariffVersion || quote.AmountMinorUnits!=trip.QuotedFareMinor ||
@@ -52,8 +62,6 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
             route.PickupLatitude!=trip.PickupLatitude || route.PickupLongitude!=trip.PickupLongitude ||
             route.DestinationLatitude!=trip.DestinationLatitude || route.DestinationLongitude!=trip.DestinationLongitude)
             throw Incomplete();
-        var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
-            a.Id==trip.CaptainId).ToListAsync(ct);
         TripParty Party(Guid person,string role)
         {
             var profile=people.SingleOrDefault(a=>a.Id==person && a.Role==role);
@@ -83,7 +91,6 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         var wireQuote=new WireQuote(quote.Id,quote.CategoryId,snapshot.CategoryName,quote.Seats,
             new Money(quote.AmountMinorUnits,"YER"),quote.DistanceMeters,quote.DurationSeconds,
             snapshot.PickupEtaMinSeconds,snapshot.PickupEtaMaxSeconds,true,quote.ExpiresAt,quote.TariffVersion);
-        CheckSession(session);
         // Full UUID-derived reference is collision-free and stable, not a
         // synthetic short number that might refer to another trip.
         return new Trip(trip.Id,"NU-"+trip.Id.ToString("N"),trip.RiderId,rider,

@@ -16,7 +16,7 @@ public sealed record CoordinatedFareContext(ResolvedFareContext Fare, string Cat
     int PickupEtaMinSeconds, int PickupEtaMaxSeconds);
 
 public sealed class CoordinatedFareContextResolver(IFareGeography geography,
-    FleetDispatchService fleet, IFleetGeography pickupEstimates, TimeProvider clock)
+    FleetDispatchService fleet, IFleetGeography pickupEstimates, TimeProvider clock, IFareCandidateDiscovery? discovery = null)
 {
     public async Task<CoordinatedFareContext> ResolveAsync(AuthenticatedActor actor, FareRequest request,
         int passengers, bool peakApplies, TimeSpan maximumRouteAge, TimeSpan presenceLimit,
@@ -135,7 +135,11 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
             throw Conflict("المسار غير صالح أو سياسة المنطقة غير معتمدة");
 
         // A bounded scan intentionally makes no claim about unscanned candidates.
-        var page = await fleet.FindCandidatesAsync(categoryId, passengers, null, scanLimit, presenceLimit, ct);
+        // Isolated in-memory qualification callers may use the direct port;
+        // registered production composition always supplies scoped discovery.
+        var page = discovery is null
+            ? await fleet.FindCandidatesAsync(categoryId, passengers, null, scanLimit, presenceLimit, ct)
+            : await discovery.ReadAsync(categoryId, passengers, scanLimit, presenceLimit, ct);
         var estimates = new List<PickupEstimate>();
         var point = new GeoCoordinate(route.Pickup.Point.Latitude, route.Pickup.Point.Longitude);
         foreach (var candidate in page.Candidates)

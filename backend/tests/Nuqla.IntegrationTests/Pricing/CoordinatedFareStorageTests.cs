@@ -8,6 +8,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Pricing;
+using Nuqla.Api.Fleet;
+using Nuqla.Api.Trips;
+using Nuqla.Application.CaptainOnboarding;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Payments;
+using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.CaptainOnboarding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -176,6 +183,8 @@ public sealed class CoordinatedFareStorageTests
         var b = new FleetCategory(Guid.NewGuid(), "Large", 6, true, null);
         var empty = new FleetCategory(Guid.NewGuid(), "Unavailable", 4, true, null);
         var approved = new Dictionary<Guid, Guid>();
+        var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
+        var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
         var created = false;
         try
         {
@@ -185,8 +194,10 @@ public sealed class CoordinatedFareStorageTests
                 created = true;
                 await DatabaseMigrator.MigrateAsync(db);
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey, default);
-                db.AddRange(a, b, empty);
-                db.Add(new UserAccount(rider.Id, IdentityTestHost.Phone(), "rider", now));
+                db.AddRange(a, b, empty, reviewer);
+                var riderAccount=new UserAccount(rider.Id, IdentityTestHost.Phone(), "rider", now);
+                riderAccount.UpdateProfile("Verified rider",null,null);
+                db.Add(riderAccount);
                 new ZoneRepository(db).Add(zone);
                 foreach (var category in new[] { a, b })
                 {
@@ -206,10 +217,29 @@ public sealed class CoordinatedFareStorageTests
                         $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(captain)}, 0))");
                     await new TrackingRepository(db).StoreLatestAsync(captain, new(point, now, 5, 1), default);
                 }
+                await db.SaveChangesAsync();
+                var reviews=new CaptainReviewStore(db,documents,clock);
+                foreach(var (captain,vehicle) in approved)
+                {
+                    var identityDoc=Guid.NewGuid();var vehicleDoc=Guid.NewGuid();
+                    await reviews.StageSubmissionAsync(new DocumentReview(identityDoc,captain,null,null,"id",
+                        Guid.NewGuid(),now,now.AddHours(1)),default);
+                    await db.SaveChangesAsync();
+                    await reviews.StageDecisionAsync(captain,identityDoc,1,true,false,reviewer.Id,Guid.NewGuid(),null,default);
+                    await db.SaveChangesAsync();
+                    await reviews.StageSubmissionAsync(new DocumentReview(vehicleDoc,captain,vehicle,1,"vehicle",
+                        Guid.NewGuid(),now,now.AddHours(1)),default);
+                    await db.SaveChangesAsync();
+                    await reviews.StageDecisionAsync(captain,vehicleDoc,1,true,false,reviewer.Id,Guid.NewGuid(),null,default);
+                    await db.SaveChangesAsync();
+                    var evidence=(await reviews.CaptainAsync(captain,default))!;
+                    await reviews.StageCaptainApprovalAsync(captain,evidence.ReviewVersion,reviewer.Id,Guid.NewGuid(),default);
+                    await db.SaveChangesAsync();
+                }
                 await tx.CommitAsync(default);
             }
             // Use the opt-in HTTP composition on the actual migrated database.
-            // Only the external road/approval and product-policy inputs are controlled.
+            // External road and product policy are controlled; review eligibility uses persisted CAP evidence.
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
             builder.Configuration["ConnectionStrings:Nuqla"] = cs.ConnectionString;
@@ -221,9 +251,10 @@ public sealed class CoordinatedFareStorageTests
             builder.Services.AddSingleton<IRoadRouteProvider>(io);
             builder.Services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<NuqlaDbContext>()));
             builder.Services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<NuqlaDbContext>()));
-            builder.Services.AddSingleton<IFleetApprovalAuthority>(new MultiApproval(approved));
-            builder.Services.AddScoped<IFleetEligibilitySource, CatalogEligibilitySource>();
-            builder.Services.AddScoped<FleetDispatchService>();
+            builder.Services.AddSingleton(documents);
+            builder.Services.AddScoped<IFleetReviewEvidenceSource>(sp=>new CaptainReviewStore(
+                sp.GetRequiredService<NuqlaDbContext>(),documents,clock));
+            builder.Services.AddVerifiedFleetEligibility();
             builder.Services.AddScoped<IZoneRepository, ZoneRepository>();
             builder.Services.AddScoped<ITrackingRepository, TrackingRepository>();
             builder.Services.AddScoped<IZoneCatalogReadFence, PostgresZoneCatalogReadFence>();
@@ -237,6 +268,8 @@ public sealed class CoordinatedFareStorageTests
                 TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, 10);
             builder.Services.AddVerifiedFareRequests(limits);
             Assert.Throws<InvalidOperationException>(() => builder.Services.AddVerifiedFareRequests(limits));
+            builder.Services.AddCashTripBooking();
+            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddCashTripBooking());
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -244,6 +277,7 @@ public sealed class CoordinatedFareStorageTests
             app.UseRateLimiter();
             app.UseAuthorization();
             app.MapVerifiedFareRequests("quoteFare", "quoteFareOptions");
+            app.MapCashTripBooking();
             await app.StartAsync();
             string token, captainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -344,6 +378,59 @@ public sealed class CoordinatedFareStorageTests
             }
             Assert.Equal(4, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
             Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
+            // Complete the real quote->cash booking transaction through HTTP.
+            var booking=new BookingRequest(quote.Id,InitialCashPolicy.MethodId,io.Pickup,io.Destination);
+            async Task<HttpResponseMessage> Book(BookingRequest payload,string requestKey,string bearer)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Post,"/api/v1/trips"){Content=JsonContent.Create(payload)};
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                msg.Headers.Add("Idempotency-Key",requestKey);
+                return await client.SendAsync(msg);
+            }
+            var bookingKey=Guid.NewGuid().ToString("N");
+            using(var wrong=await Book(booking,bookingKey,captainToken))
+                Assert.Equal(HttpStatusCode.Forbidden,wrong.StatusCode);
+            using(var mismatchBooking=await Book(booking with{Pickup=io.Destination},bookingKey,token))
+                Assert.Equal(HttpStatusCode.Conflict,mismatchBooking.StatusCode);
+            io.Unavailable=true;
+            using(var outage=await Book(booking,bookingKey,token))
+                Assert.Equal(HttpStatusCode.ServiceUnavailable,outage.StatusCode);
+            Assert.Empty(await verify.Set<TripLifecycle>().ToListAsync());
+            Assert.Null((await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(q=>q.Id==quote.Id)).ConsumedBookingId);
+            io.Unavailable=false;
+            var responses=await Task.WhenAll(Book(booking,bookingKey,token),Book(booking,bookingKey,token));
+            Assert.All(responses,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));
+            var trip=wire.Decode<Trip>(await responses[0].Content.ReadAsStringAsync());
+            var replayTrip=wire.Decode<Trip>(await responses[1].Content.ReadAsStringAsync());
+            Assert.Equal(trip.Id,replayTrip.Id);
+            Assert.Equal("searching",trip.Status);
+            Assert.Equal("pending",trip.PaymentStatus);
+            Assert.Equal("Verified rider",trip.Rider.DisplayName);
+            Assert.Equal(io.Pickup,trip.Pickup);
+            Assert.Equal(quote,trip.Quote);
+            Assert.Null(trip.CaptainId);
+            Assert.Equal("\"1\"",responses[0].Headers.ETag?.Tag);
+            Assert.Equal(trip.Id,(await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(q=>q.Id==quote.Id)).ConsumedBookingId);
+            Assert.Single(await verify.Set<TripLifecycle>().AsNoTracking().ToListAsync());
+            Assert.Equal(1,await verify.IdempotencyRecords.CountAsync(r=>r.OperationId=="bookTrip"));
+            var beforeReplay=io.RouteCalls;
+            io.Unavailable=true;
+            using(var replayBooking=await Book(booking,bookingKey,token))
+            {
+                replayBooking.EnsureSuccessStatusCode();
+                Assert.Equal(trip.Id,wire.Decode<Trip>(await replayBooking.Content.ReadAsStringAsync()).Id);
+            }
+            Assert.Equal(beforeReplay,io.RouteCalls);
+            io.Unavailable=false;
+            using(var keyMismatch=await Book(booking with{QuoteId=result.Quotes[0].Id},bookingKey,token))
+                Assert.Equal(HttpStatusCode.Conflict,keyMismatch.StatusCode);
+            using(var active=await Book(booking with{QuoteId=result.Quotes[0].Id},Guid.NewGuid().ToString("N"),token))
+            {
+                Assert.Equal(HttpStatusCode.Conflict,active.StatusCode);
+                Assert.Equal("active_trip_exists",wire.Decode<Problem>(await active.Content.ReadAsStringAsync()).Code);
+            }
+            Assert.Null((await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(q=>q.Id==result.Quotes[0].Id)).ConsumedBookingId);
+            Assert.Single(await verify.Set<TripLifecycle>().AsNoTracking().ToListAsync());
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

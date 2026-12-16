@@ -37,6 +37,13 @@ public sealed class TripBookingParticipant(NuqlaDbContext db, PricingService pri
             await db.Set<TripLifecycle>().AsNoTracking().AnyAsync(x => x.Id == tripId || x.QuoteId == quoteId,ct))
             throw new AppFault(409,"state_conflict","تم استخدام عرض السعر أو معرف الرحلة");
 
+        if (db.Set<TripLifecycle>().Local.Any(x => x.RiderId == actor.Id &&
+                x.Status is TripLifecycleStatus.Searching or TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving or TripLifecycleStatus.Arrived or TripLifecycleStatus.InProgress) ||
+            await db.Set<TripLifecycle>().AsNoTracking().AnyAsync(x => x.RiderId == actor.Id &&
+                (x.Status == TripLifecycleStatus.Searching || x.Status == TripLifecycleStatus.Assigned ||
+                 x.Status == TripLifecycleStatus.Arriving || x.Status == TripLifecycleStatus.Arrived ||
+                 x.Status == TripLifecycleStatus.InProgress),ct))
+            throw new AppFault(409,"active_trip_exists","لديك رحلة نشطة بالفعل");
         var owned = await new PricingRepository(db).FindQuoteAsync(actor.Id,quoteId,ct) ?? throw AppFault.Missing();
         // Seats come from the persisted quote, not from the public booking DTO.
         var consumed = await pricing.ConsumeVerifiedForBookingAsync(actor,quoteId,tripId,
