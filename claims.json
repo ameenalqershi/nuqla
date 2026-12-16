@@ -174,13 +174,23 @@
       "issue": 13,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/rider/lib/features/design/generated/screen_09.dart",
+        "apps/rider/lib/features/design/generated/screen_22.dart",
+        "apps/rider/lib/features/design/generated/screen_32.dart",
+        "apps/rider/lib/features/design/generated/screen_33.dart",
+        "apps/rider/lib/features/design/generated/screen_34.dart",
+        "apps/rider/lib/features/design/generated/screen_35.dart",
+        "apps/rider/lib/features/design/generated/screen_36.dart",
+        "apps/rider/lib/features/design/generated/screen_50.dart",
+        "apps/rider/test/cash_booking_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Trips",
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Trips",
         "backend/tests/Nuqla.IntegrationTests/Trips",
-        "backend/tests/Nuqla.UnitTests/Trips"
+        "backend/tests/Nuqla.UnitTests/Trips",
+        "packages/nuqla_app/lib/src/trips"
       ],
       "claimedAt": "2026-12-14T01:53:07.843Z"
     },
