@@ -175,6 +175,7 @@
       "issue": 13,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "backend/src/Nuqla.Api/Trips",
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
@@ -182,9 +183,7 @@
         "backend/tests/Nuqla.IntegrationTests/Trips",
         "backend/tests/Nuqla.UnitTests/Trips"
       ],
-      "claimedAt": "2026-12-14T01:53:07.843Z",
-      "recoveredFrom": "trp01-agent-20261214-0450",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/13#issuecomment-7752697106"
+      "claimedAt": "2026-12-14T01:53:07.843Z"
     },
     {
       "issue": 15,
