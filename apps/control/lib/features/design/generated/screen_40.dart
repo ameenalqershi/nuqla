@@ -160,7 +160,7 @@ class ControlScreen40 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "control-trip-management-unavailable", "للطلبات المؤهلة",
+                            "control-trip-reassign-state", "للطلبات المؤهلة",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

@@ -26,6 +26,7 @@ import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
+import '../dispatch/trip_reassignment_controller.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../device_location/rider_device_pickup.dart';
 import '../device_location/google_trip_map.dart';
@@ -111,6 +112,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(dependencies.enableControlTripRead&&role=='control') {
       _controlTrips=TripHistoryController(auth,dependencies.sessionApi,role);
       _controlTrips!.addListener(_changed);
+      if(dependencies.enableControlReassignment) {
+        _reassign=TripReassignmentController(auth,dependencies.sessionApi,dependencies.reassignmentReasons);
+        _reassign!.addListener(_changed);
+      }
     }
     if(dependencies.enableTripHistory&&['rider','captain'].contains(role)) {
       _history=TripHistoryController(auth,dependencies.sessionApi,role);
@@ -381,6 +386,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final h=_controlTrips,t=h?.selected;
     if(key=='control-trip-list-scope')return h?.canList==true?'ضمن صلاحياتك • كل الفترات':'الرحلات غير متاحة';
     if(key=='control-trip-management-unavailable')return 'الإجراء غير متاح';
+    if(key=='control-trip-reassign-state')return _reassign?.eligible(t)==true?'للطلبات المؤهلة':'الإجراء غير متاح';
     if(key.startsWith('control-trip-row-')||key.startsWith('control-trip-sub-')){
       final index=int.tryParse(key.split('-').last)??-1;
       final trip=_controlTripAt(index),title=key.startsWith('control-trip-row-');
@@ -405,6 +411,65 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':t.timeline.last.eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(t.timeline.last.status),
       _=>'—',
     };
+  }
+  TripReassignmentController? _reassign;
+  static const _reassignRows=[
+    Rect.fromLTWH(20,132,350,65),Rect.fromLTWH(20,208,350,65),Rect.fromLTWH(20,284,350,65),
+  ];
+  static String _minutes(int seconds){
+    final n=(seconds+59)~/60;
+    return n==1?'دقيقة':n==2?'دقيقتان':n<=10?'$n دقائق':'$n دقيقة';
+  }
+  String _reassignText(String key){
+    final r=_reassign,t=r?.trip;
+    if(key=='control-reassign-reference')return t==null?'الرحلة غير متاحة':'الرحلة ${t.referenceNumber}';
+    if(key=='control-reassign-confirm'){
+      return r?.busy==true?'جارٍ التحقق':r?.unresolved==true?'إعادة المحاولة':'تأكيد إعادة التعيين';
+    }
+    final index=int.tryParse(key.split('-').last)??-1,rows=r?.rows??const <DispatchCandidate>[];
+    final name=key.startsWith('control-reassign-name-');
+    if(index<0||index>=rows.length){
+      if(!name||index!=0)return '';
+      return r?.busy==true?'جارٍ البحث عن الكباتن':r?.error!=null?'تعذر تحميل الكباتن':
+          t==null?'إعادة التعيين غير متاحة':'لا يوجد كباتن مؤهلون الآن';
+    }
+    final row=rows[index];
+    return name?row.displayName:'${_minutes(row.pickupEtaSeconds)} • '
+        '${row.rating?.toStringAsFixed(1)??'بدون تقييم'} • متاح';
+  }
+  Widget _reassignReason(Text original){
+    final r=_reassign,code=r?.reasonCode;
+    return PopupMenuButton<String>(
+      key:const ValueKey('design-field-reassign-reason'),
+      enabled:r?.canChoose==true,padding:EdgeInsets.zero,tooltip:'سبب التدخل',
+      onSelected:(value){if(!_disposed)r?.chooseReason(value);},
+      itemBuilder:(_)=>[for(final e in (r?.reasons??const <String,String>{}).entries)
+        PopupMenuItem<String>(value:e.key,child:Text(e.value))],
+      child:_replacement(original,code==null?'اختر السبب':r!.reasons[code]!),
+    );
+  }
+  Future<void> _loadReassignment(BuildContext c,Future<void> Function() read)async{
+    await read();
+    final error=_reassign?.error;
+    if(error!=null&&_currentRoute(c))_notice(c,error);
+  }
+  Future<void> _submitReassignment(BuildContext c)async{
+    final r=_reassign,h=_controlTrips;
+    if(r==null||h==null||!r.canSubmit||!_currentRoute(c))return;
+    final result=await r.submit();
+    if(!_currentRoute(c))return;
+    if(result!=null){
+      _notice(c,'أُرسل العرض إلى الكابتن البديل وبانتظار قبوله');
+      Navigator.of(c).popUntil((route)=>route.settings.name=='/screen/3'||route.isFirst);
+      return;
+    }
+    _notice(c,r.error??'تعذر إعادة التعيين');
+    if(!r.needsRefresh)return;
+    // A refusal means the trip or captain changed: show current facts only.
+    final ok=await h.refreshSelected();
+    if(!_currentRoute(c))return;
+    if(ok&&h.selected!=null&&r.open(h.selected!)){await _loadReassignment(c,r.load);}
+    else{r.close();}
   }
   Future<void> _openControlTrip(BuildContext c,Trip row)async{
     final h=_controlTrips;
@@ -1574,6 +1639,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key=='control-reassign-reason')return _reassignReason(original);
+    if(key.startsWith('control-reassign-'))return _replacement(original,_reassignText(key));
     if(key.startsWith('control-trip-'))return _replacement(original,_controlTripText(key));
     if(key.startsWith('no-show-')){
       final d=_dispatch;
@@ -1932,6 +1999,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
+    if(role=='control'&&screen==5&&_reassign!=null){
+      final selected=_controlTrips?.selected;
+      if(selected!=null&&_reassign!.open(selected)){unawaited(_loadReassignment(context,_reassign!.load));}
+      else{_reassign!.close();}
+    }
     if(_history!=null&&screen==_historyScreen)unawaited(_history!.load());
     if(role=='captain'&&screen==50&&_ratings!=null)unawaited(_ratings!.loadReceived());
     if(screen!=20&&role=='rider'&&_pickupSession!=null) {
@@ -2179,7 +2251,23 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if(screen.number==4||screen.number==40){
         return list.where((a)=>a.target==null||(h?.selected!=null&&h?.busy!=true&&
-            (a.target==69||screen.number==4&&a.target==40))).toList();
+            (a.target==69||screen.number==4&&a.target==40||
+              screen.number==40&&a.target==5&&_reassign?.eligible(h?.selected)==true))).toList();
+      }
+      if(screen.number==5){
+        final r=_reassign;
+        return [
+          for(final a in list)
+            if(a.target==null||r?.canSubmit==true)
+              a.target==null?a:ScreenAction(a.id,_reassignText('control-reassign-confirm'),a.rect,a.target),
+          // The original candidate rows become selectable; nothing is drawn
+          // except the registry's existing selection outline.
+          if(r?.canChoose==true)
+            for(final (index,row) in r!.rows.indexed)
+              ScreenAction('control-05-candidate-$index',
+                r.captainId==row.captainId?'${row.displayName}، محدد':row.displayName,
+                _reassignRows[index],5,selection:'candidate-${r.epoch}'),
+        ];
       }
       return list.where((a)=>a.target==null).toList();
     }
@@ -2403,6 +2491,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(role=='control'&&screen==5){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        final r=_reassign;
+        if(r!=null)await _loadReassignment(c,velocity<0?r.next:r.previous);
+      }
+      return;
+    }
     if(role=='control'&&[3,69].contains(screen)){
       final h=_controlTrips;
       if(h!=null&&velocity.abs()>=100&&_currentRoute(c)){
@@ -2570,8 +2665,18 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(screen==3){
         final index=_controlTripRows[action.id],row=index==null?null:_controlTripAt(index);
         if(row!=null&&action.label==_controlTripTitle(row))await _openControlTrip(c,row);
+      }else if(screen==5){
+        final r=_reassign;
+        if(r==null)return true;
+        if(action.selection!=null){
+          final index=int.tryParse(action.id.split('-').last)??-1;
+          if(!r.canChoose||index<0||index>=r.rows.length||action.selection!='candidate-${r.epoch}')return true;
+          r.choose(r.rows[index]);
+          return false;
+        }
+        await _submitReassignment(c);
       }else if(h?.selected!=null&&([4,40].contains(screen))&&
-          (t==69||screen==4&&t==40)){
+          (t==69||screen==4&&t==40||screen==40&&t==5&&_reassign?.eligible(h?.selected)==true)){
         await _openControlTripSection(c,t);
       }
       return true;
@@ -3077,6 +3182,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _cashBooking?.dispose();
     _ratings?.removeListener(_changed);
     _ratings?.dispose();
+    _reassign?.removeListener(_changed);
+    _reassign?.dispose();
     _controlTrips?.removeListener(_changed);
     _controlTrips?.dispose();
     _history?.removeListener(_changed);

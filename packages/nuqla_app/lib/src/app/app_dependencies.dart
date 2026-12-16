@@ -15,6 +15,7 @@ import '../trips/trip_recovery.dart';
 export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
 export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, BackgroundTripLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
+import '../dispatch/trip_reassignment_controller.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
 
 /// Qualification-only configuration. The caller must provide a pickup
@@ -32,7 +33,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ')}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -42,6 +43,12 @@ final class AppDependencies {
     }
     this.tripPollInterval=poll;
     if(enableControlTripRead&&role!='control')throw ArgumentError('Control trip reads require the control role');
+    this.reassignmentReasons=reassignmentReasons??TripReassignmentController.parseReasons(
+        const String.fromEnvironment('NUQLA_REASSIGNMENT_REASONS'));
+    if(enableControlReassignment&&(!enableControlTripRead||
+        !TripReassignmentController.validReasons(this.reassignmentReasons))) {
+      throw ArgumentError('Control reassignment requires control trip reads and configured reasons');
+    }
     if(enableTripRatings&&(!enableCashCycle||!['rider','captain'].contains(role))) {
       throw ArgumentError('Trip ratings require the participant cash cycle');
     }
@@ -133,6 +140,8 @@ final class AppDependencies {
   final bool enableTripRatings;
   final bool enableReportedNoShow;
   final bool enableControlTripRead;
+  final bool enableControlReassignment;
+  late final Map<String,String> reassignmentReasons;
   final bool enableGoogleTripMap;
   final Widget Function(TripMapFrame)? tripMapBuilder;
   final bool enableGooglePickupMap;
