@@ -21,7 +21,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.riderFareQualification, ControlPricingScope? controlPricingScope}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, ControlPricingScope? controlPricingScope}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
@@ -32,6 +32,7 @@ final class AppDependencies {
   }
   /// Explicit qualification switch. Production entry points do not enable it.
   final bool enableReportingDashboard;
+  final bool enableCashEarnings;
   final RiderFareQualification? riderFareQualification;
   final ControlPricingScope? controlPricingScope;
   Stream<Session?> get sessionChanges => _repository.changes;

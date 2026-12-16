@@ -18,6 +18,7 @@ import '../notifications/presentation/notice_inbox_slots.dart';
 import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
+import '../finance/cash_earnings_controller.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -48,6 +49,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
         initialSession: _reportSession, sessionChanges: dependencies.sessionChanges);
       _reporting!.addListener(_changed);
       auth.addListener(_syncReportSession);
+    }
+    if (role == 'captain' && dependencies.enableCashEarnings) {
+      _cashEarnings = CashEarningsController(dependencies.api, auth);
+      _cashEarnings!.addListener(_changed);
     }
     if (role == 'rider' || role == 'captain') {
       _wallet = WalletReadController(dependencies.api, auth, role);
@@ -151,6 +156,47 @@ final class OriginalDesignRuntime extends DesignRuntime {
         notifyListeners();
       }
     }
+  }
+
+  CashEarningsController? _cashEarnings;
+
+  String _cashEarningsText(String key) {
+    final controller = _cashEarnings;
+    final data = controller?.data;
+    if (key == 'earnings-period') {
+      if (controller?.busy == true) return 'جارٍ تحميل الأرباح';
+      if (data == null) return 'الأرباح غير متاحة';
+      final from = CashEarningsController.dayKey(CashEarningsController.yemenTime(data.from));
+      final to = CashEarningsController.dayKey(CashEarningsController.yemenTime(
+          data.to.subtract(const Duration(microseconds: 1))));
+      return '$from — $to';
+    }
+    if (data == null) return key == 'earnings-net' ? 'غير متاح' : '';
+    if (key.startsWith('earnings-day-')) {
+      final index = int.tryParse(key.split('-').last);
+      final days = controller!.chartDays;
+      return index != null && index >= 0 && index < days.length
+          ? days[index].day.substring(8) : '';
+    }
+    return switch (key) {
+      'earnings-net' => _money(data.net),
+      'earnings-net-change' => data.netChangeBasisPoints == null
+          ? 'صافي بعد العمولة' : _change(data.netChangeBasisPoints!),
+      'earnings-trips' => data.trips.toString(),
+      'earnings-trips-change' => data.tripsChangeBasisPoints == null
+          ? 'رحلات محصلة' : _change(data.tripsChangeBasisPoints!),
+      'earnings-hours' => '${data.onlineMinutes ~/ 60}:${(data.onlineMinutes % 60).toString().padLeft(2, '0')}',
+      'earnings-hours-period' => 'الوقت المرصود',
+      'earnings-chart-title' => 'صافي آخر 7 أيام',
+      _ => '',
+    };
+  }
+
+  @override
+  double? metric(String key) {
+    if (!key.startsWith('earnings-bar-')) return null;
+    final index = int.tryParse(key.split('-').last);
+    return index == null ? null : _cashEarnings?.chartRatio(index);
   }
 
   WalletReadController? _wallet;
@@ -498,6 +544,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('earnings-')) return _replacement(original, _cashEarningsText(key));
     if (key.startsWith('wallet-')) return _replacement(original, _walletText(key));
     if (key.startsWith('inbox-')) {
       if (!_readSessionCurrent) {
@@ -810,6 +857,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (_cashEarnings != null) {
+      if (screen == 8) {
+        _cashEarnings!.load();
+      } else {
+        _cashEarnings!.reset();
+      }
+    }
     if (_wallet != null) {
       if (screen == _walletScreen) {
         _wallet!.loadWallet();
@@ -1546,6 +1600,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _fare?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
+    _cashEarnings?.removeListener(_changed);
+    _cashEarnings?.dispose();
     _wallet?.removeListener(_changed);
     _wallet?.dispose();
     auth.removeListener(_syncReadSessions);
