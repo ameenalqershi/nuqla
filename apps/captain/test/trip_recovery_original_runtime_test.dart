@@ -1,11 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_captain/navigation_registry.dart';
-import 'original_runtime_test.dart' show MemoryVault,session,jsonResponse;
+import 'original_runtime_test.dart' show MemoryVault,actor,session,jsonResponse,tapKey;
 import 'dispatch_original_runtime_test.dart' show DispatchFixture,tripId;
+
+final class MemoryCashJournal implements CashConfirmationJournal {
+  final values=<String,PendingCashConfirmation>{};
+  bool failWrite=false;
+  @override
+  Future<PendingCashConfirmation?> read(String actor) async=>values[actor];
+  @override
+  Future<void> write(String actor,PendingCashConfirmation value) async{
+    if(failWrite)throw StateError('Storage unavailable');
+    values[actor]=value;
+  }
+  @override
+  Future<void> clear(String actor) async{values.remove(actor);}
+}
+
+Future<void> waitFor(WidgetTester tester,bool Function() ready) async{
+  for(var i=0;i<100&&!ready();i++){
+    await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+    await tester.pump(const Duration(milliseconds:20));
+  }
+  await tester.pumpAndSettle();expect(ready(),isTrue);
+}
 
 void main(){
   for(final status in ['assigned','completed']){
@@ -16,7 +39,7 @@ void main(){
       final trip=fixture.trip(status,status=='assigned'?2:5);
       var reads=0;
       final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
-        baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+        cashConfirmationJournal:MemoryCashJournal(),baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
         transport:MockClient((r)async{
           expect(r.method,'GET');
           expect(r.headers['authorization'],'Bearer access-token-verified');
@@ -41,4 +64,59 @@ void main(){
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('cash attestation journal survives a committed lost response and clears only after owned receipt',
+      (tester) async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final f=DispatchFixture(),journal=MemoryCashJournal();
+    var networkLost=true;
+    final keys=<String>[];
+    AppDependencies create()=>AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
+      cashConfirmationJournal:journal,baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        expect(r.headers['authorization'],'Bearer access-token-verified');
+        final trip=f.trip('completed',f.collected?6:5);
+        if(r.url.path=='/api/v1/trips') {
+          return jsonResponse(TripPage(items:r.url.queryParameters['status']=='completed'?[trip]:[]).toJson());
+        }
+        if(r.url.path=='/api/v1/trips/$tripId') {
+          expect(r.method,'GET');return jsonResponse(trip.toJson());
+        }
+        if(r.url.path=='/api/v1/trips/$tripId/cash-confirmation') {
+          expect(r.method,'POST');
+          final pending=journal.values[actor];
+          expect(pending,isNotNull);
+          expect(r.headers['idempotency-key'],pending!.key);
+          expect(r.headers['if-match'],'"5"');
+          expect(pending.minorUnits,167500);
+          keys.add(pending.key);f.collected=true;
+          if(networkLost)return http.Response('lost reply',503);
+          return jsonResponse(TripCashConfirmation(tripId:tripId,
+            amount:const Money(minorUnits:167500,currency:'YER'),confirmedAt:f.now).toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    final first=create();
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:53,dependencies:first));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-7')).evaluate().isNotEmpty);
+    journal.failWrite=true;
+    await tapKey(tester,'captain-07-fig-19:2140');
+    expect(keys,isEmpty);expect(f.collected,isFalse);
+    journal.failWrite=false;
+    await tapKey(tester,'captain-07-fig-19:2140');
+    expect(keys,hasLength(1));expect(f.collected,isTrue);
+    expect(journal.values[actor],isNotNull);
+    expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());first.dispose();
+    networkLost=false;
+    final second=create();addTearDown(second.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:53,dependencies:second));
+    await waitFor(tester,()=>keys.length==2&&journal.values.isEmpty);
+    expect(keys[0],keys[1]);
+    expect(find.byKey(const ValueKey('screen-53')),findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-7')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

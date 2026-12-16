@@ -130,3 +130,45 @@ final class SecureCancellationJournal implements CancellationJournal {
   @override
   Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
 }
+
+/// Captain cash attestation has no secret input. Freeze its exact version
+/// and expected amount before transmission, independently of trip recovery.
+final class PendingCashConfirmation {
+  PendingCashConfirmation(this.tripId,this.fareQuoteId,this.version,this.minorUnits,this.key) {
+    final uuid=RegExp(r'^[0-9a-fA-F-]{36}$');
+    if(!uuid.hasMatch(tripId)||!uuid.hasMatch(fareQuoteId)||version<1||
+        minorUnits<=0||!RegExp(r'^[!-~]{16,128}$').hasMatch(key)) {
+      throw const FormatException('Invalid cash confirmation journal');
+    }
+  }
+  final String tripId,fareQuoteId,key;
+  final int version,minorUnits;
+  Map<String,dynamic> toJson()=>{'tripId':tripId,'fareQuoteId':fareQuoteId,
+    'version':version,'minorUnits':minorUnits,'key':key};
+  factory PendingCashConfirmation.fromJson(Map<String,dynamic> json)=>PendingCashConfirmation(
+    json['tripId'] as String,json['fareQuoteId'] as String,json['version'] as int,
+    json['minorUnits'] as int,json['key'] as String);
+}
+abstract interface class CashConfirmationJournal {
+  Future<PendingCashConfirmation?> read(String actor);
+  Future<void> write(String actor,PendingCashConfirmation value);
+  Future<void> clear(String actor);
+}
+final class SecureCashConfirmationJournal implements CashConfirmationJournal {
+  SecureCashConfirmationJournal(Uri server):_namespace=Uri.encodeComponent(server.toString());
+  final String _namespace;
+  final _storage=const FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  String _key(String actor) {
+    if(!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(actor))throw const FormatException('Invalid actor');
+    return 'nuqla.cash.captain.$_namespace.$actor';
+  }
+  @override
+  Future<PendingCashConfirmation?> read(String actor) async {
+    final value=await _storage.read(key:_key(actor));
+    return value==null?null:PendingCashConfirmation.fromJson(jsonDecode(value) as Map<String,dynamic>);
+  }
+  @override
+  Future<void> write(String actor,PendingCashConfirmation value)=>_storage.write(key:_key(actor),value:jsonEncode(value.toJson()));
+  @override
+  Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
+}

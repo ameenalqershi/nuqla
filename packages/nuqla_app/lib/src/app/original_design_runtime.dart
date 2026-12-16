@@ -52,7 +52,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _duty = CaptainDutyController(dependencies.api, auth);
       _duty!.addListener(_changed);
       _dispatch = CaptainDispatchController(dependencies.api,auth,
-        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null);
+        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null,
+        cashJournal:dependencies.cashConfirmationJournal);
       _dispatch!.addListener(_changed);
       final source=dependencies.locationSource, policy=dependencies.locationPolicy;
       if (source!=null && policy!=null) {

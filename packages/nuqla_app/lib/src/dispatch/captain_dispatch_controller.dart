@@ -9,12 +9,13 @@ import '../trips/trip_recovery.dart';
 /// One original offer card, one exact pending command, and one server-owned
 /// trip. No client-side simulation of assignment, arrival or cash collection.
 final class CaptainDispatchController extends ChangeNotifier {
-  CaptainDispatchController(this.api, this.auth,{this.scopedApi}) : _session = auth.session {
+  CaptainDispatchController(this.api, this.auth,{this.scopedApi,this.cashJournal}) : _session = auth.session {
     auth.addListener(_authChanged);
   }
   final NuqlaClient api;
   final AuthController auth;
   final NuqlaClient Function(Session)? scopedApi;
+  final CashConfirmationJournal? cashJournal;
   bool recovered=false;
   bool get recoveryRequired=>scopedApi!=null&&!recovered;
   Session? _session;
@@ -54,8 +55,17 @@ final class CaptainDispatchController extends ChangeNotifier {
     if(!live||busy)return Future.value(false);
     final session=_session!,generation=_generation;
     return _run(() async {
-      final result=await findRecoverableTrip(scopedApi!(session),session,_validate,
-        current:()=>_current(generation));
+      final client=scopedApi!(session);
+      bool current()=>_current(generation);
+      final pending=await cashJournal?.read(session.actorId);
+      if(!current())throw StateError('Session changed');
+      if(pending!=null) {
+        final result=await _reconcileCash(client,session,pending,current);
+        if(result.paymentStatus=='pending') {
+          return (){_trip=result;recovered=true;};
+        }
+      }
+      final result=await findRecoverableTrip(client,session,_validate,current:current);
       return () {
         recovered=true;
         if(result!=null && (activeTripStates.contains(result.status) ||
@@ -135,19 +145,63 @@ final class CaptainDispatchController extends ChangeNotifier {
     return retry();
   }
 
+  Future<Trip> _reconcileCash(NuqlaClient client,Session session,
+      PendingCashConfirmation pending,bool Function() current) async {
+    if(!current())throw StateError('Session changed');
+    TripCashConfirmation? receipt;
+    try {
+      receipt=await client.confirmCashReceipt(id:pending.tripId,idempotencyKey:pending.key,
+          ifMatch:'"${pending.version}"');
+      if(receipt.tripId!=pending.tripId||receipt.amount.currency!='YER'||
+          receipt.amount.minorUnits!=pending.minorUnits)throw const FormatException('Invalid cash replay');
+    } on ApiException catch(e) {
+      if(e.statusCode!=412 && !(e.statusCode==409&&e.problem?.code=='state_conflict'))rethrow;
+    }
+    if(!current())throw StateError('Session changed');
+    final result=await client.getTrip(id:pending.tripId);
+    _validate(result);
+    if(!current()||result.id!=pending.tripId||result.quote.id!=pending.fareQuoteId||
+        result.status!='completed'||result.finalFare?.minorUnits!=pending.minorUnits||
+        result.version<=pending.version||!['pending','succeeded'].contains(result.paymentStatus)||
+        (receipt!=null&&(result.paymentStatus!='succeeded'||
+          (result.completedAt!=null&&receipt.confirmedAt.isBefore(result.completedAt!))))) {
+      throw const FormatException('Cash confirmation outcome unresolved');
+    }
+    if(!current())throw StateError('Session changed');
+    await cashJournal!.clear(session.actorId);
+    return result;
+  }
+
   Future<bool> retry() {
     final command = _pending;
     if (command == null) return Future.value(false);
     final wasUncertain = _uncertain;
+    final session=_session;
+    final generation=_generation;
     return _run(() async {
+      final client=session==null?api:(scopedApi?.call(session)??api);
       final version = '"${command.version}"';
       if (command.kind == 'reject') {
-        await api.rejectOffer(id:command.id,body:Reason(reasonCode:command.reason!),
+        await client.rejectOffer(id:command.id,body:Reason(reasonCode:command.reason!),
           idempotencyKey:command.key,ifMatch:version);
         return () { _clearCommand(); _clearOffer(); };
       }
       if (command.kind == 'cash') {
-        final receipt = await api.confirmCashReceipt(id:command.id,
+        if(cashJournal!=null) {
+          final current=_trip;
+          if(session==null||current==null||current.id!=command.id||current.finalFare==null)
+            throw const FormatException('Missing cash confirmation source');
+          final pending=PendingCashConfirmation(current.id,current.quote.id,command.version,
+              current.finalFare!.minorUnits,command.key);
+          await cashJournal!.write(session.actorId,pending);
+          if(!_current(generation))throw StateError('Session changed');
+          final result=await _reconcileCash(client,session,pending,()=>_current(generation));
+          return () {
+            _trip=result; cashConfirmed=result.paymentStatus=='succeeded'; _clearCommand();
+            if(!cashConfirmed)error='لم يتأكد التحصيل؛ تحقق من حالة الرحلة';
+          };
+        }
+        final receipt = await client.confirmCashReceipt(id:command.id,
           idempotencyKey:command.key,ifMatch:version);
         final current = _trip;
         if (current == null || receipt.tripId != current.id ||
@@ -158,8 +212,8 @@ final class CaptainDispatchController extends ChangeNotifier {
         return () { cashConfirmed = true; _clearCommand(); };
       }
       final result = command.kind == 'accept'
-          ? await api.acceptOffer(id:command.id,idempotencyKey:command.key,ifMatch:version)
-          : await api.transitionTrip(id:command.id,body:TripAction(action:command.kind,startCode:command.code),
+          ? await client.acceptOffer(id:command.id,idempotencyKey:command.key,ifMatch:version)
+          : await client.transitionTrip(id:command.id,body:TripAction(action:command.kind,startCode:command.code),
               idempotencyKey:command.key,ifMatch:version);
       _validate(result);
       final expected = switch(command.kind) {
@@ -182,7 +236,7 @@ final class CaptainDispatchController extends ChangeNotifier {
           e.statusCode == 404 || e.statusCode == 412 ||
           (e.statusCode == 409 && ['offer_expired','offer_already_taken','captain_unavailable',
             'start_code_invalid','start_code_expired','state_conflict'].contains(code)));
-      if (definitive && !wasUncertain) {
+      if (definitive && !wasUncertain && !(command.kind=='cash'&&cashJournal!=null)) {
         _clearCommand();
         if (['accept','reject'].contains(command.kind)) _clearOffer();
       } else {
@@ -195,7 +249,8 @@ final class CaptainDispatchController extends ChangeNotifier {
     final old = trip;
     if (old == null || unresolved) return Future.value(false);
     return _run(() async {
-      final result = await api.getTrip(id:old.id);
+      final client=scopedApi?.call(_session!)??api;
+      final result = await client.getTrip(id:old.id);
       _validate(result);
       if (result.id != old.id || result.version < old.version || result.quote.id != old.quote.id) {
         throw const FormatException('Invalid trip revision');
