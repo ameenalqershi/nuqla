@@ -184,6 +184,7 @@
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
         ".github/workflows/ci.yml",
+        "apps/captain/android/app/build.gradle.kts",
         "apps/captain/android/app/src/main/AndroidManifest.xml",
         "apps/captain/android/app/src/main/kotlin/com/nuqla/nuqla_captain/MainActivity.kt",
         "apps/captain/android/app/src/main/kotlin/com/nuqla/nuqla_captain/TripLocationService.kt",
@@ -195,6 +196,7 @@
         "apps/captain/test/device_location_original_runtime_test.dart",
         "apps/captain/test/trip_original_runtime_test.dart",
         "apps/captain/test/trip_recovery_original_runtime_test.dart",
+        "apps/rider/android/app/build.gradle.kts",
         "apps/rider/android/app/src/main/AndroidManifest.xml",
         "apps/rider/android/app/src/main/kotlin/com/nuqla/nuqla_rider/MainActivity.kt",
         "apps/rider/lib/features/design/generated/screen_09.dart",
@@ -209,6 +211,7 @@
         "apps/rider/lib/features/design/generated/screen_50.dart",
         "apps/rider/test/cash_booking_original_runtime_test.dart",
         "apps/rider/test/device_pickup_original_runtime_test.dart",
+        "apps/rider/test/google_map_original_runtime_test.dart",
         "apps/rider/test/trip_recovery_original_runtime_test.dart",
         "apps/rider/test/trip_tracking_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Trips",
@@ -218,7 +221,9 @@
         "backend/src/Nuqla.Infrastructure/Trips",
         "backend/tests/Nuqla.IntegrationTests/Trips",
         "backend/tests/Nuqla.UnitTests/Trips",
+        "packages/nuqla_app/android_maps",
         "packages/nuqla_app/lib/src/device_location",
+        "packages/nuqla_app/lib/src/device_location/google_trip_map.dart",
         "packages/nuqla_app/lib/src/trips"
       ],
       "claimedAt": "2026-12-14T01:53:07.843Z"
