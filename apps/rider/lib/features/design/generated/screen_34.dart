@@ -24,7 +24,7 @@ class RiderScreen34 extends StatelessWidget {
               Positioned(
                 left: 0,
                 top: 0,
-                child: Container(
+                child: DesignMapSlot("rider-route-map-34", child: Container(
                   width: 390,
                   height: 530,
                   clipBehavior: Clip.antiAlias,
@@ -1115,7 +1115,7 @@ class RiderScreen34 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_MAP_SLOT:rider-route-map-34
               ),
               Positioned(
                 left: 22,

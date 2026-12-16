@@ -6,6 +6,8 @@ import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import '../device_location/google_trip_map.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../device_location/rider_device_pickup.dart';
 export '../device_location/rider_device_pickup.dart' show RiderPickupPolicy;
@@ -30,7 +32,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING')}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -39,6 +41,10 @@ final class AppDependencies {
       throw ArgumentError('Trip polling requires cash recovery and a bounded 5–60 second interval');
     }
     this.tripPollInterval=poll;
+    if(enableGoogleTripMap&&!enableTripTracking) {
+      throw ArgumentError('Google trip maps require owned trip tracking');
+    }
+
     if(enableTripTracking&&(poll==null||!enableTripRecovery||!enableCashCycle||
         !['rider','captain'].contains(role))) {
       throw ArgumentError('Live tracking requires the scoped trip recovery and polling composition');
@@ -108,6 +114,8 @@ final class AppDependencies {
   final bool enableCashCycle;
   final bool enableTripRecovery;
   final bool enableTripTracking;
+  final bool enableGoogleTripMap;
+  final Widget Function(TripMapFrame)? tripMapBuilder;
   late final Duration? tripPollInterval;
   BookingJournal? bookingJournal;
   CancellationJournal? cancellationJournal;

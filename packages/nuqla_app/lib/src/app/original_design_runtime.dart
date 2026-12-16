@@ -26,6 +26,7 @@ import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../device_location/rider_device_pickup.dart';
+import '../device_location/google_trip_map.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -551,6 +552,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   Timer? _trackingExpiry;
   int _trackingGeneration=0;
   bool _trackingLoading=false,_trackingPublished=false;
+  TripRoute? _displayRoute;
+  LocationUpdate? _displayLocation;
+  TripMapFrame? _mapFrame;
+  void _clearDisplayTracking() {
+    _trackingExpiry?.cancel();_trackingPublished=false;
+    _displayRoute=null;_displayLocation=null;_mapFrame=null;
+  }
   Trip? get _trackingTrip=>role=='rider'?_cashBooking?.trip:_dispatch?.trip;
   bool get _trackingAllowed=>dependencies.enableTripTracking&&_pollForeground&&!auth.busy&&
       ['assigned','arriving','arrived','inProgress'].contains(_trackingTrip?.status)&&
@@ -562,9 +570,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     return !time.isAfter(now)&&now.difference(time)<=const Duration(seconds:30);
   }
   TripRoute? get _verifiedRoute {
-    final t=_trackingTrip,route=_tracking?.route,fix=_tracking?.location;
+    final t=_trackingTrip,route=_displayRoute,fix=_displayLocation;
     if(!_trackingPublished||!_trackingAllowed||!identical(_trackingSession,auth.session)||
-        t==null||route==null||fix==null||_tracking?.tripId!=t.id||
+        t==null||route==null||fix==null||
         route.tripId!=t.id||route.version!=t.version||
         !_freshTime(fix.recordedAt)||!_freshTime(route.route.calculatedAt)||
         !fix.accuracyMeters.isFinite||fix.accuracyMeters<=0||
@@ -575,7 +583,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     return route;
   }
   void _clearTracking() {
-    ++_trackingGeneration;_trackingExpiry?.cancel();_trackingPublished=false;
+    ++_trackingGeneration;_clearDisplayTracking();
     final old=_tracking;_tracking=null;_trackingSession=null;
     if(old!=null){old.removeListener(_changed);old.dispose();}
   }
@@ -585,9 +593,15 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         _cashBooking?.cancellationUnresolved==true||_dispatch?.busy==true||
         _dispatch?.unresolved==true)return;
     final trip=_trackingTrip!,session=auth.session!;
-    // Each load has the exact original session token and its own generation.
-    _clearTracking();
-    final generation=_trackingGeneration;
+    // Keep a still-authorized fresh frame while a serial refresh is
+    // pending. It has its own expiry and is cleared on any failed read.
+    if(_verifiedRoute==null)_clearTracking();
+    else {
+      final old=_tracking;
+      _tracking=null;
+      old?.dispose();
+    }
+    final generation=++_trackingGeneration;
     _trackingLoading=true;
     final reader=TripTrackingController(dependencies.sessionApi(session),auth:auth);
     _tracking=reader;_trackingSession=session;
@@ -600,13 +614,27 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if(generation==_trackingGeneration)_clearTracking();
         return;
       }
+      _clearDisplayTracking();
+      _displayRoute=reader.route;
+      _displayLocation=reader.location;
       _trackingPublished=true;
       if(_verifiedRoute!=null) {
         final deadline=reader.location!.recordedAt.add(const Duration(seconds:30));
         final routeDeadline=reader.route!.route.calculatedAt.add(const Duration(seconds:30));
         final until=deadline.isBefore(routeDeadline)?deadline:routeDeadline;
+        final published=_displayRoute;
+        try {
+          _mapFrame=TripMapFrame(tripId:trip.id,version:trip.version,
+              points:published!.route.points,captain:_displayLocation!.point,
+              target:trip.status=='inProgress'?trip.destination.point:trip.pickup.point,
+              expiresAt:until,top:role=='rider'?140:150,bottom:role=='rider'?40:50);
+        } on FormatException {
+          _clearDisplayTracking();
+        }
         _trackingExpiry=Timer(until.difference(DateTime.now().toUtc()),(){
-          if(!_disposed&&generation==_trackingGeneration){_clearTracking();notifyListeners();}
+          if(!_disposed&&identical(_displayRoute,published)){
+            _clearDisplayTracking();notifyListeners();
+          }
         });
       }else{
         _clearTracking();
@@ -615,7 +643,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }finally{_trackingLoading=false;}
   }
   Widget _trackingMapText(Text original,String label) {
-    final route=_verifiedRoute,fix=_tracking?.location;
+    final route=_verifiedRoute,fix=_displayLocation;
     final child=_replacement(original,label);
     if(route==null||fix==null)return child;
     return Tooltip(message:'موقع الكابتن المؤكد: ${fix.point.latitude.toStringAsFixed(6)}, '
@@ -623,6 +651,22 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         '${(route.remainingDistanceMeters/1000).toStringAsFixed(1)} كم متبقية. الخريطة غير حية.',
         child:child);
   }
+  @override
+  Widget mapSlot(BuildContext context,String key,Container original) {
+    if(!dependencies.enableGoogleTripMap)return original;
+    final screen=int.tryParse(key.split('-').last);
+    final frame=_mapFrame;
+    // The original map rectangle is the only replacement; all other
+    // artwork, controls and hitboxes remain untouched.
+    Widget content=unavailableTripMap('الموقع أو المسار غير متاح');
+    if(screen!=null&&_trackingScreen(screen)&&_currentRoute(context)&&
+        _verifiedRoute!=null&&frame!=null&&frame.fresh&&frame.version==_trackingTrip?.version) {
+      content=dependencies.tripMapBuilder?.call(frame)??GoogleTripMap(key:ValueKey(frame.tripId),frame:frame);
+    }
+    return SizedBox(width:original.constraints!.maxWidth,height:original.constraints!.maxHeight,
+        child:content);
+  }
+
   String? get _trackingEta {
     final route=_verifiedRoute;
     return route==null?null:'${(route.remainingSeconds+59)~/60} دقائق';

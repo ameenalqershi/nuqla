@@ -8,6 +8,7 @@ android {
     namespace = "com.nuqla.nuqla_captain"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+    sourceSets.getByName("main").java.srcDir(rootProject.file("../../../packages/nuqla_app/android_maps"))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -23,6 +24,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["NUQLA_MAPS_KEY"] = providers.environmentVariable("NUQLA_CAPTAIN_MAPS_KEY").orElse("").get()
     }
 
     buildTypes {
@@ -42,4 +44,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("com.google.android.gms:play-services-maps:19.2.0")
 }

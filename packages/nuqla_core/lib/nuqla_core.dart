@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 abstract class DesignRuntime extends ChangeNotifier {
   Widget value(String key, Text original);
   double? metric(String key) => null;
+  Widget mapSlot(BuildContext context,String key,Container original)=>original;
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
   void longPress(BuildContext context, int screen, ScreenAction action) {}
@@ -50,6 +51,17 @@ class DesignText extends StatelessWidget {
     final runtime = _DesignScope.of(context);
     return runtime == null ? original : runtime.value(binding, original);
   }
+}
+
+/// The exact original map artwork remains the preview child. A runtime
+/// may replace only that existing map rectangle with real geography.
+class DesignMapSlot extends StatelessWidget {
+  const DesignMapSlot(this.binding,{super.key,required this.child});
+  final String binding;
+  final Container child;
+  @override
+  Widget build(BuildContext context)=>
+      _DesignScope.of(context)?.mapSlot(context,binding,child)??child;
 }
 
 /// A numeric binding on an original chart bar. In review mode the exact

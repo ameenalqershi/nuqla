@@ -26,6 +26,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "nuqla/trip-map", com.nuqla.maps.TripMapFactory(this, flutterEngine.dartExecutor.binaryMessenger))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nuqla/rider/location")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

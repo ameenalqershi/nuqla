@@ -6,7 +6,25 @@ import assert from 'node:assert/strict';
 // Normalize only nonvisual bindings whose exact original preview child
 // remains covered by the approved SHA. C08 metric bindings are narrowly
 // validated; no geometry, decoration or baseline hash can change.
+// Only the six approved map placeholders may be bound. Their complete
+// original Container, and every other source byte, remains SHA-checked.
+const mapSlots = new Map([
+  ...[33,34,36].map(n=>[`apps/rider/lib/features/design/generated/screen_${n}.dart`,[`rider-route-map-${n}`,530]]),
+  ...['03','04','06'].map(n=>[`apps/captain/lib/features/design/generated/screen_${n}.dart`,[`captain-route-map-${n}`,570]]),
+]);
 function canonical(source, file) {
+  if (mapSlots.has(file)) {
+    const [id,height]=mapSlots.get(file);
+    const start=`                child: DesignMapSlot("${id}", child: Container(\n                  width: 390,\n                  height: ${height},`;
+    const end=`                )), // NUQLA_MAP_SLOT:${id}\n              ),\n              Positioned(\n                left: 22,\n                top: 13,`;
+    assert.equal(source.split(start).length,2,'Expected exact original map slot opening');
+    assert.equal(source.split(end).length,2,'Expected exact original map slot closing');
+    assert.equal(source.match(/DesignMapSlot\(/g)?.length,1,'Unexpected additional map slot');
+    source=source.replace(start,`                child: Container(\n                  width: 390,\n                  height: ${height},`)
+      .replace(end,'                ),\n              ),\n              Positioned(\n                left: 22,\n                top: 13,');
+  } else {
+    assert.doesNotMatch(source,/DesignMapSlot\(/,'Unapproved map slot');
+  }
   if (file === 'apps/captain/lib/features/design/generated/screen_08.dart') {
     const seen = new Set();
     source = source.replace(/DesignMetricBar\("earnings-bar-([0-6])", ([0-9.]+), child: (Container\(\n\s*width: 34\.29,\n\s*height: ([0-9.]+),\n\s*decoration: BoxDecoration\(\n\s*color: const Color\(0x[A-F0-9]+\),\n\s*borderRadius: BorderRadius\.circular\(7\),\n\s*\),\n\s*\))\)/g,
