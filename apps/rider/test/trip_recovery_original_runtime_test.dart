@@ -240,7 +240,16 @@ void main(){
     await tester.pump(const Duration(seconds:20));expect(reads,2);
     expect(find.byKey(const ValueKey('screen-33')),findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(tester.binding.lifecycleState,AppLifecycleState.resumed);
+    // Drive the resumed frame and its subsequent asynchronous read,
+    // not a background timer. Diagnose transport and navigation separately.
     await tester.pump();
+    await tester.pump(const Duration(milliseconds:20));
+    for(var i=0;i<120&&reads<3;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump(const Duration(milliseconds:50));
+    }
+    expect(reads,3,reason:'The resumed visible journey must query its owned trip');
     await untilScreen(tester,50);expect(reads,3);
     await tester.pump(const Duration(seconds:15));expect(reads,3);
     expect(tester.takeException(),isNull);

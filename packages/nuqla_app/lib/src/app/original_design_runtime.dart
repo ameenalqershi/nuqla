@@ -517,8 +517,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_disposed||dependencies.tripPollInterval==null)return;
     _pollForeground=state==AppLifecycleState.resumed;
     ++_pollEpoch;
-    // Resume with a new immediate read, not the cancelled background timer.
-    _scheduleTripPoll(immediately:_pollForeground);
+    _tripPollTimer?.cancel();_tripPollTimer=null;
+    if(!_pollForeground)return;
+    // A lifecycle callback can precede restoration of the Navigator's
+    // current route. Resolve the route after the first resumed frame.
+    final epoch=_pollEpoch;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!_disposed&&_pollForeground&&epoch==_pollEpoch) {
+        _scheduleTripPoll(immediately:true);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _pollTrip() async {
