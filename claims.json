@@ -351,7 +351,7 @@
     },
     {
       "issue": 21,
-      "agent": "nuqla-owner-resume-20261216",
+      "agent": "nuqla-claude-reassign-20261216",
       "paths": [
         "apps/control/lib/features/design/generated/screen_03.dart",
         "apps/control/lib/features/design/generated/screen_04.dart",
@@ -382,7 +382,9 @@
         "tools/finalize-screen-contracts.mjs",
         "tools/verify-contracts.mjs"
       ],
-      "claimedAt": "2026-12-13T04:39:54.411Z"
+      "claimedAt": "2026-12-13T04:39:54.411Z",
+      "recoveredFrom": "nuqla-owner-resume-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7782312805"
     },
     {
       "issue": 29,
