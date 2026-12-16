@@ -76,6 +76,9 @@ public sealed class StaffAccessHttpTests
             builder.Services.AddSingleton<TimeProvider>(clock);
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
             var composition = CashCycleComposition.Configure(builder);
+            var codes = new CapturedCodes();
+            builder.Services.RemoveAll<IOtpSender>();
+            builder.Services.AddSingleton<IOtpSender>(codes);
             builder.Services.RemoveAll<IMalwareScanner>();
             builder.Services.AddSingleton<IMalwareScanner>(scanner);
             builder.Services.AddHttpClient("private-storage").ConfigurePrimaryHttpMessageHandler(() => s3);
@@ -203,8 +206,39 @@ public sealed class StaffAccessHttpTests
             }
             var summary = (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", staff))).Captain;
             Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Post, $"/captains/{captain.Id}/decision", staff, new Decision("approve"), summary.Version))).Status);
+
+            // Suspension needs its own permission, a known reason and the reviewed version; it signs the captain out.
+            var suspend = new AccountAction("suspend", "misconduct", clock.Now.AddDays(1), "شكوى موثقة");
+            async Task<long> Version() => (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", control))).Captain.Version;
+            async Task<HttpResponseMessage> SignIn()
+            {
+                var challenge = await Ok<OtpChallenge>(Send(HttpMethod.Post, "/auth/otp", "", new OtpRequest(captain.Phone, "signIn", "captain")));
+                return await Send(HttpMethod.Post, "/auth/otp/verify", "", new OtpVerify(challenge.ChallengeId, codes.Last));
+            }
+            var account = $"/captains/{captain.Id}/account-actions"; var current = await Version();
+            await Refused(403, Send(HttpMethod.Post, account, staff, suspend, current));
+            await Refused(400, Send(HttpMethod.Post, account, control, suspend with { ReasonCode = "unknown" }, current));
+            await Refused(400, Send(HttpMethod.Post, account, control, suspend with { Until = clock.Now }, current));
+            await Refused(412, Send(HttpMethod.Post, account, control, suspend, current + 1));
+            await Refused(409, Send(HttpMethod.Post, account, control, new AccountAction("reactivate", "review_completed"), current));
+            await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own));
+            var command = Guid.NewGuid().ToString("N");
+            for (var attempt = 0; attempt < 2; attempt++)
+                Assert.Equal("suspended", (await Ok<Captain>(Send(HttpMethod.Post, account, control, suspend, current, command))).Status);
+            await Refused(401, Send(HttpMethod.Get, "/captains/me", own));
+            await Refused(403, SignIn());
+            Assert.Equal(captain.Id, Assert.Single((await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains?status=suspended", control))).Items).Id);
+            Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Post, account, control, new AccountAction("reactivate", "review_completed"), await Version()))).Status);
+            // A temporary suspension ends by itself at the next sign-in, not before.
+            await Ok<Captain>(Send(HttpMethod.Post, account, control, suspend with { Until = clock.Now.AddMinutes(6) }, await Version()));
+            clock.Now = clock.Now.AddMinutes(3);
+            await Refused(403, SignIn());
+            clock.Now = clock.Now.AddMinutes(4);
+            own = (await Ok<Session>(SignIn())).AccessToken;
+            Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own))).Status);
             await using (var db = Context())
             {
+                Assert.Contains(await db.Set<AuditEntry>().Where(a => a.Action == "captain.suspend").Select(a => a.After!).ToListAsync(), a => a.Contains("شكوى موثقة", StringComparison.Ordinal));
                 Assert.Empty(await db.Set<ResourceGrant>().ToListAsync());
                 // An exact revocation overrides the city scope.
                 var revoked = new ResourceGrant(created.Id, "cap-01.getCaptainById", "captain", captain.Id, owner.Id, clock.Now);
@@ -241,7 +275,7 @@ public sealed class StaffAccessHttpTests
             await Refused(401, Send(HttpMethod.Get, "/captains", staff));
             await using (var db = Context())
             {
-                Assert.Equal(["captain.approve", "document.approve", "document.approve", "role.update", "staff.create", "staff.resetAccess", "staff.update", "staff.update"],
+                Assert.Equal(["captain.approve", "captain.reactivate", "captain.suspend", "captain.suspend", "document.approve", "document.approve", "role.update", "staff.create", "staff.resetAccess", "staff.update", "staff.update"],
                     (await db.Set<AuditEntry>().Select(a => a.Action).ToListAsync()).Order(StringComparer.Ordinal));
                 var tamper = await Assert.ThrowsAsync<PostgresException>(() =>
                     db.Database.ExecuteSqlRawAsync("UPDATE \"authorization\".audit_entries SET \"Action\"='x'"));
@@ -259,5 +293,12 @@ public sealed class StaffAccessHttpTests
             await using var db = Context();
             await db.Database.EnsureDeletedAsync();
         }
+    }
+
+    private sealed class CapturedCodes : IOtpSender
+    {
+        public string Last { get; private set; } = "";
+        public Task SendAsync(Guid challengeId, string phone, string code, DateTimeOffset expiresAt, CancellationToken ct)
+        { Last = code; return Task.CompletedTask; }
     }
 }

@@ -14,7 +14,7 @@ const staffPermissionGroups=<List<String>>[
   ['adm-01.getDashboard','adm-01.getReportSummary','adm-01.getAnalyticsSummary','adm-01.getTripReport','adm-01.getRevenueReport',
     'adm-01.getCaptainReport','adm-01.getRiderReport','adm-01.getPaymentReport','adm-01.queryReport'],
   ['cap-01.listCaptains','cap-01.getCaptainById','cap-01.listCaptainDocuments','cap-01.reviewDocument','cap-01.reviewCaptain',
-    'cap-02.reviewVehicle','cap-02.listCategories','eng-02.getAttachmentAccess','cus-01.listRiders','cus-01.getRider'],
+    'cap-02.reviewVehicle','cap-02.listCategories','eng-02.getAttachmentAccess','cus-01.listRiders','cus-01.getRider','id-02.changeCaptainAccount'],
 ];
 
 /// Staff roles, members and one new-account draft for the signed-in administrator.

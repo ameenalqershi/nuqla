@@ -16,6 +16,11 @@ public static class StaffConfiguration
         role.Property(x => x.Description).HasMaxLength(200);
         role.Property(x => x.Version).IsConcurrencyToken();
         role.HasIndex(x => x.Position).IsUnique();
+        var suspension = model.Entity<AccountSuspension>();
+        suspension.ToTable("account_suspensions", "identity");
+        suspension.HasKey(x => x.ActorId);
+        suspension.Property(x => x.ActorId).ValueGeneratedNever();
+        suspension.HasOne<UserAccount>().WithOne().HasForeignKey<AccountSuspension>(x => x.ActorId).OnDelete(DeleteBehavior.Restrict);
         var staff = model.Entity<StaffAssignment>();
         staff.ToTable("staff_assignments", "authorization", t =>
             t.HasCheckConstraint("ck_staff_assigner", "\"AssignedBy\" IS NULL OR \"AssignedBy\" <> \"ActorId\""));

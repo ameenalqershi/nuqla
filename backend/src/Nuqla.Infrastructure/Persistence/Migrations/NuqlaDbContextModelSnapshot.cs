@@ -1149,6 +1149,19 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Identity.AccountSuspension", b =>
+                {
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ActorId");
+
+                    b.ToTable("account_suspensions", "identity");
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.AdminCredential", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -3302,6 +3315,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Fleet.FleetCategory", null)
                         .WithMany()
                         .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Identity.AccountSuspension", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Identity.AccountSuspension", "ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
