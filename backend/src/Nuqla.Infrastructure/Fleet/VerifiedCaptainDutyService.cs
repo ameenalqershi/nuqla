@@ -1,15 +1,9 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
 using Nuqla.Application.Dispatch;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
-using Nuqla.Domain.CaptainOnboarding;
-using Nuqla.Domain.Fleet;
-using Nuqla.Domain.Identity;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Fleet;
@@ -22,8 +16,6 @@ public sealed class VerifiedCaptainDutyService(NuqlaDbContext db,TimeProvider cl
     IDispatchAcceptanceFence fence,IFleetDutyStore duties,IFleetCatalogStore catalog,
     IFleetEligibilitySource eligibility,DocumentRequirements documents,FleetDutyService dutyService)
 {
-    private sealed record Projection(Captain Captain,long DutyVersion,bool VehicleEligible);
-
     public async Task<Captain> ReadAsync(AuthenticatedActor actor,CancellationToken ct)
     {
         Validate(actor);
@@ -56,34 +48,8 @@ public sealed class VerifiedCaptainDutyService(NuqlaDbContext db,TimeProvider cl
         return after.Captain;
     }
 
-    private async Task<Projection> ObserveAsync(Guid captain,CancellationToken ct)
-    {
-        await duties.RequireDispatchTransactionAsync(ct);
-        await catalog.FenceCategoriesAsync(ct);
-        var account=await db.Set<UserAccount>().AsNoTracking().SingleAsync(a=>a.Id==captain,ct);
-        var review=await db.Set<CaptainReviewRevision>().AsNoTracking().SingleOrDefaultAsync(r=>r.CaptainId==captain,ct);
-        var current=await eligibility.GetAsync(captain,ct);
-        var duty=(await duties.ReadAsync(captain,ct)).Snapshot;
-        var vehicle=await catalog.ReadVehicleForCaptainAsync(captain,ct);
-        var category=vehicle is null?null:await catalog.ReadCategoryAsync(vehicle.CategoryId,ct);
-        var approved=current is {CaptainApproved:true};
-        var eligible=approved&&current?.Vehicle is {Approval:VehicleApproval.Approved} verified&&verified.Id==vehicle?.Id;
-        var fingerprint=Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            AccountVersion=account.Version,ReviewVersion=review?.Version??0,
-            DocumentPolicyId=documents.Id,DocumentPolicyVersion=documents.Version,
-            VehicleId=vehicle?.Id,VehicleVersion=vehicle?.Version,CategoryId=category?.Id,CategoryVersion=category?.Version,
-            DutyVersion=duty.Version,approved,eligible
-        })));
-        var stamp=await db.Set<CaptainProjectionStamp>().SingleOrDefaultAsync(x=>x.CaptainId==captain,ct);
-        if(stamp is null){stamp=new CaptainProjectionStamp(captain,fingerprint);db.Add(stamp);}
-        else stamp.Observe(fingerprint);
-        Vehicle? wireVehicle=vehicle is null?null:new(vehicle.Id,vehicle.CaptainId,vehicle.CategoryId,
-            vehicle.Make,vehicle.Model,vehicle.Plate,vehicle.Color,vehicle.Seats,
-            vehicle.Approval.ToString().ToLowerInvariant(),vehicle.Version,vehicle.ManufactureYear);
-        return new(new Captain(captain,account.FullName,account.Phone,approved?"approved":"pending",
-            duty.State.ToString().ToLowerInvariant(),stamp.Version,wireVehicle),duty.Version,eligible);
-    }
+    private Task<CaptainProjection> ObserveAsync(Guid captain,CancellationToken ct)=>
+        new CaptainProjectionReader(db,duties,catalog,eligibility,documents).ObserveAsync(captain,ct);
 
     private void Validate(AuthenticatedActor actor)
     {
