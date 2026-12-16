@@ -131,7 +131,7 @@ public class RouteRegistrationTests
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
-        if(reassign)allowed.Add("reassignTrip");
+        if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -139,9 +139,11 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?51:50,actual.Length);
+        Assert.Equal(reassign?52:50,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
+        Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/trips/{Guid.NewGuid()}/candidates")).StatusCode);
         foreach(var path in new[]{"/api/v1/captains/me","/api/v1/offers","/api/v1/earnings","/api/v1/trips",
             "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt",
             $"/api/v1/trips/{Guid.NewGuid()}/location",$"/api/v1/trips/{Guid.NewGuid()}/route"})
@@ -156,6 +158,7 @@ public class RouteRegistrationTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Fleet.VerifiedCaptainDutyService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Finance.CashSettlementApprovalService>());
         Assert.Equal(reassign,scope.ServiceProvider.GetService<Nuqla.Infrastructure.Trips.TripReassignmentService>() is not null);
+        Assert.Equal(reassign,scope.ServiceProvider.GetService<Nuqla.Infrastructure.Trips.TripCandidateService>() is not null);
     }
 
     [Fact]

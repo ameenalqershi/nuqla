@@ -201,7 +201,7 @@ public sealed class CoordinatedFareStorageTests
         var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
         var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
         var operatorAccount=new UserAccount(Guid.NewGuid(),"admin:trip-operator","control",now);
-        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip"}:Array.Empty<string>())]);
+        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip","dsp-01.listDispatchCandidates"}:Array.Empty<string>())]);
 
         var created = false;
         try
@@ -859,6 +859,38 @@ public sealed class CoordinatedFareStorageTests
                     message.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
                     return await client.SendAsync(message);
                 }
+                async Task<HttpResponseMessage> Candidates(string bearer,string query="")
+                {
+                    using var message=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{assignment.Id}/candidates"+query);
+                    message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                    return await client.SendAsync(message);
+                }
+                // A claim without the exact live trip grant discloses nobody.
+                using(var ungranted=await Candidates(operatorToken))Assert.Equal(HttpStatusCode.Forbidden,ungranted.StatusCode);
+                var candidateGrant=new ResourceGrant(operatorAccount.Id,"dsp-01.listDispatchCandidates","trip",assignment.Id,reviewer.Id,clock.Now);
+                await using(var grantDb=Context()){grantDb.Add(candidateGrant);await grantDb.SaveChangesAsync();}
+                foreach(var participant in new[]{token,captainToken})
+                    using(var participantDenied=await Candidates(participant))Assert.Equal(HttpStatusCode.Forbidden,participantDenied.StatusCode);
+                foreach(var invalid in new[]{"?limit=0","?limit=101","?cursor=bad"})
+                    using(var bad=await Candidates(operatorToken,invalid))Assert.Equal(HttpStatusCode.BadRequest,bad.StatusCode);
+                using(var listed=await Candidates(operatorToken,"?limit=3"))
+                {
+                    listed.EnsureSuccessStatusCode();Assert.True(listed.Headers.CacheControl!.NoStore);
+                    var candidates=wire.Decode<DispatchCandidatePage>(await listed.Content.ReadAsStringAsync());
+                    // The assigned captain and other categories are excluded.
+                    var candidate=Assert.Single(candidates.Items);
+                    Assert.Equal(replacementId,candidate.CaptainId);Assert.Equal("Verified replacement",candidate.DisplayName);
+                    Assert.Equal(45,candidate.PickupEtaSeconds);Assert.Equal(700,candidate.PickupDistanceMeters);
+                    Assert.True(candidate.Available);Assert.Null(candidate.Rating);Assert.Null(candidates.NextCursor);
+                }
+                using(var exhausted=await Candidates(operatorToken,"?cursor="+replacementId.ToString("N")))
+                {
+                    exhausted.EnsureSuccessStatusCode();
+                    Assert.DoesNotContain(wire.Decode<DispatchCandidatePage>(await exhausted.Content.ReadAsStringAsync()).Items,c=>c.CaptainId==replacementId);
+                }
+                io.Unavailable=true;
+                try{using var providerDown=await Candidates(operatorToken);Assert.Equal(HttpStatusCode.Conflict,providerDown.StatusCode);}
+                finally{io.Unavailable=false;}
                 var commandKey=Guid.NewGuid().ToString("N");
                 using(var reassignDenied=await Reassign(operatorToken,replacementId,assignment.Version,commandKey))
                     Assert.Equal(HttpStatusCode.Forbidden,reassignDenied.StatusCode);
@@ -906,6 +938,8 @@ public sealed class CoordinatedFareStorageTests
                 finally{foreach(var response in replacements)response.Dispose();}
                 var history=await verify.Set<TripAssignmentRelease>().AsNoTracking().SingleAsync(r=>r.TripId==assignment.Id);
                 Assert.Equal(frozen.OfferId,history.PreviousOfferId);Assert.Equal(replacementId,history.TargetCaptainId);
+                // A released trip is no longer eligible for another choice.
+                using(var releasedList=await Candidates(operatorToken))Assert.Equal(HttpStatusCode.Conflict,releasedList.StatusCode);
                 using(var changedKey=await Reassign(operatorToken,approved.Keys.Last(),assignment.Version,commandKey))
                     Assert.Equal(HttpStatusCode.Conflict,changedKey.StatusCode);
                 var alternative=Guid.NewGuid();

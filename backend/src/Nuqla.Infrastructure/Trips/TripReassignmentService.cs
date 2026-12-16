@@ -128,10 +128,12 @@ public sealed class TripReassignmentService(NuqlaDbContext db,TimeProvider clock
     private static void RequireRelease(TripLifecycle trip,long version,Guid target)
     {
         if(trip.Version!=version)throw AppFault.Version();
-        if(trip.PaymentMethodId!=InitialCashPolicy.MethodId||trip.Status is not (TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving)||
-            trip.CaptainId is null||trip.OfferId is null||trip.CaptainId==target||trip.RiderId==target||trip.ArrivedAt!=null)
-            throw Conflict();
+        if(!Releasable(trip)||trip.CaptainId==target||trip.RiderId==target)throw Conflict();
     }
+    // Shared with the candidate read so both offer exactly the same trips.
+    internal static bool Releasable(TripLifecycle trip)=>trip.PaymentMethodId==InitialCashPolicy.MethodId&&
+        trip.Status is TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving&&
+        trip.CaptainId is not null&&trip.OfferId is not null&&trip.ArrivedAt is null;
     private Task LockTrip(Guid id,CancellationToken ct)=>db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({TripTransaction.LockKey(id)},0))",ct);
     private Task<long> Authorize(AuthenticatedActor actor,Guid id,CancellationToken ct)=>new PostgresResourceAuthorization(db,clock).RequireAsync(actor,Permission,"trip",id,ct);
     private static AppFault Conflict()=>new(409,"state_conflict","لا يمكن إعادة إسناد الرحلة في حالتها الحالية أو الكابتن البديل غير مؤهل");

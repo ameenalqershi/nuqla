@@ -131,6 +131,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             reassignment.Validate();
             services.AddSingleton(reassignment);
             services.AddScoped<Nuqla.Infrastructure.Trips.TripReassignmentService>();
+            services.AddScoped<Nuqla.Infrastructure.Trips.TripCandidateService>();
         }
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
