@@ -35,13 +35,30 @@ public static class TripConfiguration
             AND "Seats">0 AND length(btrim("Make"))>0 AND length(btrim("Model"))>0
             AND length(btrim("Color"))>0 AND length(btrim("Plate"))>0 AND length(btrim("CategoryName"))>0
             """));
-        assignment.HasKey(x=>x.TripId);assignment.Property(x=>x.TripId).ValueGeneratedNever();
-        assignment.HasIndex(x=>x.OfferId).IsUnique();
+        assignment.HasKey(x=>x.OfferId);assignment.Property(x=>x.OfferId).ValueGeneratedNever();
+        assignment.HasIndex(x=>x.TripId);
         assignment.Property(x=>x.Make).HasMaxLength(100);assignment.Property(x=>x.Model).HasMaxLength(100);
         assignment.Property(x=>x.Color).HasMaxLength(64);assignment.Property(x=>x.Plate).HasMaxLength(64);
-        assignment.HasOne<TripLifecycle>().WithOne().HasForeignKey<TripAssignmentPresentation>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
+        assignment.HasOne<TripLifecycle>().WithMany().HasForeignKey(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
         assignment.HasOne<Nuqla.Domain.Dispatch.DispatchOffer>().WithOne().HasForeignKey<TripAssignmentPresentation>(x=>x.OfferId).OnDelete(DeleteBehavior.Restrict);
         assignment.HasOne<Nuqla.Domain.Fleet.RegisteredVehicle>().WithMany().HasForeignKey(x=>x.VehicleId).OnDelete(DeleteBehavior.Restrict);
+        var release=model.Entity<TripAssignmentRelease>();
+        release.ToTable("assignment_releases","trips",t=>t.HasCheckConstraint("ck_assignment_release_shape","""
+            "ReleasedVersion" > 1 AND "PreviousCaptainId" <> "TargetCaptainId"
+            AND "PreviousOfferId" <> "TargetOfferId" AND "AssignedAt" <= "ReleasedAt"
+            AND "TargetExpiresAt" > "ReleasedAt" AND "PolicyVersion" > 0
+            AND length(btrim("ReasonCode")) > 0
+            """));
+        release.HasKey(x=>x.PreviousOfferId);
+        release.Property(x=>x.PreviousOfferId).ValueGeneratedNever();
+        release.HasIndex(x=>new{x.TripId,x.ReleasedVersion}).IsUnique();
+        release.HasIndex(x=>x.TargetOfferId).IsUnique();
+        release.Property(x=>x.ReasonCode).HasMaxLength(128);
+        release.Property(x=>x.Notes).HasMaxLength(500);
+        release.HasOne<TripLifecycle>().WithMany().HasForeignKey(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
+        release.HasOne<TripAssignmentPresentation>().WithOne().HasForeignKey<TripAssignmentRelease>(x=>x.PreviousOfferId).OnDelete(DeleteBehavior.Restrict);
+        release.HasOne<Nuqla.Domain.Dispatch.DispatchOffer>().WithOne().HasForeignKey<TripAssignmentRelease>(x=>x.TargetOfferId).OnDelete(DeleteBehavior.Restrict);
+        release.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.OperatorId).OnDelete(DeleteBehavior.Restrict);
         var b = model.Entity<TripLifecycle>();
         b.ToTable("trips", "trips", t =>
         {

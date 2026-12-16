@@ -44,6 +44,9 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
         }
         var trip = await set.SingleOrDefaultAsync(x => x.Id == tripId, ct) ?? throw AppFault.Missing();
         if (trip.Version != expectedTripVersion) throw AppFault.Version();
+        if(!await Nuqla.Infrastructure.Dispatch.ReassignmentOfferGuard.AllowsAsync(db,tripId,expectedTripVersion,captainId,clock.GetUtcNow(),ct))
+            throw new AppFault(409,"state_conflict","الكابتن غير مؤهل لهذا الإسناد");
+
         if (assignedAt > clock.GetUtcNow()) throw AppFault.Invalid("وقت الإسناد غير صحيح");
         try { trip.Assign(expectedTripVersion, captainId, offerId, assignedAt); }
         catch (InvalidOperationException)

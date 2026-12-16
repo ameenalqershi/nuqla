@@ -34,7 +34,7 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
         var issued=0;var skipped=0;
         foreach(var candidate in page.Candidates)
         {
-            if(candidate.CaptainId==facts.RiderId || !CanIssue(old,candidate,out _)){skipped++;continue;}
+            if(candidate.CaptainId==facts.RiderId || !await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct) || !CanIssue(old,candidate,out _)){skipped++;continue;}
             // No business transaction is held over Maps/provider calls.
             var estimate=await geography.GetPickupEstimateAsync(candidate.CaptainId,facts.CanonicalPickup,ct);
             if(estimate is null){skipped++;continue;}
@@ -44,7 +44,7 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
                 var current=await trips.ReadDispatchableAsync(tripId,ct);
                 if(current is null || current.Version!=facts.Version)return new(issued,skipped,null);
                 var history=await History(tripId,facts.Version,ct);
-                if(!CanIssue(history,candidate,out var previousId)){skipped++;continue;}
+                if(!await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct)||!CanIssue(history,candidate,out var previousId)){skipped++;continue;}
                 await issuance.StageIssueAsync(tripId,facts.Version,candidate,estimate,after,policy.Issuance,ct,previousId);
                 await tx.CommitAsync(ct);
                 issued++;

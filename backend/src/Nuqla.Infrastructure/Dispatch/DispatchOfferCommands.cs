@@ -146,7 +146,8 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
         var registered=await db.Set<RegisteredVehicle>().AsNoTracking().SingleAsync(v=>v.Id==accepted.VehicleId&&v.CaptainId==actor.Id,ct);
         var assignment=new TripAssignmentPresentation(trip,accepted,registered,presentation??throw Conflict());
         db.Add(assignment);
-        var result=TripReadService.Project(trip,quote,presentation,people,assignment);
+        var releases=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>r.TripId==trip.Id).OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
+        var result=TripReadService.Project(trip,quote,presentation,people,assignment,releases);
         await sessions.RequireLiveAsync(actor,ct);
         Store(actor,"acceptOffer",key,hash,result);
         await tx.CommitAsync(ct);

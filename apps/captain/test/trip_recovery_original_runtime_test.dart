@@ -385,4 +385,61 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('former captain hides released trip and reconciles actual duty before leaving original journey',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final f=DispatchFixture();
+    final assigned=f.trip('assigned',2);
+    var released=false,busyDuty=true,reads=0,dutyReads=0,collectionReads=0;
+    final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
+      tripPollInterval:const Duration(seconds:5),cashConfirmationJournal:MemoryCashJournal(),
+      captainCommandJournal:MemoryCommandJournal(),baseUri:Uri.parse('https://api.test'),
+      vault:MemoryVault()..value=session(),transport:MockClient((r)async{
+        expect(r.method,'GET');expect(r.headers['authorization'],'Bearer access-token-verified');
+        if(r.url.path=='/api/v1/trips'){
+          collectionReads++;
+          return jsonResponse(TripPage(items:!released&&r.url.queryParameters['status']=='assigned'?[assigned]:[]).toJson());
+        }
+        if(r.url.path=='/api/v1/trips/$tripId'){
+          reads++;
+          if(!released)return jsonResponse(assigned.toJson());
+          return http.Response(jsonEncode(const Problem(typeValue:'https://api.test/errors/not_found',
+            title:'غير موجود',status:404,code:'not_found',traceId:'test').toJson()),404,
+            headers:{'content-type':'application/problem+json; charset=utf-8'});
+        }
+        if(r.url.path=='/api/v1/captains/me'){
+          dutyReads++;
+          return jsonResponse(Captain(id:actor,fullName:'كابتن فعلي',phone:'+967777123456',
+            status:'approved',availability:busyDuty?'busy':'offline',version:8).toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,
+      start:44,home:53,dependencies:deps));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-3')).evaluate().isNotEmpty);
+    expect(reads,1);
+    final previousScans=collectionReads;
+    released=true;
+    await tester.pump(const Duration(seconds:5));
+    await waitFor(tester,()=>dutyReads>=1);
+    expect(find.byKey(const ValueKey('screen-3')),findsOneWidget);
+    expect(find.byKey(const ValueKey('captain-03-fig-19:2132')),findsNothing);
+    expect(collectionReads,greaterThan(previousScans));
+    busyDuty=false;
+    // Drive fake time and flush asynchronous HTTP responses between serial polls.
+    for(var attempt=0;attempt<100&&find.byKey(const ValueKey('screen-21')).evaluate().isEmpty;attempt++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump(const Duration(milliseconds:200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-21')),findsOneWidget,reason:'reads=$reads duty=$dutyReads collection=$collectionReads');
+    expect(reads,greaterThanOrEqualTo(3));expect(dutyReads,greaterThanOrEqualTo(2));
+    expect(find.byKey(const ValueKey('screen-3')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

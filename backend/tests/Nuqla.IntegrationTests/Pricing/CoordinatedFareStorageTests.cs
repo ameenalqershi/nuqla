@@ -173,7 +173,10 @@ public sealed class CoordinatedFareStorageTests
     [PostgresFact]
     public Task ReportedNoShowRequiresFreshPickupAfterWaitAndReleasesAssignment()=>RunCashJourney(true);
 
-    private async Task RunCashJourney(bool reportNoShow)
+    [PostgresFact]
+    public Task ReassignmentPreservesHistoryAndRequiresReplacementAcceptance()=>RunCashJourney(false,true);
+
+    private async Task RunCashJourney(bool reportNoShow,bool reassign=false)
     {
         var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
         Assert.False(string.IsNullOrWhiteSpace(raw));
@@ -198,7 +201,7 @@ public sealed class CoordinatedFareStorageTests
         var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
         var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
         var operatorAccount=new UserAccount(Guid.NewGuid(),"admin:trip-operator","control",now);
-        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip"]);
+        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip"}:Array.Empty<string>())]);
 
         var created = false;
         try
@@ -274,6 +277,14 @@ public sealed class CoordinatedFareStorageTests
                 configuration["CashCycle:NoShowMinimumWaitSeconds"]="120";
             }
 
+            if(reassign)
+            {
+                configuration["CashCycle:EnableReassignment"]="true";
+                configuration["CashCycle:ReassignmentPolicyId"]=Guid.NewGuid().ToString();
+                configuration["CashCycle:ReassignmentPolicyVersion"]="1";
+                configuration["CashCycle:MaximumReassignments"]="2";
+                configuration["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
+            }
             builder.Configuration.AddInMemoryCollection(configuration);
             builder.AddNuqla();
             builder.Services.AddFleetCatalog();
@@ -800,6 +811,148 @@ public sealed class CoordinatedFareStorageTests
             // new assignment, even with an otherwise valid request.
             using(var unavailableOffer=await RespondOffer(pending.Id,"accept",captainToken,Guid.NewGuid().ToString("N"),2))
                 Assert.Equal(HttpStatusCode.Conflict,unavailableOffer.StatusCode);
+            if(reassign)
+            {
+                var replacementId=Guid.NewGuid();
+                var replacementVehicle=new RegisteredVehicle(Guid.NewGuid(),replacementId,a,
+                    "Replacement","Verified","NEW","Blue",a.Seats,2022);
+                replacementVehicle.Review(1,true,a,true);
+                string replacementToken;
+                await using(var create=Context())
+                {
+                    await using var tx=await new EfUnitOfWork(create).BeginAsync(FleetTransaction.LockKey,default);
+                    var newAccount=new UserAccount(replacementId,IdentityTestHost.Phone(),"captain",clock.Now);
+                    newAccount.UpdateProfile("Verified replacement",null,null);
+                    var newDuty=new CaptainDuty(replacementId);
+                    newDuty.GoOnline(1,true,replacementVehicle.Eligibility(a,true),clock.Now);
+                    create.AddRange(newAccount,replacementVehicle,new FleetDutyRecord(newDuty));
+                    await create.SaveChangesAsync();
+                    var reviews=new CaptainReviewStore(create,documents,clock);
+                    var identityDoc=Guid.NewGuid();var vehicleDoc=Guid.NewGuid();
+                    await reviews.StageSubmissionAsync(new DocumentReview(identityDoc,replacementId,null,null,"id",Guid.NewGuid(),clock.Now,clock.Now.AddHours(1)),default);
+                    await create.SaveChangesAsync();
+                    await reviews.StageDecisionAsync(replacementId,identityDoc,1,true,false,reviewer.Id,Guid.NewGuid(),null,default);
+                    await create.SaveChangesAsync();
+                    await reviews.StageSubmissionAsync(new DocumentReview(vehicleDoc,replacementId,replacementVehicle.Id,1,"vehicle",Guid.NewGuid(),clock.Now,clock.Now.AddHours(1)),default);
+                    await create.SaveChangesAsync();
+                    await reviews.StageDecisionAsync(replacementId,vehicleDoc,1,true,false,reviewer.Id,Guid.NewGuid(),null,default);
+                    await create.SaveChangesAsync();
+                    var approval=(await reviews.CaptainAsync(replacementId,default))!;
+                    await reviews.StageCaptainApprovalAsync(replacementId,approval.ReviewVersion,reviewer.Id,Guid.NewGuid(),default);
+                    await create.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(replacementId)},0))");
+                    await new TrackingRepository(create).StoreLatestAsync(replacementId,new(point,clock.Now,5,1),default);
+                    await tx.CommitAsync(default);
+                }
+                await using(var scope=app.Services.CreateAsyncScope())
+                {
+                    var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                    replacementToken=scope.ServiceProvider.GetRequiredService<SessionService>()
+                        .Create(await db.Set<UserAccount>().SingleAsync(x=>x.Id==replacementId)).AccessToken;
+                    await db.SaveChangesAsync();
+                }
+                async Task<HttpResponseMessage> Reassign(string bearer,Guid target,long version,string key,string reason="captain_unavailable")
+                {
+                    using var message=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{assignment.Id}/reassign")
+                        {Content=JsonContent.Create(new TripReassignment(target,reason))};
+                    message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                    message.Headers.Add("Idempotency-Key",key);
+                    message.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
+                    return await client.SendAsync(message);
+                }
+                var commandKey=Guid.NewGuid().ToString("N");
+                using(var reassignDenied=await Reassign(operatorToken,replacementId,assignment.Version,commandKey))
+                    Assert.Equal(HttpStatusCode.Forbidden,reassignDenied.StatusCode);
+                await using(var grantDb=Context())
+                {
+                    grantDb.Add(new ResourceGrant(operatorAccount.Id,"dsp-01.reassignTrip","trip",assignment.Id,reviewer.Id,clock.Now));
+                    await grantDb.SaveChangesAsync();
+                }
+                using(var wrongRole=await Reassign(token,replacementId,assignment.Version,commandKey))
+                    Assert.Equal(HttpStatusCode.Forbidden,wrongRole.StatusCode);
+                using(var stale=await Reassign(operatorToken,replacementId,assignment.Version-1,commandKey))
+                    Assert.Equal(HttpStatusCode.PreconditionFailed,stale.StatusCode);
+                using(var wrongCategory=await Reassign(operatorToken,approved.Keys.Last(),assignment.Version,commandKey))
+                    Assert.Equal(HttpStatusCode.Conflict,wrongCategory.StatusCode);
+                using(var wrongReason=await Reassign(operatorToken,replacementId,assignment.Version,commandKey,"unknown"))
+                    Assert.Equal(HttpStatusCode.BadRequest,wrongReason.StatusCode);
+                io.Unavailable=true;
+                try
+                {
+                    using var providerUnavailable=await Reassign(operatorToken,replacementId,assignment.Version,commandKey);
+                    Assert.Equal(HttpStatusCode.Conflict,providerUnavailable.StatusCode);
+                }
+                finally{io.Unavailable=false;}
+                var forbiddenRelease=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE trips.trips SET "Status"='Searching',"CaptainId"=NULL,"OfferId"=NULL,"AssignedAt"=NULL,"Version"="Version"+1
+                    WHERE "Id"={assignment.Id}
+                    """));
+                Assert.Equal(PostgresErrorCodes.CheckViolation,forbiddenRelease.SqlState);
+                Assert.Equal(DutyState.Busy,(await new EfFleetDutyStore(verify).ReadAsync(frozen.CaptainId,default)).Snapshot.State);
+                Assert.Equal(assignment.Version,(await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==assignment.Id)).Version);
+                Assert.Empty(await verify.Set<TripAssignmentRelease>().AsNoTracking().ToListAsync());
+                var replacements=await Task.WhenAll(Reassign(operatorToken,replacementId,assignment.Version,commandKey),
+                    Reassign(operatorToken,replacementId,assignment.Version,commandKey));
+                try
+                {
+                    foreach(var response in replacements)
+                    {
+                        response.EnsureSuccessStatusCode();
+                        var released=wire.Decode<Trip>(await response.Content.ReadAsStringAsync());
+                        Assert.Equal("searching",released.Status);Assert.Null(released.CaptainId);Assert.Null(released.Vehicle);
+                        Assert.Equal(assignment.Version+1,released.Version);
+                        Assert.Contains(released.Timeline,e=>e.EventKind=="assignment_released");
+                    }
+                }
+                finally{foreach(var response in replacements)response.Dispose();}
+                var history=await verify.Set<TripAssignmentRelease>().AsNoTracking().SingleAsync(r=>r.TripId==assignment.Id);
+                Assert.Equal(frozen.OfferId,history.PreviousOfferId);Assert.Equal(replacementId,history.TargetCaptainId);
+                using(var changedKey=await Reassign(operatorToken,approved.Keys.Last(),assignment.Version,commandKey))
+                    Assert.Equal(HttpStatusCode.Conflict,changedKey.StatusCode);
+                var alternative=Guid.NewGuid();
+                Assert.False(await ReassignmentOfferGuard.AllowsAsync(verify,assignment.Id,history.ReleasedVersion,
+                    alternative,history.TargetExpiresAt.AddTicks(-10),default));
+                Assert.True(await ReassignmentOfferGuard.AllowsAsync(verify,assignment.Id,history.ReleasedVersion,
+                    alternative,history.TargetExpiresAt,default));
+                Assert.False(await ReassignmentOfferGuard.AllowsAsync(verify,assignment.Id,history.ReleasedVersion,
+                    frozen.CaptainId,history.TargetExpiresAt.AddSeconds(1),default));
+
+                Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(frozen.CaptainId,default)).Snapshot.AssignedTrip);
+                Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(replacementId,default)).Snapshot.AssignedTrip);
+                using(var oldTracking=await Tracking(assignment.Id,"location",captainToken))
+                    Assert.Equal(HttpStatusCode.NotFound,oldTracking.StatusCode);
+                using(var oldReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
+                    Assert.Equal(HttpStatusCode.Conflict,oldReplay.StatusCode);
+                Assert.Empty((await OwnedTrips(captainToken,"?status=assigned")).Items);
+                Assert.Equal(0,(await Sweep(assignment.Id)).Issued);
+                using(var targetOffers=await Offers(replacementToken))
+                {
+                    targetOffers.EnsureSuccessStatusCode();
+                    Assert.Equal(history.TargetOfferId,Assert.Single(wire.Decode<TripOfferPage>(await targetOffers.Content.ReadAsStringAsync()).Items).Id);
+                }
+                using(var foreignAccept=await RespondOffer(history.TargetOfferId,"accept",captainToken,Guid.NewGuid().ToString("N")))
+                    Assert.Equal(HttpStatusCode.NotFound,foreignAccept.StatusCode);
+                using(var replaced=await RespondOffer(history.TargetOfferId,"accept",replacementToken,Guid.NewGuid().ToString("N")))
+                {
+                    replaced.EnsureSuccessStatusCode();
+                    var actual=wire.Decode<Trip>(await replaced.Content.ReadAsStringAsync());
+                    Assert.Equal(replacementId,actual.CaptainId);Assert.Equal("assigned",actual.Status);
+                    Assert.Equal(assignment.Version+2,actual.Version);Assert.Equal("NEW",actual.Vehicle!.Plate);
+                    Assert.Equal(2,actual.Timeline.Count(e=>e.Status=="assigned"));
+                }
+                var snapshots=await verify.Set<TripAssignmentPresentation>().AsNoTracking().Where(p=>p.TripId==assignment.Id).ToListAsync();
+                Assert.Equal(2,snapshots.Count);Assert.Equal("Test",snapshots.Single(p=>p.OfferId==frozen.OfferId).Plate);
+                Assert.Equal("NEW",snapshots.Single(p=>p.OfferId==history.TargetOfferId).Plate);
+                Assert.Equal(2,await verify.Set<DispatchOffer>().CountAsync(o=>o.TripId==assignment.Id&&o.State==DispatchOfferState.Accepted));
+                Assert.Equal(assignment.Id,(await new EfFleetDutyStore(verify).ReadAsync(replacementId,default)).Snapshot.AssignedTrip);
+                Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(frozen.CaptainId,default)).Snapshot.AssignedTrip);
+                Assert.Equal("NEW",Assert.Single((await OwnedTrips(token,"?status=assigned")).Items).Vehicle!.Plate);
+                var immutable=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE trips.assignment_releases SET \"ReasonCode\"='fake' WHERE \"PreviousOfferId\"={history.PreviousOfferId}"));
+                Assert.Equal(PostgresErrorCodes.CheckViolation,immutable.SqlState);
+                using(var obsoleteRelease=await Reassign(operatorToken,replacementId,assignment.Version,commandKey))
+                    Assert.Equal(HttpStatusCode.Conflict,obsoleteRelease.StatusCode);
+                return;
+            }
             // Cancel the assigned trip, then book a third category and reject
             // its actual dispatched offer. Rejection is idempotent and does
             // not modify the searching trip.

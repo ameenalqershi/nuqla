@@ -221,4 +221,23 @@ public sealed class TripLifecycleTests
         Assert.False(trip.CanCancelBeforeStart);
         Assert.Throws<InvalidOperationException>(()=>trip.MarkStarted(4,Captain,at));
     }
+
+    [Fact]
+    public void Release_preserves_booking_and_requires_new_assignment_before_arrival()
+    {
+        var trip=TripLifecycle.CreateSearching(TripId,Rider,Nuqla.Domain.Payments.InitialCashPolicy.MethodId,Quote());
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(1));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReleaseForReassignment(1,Captain,Offer,Now.AddSeconds(2)));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReleaseForReassignment(2,Guid.NewGuid(),Offer,Now.AddSeconds(2)));
+        var quote=trip.QuoteId;
+        trip.ReleaseForReassignment(2,Captain,Offer,Now.AddSeconds(2));
+        Assert.Equal(TripLifecycleStatus.Searching,trip.Status);Assert.Equal(3,trip.Version);
+        Assert.Null(trip.CaptainId);Assert.Null(trip.OfferId);Assert.Null(trip.AssignedAt);Assert.Equal(quote,trip.QuoteId);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkArrived(3,Captain,Now.AddSeconds(3)));
+        var next=Guid.NewGuid();var nextOffer=Guid.NewGuid();
+        trip.Assign(3,next,nextOffer,Now.AddSeconds(3));
+        trip.MarkArrived(4,next,Now.AddSeconds(4));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReleaseForReassignment(5,next,nextOffer,Now.AddSeconds(5)));
+        Assert.Equal(next,trip.CaptainId);
+    }
 }

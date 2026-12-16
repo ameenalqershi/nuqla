@@ -31,11 +31,13 @@ final class CaptainDispatchController extends ChangeNotifier {
   _Command? _pending;
   bool _uncertain = false;
   bool cashConfirmed = false;
+  bool _assignmentUnconfirmed=false;
+  bool get assignmentReconciliationRequired=>live&&_assignmentUnconfirmed;
   bool get live => !_disposed && !auth.busy && !auth.restoring &&
       _session?.role == 'captain' && identical(_session, auth.session) &&
       _session!.expiresAt.isAfter(DateTime.now().toUtc());
   TripOffer? get offer => live ? _offer : null;
-  Trip? get trip => live ? _trip : null;
+  Trip? get trip => live&&!_assignmentUnconfirmed ? _trip : null;
   bool get expired => offer != null && (_expired || !offer!.expiresAt.isAfter(DateTime.now().toUtc()));
   bool get unresolved => live && _pending != null;
   String? get pendingKind => live ? _pending?.kind : null;
@@ -47,7 +49,7 @@ final class CaptainDispatchController extends ChangeNotifier {
     if (!identical(next, _session)) {
       _session = next; ++_generation;
       _clearOffer(); _trip = null; _pending = null;
-      _uncertain = false; cashConfirmed = false; busy = false; error = null; recovered=false;
+      _uncertain = false; _assignmentUnconfirmed=false; cashConfirmed = false; busy = false; error = null; recovered=false;
       notifyListeners();
     }
   }
@@ -104,7 +106,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   }
 
   Future<bool> loadOffer() {
-    if (unresolved || trip != null || recoveryRequired) return Future.value(false);
+    if (unresolved || trip != null || recoveryRequired || assignmentReconciliationRequired) return Future.value(false);
     return _run(() async {
       final client=scopedApi?.call(_session!)??api;
       final page = await client.listOffers(limit:100);
@@ -251,6 +253,12 @@ final class CaptainDispatchController extends ChangeNotifier {
       // discard on access, network, unknown or key mismatch errors.
       final known=offer?['offer_expired','offer_already_taken','captain_unavailable','state_conflict']:
           ['state_conflict',if(command.kind=='start')...['start_code_invalid','start_code_expired']];
+      if(command.kind=='arrive'&&_missingTrip(e)){
+        final actual=await _reconcileReleased(client,session,command.tripId,current);
+        if(!current())throw StateError('Session changed');
+        await commandJournal!.clear(session.actorId);
+        return _CommandOutcome(actual,'تغير إسناد الرحلة؛ تم تحديث الرحلات المسندة');
+      }
       if(e.statusCode!=412&&!(e.statusCode==409&&known.contains(e.problem?.code)))rethrow;
       refusal=e;
     }
@@ -261,7 +269,14 @@ final class CaptainDispatchController extends ChangeNotifier {
       // accepted trip advanced past its replay revision. Scan owned state.
       result=await findRecoverableTrip(client,session,_validate,current:current);
     } else {
-      result=await _readCommandTrip(client,command,current);
+      try{result=await _readCommandTrip(client,command,current);}
+      on ApiException catch(e){
+        if(!['accept','arrive'].contains(command.kind)||!_missingTrip(e))rethrow;
+        final actual=await _reconcileReleased(client,session,command.tripId,current);
+        if(!current())throw StateError('Session changed');
+        await commandJournal!.clear(session.actorId);
+        return _CommandOutcome(actual,'تغير إسناد الرحلة؛ تم تحديث الرحلات المسندة');
+      }
       if(receipt!=null&&(result.version<receipt.version||result.quote.id!=receipt.quote.id||
           (result.version==receipt.version&&result.status!=receipt.status)))
         throw const FormatException('Command receipt and trip disagree');
@@ -371,17 +386,44 @@ final class CaptainDispatchController extends ChangeNotifier {
     });
   }
 
+  bool _missingTrip(ApiException e)=>e.statusCode==404&&e.problem?.code=='not_found';
+
+  // A former captain must not retain passenger/trip information. A missing
+  // owned pre-arrival trip alone is insufficient to infer a completed release:
+  // reconcile the complete owned collection and the current fleet state.
+  Future<Trip?> _reconcileReleased(NuqlaClient client,Session session,String oldId,
+      bool Function() current)async{
+    final actual=await findRecoverableTrip(client,session,_validate,current:current);
+    if(!current())throw StateError('Session changed');
+    if(actual?.id==oldId)throw const FormatException('Inconsistent released assignment');
+    if(actual!=null)return actual;
+    final duty=await client.getCaptain();
+    if(!current()||duty.id!=session.actorId||!['online','offline','break'].contains(duty.availability))
+      throw const FormatException('Assignment release not confirmed');
+    return null;
+  }
+
   Future<bool> refreshTrip() {
-    final old = trip;
-    if (old == null || unresolved) return Future.value(false);
+    final old = _trip;
+    if (old == null || unresolved || !live) return Future.value(false);
     return _run(() async {
       final client=scopedApi?.call(_session!)??api;
-      final result = await client.getTrip(id:old.id);
+      Trip result;
+      try{result=await client.getTrip(id:old.id);}
+      on ApiException catch(e){
+        if(scopedApi==null||!_missingTrip(e)||!['assigned','arriving'].contains(old.status))rethrow;
+        final session=_session!,generation=_generation;
+        // Immediately remove former-trip data and disable actions, even if
+        // the subsequent owned collection or duty request fails.
+        _assignmentUnconfirmed=true;notifyListeners();
+        final actual=await _reconcileReleased(client,session,old.id,()=>_current(generation));
+        return (){_trip=actual;_assignmentUnconfirmed=false;_clearOffer();error='تغير إسناد الرحلة؛ تم تحديث الرحلات المسندة';};
+      }
       _validate(result);
       if (result.id != old.id || result.version < old.version || result.quote.id != old.quote.id) {
         throw const FormatException('Invalid trip revision');
       }
-      return () { _trip = result; };
+      return () { _trip = result; _assignmentUnconfirmed=false; };
     });
   }
 

@@ -393,7 +393,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final timeline=t?.timeline??const <TripStatusEvent>[];
       if(index<0||index>=timeline.length)return '';
       return key.startsWith('control-trip-event-time-')?_controlEventTime(timeline[index].occurredAt):
-          _eventStatus(timeline[index].status);
+          timeline[index].eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(timeline[index].status);
     }
     if(t==null)return key=='control-trip-reference'?'الرحلة غير متاحة':'—';
     return switch(key){
@@ -402,7 +402,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'control-trip-rider'=>t.rider.displayName,
       'control-trip-captain'=>t.captain?.displayName??'لم يُسند كابتن',
       'control-trip-fare'=>t.finalFare==null?'تقديري • ${_money(t.quote.amount)}':'نهائي • ${_money(t.finalFare!)}',
-      'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':_eventStatus(t.timeline.last.status),
+      'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':t.timeline.last.eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(t.timeline.last.status),
       _=>'—',
     };
   }
@@ -718,6 +718,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       Navigator.of(c).pushNamedAndRemoveUntil(rated?'/screen/28':'/screen/1',(r)=>false);
     } else {
       if(d.error!=null)_notice(c,d.error!);
+      if(d.trip==null&&!d.unresolved){
+        _clearTracking();_duty?.invalidate();
+        Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+        return;
+      }
       if(d.releaseTerminal()) {
         _duty?.invalidate();
         if(action=='noShow'){
@@ -1018,7 +1023,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           }
         }
       } else if(captain!=null) {
-        if(captain.trip==null||captain.busy||captain.unresolved||captain.recoveryRequired)return;
+        if((captain.trip==null&&!captain.assignmentReconciliationRequired)||captain.busy||captain.unresolved||captain.recoveryRequired)return;
         bool move() {
           if(!current())return false;
           final trip=captain.trip;
@@ -1038,7 +1043,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if(move())return;
         final refreshed=await captain.refreshTrip();
         if(current()) {
-          if(refreshed&&!move())await _loadTracking(c,screen);
+          if(refreshed&&captain.trip==null){
+            _clearTracking();_duty?.invalidate();
+            field('trip-start-input').clear();
+            _notice(c,captain.error??'تم تحديث الرحلات المسندة');
+            Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+          }else if(refreshed&&!move())await _loadTracking(c,screen);
           else if(!refreshed){_clearTracking();notifyListeners();}
         }
       }

@@ -121,6 +121,17 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 Seconds(c,"StartCodeLifetimeSeconds"),Required<int>(c,"StartCodeAttemptLimit"),presence);
         }
         finally{CryptographicOperations.ZeroMemory(secret);}
+        if(c.GetValue<bool?>("EnableReassignment")==true)
+        {
+            if(Required<int>(c,"MaximumOffersPerRevision")<2)
+                throw new InvalidOperationException("Reassignment requires capacity for a fallback offer after the target deadline.");
+            var reassignment=new TripReassignmentPolicy(Required<Guid>(c,"ReassignmentPolicyId"),
+                Required<long>(c,"ReassignmentPolicyVersion"),Required<int>(c,"MaximumReassignments"),
+                RequiredArray(c,"ReassignmentReasons"));
+            reassignment.Validate();
+            services.AddSingleton(reassignment);
+            services.AddScoped<Nuqla.Infrastructure.Trips.TripReassignmentService>();
+        }
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
             var report=new ReportedNoShowPolicy(Required<Guid>(c,"NoShowPolicyId"),
@@ -152,6 +163,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapTripCollection();
             app.MapPreStartCancellation();
             app.MapVerifiedDispatch();
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Trips.TripReassignmentService)))
+                app.MapVerifiedReassignment();
             app.MapVerifiedTripStartCode();
             app.MapVerifiedMeteredLocationUpdates();
             app.MapTripTracking();

@@ -55,8 +55,10 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
             a.Id==trip.CaptainId).ToListAsync(ct);
-        var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==id,ct);
-        var result=Project(trip,quote,snapshot,people,assignment);
+        var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==id&&p.OfferId==trip.OfferId,ct);
+        var releases=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>r.TripId==id)
+            .OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
+        var result=Project(trip,quote,snapshot,people,assignment,releases);
         CheckSession(session);
         return result;
     }
@@ -132,10 +134,13 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             from rider in riders.DefaultIfEmpty()
             join captain in db.Set<UserAccount>().AsNoTracking() on trip.CaptainId equals (Guid?)captain.Id into captains
             from captain in captains.DefaultIfEmpty()
-            join assignment in db.Set<TripAssignmentPresentation>().AsNoTracking() on trip.Id equals assignment.TripId into assignments
+            join assignment in db.Set<TripAssignmentPresentation>().AsNoTracking() on new {TripId=trip.Id,trip.OfferId} equals new {assignment.TripId,OfferId=(Guid?)assignment.OfferId} into assignments
             from assignment in assignments.DefaultIfEmpty()
             orderby trip.BookedAt descending,trip.Id descending
             select new {trip,quote,presentation,rider,captain,assignment}).Take(limit+1).ToListAsync(ct);
+        var pageIds=rows.Take(limit).Select(r=>r.trip.Id).ToArray();
+        var releaseRows=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>pageIds.Contains(r.TripId))
+            .OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
         var items=new List<Trip>();
         foreach(var row in rows.Take(limit))
         {
@@ -143,7 +148,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             if(row.quote is null||row.quote.RiderId!=row.trip.RiderId||row.quote.ConsumedBookingId!=row.trip.Id)
                 throw Incomplete();
             var people=new[]{row.rider,row.captain}.OfType<UserAccount>().ToArray();
-            items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment));
+            items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment,releaseRows.Where(r=>r.TripId==row.trip.Id&&r.ReleasedVersion<=row.trip.Version).ToArray()));
         }
         CheckSession(session);
         return new(items,rows.Count>limit?rows[limit-1].trip.Id.ToString("N"):null);
@@ -205,7 +210,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
     }
 
     internal static Trip Project(TripLifecycle trip,StoredQuote? quote,FareQuotePresentation? snapshot,
-        IReadOnlyList<UserAccount> people,TripAssignmentPresentation? assignment=null)
+        IReadOnlyList<UserAccount> people,TripAssignmentPresentation? assignment=null,IReadOnlyList<TripAssignmentRelease>? releases=null)
     {
         if(quote is null || snapshot is null || quote.RouteEvidence is not {} route ||
             trip.PaymentMethodId!=InitialCashPolicy.MethodId || quote.CategoryId!=trip.CategoryId ||
@@ -234,6 +239,11 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         // Known durable timestamps only. Previously unrecorded intermediate
         // arriving events cannot be reconstructed once the state advances.
         var timeline=new List<TripStatusEvent>{new("searching",trip.BookedAt)};
+        foreach(var release in releases??[])
+        {
+            timeline.Add(new("assigned",release.AssignedAt));
+            timeline.Add(new("searching",release.ReleasedAt,"assignment_released"));
+        }
         if(trip.AssignedAt is {} assigned)timeline.Add(new("assigned",assigned));
         if(trip.Status==TripLifecycleStatus.Arriving)timeline.Add(new("arriving",trip.UpdatedAt));
         if(trip.ArrivedAt is {} arrived)timeline.Add(new("arrived",arrived));

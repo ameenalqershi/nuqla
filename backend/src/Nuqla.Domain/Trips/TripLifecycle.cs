@@ -116,6 +116,20 @@ public sealed class TripLifecycle
         Apply(TripLifecycleStatus.Assigned, version, timestamp);
     }
 
+    /// <summary>Only a verified release transaction may return a pre-arrival
+    /// cash assignment to dispatch. Accepted offer/snapshot history lives separately.</summary>
+    public void ReleaseForReassignment(long expectedVersion,Guid oldCaptain,Guid oldOffer,DateTimeOffset at)
+    {
+        RequireCaptain(oldCaptain);
+        if(PaymentMethodId!=InitialCashPolicy.MethodId||OfferId!=oldOffer||
+            Status is not (TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving)||
+            ArrivedAt!=null||StartedAt!=null||AssignedAt==null)
+            throw new InvalidOperationException("Only a pre-arrival cash assignment can be released.");
+        var (version,timestamp)=Next(expectedVersion,at);
+        CaptainId=null;OfferId=null;AssignedAt=null;
+        Apply(TripLifecycleStatus.Searching,version,timestamp);
+    }
+
     public void MarkArriving(long expectedVersion, Guid captainId, DateTimeOffset at)
     {
         RequireCaptain(captainId);

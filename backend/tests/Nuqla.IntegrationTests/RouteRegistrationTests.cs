@@ -101,10 +101,20 @@ public class RouteRegistrationTests
         ["CashFinance:ApprovalLifetimeSeconds"]="120"
     };
 
-    [Fact]
-    public async Task Explicit_configured_host_maps_only_bounded_cash_operations_and_enforces_authentication()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Explicit_configured_host_maps_only_bounded_cash_operations_and_enforces_authentication(bool reassign)
     {
         var settings=QualificationSettings();
+        if(reassign)
+        {
+            settings["CashCycle:EnableReassignment"]="true";
+            settings["CashCycle:ReassignmentPolicyId"]=Guid.NewGuid().ToString();
+            settings["CashCycle:ReassignmentPolicyVersion"]="1";
+            settings["CashCycle:MaximumReassignments"]="2";
+            settings["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
+        }
         await using var factory=new ConfiguredFactory(settings);
         using var client=factory.CreateClient();
         using var stream=typeof(Health).Assembly.GetManifestResourceStream("Nuqla.OpenApi.V1")!;
@@ -121,6 +131,7 @@ public class RouteRegistrationTests
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
+        if(reassign)allowed.Add("reassignTrip");
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -128,7 +139,9 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(50,actual.Length);
+        Assert.Equal(reassign?51:50,actual.Length);
+        Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
+            (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         foreach(var path in new[]{"/api/v1/captains/me","/api/v1/offers","/api/v1/earnings","/api/v1/trips",
             "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt",
             $"/api/v1/trips/{Guid.NewGuid()}/location",$"/api/v1/trips/{Guid.NewGuid()}/route"})
@@ -142,6 +155,7 @@ public class RouteRegistrationTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Dispatch.DispatchSweepService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Fleet.VerifiedCaptainDutyService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Finance.CashSettlementApprovalService>());
+        Assert.Equal(reassign,scope.ServiceProvider.GetService<Nuqla.Infrastructure.Trips.TripReassignmentService>() is not null);
     }
 
     [Fact]
