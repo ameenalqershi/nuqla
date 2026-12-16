@@ -9580,7 +9580,7 @@
           "captain"
         ],
         "x-work-item": "PAY-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -9707,7 +9707,7 @@
           "captain"
         ],
         "x-work-item": "PAY-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []

@@ -7,6 +7,8 @@ using Nuqla.Api.Geography;
 using Nuqla.Api.Pricing;
 using Nuqla.Api.Fleet;
 using Nuqla.Api.Support;
+using Nuqla.Api.Wallets;
+using Nuqla.Infrastructure.Wallets;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
 var bootstrap = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
@@ -15,6 +17,7 @@ builder.AddNuqla();
 // Selective qualification: no ticket, broadcast, push or vehicle mutation.
 builder.Services.AddFleetCatalog();
 builder.Services.AddSupportRepository().AddSupportInbox();
+builder.Services.AddScoped<WalletReadService>();
 var app = builder.Build();
 if (migrate || bootstrap) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap); return; }
 app.UseExceptionHandler();
@@ -37,6 +40,7 @@ app.MapLocations();
 app.MapPricing();
 app.MapFleetCategoryCatalog();
 app.MapSupportOperations("listNotifications", "readNotification");
+app.MapWalletReads();
 app.Run();
 
 public partial class Program { }

@@ -17,6 +17,7 @@ import '../notifications/application/notice_inbox_controller.dart';
 import '../notifications/presentation/notice_inbox_slots.dart';
 import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
+import '../wallets/wallet_read_controller.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -49,6 +50,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
       auth.addListener(_syncReportSession);
     }
     if (role == 'rider' || role == 'captain') {
+      _wallet = WalletReadController(dependencies.api, auth, role);
+      _wallet!.addListener(_changed);
       _inbox = NoticeInboxController(dependencies.api, sessionChanges: dependencies.sessionChanges);
       _inboxSlots = NoticeInboxSlots(_inbox!, role: role);
       _inbox!.suspendSession();
@@ -148,6 +151,48 @@ final class OriginalDesignRuntime extends DesignRuntime {
         notifyListeners();
       }
     }
+  }
+
+  WalletReadController? _wallet;
+  int get _walletScreen => role == 'rider' ? 7 : 9;
+  int get _walletHistoryScreen => role == 'rider' ? 24 : 48;
+
+  String _walletText(String key) {
+    final controller = _wallet;
+    if (controller == null || !controller.canRead) {
+      return key == 'wallet-available' ? 'غير متاح' : '';
+    }
+    if (key == 'wallet-available') {
+      final balance = controller.wallet;
+      return balance != null ? _money(balance.available)
+          : controller.busy ? 'جارٍ التحميل' : 'غير متاح';
+    }
+    if (key == 'wallet-status') {
+      if (controller.busy) return 'جارٍ التحميل';
+      if (controller.wallet == null) return 'تعذر جلب الرصيد';
+      return 'محجوز: ${_money(controller.wallet!.held)}';
+    }
+    final parts = key.split('-');
+    final index = int.tryParse(parts.last);
+    if (index == null || index < 0 || index >= 4) return '';
+    if (index >= controller.entries.length) {
+      if (index == 0 && parts[1] == 'label') {
+        return controller.busy ? 'جارٍ التحميل' :
+          controller.error != null ? 'تعذر جلب السجل' : 'لا توجد حركات';
+      }
+      return '';
+    }
+    final entry = controller.entries[index];
+    if (parts[1] == 'amount') {
+      return '${entry.direction == 'credit' ? '+' : '−'} ${_money(entry.amount)}';
+    }
+    return switch (entry.kind) {
+      'funding' => 'شحن مؤكد',
+      'transfer' => 'تحويل الرصيد',
+      'hold' => 'حجز الرصيد',
+      'release' => 'فك حجز الرصيد',
+      _ => '',
+    };
   }
 
   NoticeInboxController? _inbox;
@@ -453,6 +498,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('wallet-')) return _replacement(original, _walletText(key));
     if (key.startsWith('inbox-')) {
       if (!_readSessionCurrent) {
         return _replacement(original, key.endsWith('-1-title') ? 'الإشعارات غير متاحة' : '');
@@ -764,6 +810,15 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (_wallet != null) {
+      if (screen == _walletScreen) {
+        _wallet!.loadWallet();
+      } else if (screen == _walletHistoryScreen) {
+        _wallet!.loadHistory();
+      } else {
+        _wallet!.reset();
+      }
+    }
     if (_inbox != null) {
       _noticeOffset = 0;
       _inbox!.reset();
@@ -910,6 +965,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   List<ScreenAction> actions(ScreenSpec screen) {
+    if (_wallet != null && screen.number == _walletHistoryScreen) {
+      // Preview transaction cards must never open a sample receipt or trip.
+      return screen.actions.where((a) => a.target == null).toList();
+    }
     if (_inboxSlots != null && screen.number == _inboxScreen) {
       if (!_readSessionCurrent) {
         return screen.actions.where((a) => !_inboxSlots!.handlesAction(a.id)).toList();
@@ -1085,6 +1144,15 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if (_wallet != null && screen == _walletHistoryScreen) {
+      if (velocity.abs() < 100 || ModalRoute.of(c)?.isCurrent != true) return;
+      if (velocity < 0) {
+        await _wallet!.nextPage();
+      } else {
+        await _wallet!.previousPage();
+      }
+      return;
+    }
     final inbox = _inbox;
     if (inbox != null && screen == _inboxScreen) {
       if (!_readSessionCurrent || velocity.abs() < 100 || inbox.busy ||
@@ -1207,6 +1275,26 @@ final class OriginalDesignRuntime extends DesignRuntime {
       }
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
+    }
+    if (_wallet != null) {
+      if (screen == _walletScreen) {
+        final historyAction = role == 'rider' ? 'rider-07-fig-19:2016' : 'captain-09-fig-32:2706';
+        if (action.id == historyAction && _wallet!.canRead) return false;
+        if (t == null) { _wallet!.reset(); return false; }
+        _notice(c, 'هذه العملية المالية غير متاحة بعد');
+        return true;
+      }
+      if (screen == _walletHistoryScreen) {
+        if (t == null) {
+          // Returning to the existing balance screen must refresh, not display
+          // a history snapshot as a balance.
+          _wallet!.loadWallet();
+          return false;
+        }
+        return true;
+      }
+      if (role == 'rider' && screen == 31 && action.id == 'rider-31-fig-19:1992') return false;
+      if (role == 'captain' && screen == 8 && action.id == 'captain-08-local-2-9-190-677') return false;
     }
     if (_inboxSlots != null) {
       if (screen == _inboxScreen) {
@@ -1458,6 +1546,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _fare?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
+    _wallet?.removeListener(_changed);
+    _wallet?.dispose();
     auth.removeListener(_syncReadSessions);
     _inbox?.removeListener(_changed);
     _inbox?.dispose();

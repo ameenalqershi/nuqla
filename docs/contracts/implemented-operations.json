@@ -18,5 +18,7 @@
   "listPricing",
   "listCategories",
   "listNotifications",
-  "readNotification"
+  "readNotification",
+  "getWallet",
+  "listLedgerEntries"
 ]
