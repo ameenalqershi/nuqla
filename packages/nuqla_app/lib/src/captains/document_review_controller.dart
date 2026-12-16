@@ -97,9 +97,21 @@ final class DocumentReviewController extends ChangeNotifier {
       }
       _target=null;
       if(!canApproveCaptain)return ApprovalResult.documentsOnly;
-      final observed=(await api.getCaptainById(id:captain)).captain;
+      var observed=(await api.getCaptainById(id:captain)).captain;
       if(!current())return null;
       if(observed.id!=captain)throw const FormatException('Invalid captain');
+      final vehicle=observed.vehicle;
+      if(vehicle!=null&&vehicle.status=='pending'){
+        // Without an approved vehicle the captain could never go online.
+        if(!_may(const ['cap-02.reviewVehicle']))throw const FormatException('اعتماد المركبة خارج صلاحياتك');
+        final approved=await api.reviewVehicle(id:vehicle.id,body:const Decision(decision:'approve'),
+            idempotencyKey:_keys['vehicle:${vehicle.id}:${vehicle.version}']??=newRequestKey(),ifMatch:'"${vehicle.version}"');
+        if(!current())return null;
+        if(approved.id!=vehicle.id||approved.status!='approved')throw const FormatException('Invalid vehicle decision');
+        observed=(await api.getCaptainById(id:captain)).captain;
+        if(!current())return null;
+        if(observed.id!=captain)throw const FormatException('Invalid captain');
+      }
       if(observed.status=='approved')return ApprovalResult.captain;
       final result=await api.reviewCaptain(id:captain,body:const Decision(decision:'approve'),
           idempotencyKey:_keys['captain:${observed.version}']??=newRequestKey(),ifMatch:'"${observed.version}"');

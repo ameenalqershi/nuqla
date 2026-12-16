@@ -25,6 +25,7 @@ import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
 import '../captains/captain_documents_controller.dart';
+import '../captains/captain_joining_controller.dart';
 import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
@@ -128,6 +129,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
           scanInterval:dependencies.documentScanInterval);
       _ownDocuments!.addListener(_changed);
+    }
+    if(dependencies.enableCaptainRegistration&&role=='captain') {
+      _joining=CaptainJoiningController(auth,dependencies.sessionApi,dependencies.privateFiles,
+          scanInterval:dependencies.documentScanInterval);
+      _joining!.addListener(_changed);
     }
     if(dependencies.enableControlTripRead&&role=='control') {
       _controlTrips=TripHistoryController(auth,dependencies.sessionApi,role);
@@ -519,6 +525,97 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
   DocumentReviewController? _review;
+  CaptainJoiningController? _joining;
+  static const _vehicleFields=['captain-vehicle-make','captain-vehicle-model','captain-vehicle-plate','captain-vehicle-year'];
+  Widget _joiningValue(String key,Text original){
+    final x=_joining;
+    if(x==null||auth.session==null)return _replacement(original,key=='captain-join-submit'?original.data!:'غير متاح');
+    final enabled=x.ready;
+    String file(JoiningFile? f)=>f==null?'إرفاق صورة':
+        'تم الاختيار • حتى ${f.expiresAt.year}/${f.expiresAt.month.toString().padLeft(2,'0')}/${f.expiresAt.day.toString().padLeft(2,'0')}';
+    return switch(key){
+      'captain-join-name'=>_input(key,original,length:100,enabled:enabled,hint:'اكتب اسمك كما في الهوية'),
+      'captain-join-phone'=>_replacement(original,x.captain?.phone??'—'),
+      'captain-join-city'=>_replacement(original,x.city?.name??(x.busy?'جارٍ التحميل':'اختر المدينة')),
+      'captain-join-number'=>_input(key,original,length:14,digits:true,enabled:enabled,keyboard:TextInputType.number),
+      'captain-join-identity'=>_replacement(original,file(x.identity)),
+      'captain-join-license'=>_replacement(original,file(x.license)),
+      'captain-join-submit'=>_replacement(original,x.busy?'جارٍ الرفع والفحص':original.data!),
+      'captain-vehicle-year'=>_input(key,original,length:4,digits:true,enabled:enabled,keyboard:TextInputType.number),
+      _=>_input(key,original,length:key=='captain-vehicle-plate'?64:100,enabled:enabled),
+    };
+  }
+  Future<void> _enterJoining(BuildContext c,int screen)async{
+    final x=_joining!;
+    await Future<void>.delayed(Duration.zero);
+    if(!_currentRoute(c)||!await x.load()){
+      if(_currentRoute(c)&&x.error!=null&&screen!=53)_notice(c,x.error!);
+      return;
+    }
+    if(!_currentRoute(c))return;
+    final next=switch(x.step){JoiningStep.profile=>23,JoiningStep.identity=>24,JoiningStep.vehicle=>25,_=>null};
+    if(screen==53){if(next!=null)_go(c,next);return;}
+    if(screen==23&&_text('captain-join-name').isEmpty)field('captain-join-name').text=x.captain!.fullName;
+    final v=x.captain?.vehicle;
+    if(screen==25&&v!=null){
+      for(final (i,value) in [v.make,v.model,v.plate,'${v.manufactureYear}'].indexed){field(_vehicleFields[i]).text=value;}
+    }
+  }
+  Future<bool> _activateJoining(BuildContext c,int screen,ScreenAction action)async{
+    final x=_joining!;
+    if(x.busy)return true;
+    if(x.captain==null){_notice(c,x.error??'تعذر تحميل بياناتك');unawaited(_enterJoining(c,screen));return true;}
+    if(action.id=='captain-23-city'){await _chooseCity(c);return true;}
+    if(action.id=='captain-24-identity'||action.id=='captain-24-license'){
+      final license=action.id.endsWith('license');
+      final image=await _pickDocumentImage(c);
+      if(image==null||!c.mounted||!_currentRoute(c))return true;
+      final expiry=await _pickExpiry(c,license?'تاريخ انتهاء الرخصة':'تاريخ انتهاء الهوية');
+      if(expiry!=null&&_currentRoute(c))x.attach(image,expiry,license:license);
+      return true;
+    }
+    if(screen==23){
+      if(_text('captain-join-name').length<2||x.city==null){_notice(c,'اكتب اسمك الكامل واختر المدينة');return true;}
+      if(await x.register(_text('captain-join-name'))){if(_currentRoute(c))_go(c,24,replace:true);}
+      else if(_currentRoute(c)){_notice(c,x.error??'تعذر حفظ التسجيل');}
+      return true;
+    }
+    if(screen==24){
+      final number=_text('captain-join-number');
+      if(number.length<8||x.identity==null||x.license==null){_notice(c,'اكتب الرقم الوطني وأرفق صورتي الهوية والرخصة');return true;}
+      if(await x.submitIdentity(number)){
+        field('captain-join-number').clear();
+        if(_currentRoute(c)){_notice(c,'أُرسلت الهوية والرخصة للمراجعة');_go(c,25,replace:true);}
+      }else if(_currentRoute(c)){_notice(c,x.error??'تعذر إرسال الهوية');}
+      return true;
+    }
+    await _saveVehicle(c);return true;
+  }
+  Future<void> _chooseCity(BuildContext c)async{
+    final x=_joining!;
+    final city=await showModalBottomSheet<City>(context:c,builder:(sheet)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+      for(final city in x.cities)ListTile(key:ValueKey('city-${city.id}'),title:Text(city.name),onTap:()=>Navigator.pop(sheet,city)),
+    ])));
+    if(city!=null&&!_disposed)x.chooseCity(city);
+  }
+  Future<void> _saveVehicle(BuildContext c)async{
+    final x=_joining!,values=[for(final f in _vehicleFields)_text(f)],year=int.tryParse(values[3]);
+    if(values.any((v)=>v.isEmpty)||year==null||year<1980||year>DateTime.now().year+1){
+      _notice(c,'أكمل الماركة والموديل ورقم اللوحة وسنة صنع صحيحة');return;
+    }
+    if(x.categories.isEmpty){_notice(c,'لا توجد فئات مركبات متاحة الآن');return;}
+    final previous=x.captain?.vehicle;
+    final extra=await showModalBottomSheet<(VehicleCategory,String)>(context:c,isScrollControlled:true,
+        builder:(_)=>_VehicleDetailsSheet(x.categories,previous));
+    if(extra==null||!_currentRoute(c))return;
+    final (category,color)=extra;
+    final done=await x.saveVehicle(VehicleInput(categoryId:category.id,make:values[0],model:values[1],plate:values[2],
+      color:color,seats:category.seats,manufactureYear:year));
+    if(!_currentRoute(c))return;
+    if(!done){_notice(c,x.error??'تعذر حفظ المركبة');return;}
+    _notice(c,'حُفظت المركبة. ارفع وثائقها لتكتمل المراجعة');
+    _go(c,16,replace:true);
+  }
   CaptainDocumentsController? _ownDocuments;
   int _documentOffset=0;
   List<String> get _documentKinds=>dependencies.documentKindLabels.keys.toList();
@@ -559,13 +656,20 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     await _ownDocuments!.load();
     if(_ownDocuments!.error!=null&&_currentRoute(c))_notice(c,_ownDocuments!.error!);
   }
-  Future<void> _chooseExpiry(BuildContext c)async{
+  Future<DateTime?> _pickExpiry(BuildContext c,String help){
     final now=DateTime.now(),tomorrow=DateTime(now.year,now.month,now.day+1);
-    final date=await showDatePicker(context:c,firstDate:tomorrow,lastDate:DateTime(now.year+20,now.month,now.day),
-        initialDate:tomorrow,helpText:'تاريخ انتهاء الوثيقة');
+    return showDatePicker(context:c,firstDate:tomorrow,lastDate:DateTime(now.year+20,now.month,now.day),
+        initialDate:tomorrow,helpText:help);
+  }
+  Future<void> _chooseExpiry(BuildContext c)async{
+    final date=await _pickExpiry(c,'تاريخ انتهاء الوثيقة');
     if(date!=null&&!_disposed&&_currentRoute(c))_ownDocuments!.setExpiry(date);
   }
   Future<void> _chooseDocumentImage(BuildContext c)async{
+    final image=await _pickDocumentImage(c);
+    if(image!=null)_ownDocuments!.setImage(image);
+  }
+  Future<PickedImage?> _pickDocumentImage(BuildContext c)async{
     final camera=await showModalBottomSheet<bool>(context:c,builder:(sheet)=>SafeArea(child:Column(
       mainAxisSize:MainAxisSize.min,children:[
         ListTile(key:const ValueKey('document-image-camera'),leading:const Icon(Icons.photo_camera_outlined),
@@ -573,12 +677,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         ListTile(key:const ValueKey('document-image-gallery'),leading:const Icon(Icons.photo_library_outlined),
           title:const Text('اختيار من الصور'),onTap:()=>Navigator.pop(sheet,false)),
       ])));
-    if(camera==null||_disposed||!_currentRoute(c))return;
+    if(camera==null||_disposed||!_currentRoute(c))return null;
     try{
       final bytes=await dependencies.documentImages!(camera:camera);
-      if(bytes!=null&&!_disposed&&_currentRoute(c))_ownDocuments!.setImage(PickedImage(bytes));
+      if(bytes!=null&&!_disposed&&_currentRoute(c))return PickedImage(bytes);
     }on FormatException catch(e){if(_currentRoute(c))_notice(c,e.message);}
     on PlatformException{if(_currentRoute(c))_notice(c,'تعذر الوصول إلى الصور. تحقق من الأذونات.');}
+    return null;
   }
   Future<bool> _activateOwnDocuments(BuildContext c,int screen,ScreenAction action)async{
     final x=_ownDocuments!;
@@ -1926,6 +2031,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
     if(key.startsWith('control-document-'))return _reviewValue(key,original);
     if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
     if(key=='control-reassign-reason')return _reassignReason(original);
@@ -2298,6 +2404,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(screen==57)field('control-document-instructions').clear();
     }
     if(_ownDocuments!=null&&screen==16){_documentOffset=0;unawaited(_loadOwnDocuments(context));}
+    if(_joining!=null&&auth.session!=null&&[23,24,25,53].contains(screen))unawaited(_enterJoining(context,screen));
     if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
     if(role=='control'&&screen==5&&_reassign!=null){
       final selected=_controlTrips?.selected;
@@ -2543,6 +2650,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(a.target==null)a
       else if(_documentKindAt(_ownDocumentRows[a.id]??-1) case final kind?)
         ScreenAction(a.id,_ownDocuments!.kinds[kind]!,a.rect,a.target,visible:a.visible)];
+    if(_joining!=null&&auth.session!=null&&screen.number==23)return [...list,
+      const ScreenAction('captain-23-city','المدينة',Rect.fromLTWH(20,307,350,75),23)];
+    if(_joining!=null&&screen.number==24)return [...list,
+      const ScreenAction('captain-24-identity','صورة الهوية',Rect.fromLTWH(20,216,350,75),24),
+      const ScreenAction('captain-24-license','رخصة القيادة',Rect.fromLTWH(20,307,350,75),24)];
     if(_ownDocuments!=null&&screen.number==34)return [...list,
       const ScreenAction('captain-34-expiry','تاريخ الانتهاء',Rect.fromLTWH(20,218,350,75),34),
       const ScreenAction('captain-34-image','الصورة',Rect.fromLTWH(20,310,350,75),34)];
@@ -2950,6 +3062,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           _go(c, 11, replace: true);
           return true;
         }
+      } else if (_joining != null && screen == 44 && t == 23) {
+        _notice(c, 'أدخل رقم هاتفك ثم رمز التحقق، وسنكمل تسجيلك بعدها');
+        return true;
       } else if (role == 'captain' && screen == 44 && t == 1) {
         if (auth.challenge == null) {
           await _request(c);
@@ -3002,6 +3117,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if(_joining!=null&&role=='captain'){
+      if(screen==15&&t==25)return false;
+      if([23,24,25].contains(screen)&&t!=null)return _activateJoining(c,screen,action);
+    }
     if(_ownDocuments!=null){
       if(screen==15&&t==16)return false;
       if([16,34,36,37].contains(screen))return _activateOwnDocuments(c,screen,action);
@@ -3569,6 +3688,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _captains?.dispose();
     _review?.removeListener(_changed);
     _review?.dispose();
+    _joining?.removeListener(_changed);
+    _joining?.dispose();
     _ownDocuments?.removeListener(_changed);
     _ownDocuments?.dispose();
     _controlTrips?.removeListener(_changed);
@@ -3604,4 +3725,33 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     locations.dispose();
     super.dispose();
   }
+}
+
+/// The server needs a category and color that the original form does not show.
+class _VehicleDetailsSheet extends StatefulWidget {
+  const _VehicleDetailsSheet(this.categories,this.previous);
+  final List<VehicleCategory> categories;
+  final Vehicle? previous;
+  @override
+  State<_VehicleDetailsSheet> createState()=>_VehicleDetailsSheetState();
+}
+class _VehicleDetailsSheetState extends State<_VehicleDetailsSheet> {
+  late final _color=TextEditingController(text:widget.previous?.color);
+  late VehicleCategory? _category=widget.categories.where((c)=>c.id==widget.previous?.categoryId).firstOrNull??
+      (widget.categories.length==1?widget.categories.single:null);
+  @override
+  void dispose(){_color.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Directionality(textDirection:TextDirection.rtl,child:SafeArea(child:SingleChildScrollView(
+    padding:EdgeInsets.fromLTRB(20,20,20,20+MediaQuery.viewInsetsOf(context).bottom),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      for(final c in widget.categories)ListTile(key:ValueKey('vehicle-category-${c.id}'),
+        leading:Icon(c==_category?Icons.radio_button_checked:Icons.radio_button_off),
+        title:Text(c.name),subtitle:Text('عدد المقاعد: ${c.seats}'),onTap:()=>setState(()=>_category=c)),
+      TextField(key:const ValueKey('vehicle-color'),controller:_color,maxLength:64,
+        decoration:const InputDecoration(labelText:'لون المركبة'),onChanged:(_)=>setState((){})),
+      FilledButton(key:const ValueKey('vehicle-details-save'),
+        onPressed:_category==null||_color.text.trim().isEmpty?null:()=>Navigator.pop(context,(_category!,_color.text.trim())),
+        child:const Text('حفظ المركبة')),
+    ]))));
 }

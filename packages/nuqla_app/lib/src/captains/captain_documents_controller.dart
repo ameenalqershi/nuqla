@@ -4,6 +4,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import 'document_upload.dart';
 import 'private_files.dart';
 
 /// The captain's own required documents: what is stored now, and one draft
@@ -23,8 +24,8 @@ final class CaptainDocumentsController extends ChangeNotifier {
   Session? _session;
   bool _disposed=false,busy=false,loaded=false;
   int _generation=0;
-  String? error,_kind,_submitKey,_completeKey,_uploadId;
-  bool _stored=false;
+  String? error,_kind,_submitKey;
+  DocumentUpload? _upload;
   List<Document> _documents=const [];
   DateTime? _expiry;
   PickedImage? _image;
@@ -54,7 +55,7 @@ final class CaptainDocumentsController extends ChangeNotifier {
     if(!canEdit)return;
     _image=image;_resetUpload();error=null;notifyListeners();
   }
-  void _resetUpload(){_uploadId=null;_stored=false;_completeKey=null;_submitKey=null;}
+  void _resetUpload(){_upload=null;_submitKey=null;}
   void _clearDraft(){_expiry=null;_image=null;_resetUpload();error=null;}
 
   Future<void> load()=>_run((api,current)async{
@@ -78,32 +79,11 @@ final class CaptainDocumentsController extends ChangeNotifier {
     final kind=_kind!,image=_image!,expiry=_expiry!;
     var done=false;
     await _run((api,current)async{
-      if(_uploadId==null){
-        final ticket=await api.createDocumentUpload(idempotencyKey:newRequestKey(),body:FileUploadRequest(
-          fileName:image.contentType=='image/png'?'document.png':'document.jpg',contentType:image.contentType,
-          sizeBytes:image.bytes.length,sha256:image.digest,
-          purpose:vehicleKinds.contains(kind)?'vehicleDocument':'identity'));
-        if(!current())return;
-        await files.upload(ticket,image);
-        if(!current())return;
-        _uploadId=ticket.uploadId;
-      }
-      final id=_uploadId!;
-      if(!_stored){
-        var state=await api.completeDocumentUpload(id:id,idempotencyKey:_completeKey??=newRequestKey());
-        for(var i=0;i<45&&state.status=='verifying'&&current();i++){
-          await Future<void>.delayed(scanInterval);
-          if(current())state=await api.getDocumentUploadState(id:id);
-        }
-        if(!current())return;
-        if(state.uploadId!=id)throw const FormatException('Invalid upload state');
-        if(state.status=='verifying')throw const FormatException('ما زال فحص الملف جاريًا، أعد المحاولة بعد قليل');
-        if(state.status!='ready'){
-          _image=null;_resetUpload();
-          throw const FormatException('لم يُقبل الملف بعد فحصه، اختر صورة أخرى');
-        }
-        _stored=true;
-      }
+      final upload=_upload??=DocumentUpload(image,vehicleKinds.contains(kind)?'vehicleDocument':'identity');
+      final String? id;
+      try{id=await upload.send(api,files,scanInterval,current);}
+      on RefusedFile{if(current()){_image=null;_resetUpload();}rethrow;}
+      if(id==null)return;
       final result=await api.submitDocument(idempotencyKey:_submitKey??=newRequestKey(),
         body:DocumentInput(kind:kind,uploadId:id,expiresAt:expiry));
       if(!current())return;

@@ -246,6 +246,41 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.CaptainRegistrationRecord", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("IdentitySubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NationalNumberFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProtectedNationalNumber")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CaptainId");
+
+                    b.HasIndex("CityId");
+
+                    b.HasIndex("NationalNumberFingerprint")
+                        .IsUnique();
+
+                    b.ToTable("registrations", "captain_onboarding", t =>
+                        {
+                            t.HasCheckConstraint("ck_registration_identity", "(\"ProtectedNationalNumber\" IS NULL) = (\"NationalNumberFingerprint\" IS NULL)\nAND (\"ProtectedNationalNumber\" IS NULL) = (\"IdentitySubmittedAt\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.CaptainReviewRevision", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -430,6 +465,47 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_review_decision_record", "\"AuditId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ReviewerId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"ReviewerId\" <> \"CaptainId\" AND \"ReviewVersion\" > 1\nAND ((\"DocumentId\" IS NULL AND \"Decision\" = 'approveCaptain')\n  OR (\"DocumentId\" IS NOT NULL AND \"Decision\" IN ('approve','reject','revoke')))\nAND ((\"Decision\" IN ('reject','revoke') AND \"Reason\" IS NOT NULL AND length(btrim(\"Reason\")) > 0)\n  OR (\"Decision\" IN ('approve','approveCaptain') AND \"Reason\" IS NULL))");
                         });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.VehicleDecisionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Approved")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CategoryVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("VehicleVersion")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleId", "VehicleVersion")
+                        .IsUnique();
+
+                    b.ToTable("vehicle_decisions", "captain_onboarding");
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Dispatch.DispatchOffer", b =>
@@ -2929,6 +3005,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.CaptainOnboarding.CaptainRegistrationRecord", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

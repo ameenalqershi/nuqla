@@ -151,6 +151,12 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         }
         if(c.GetValue<bool?>("EnableDocumentReview")==true)
             services.AddCaptainDocuments(builder.Configuration,RequiredArray(c,"DocumentRejectionReasons"));
+        if(c.GetValue<bool?>("EnableCaptainRegistration")==true)
+        {
+            if(c.GetValue<bool?>("EnableDocumentReview")!=true)
+                throw new InvalidOperationException("Captain registration requires document review.");
+            services.AddCaptainJoining(builder.Configuration,documents);
+        }
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
             var report=new ReportedNoShowPolicy(Required<Guid>(c,"NoShowPolicyId"),
@@ -179,7 +185,12 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapVerifiedCaptainDuty();
             app.MapCaptainDirectory();
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainDocumentService)))
+            {
                 app.MapCaptainDocuments();
+                app.MapFleetVehicleReview();
+            }
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainRegistrationService)))
+                app.MapCaptainJoining();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
             app.MapTripCollection();

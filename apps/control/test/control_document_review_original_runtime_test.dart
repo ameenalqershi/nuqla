@@ -22,8 +22,9 @@ void main(){
   late List<Document> rows;
   late int opens;
   var loseReply=false;
-  Future<void> open(WidgetTester tester,{List<String> session=grants})async{
-    writes=[];opens=0;loseReply=false;
+  Vehicle? vehicle;
+  Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered})async{
+    writes=[];opens=0;loseReply=false;vehicle=registered;
     rows=[document(1,'id'),document(2,'license')];
     await tester.binding.setSurfaceSize(const Size(390,844));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
@@ -42,7 +43,11 @@ void main(){
           if(path.endsWith('/documents'))return jsonResponse(DocumentPage(items:rows).toJson());
           if(path.startsWith('/api/v1/attachments/')){opens++;return jsonResponse(AttachmentAccess(url:'https://files.test/read?sig=1',
             expiresAt:DateTime.now().toUtc().add(const Duration(minutes:2))).toJson());}
-          if(path=='/api/v1/captains/${id(1)}')return jsonResponse(CaptainAdminSummary(captain:captain(1,status:'pending',availability:'offline')).toJson());
+          if(path=='/api/v1/captains/${id(1)}'){
+            final row=captain(1,status:'pending',availability:'offline').toJson();
+            if(vehicle!=null)row['vehicle']=vehicle!.toJson();
+            return jsonResponse({'captain':row});
+          }
         }
         writes.add(r);
         final body=jsonDecode(r.body) as Map<String,dynamic>;
@@ -53,6 +58,11 @@ void main(){
           final status=body['decision']=='approve'?'approved':'rejected';
           rows[index]=document(index+1,d.kind,status:status,version:d.version!+1);
           return jsonResponse(rows[index].toJson());
+        }
+        if(path.startsWith('/api/v1/vehicles/')){
+          expect(r.headers['if-match'],'"2"');
+          vehicle=Vehicle.fromJson({...vehicle!.toJson(),'status':'approved','version':3});
+          return jsonResponse(vehicle!.toJson());
         }
         expect(path,'/api/v1/captains/${id(1)}/decision');
         return jsonResponse(captain(1,availability:'offline').toJson());
@@ -88,6 +98,23 @@ void main(){
       '/api/v1/captains/${id(1)}/decision']);
     expect(writes.last.headers['if-match'],'"3"');
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('approval covers the pending vehicle so the captain can work',(tester)async{
+    final car=Vehicle(id:id(9),captainId:id(1),categoryId:id(8),make:'Toyota',model:'Corolla',plate:'1',color:'White',
+      seats:4,status:'pending',version:2,manufactureYear:2022);
+    await open(tester,registered:car);
+    await view(tester,0);await view(tester,1);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.text('اعتماد المركبة خارج صلاحياتك'));
+    expect(writes.where((r)=>r.url.path.contains('/captains/')),isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester,session:[...grants,'cap-02.reviewVehicle'],registered:car);
+    await view(tester,0);await view(tester,1);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.byKey(const ValueKey('screen-49')));
+    expect(writes.skip(2).map((r)=>r.url.path),['/api/v1/vehicles/${id(9)}/decision','/api/v1/captains/${id(1)}/decision']);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -24,7 +24,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('PhoneChangeRequest','newPhone:str');
  define('PhoneChangeConfirmation','challengeId:uuid code:str');
  define('CaptainRegistration','fullName:str cityId:uuid');
- define('CaptainIdentitySubmission','nationalNumber:str identityUploadId:uuid drivingLicenseUploadId:uuid');
+ define('CaptainIdentitySubmission','nationalNumber:str identityUploadId:uuid drivingLicenseUploadId:uuid identityExpiresAt:time drivingLicenseExpiresAt:time');
  define('FileUploadRequest','fileName:str contentType:str sizeBytes:long sha256:str purpose:enum:identity|vehicleDocument|ticket|incident');
  define('Attachment','id:uuid fileName:str contentType:str sizeBytes:long');
  define('AttachmentAccess','url:url expiresAt:time');

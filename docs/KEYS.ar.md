@@ -13,13 +13,14 @@
 
 ## 1. مفاتيح تولّدها بنفسك
 
-نفّذ الأمر مرة واحدة لكل مفتاح، واحتفظ بنسخة آمنة. لا تغيّر المفتاحين الأخيرين بعد الإطلاق.
+نفّذ الأمر مرة واحدة لكل مفتاح، واحتفظ بنسخة آمنة. لا تغيّر المفاتيح الثلاثة الأخيرة بعد الإطلاق.
 
 | المفتاح | الأمر |
 |---|---|
 | `NUQLA_POSTGRES_PASSWORD` | `openssl rand -hex 24` |
 | `Identity__OtpHashKey` | `openssl rand -hex 32` |
 | `CashCycle__StartCodeSecret` | `openssl rand -base64 32` |
+| `Identity__NationalNumberKey` (يمنع تسجيل كابتن مرتين بالرقم الوطني نفسه) | `openssl rand -hex 32` |
 
 ## 2. الخادم والنطاق
 

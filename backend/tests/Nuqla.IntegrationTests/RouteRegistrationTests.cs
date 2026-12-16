@@ -62,6 +62,18 @@ public class RouteRegistrationTests
         settings["MalwareScanner:Host"]="scanner.example.invalid";
     }
 
+    internal static readonly Guid TestCity=Guid.Parse("0f7a2c7e-6d0b-4b0a-9a55-1a2b3c4d5e6f");
+    internal static void EnableJoining(Dictionary<string,string?> settings)
+    {
+        settings["CashCycle:EnableCaptainRegistration"]="true";
+        settings["CashCycle:CaptainDocumentKinds:1"]="license";
+        settings["CashCycle:IdentityDocumentKind"]="id";
+        settings["CashCycle:DrivingLicenseDocumentKind"]="license";
+        settings["CashCycle:Cities:0:Id"]=TestCity.ToString();
+        settings["CashCycle:Cities:0:Name"]="صنعاء";
+        settings["Identity:NationalNumberKey"]="qualification-only-national-number-key";
+    }
+
     internal static Dictionary<string,string?> QualificationSettings()=>new()
     {
         ["ConnectionStrings:Nuqla"]="Host=localhost;Database=nuqla_route_registration_test;Username=qualification;Password=unused",
@@ -127,6 +139,7 @@ public class RouteRegistrationTests
             settings["CashCycle:MaximumReassignments"]="2";
             settings["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
             EnableDocuments(settings);
+            EnableJoining(settings);
         }
         await using var factory=new ConfiguredFactory(settings);
         using var client=factory.CreateClient();
@@ -145,7 +158,8 @@ public class RouteRegistrationTests
             "getApproval","listApprovals","decideApproval"
         };
         if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates","createDocumentUpload",
-            "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain"]);
+            "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain",
+            "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -153,7 +167,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?63:53,actual.Length);
+        Assert.Equal(reassign?68:53,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -233,6 +247,7 @@ public class RouteRegistrationTests
         {
             ["Identity:OtpHashKey"]=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
             ["CashCycle:StartCodeSecret"]=Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            ["Identity:NationalNumberKey"]=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
             ["Sms:Twilio:AccountSid"]="AC"+new string('0',32),["Sms:Twilio:AuthToken"]=new string('0',32),
             ["Sms:Twilio:Sender"]="NUQLA",["Maps:GoogleApiKey"]="unused",
             ["Storage:Endpoint"]="https://storage.example.invalid",["Storage:Bucket"]="nuqla-private",

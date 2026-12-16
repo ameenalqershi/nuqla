@@ -34799,7 +34799,9 @@
     "variant": "missing nationalNumber",
     "value": {
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34808,7 +34810,9 @@
     "value": {
       "nationalNumber": null,
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34816,7 +34820,9 @@
     "variant": "missing identityUploadId",
     "value": {
       "nationalNumber": "اختبار NUQLA",
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34825,7 +34831,9 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": null,
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34833,7 +34841,9 @@
     "variant": "missing drivingLicenseUploadId",
     "value": {
       "nationalNumber": "اختبار NUQLA",
-      "identityUploadId": "12345678-1234-4234-8234-123456789abc"
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34842,7 +34852,51 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": null
+      "drivingLicenseUploadId": null,
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "missing identityExpiresAt",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "null identityExpiresAt",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": null,
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "missing drivingLicenseExpiresAt",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "null drivingLicenseExpiresAt",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": null
     }
   },
   {
@@ -34852,6 +34906,8 @@
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
       "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z",
       "unexpectedProperty": true
     }
   },
@@ -34861,7 +34917,9 @@
     "value": {
       "nationalNumber": false,
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34870,7 +34928,9 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": false,
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34879,7 +34939,9 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": "not-a-uuid",
-      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc"
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34888,7 +34950,9 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": false
+      "drivingLicenseUploadId": false,
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -34897,7 +34961,53 @@
     "value": {
       "nationalNumber": "اختبار NUQLA",
       "identityUploadId": "12345678-1234-4234-8234-123456789abc",
-      "drivingLicenseUploadId": "not-a-uuid"
+      "drivingLicenseUploadId": "not-a-uuid",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "identityExpiresAt wrong type",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": false,
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "identityExpiresAt date-time",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-02-30T00:00:00Z",
+      "drivingLicenseExpiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "drivingLicenseExpiresAt wrong type",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": false
+    }
+  },
+  {
+    "name": "CaptainIdentitySubmission",
+    "variant": "drivingLicenseExpiresAt date-time",
+    "value": {
+      "nationalNumber": "اختبار NUQLA",
+      "identityUploadId": "12345678-1234-4234-8234-123456789abc",
+      "drivingLicenseUploadId": "12345678-1234-4234-8234-123456789abc",
+      "identityExpiresAt": "2026-12-13T01:00:00.000Z",
+      "drivingLicenseExpiresAt": "2026-02-30T00:00:00Z"
     }
   },
   {
