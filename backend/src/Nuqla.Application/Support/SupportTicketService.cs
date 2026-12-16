@@ -8,7 +8,8 @@ using WireMessage = Nuqla.Contracts.V1.TicketMessage;
 namespace Nuqla.Application.Support;
 
 public sealed class SupportTicketService(ISupportRepository repository, ISupportResourcePolicy policy,
-    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices, IUnitOfWork work)
+    IIdempotentCommand commands, TimeProvider clock, SupportNoticePublisher notices, IUnitOfWork work,
+    ISupportTicketFacts? facts = null)
 {
     public async Task<Ticket> CreateAsync(AuthenticatedActor actor, TicketInput request,
         string key, CancellationToken ct)
@@ -30,16 +31,21 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 request.TripId, verified.Select(x => x.Id)));
             await policy.LinkAttachmentsAsync(actor, ticket.Id, verified.Select(a => a.Id).ToArray(), ct);
             repository.AddTicket(ticket);
-            return Map(ticket, [MapMessage(ticket.Messages[0], verified)]);
+            return await MapAsync(actor, ticket, [MapMessage(ticket.Messages[0], verified)], ct);
         }, ct);
     }
 
-    public async Task<TicketPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
+    public async Task<TicketPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct, string? status = null)
     {
         if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
             (actor.Role == "control" && !actor.Permissions.Contains("eng-02.listTickets", StringComparer.Ordinal)))
             throw AppFault.Forbidden();
         if (limit is < 1 or > 100) throw AppFault.Invalid("حد الصفحة غير صالح");
+        TicketStatus? filter = status switch
+        {
+            null => null, "open" => TicketStatus.Open, "inProgress" => TicketStatus.InProgress,
+            "closed" => TicketStatus.Closed, _ => throw AppFault.Invalid("حالة التذكرة غير صالحة")
+        };
         Guid? after = null;
         if (cursor is not null)
         {
@@ -53,13 +59,13 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             "captain" => TicketRequesterRole.Captain,
             _ => null
         };
-        var rows = await repository.ListTicketsAsync(actor.Id, role, after, limit + 1, ct);
+        var rows = await repository.ListTicketsAsync(actor.Id, role, after, limit + 1, ct, filter);
         var items = new List<Ticket>();
         foreach (var ticket in rows.Take(limit))
         {
             // Do not expose a partial page if the repository or policy has denied scope.
             if (role is { } r ? ticket.RequesterId != actor.Id || ticket.RequesterRole != r
-                : ticket.AssignedStaffId != actor.Id || !await policy.CanAccessTicketAsync(actor, ticket, "listTickets", ct))
+                : !await policy.CanAccessTicketAsync(actor, ticket, "listTickets", ct))
                 throw AppFault.Forbidden();
             items.Add(await MapAsync(actor, ticket, "listTickets", ct));
         }
@@ -154,7 +160,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             previous.Messages.Concat([MapMessage(ticket.Messages[^1], verified)]).ToArray();
         // The response is limited to the previously authorized ticket snapshot plus
         // this mutation; reassignment cannot grant subsequent reads to the old assignee.
-        var result = Map(ticket, messages);
+        var result = await MapAsync(actor, ticket, messages, ct);
         await tx.CommitAsync(ct);
         return result;
     }
@@ -199,7 +205,17 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 throw AppFault.Missing();
             messages.Add(MapMessage(message, attachments));
         }
-        return Map(ticket, messages);
+        return await MapAsync(actor, ticket, messages, ct);
+    }
+
+    private async Task<Ticket> MapAsync(AuthenticatedActor actor, SupportTicket ticket,
+        IReadOnlyList<WireMessage> messages, CancellationToken ct)
+    {
+        var known = facts is null ? null : await facts.ReadAsync(actor, ticket, ct);
+        return Map(ticket, messages) with
+        {
+            RequesterDisplayName = known?.RequesterName, AssignedStaffName = known?.StaffName, TripReference = known?.TripReference
+        };
     }
 
     private static WireMessage MapMessage(DomainMessage m, IReadOnlyList<Attachment> attachments) =>
@@ -212,7 +228,8 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             TicketStatus.InProgress => "inProgress",
             TicketStatus.Closed => "closed",
             _ => throw new InvalidOperationException("Unknown ticket state")
-        }, t.Category, messages, t.Version, t.Id.ToString("N"), t.CreatedAt, t.AssignedStaffId, t.TripId);
+        }, t.Category, messages, t.Version, "T-" + t.Id.ToString("N")[..8].ToUpperInvariant(), t.CreatedAt, t.AssignedStaffId, t.TripId,
+            t.Category == SupportTicket.SafetyCategory ? "urgent" : "normal");
 
     private static T Mutate<T>(Func<T> execute)
     {

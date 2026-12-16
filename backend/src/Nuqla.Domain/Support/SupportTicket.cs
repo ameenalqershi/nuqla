@@ -14,6 +14,8 @@ public sealed record TicketMessage(Guid Id, Guid SenderId, string Body,
 public sealed class SupportTicket
 {
     private SupportTicket() { }
+    /// <summary>Handled before every other ticket.</summary>
+    public const string SafetyCategory = "safety";
     private List<TicketMessage> _messages = [];
 
     public SupportTicket(Guid requesterId, TicketRequesterRole requesterRole, string subject,

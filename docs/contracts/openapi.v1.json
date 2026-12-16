@@ -14189,6 +14189,13 @@
               "maximum": 100,
               "default": 25
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

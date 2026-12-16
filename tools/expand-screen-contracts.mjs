@@ -45,6 +45,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  req('reviewDocument','DocumentDecision');
  res('getRider','RiderAdminSummary');
  params('listRiders',[['cityId','uuid'],['status','str'],['query','str']]);
+ params('listTickets',[['status','str']]);
  params('listCaptains',[['cityId','uuid'],['availability','str'],['status','str'],['categoryId','uuid'],['documentStatus','str'],['query','str']]);
  params('listVehicles',[['cityId','uuid'],['categoryId','uuid'],['documentStatus','str']]);
  A('CUS-02','rider|captain|control','get','/cities','listCities',null,'City',pg);

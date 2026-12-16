@@ -79,8 +79,8 @@ public static class SupportEndpoints
                 break;
             case "listTickets":
                 app.MapGet("/api/v1/tickets", async (HttpContext c, SupportTicketService s,
-                    string? cursor, int? limit, CancellationToken ct) =>
-                    Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listTickets").WithMetadata(new SupportOperation(operation));
+                    string? cursor, int? limit, string? status, CancellationToken ct) =>
+                    Results.Ok(await s.ListAsync(Actor(c), cursor, limit ?? 25, ct, status))).ForOperation("listTickets").WithMetadata(new SupportOperation(operation));
                 break;
             case "getTicket":
                 app.MapGet("/api/v1/tickets/{id:guid}", async (Guid id, HttpContext c,

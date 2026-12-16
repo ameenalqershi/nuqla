@@ -11,10 +11,18 @@ public interface ISupportRepository
     Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct);
     void AddTicket(SupportTicket ticket);
     Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId, TicketRequesterRole? requesterRole,
-        Guid? after, int take, CancellationToken ct);
+        Guid? after, int take, CancellationToken ct, TicketStatus? status = null);
     Task<RecipientNotice?> GetNoticeAsync(Guid recipientId, Guid id, CancellationToken ct);
     Task<IReadOnlyList<RecipientNotice>> ListNoticesAsync(Guid recipientId, Guid? after,
         int take, CancellationToken ct);
+}
+
+public sealed record SupportTicketFacts(string? RequesterName, string? StaffName, string? TripReference);
+
+/// <summary>Display names for tickets the caller was already allowed to read.</summary>
+public interface ISupportTicketFacts
+{
+    Task<SupportTicketFacts> ReadAsync(AuthenticatedActor actor, SupportTicket ticket, CancellationToken ct);
 }
 
 /// <summary>Resource checks must use trusted server data, not client assertions.

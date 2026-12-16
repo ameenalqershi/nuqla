@@ -72,6 +72,8 @@ public class RouteRegistrationTests
         settings["CashCycle:Cities:0:Id"]=TestCity.ToString();
         settings["CashCycle:Cities:0:Name"]="صنعاء";
         settings["Identity:NationalNumberKey"]="qualification-only-national-number-key";
+        settings["Support:Enabled"]="true";settings["Support:TimeZone"]="Asia/Aden";settings["Support:WeekStartsOn"]="Saturday";
+        settings["Support:Phone"]="+9671000000";
     }
 
     internal static Dictionary<string,string?> QualificationSettings()=>new()
@@ -160,7 +162,9 @@ public class RouteRegistrationTests
         if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates","createDocumentUpload",
             "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain",
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
-            "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail"]);
+            "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
+            "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -168,7 +172,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?76:53,actual.Length);
+        Assert.Equal(reassign?87:53,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -253,7 +257,7 @@ public class RouteRegistrationTests
             ["Sms:Twilio:Sender"]="NUQLA",["Maps:GoogleApiKey"]="unused",
             ["Storage:Endpoint"]="https://storage.example.invalid",["Storage:Bucket"]="nuqla-private",
             ["Storage:AccessKeyId"]="unused",["Storage:SecretAccessKey"]="unused",
-            ["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
+            ["Support:Phone"]="+9671000000",["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
             ["CashCycle:ProductionApproved"]="true"
         };
         Assert.All(entered.Keys,k=>Assert.Contains(k,template.Keys));
@@ -266,6 +270,7 @@ public class RouteRegistrationTests
         var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
         builder.Configuration.AddInMemoryCollection(settings);
         builder.AddNuqla();builder.Services.AddFleetCatalog();
+        Nuqla.Api.Support.SupportServiceRegistration.AddSupportRepository(builder.Services);
         builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
         builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
         var composition=CashCycleComposition.Configure(builder);

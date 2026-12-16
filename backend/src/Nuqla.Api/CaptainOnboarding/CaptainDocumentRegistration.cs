@@ -65,8 +65,15 @@ public static class CaptainDocumentRegistration
             Private(c,await s.SubmitAsync(Actor(c),RequestContracts.Decode<DocumentInput>(body),Key(c),ct))).ForOperation("submitDocument");
         app.MapGet("/api/v1/captains/me/documents",async(HttpContext c,CaptainDocumentService s,string? cursor,int? limit,CancellationToken ct)=>
             Private(c,await s.ListOwnAsync(Actor(c),cursor,limit??25,ct))).ForOperation("listDocuments");
-        app.MapGet("/api/v1/attachments/{id:guid}/access",async(Guid id,HttpContext c,CaptainDocumentService s,CancellationToken ct)=>
-            Private(c,await s.GetFileAsync(Actor(c),id,ct))).ForOperation("getAttachmentAccess");
+        app.MapGet("/api/v1/attachments/{id:guid}/access",async(Guid id,HttpContext c,CaptainDocumentService s,
+            IAttachmentUploadStore files,CancellationToken ct)=>
+        {
+            // One address serves both kinds of private file; each owner checks its own access.
+            var tickets=c.RequestServices.GetService<AttachmentUploadService>();
+            if(tickets is not null&&(await files.FindAsync(id,false,ct))?.Purpose==Nuqla.Domain.Support.SupportAttachment.TicketPurpose)
+                return Private(c,await tickets.GetAccessAsync(Actor(c),id,ct));
+            return Private(c,await s.GetFileAsync(Actor(c),id,ct));
+        }).ForOperation("getAttachmentAccess");
         app.MapPost("/api/v1/documents/{id:guid}/decision",async(Guid id,HttpContext c,JsonElement body,CaptainDocumentService s,CancellationToken ct)=>
             Private(c,await s.ReviewAsync(Actor(c),id,c.Version(),Key(c),RequestContracts.Decode<DocumentDecision>(body),ct)))
             .ForOperation("reviewDocument");

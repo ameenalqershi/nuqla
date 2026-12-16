@@ -44,6 +44,24 @@ public static class SupportServiceRegistration
         return services;
     }
 
+    /// <summary>Support for riders and captains, answered by the staff of their city.
+    /// Requires the private file storage registered with captain documents.</summary>
+    public static IServiceCollection AddLiveSupport(this IServiceCollection services, IConfiguration section)
+    {
+        services.AddScoped(s => new LiveSupportAuthority(s.GetRequiredService<NuqlaDbContext>()));
+        services.AddScoped<ISupportTripAuthority>(s => s.GetRequiredService<LiveSupportAuthority>());
+        services.AddScoped<ISupportAssignmentAuthority>(s => s.GetRequiredService<LiveSupportAuthority>());
+        services.AddScoped<ISupportTicketFacts>(s => s.GetRequiredService<LiveSupportAuthority>());
+        Require(services, typeof(IPrivateAttachmentStorage), typeof(IAttachmentUploadStore));
+        services.AddSupportTickets();
+        services.AddScoped<AttachmentUploadService>();
+        static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        services.AddSingleton(new SupportInformationOptions(Text(section["TimeZone"]) ?? throw new InvalidOperationException("Support:TimeZone is required."),
+            section.GetValue<DayOfWeek?>("WeekStartsOn") ?? throw new InvalidOperationException("Support:WeekStartsOn is required."),
+            Text(section["Phone"]), Text(section["Uri"])));
+        return services.AddSupportInformation();
+    }
+
     // Recipient-scoped inbox does not depend on trip/assignment, signing,
     // broadcast or push adapters. No worker is implicitly enabled.
     public static IServiceCollection AddSupportInbox(this IServiceCollection services)

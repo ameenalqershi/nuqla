@@ -1,4 +1,5 @@
 {
+  "NUQLA_SUPPORT": true,
   "NUQLA_API_URL": "https://",
   "NUQLA_PUSH": false,
   "NUQLA_FIREBASE_PROJECT_ID": "",

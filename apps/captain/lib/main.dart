@@ -5,11 +5,12 @@ import 'navigation_registry.dart';
 import 'package:nuqla_app/nuqla_app.dart';
 import 'document_image_picker.dart';
 import 'firebase_push_source.dart';
+import 'phone_dialer.dart';
 
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
     : NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 53,
-        dependencies: AppDependencies(role: 'captain', documentImages: pickDocumentImage,
+        dependencies: AppDependencies(role: 'captain', documentImages: pickDocumentImage, dial: dialPhone,
             pushTokens: FirebasePushSource.fromEnvironment())));
 
 class NuqlaApp extends StatelessWidget {

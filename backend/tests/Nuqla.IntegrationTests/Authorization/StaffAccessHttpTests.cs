@@ -71,6 +71,7 @@ public sealed class StaffAccessHttpTests
             builder.Configuration.AddInMemoryCollection(settings);
             builder.AddNuqla();
             builder.Services.AddFleetCatalog();
+            Nuqla.Api.Support.SupportServiceRegistration.AddSupportRepository(builder.Services);
             builder.Services.RemoveAll<TimeProvider>();
             builder.Services.AddSingleton<TimeProvider>(clock);
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
