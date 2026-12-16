@@ -76,8 +76,10 @@ void main() {
         sent.add(LocationUpdate.fromJson(jsonDecode(r.body) as Map<String,dynamic>));
         return http.Response('',204);
       }));
-    await deps.auth.restore();
-    final publisher=CaptainLocationPublisher(deps.sendCaptainLocation,deps.auth,gps,policy);
+    await tester.runAsync(()=>deps.auth.restore());
+    final publisher=CaptainLocationPublisher((bound,fix) async {
+      expect(bound.actorId,actor);sent.add(fix);
+    },deps.auth,gps,policy);
     addTearDown((){publisher.dispose();deps.dispose();});
     publisher.require(true);
     await tester.pump(const Duration(seconds:6));

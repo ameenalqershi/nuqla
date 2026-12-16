@@ -139,6 +139,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapVerifiedCaptainDuty();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
+            app.MapTripCollection();
             app.MapPreStartCancellation();
             app.MapVerifiedDispatch();
             app.MapVerifiedTripStartCode();

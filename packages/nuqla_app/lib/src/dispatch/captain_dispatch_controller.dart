@@ -4,15 +4,19 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import '../trips/trip_recovery.dart';
 
 /// One original offer card, one exact pending command, and one server-owned
 /// trip. No client-side simulation of assignment, arrival or cash collection.
 final class CaptainDispatchController extends ChangeNotifier {
-  CaptainDispatchController(this.api, this.auth) : _session = auth.session {
+  CaptainDispatchController(this.api, this.auth,{this.scopedApi}) : _session = auth.session {
     auth.addListener(_authChanged);
   }
   final NuqlaClient api;
   final AuthController auth;
+  final NuqlaClient Function(Session)? scopedApi;
+  bool recovered=false;
+  bool get recoveryRequired=>scopedApi!=null&&!recovered;
   Session? _session;
   int _generation = 0;
   bool _disposed = false;
@@ -40,13 +44,28 @@ final class CaptainDispatchController extends ChangeNotifier {
     if (!identical(next, _session)) {
       _session = next; ++_generation;
       _clearOffer(); _trip = null; _pending = null;
-      _uncertain = false; cashConfirmed = false; busy = false; error = null;
+      _uncertain = false; cashConfirmed = false; busy = false; error = null; recovered=false;
       notifyListeners();
     }
   }
 
+  Future<bool> recover() {
+    if(!recoveryRequired)return Future.value(true);
+    if(!live||busy)return Future.value(false);
+    final session=_session!,generation=_generation;
+    return _run(() async {
+      final result=await findRecoverableTrip(scopedApi!(session),session,_validate,
+        current:()=>_current(generation));
+      return () {
+        recovered=true;
+        if(result!=null && (activeTripStates.contains(result.status) ||
+            (result.status=='completed'&&result.paymentStatus=='pending'))) _trip=result;
+      };
+    });
+  }
+
   Future<bool> loadOffer() {
-    if (unresolved || trip != null) return Future.value(false);
+    if (unresolved || trip != null || recoveryRequired) return Future.value(false);
     return _run(() async {
       final page = await api.listOffers(limit:100);
       final ids = <String>{};

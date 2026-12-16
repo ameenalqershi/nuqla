@@ -4,6 +4,8 @@ using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Authorization;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
@@ -33,6 +35,94 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         var result=Project(trip,quote,snapshot,people,assignment);
         CheckSession(session);
         return result;
+    }
+
+    // Bounded collection read with stable booked-at/id ordering. Each page
+    // projects its facts in one SQL statement; no per-trip locks after identity.
+    public async Task<TripPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,
+        string? status,DateTimeOffset? from,DateTimeOffset? to,Guid? cityId,Guid? categoryId,
+        Guid? paymentMethodId,Guid? riderId,Guid? captainId,CancellationToken ct)
+    {
+        Validate(actor,actor.Id);
+        if(limit is <1 or >100 || from>to || new[]{cityId,categoryId,paymentMethodId,riderId,captainId}.Any(x=>x==Guid.Empty))
+            throw AppFault.Invalid("معايير البحث غير صالحة");
+        TripLifecycleStatus? state=status switch
+        {
+            null=>null,"searching"=>TripLifecycleStatus.Searching,"assigned"=>TripLifecycleStatus.Assigned,
+            "arriving"=>TripLifecycleStatus.Arriving,"arrived"=>TripLifecycleStatus.Arrived,
+            "inProgress"=>TripLifecycleStatus.InProgress,"completed"=>TripLifecycleStatus.Completed,
+            "cancelled"=>TripLifecycleStatus.Cancelled,_=>throw AppFault.Invalid("حالة الرحلة غير صالحة")
+        };
+        Guid? anchor=null;
+        if(cursor is not null)
+        {
+            if(!Guid.TryParseExact(cursor,"N",out var id)||id==Guid.Empty)throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+            anchor=id;
+        }
+        if(actor.Role=="rider"&&riderId is {} r&&r!=actor.Id ||
+           actor.Role=="captain"&&captainId is {} c&&c!=actor.Id)throw AppFault.Forbidden();
+        const string permission="trp-01.listTrips";
+        await using var tx=await new EfUnitOfWork(db).BeginAsync("trip-list:"+actor.Id,ct);
+        var accounts=await db.Set<UserAccount>().FromSqlInterpolated($"""
+            SELECT * FROM identity.accounts WHERE "Id"={actor.Id} FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        var sessions=await db.Set<LoginSession>().FromSqlInterpolated($"""
+            SELECT * FROM identity.sessions WHERE "Id"={actor.SessionId} AND "ActorId"={actor.Id} FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        var session=sessions.SingleOrDefault();
+        if(accounts.SingleOrDefault() is not {Status:"active"} account||account.Role!=actor.Role||session is null)
+            throw InvalidSession();
+        CheckSession(session);
+        var query=db.Set<TripLifecycle>().AsNoTracking().Where(t=>t.PaymentMethodId==InitialCashPolicy.MethodId);
+        if(actor.Role=="rider")query=query.Where(t=>t.RiderId==actor.Id);
+        else if(actor.Role=="captain")query=query.Where(t=>t.CaptainId==actor.Id);
+        else
+        {
+            if(!account.Permissions.Contains(permission,StringComparer.Ordinal))throw AppFault.Forbidden();
+            var now=clock.GetUtcNow();
+            var grants=db.Set<ResourceGrant>().AsNoTracking().Where(g=>g.ActorId==actor.Id&&g.Permission==permission&&
+                g.ResourceKind=="trip"&&g.RevokedAt==null&&g.GrantedAt<=now).Select(g=>g.ResourceId);
+            query=query.Where(t=>grants.Contains(t.Id));
+        }
+        if(state is {} st)query=query.Where(t=>t.Status==st);
+        if(from is {} f)query=query.Where(t=>t.BookedAt>=f);
+        if(to is {} end)query=query.Where(t=>t.BookedAt<=end);
+        if(cityId is {} city)query=query.Where(t=>db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==city));
+        if(categoryId is {} cat)query=query.Where(t=>t.CategoryId==cat);
+        if(paymentMethodId is {} method)query=query.Where(t=>t.PaymentMethodId==method);
+        if(riderId is {} riderFilter)query=query.Where(t=>t.RiderId==riderFilter);
+        if(captainId is {} captainFilter)query=query.Where(t=>t.CaptainId==captainFilter);
+        var authz=new PostgresResourceAuthorization(db,clock);
+        if(anchor is {} previous)
+        {
+            var prior=await query.SingleOrDefaultAsync(t=>t.Id==previous,ct)??throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+            if(actor.Role=="control")await authz.RequireAsync(actor,permission,"trip",prior.Id,ct);
+            query=query.Where(t=>t.BookedAt<prior.BookedAt||t.BookedAt==prior.BookedAt&&t.Id.CompareTo(prior.Id)<0);
+        }
+        var rows=await (from trip in query
+            join quote in db.Set<StoredQuote>().AsNoTracking() on trip.QuoteId equals quote.Id into quotes
+            from quote in quotes.DefaultIfEmpty()
+            join presentation in db.Set<FareQuotePresentation>().AsNoTracking() on trip.QuoteId equals presentation.QuoteId into presentations
+            from presentation in presentations.DefaultIfEmpty()
+            join rider in db.Set<UserAccount>().AsNoTracking() on trip.RiderId equals rider.Id into riders
+            from rider in riders.DefaultIfEmpty()
+            join captain in db.Set<UserAccount>().AsNoTracking() on trip.CaptainId equals (Guid?)captain.Id into captains
+            from captain in captains.DefaultIfEmpty()
+            join assignment in db.Set<TripAssignmentPresentation>().AsNoTracking() on trip.Id equals assignment.TripId into assignments
+            from assignment in assignments.DefaultIfEmpty()
+            orderby trip.BookedAt descending,trip.Id descending
+            select new {trip,quote,presentation,rider,captain,assignment}).Take(limit+1).ToListAsync(ct);
+        var items=new List<Trip>();
+        foreach(var row in rows.Take(limit))
+        {
+            if(actor.Role=="control")await authz.RequireAsync(actor,permission,"trip",row.trip.Id,ct);
+            if(row.quote is null||row.quote.RiderId!=row.trip.RiderId||row.quote.ConsumedBookingId!=row.trip.Id)
+                throw Incomplete();
+            var people=new[]{row.rider,row.captain}.OfType<UserAccount>().ToArray();
+            items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment));
+        }
+        CheckSession(session);
+        return new(items,rows.Count>limit?rows[limit-1].trip.Id.ToString("N"):null);
     }
 
     // A receipt is a distinct protected resource operation. It attests to

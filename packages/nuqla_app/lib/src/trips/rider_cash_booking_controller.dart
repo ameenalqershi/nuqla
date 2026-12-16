@@ -4,16 +4,22 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import 'trip_recovery.dart';
 
 /// A session-bound cash booking. Freeze the exact request and key before
 /// sending; an ambiguous result is retried with the same request and key,
 /// never another booking. No local status advancement.
 final class RiderCashBookingController extends ChangeNotifier {
-  RiderCashBookingController(this.api, this.auth) : _session = auth.session {
+  RiderCashBookingController(this.api, this.auth,{this.journal,this.scopedApi}) : _session = auth.session {
     auth.addListener(_authChanged);
   }
   final NuqlaClient api;
   final AuthController auth;
+  final BookingJournal? journal;
+  final NuqlaClient Function(Session)? scopedApi;
+  bool recovered=false;
+  bool get recoveryRequired=>journal!=null&&!recovered;
+
   Session? _session;
   int _epoch = 0;
   bool _disposed = false;
@@ -73,7 +79,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       ++_epoch;
       _cash = null; _cashConfirmed = false; _trip = null; clearCode(); _pending = null; _key = null;
       _clearCancellation(); _receipt = null;
-      busy = false; error = null;
+      busy = false; error = null; recovered=false;
       notifyListeners();
     }
   }
@@ -90,7 +96,7 @@ final class RiderCashBookingController extends ChangeNotifier {
   });
 
   Future<bool> book(FareQuote quote, Address pickup, Address destination) async {
-    if (!live || busy || cancellationUnresolved) return false;
+    if (!live || busy || cancellationUnresolved || recoveryRequired) return false;
     if (_trip != null && !['completed', 'cancelled'].contains(_trip!.status)) {
       error = 'توجد رحلة جارية'; notifyListeners(); return false;
     }
@@ -115,12 +121,62 @@ final class RiderCashBookingController extends ChangeNotifier {
     return retryBooking();
   }
 
+  Future<bool> recover() {
+    if(journal==null)return Future.value(true);
+    if(recovered)return Future.value(true);
+    if(!live||busy)return Future.value(false);
+    final session=_session!;
+    final generation=_epoch;
+    bool current()=>_current(generation);
+    final client=scopedApi?.call(session)??api;
+    return _run(() async {
+      final pending=await journal!.read(session.actorId);
+      if(!current())throw StateError('Session changed');
+      if(pending!=null) {
+        _pending=pending.request;_key=pending.key;
+        // Recover the exact already authorized command, never generate a key.
+        Trip replay;
+        try {
+          replay=await client.bookTrip(body:pending.request,idempotencyKey:pending.key);
+        } on ApiException catch(e) {
+          // Server checks the exact replay before quote expiration. An expired
+          // uncommitted quote may be abandoned only after this definitive reply.
+          if(e.statusCode!=409||e.problem?.code!='quote_expired')rethrow;
+          if(!current())throw StateError('Session changed');
+          await journal!.clear(session.actorId);
+          _pending=null;_key=null;
+          final result=await findRecoverableTrip(client,session,_validate,current:current);
+          return (){_trip=result;recovered=true;};
+        }
+        _validate(replay);
+        if(_pending!=null && (replay.quote.id!=pending.request.quoteId ||
+            replay.paymentMethod.id!=pending.request.paymentMethodId ||
+            replay.pickup.id!=pending.request.pickup.id || replay.destination.id!=pending.request.destination.id))
+          throw const FormatException('Unexpected replay');
+        final result=await client.getTrip(id:replay.id);
+        _validate(result);
+        if(result.id!=replay.id||result.version<replay.version||result.quote.id!=replay.quote.id)
+          throw const FormatException('Invalid replay revision');
+        if(!current())throw StateError('Session changed');
+        await journal!.clear(session.actorId);
+        return (){_trip=result;_pending=null;_key=null;recovered=true;};
+      }
+      final result=await findRecoverableTrip(client,session,_validate,current:current);
+      return (){_trip=result;recovered=true;};
+    });
+  }
+
   Future<bool> retryBooking() {
     final request = _pending;
     final key = _key;
     if (request == null || key == null) return Future.value(false);
+    final session=_session;
+    final generation=_epoch;
     return _run(() async {
-      final result = await api.bookTrip(body: request, idempotencyKey: key);
+      if(session==null)throw StateError('No session');
+      if(journal!=null)await journal!.write(session.actorId,PendingBooking(request,key));
+      if(!_current(generation))throw StateError('Session changed');
+      final result = await (scopedApi?.call(session)??api).bookTrip(body: request, idempotencyKey: key);
       _validate(result);
       if (result.quote.id != request.quoteId ||
           result.paymentMethod.id != request.paymentMethodId ||
@@ -128,6 +184,8 @@ final class RiderCashBookingController extends ChangeNotifier {
           result.destination.id != request.destination.id) {
         throw const FormatException('Unexpected booking response');
       }
+      if(!_current(generation))throw StateError('Session changed');
+      if(journal!=null)await journal!.clear(session.actorId);
       return () {
         _trip = result; _pending = null; _key = null; clearCode();
         _clearCancellation(); _receipt = null;

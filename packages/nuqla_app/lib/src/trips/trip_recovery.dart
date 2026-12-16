@@ -1,0 +1,88 @@
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+
+/// No trip state is inferred from local storage. This journal stores only the
+/// exact previously authorized booking command and key, not the session token.
+final class PendingBooking {
+  const PendingBooking(this.request,this.key);
+  final BookingRequest request;
+  final String key;
+  Map<String,dynamic> toJson()=>{'request':request.toJson(),'key':key};
+  factory PendingBooking.fromJson(Map<String,dynamic> json) {
+    final key=json['key'] as String;
+    if (!RegExp(r'^[!-~]{16,128}$').hasMatch(key)) throw const FormatException('Invalid booking journal');
+    return PendingBooking(BookingRequest.fromJson(json['request'] as Map<String,dynamic>),key);
+  }
+}
+abstract interface class BookingJournal {
+  Future<PendingBooking?> read(String actor);
+  Future<void> write(String actor,PendingBooking value);
+  Future<void> clear(String actor);
+}
+final class SecureBookingJournal implements BookingJournal {
+  SecureBookingJournal(Uri server):_namespace=Uri.encodeComponent(server.toString());
+  final String _namespace;
+  final _storage=const FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  String _key(String actor) {
+    if(!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(actor))throw const FormatException('Invalid actor');
+    return 'nuqla.booking.rider.$_namespace.$actor';
+  }
+  @override
+  Future<PendingBooking?> read(String actor) async {
+    final value=await _storage.read(key:_key(actor));
+    return value==null?null:PendingBooking.fromJson(jsonDecode(value) as Map<String,dynamic>);
+  }
+  @override
+  Future<void> write(String actor,PendingBooking value)=>_storage.write(key:_key(actor),value:jsonEncode(value.toJson()));
+  @override
+  Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
+}
+
+const activeTripStates=['searching','assigned','arriving','arrived','inProgress'];
+
+/// Query exact states in lifecycle order, not a locally remembered screen.
+/// Validate every returned row and re-read the selected trip before use.
+/// Cap each page walk; never treat an incomplete scan as absence.
+Future<Trip?> findRecoverableTrip(NuqlaClient api,Session session,
+    void Function(Trip) validate,{required bool Function() current}) async {
+  final candidates=<String,Trip>{};
+  Future<void> scan(String status) async {
+    String? cursor;
+    final seen=<String>{};
+    for(var i=0;i<10;i++) {
+      if(!current())throw StateError('Session changed');
+      final page=await api.listTrips(status:status,limit:100,cursor:cursor);
+      if(!current())throw StateError('Session changed');
+      for(final trip in page.items) {
+        validate(trip);
+        if(trip.status!=status||!seen.add(trip.id))throw const FormatException('Inconsistent trip page');
+        if(activeTripStates.contains(status) || (session.role=='captain' && status=='completed' &&
+            trip.paymentStatus=='pending' && trip.finalFare!=null && trip.finalFare!.minorUnits>0)) {
+          final old=candidates[trip.id];
+          if(old==null||trip.version>=old.version)candidates[trip.id]=trip;
+        }
+      }
+      final next=page.nextCursor;
+      if(next==null)return;
+      if(next==cursor||page.items.isEmpty)throw const FormatException('Invalid trip cursor');
+      cursor=next;
+    }
+    throw const FormatException('Recovery scan incomplete');
+  }
+  for(final state in activeTripStates) {
+    if(session.role=='captain'&&state=='searching')continue;
+    await scan(state);
+  }
+  if(candidates.length>1)throw const FormatException('Multiple active trips require reconciliation');
+  if(candidates.isEmpty && session.role=='captain')await scan('completed');
+  if(candidates.length>1)throw const FormatException('Multiple unpaid trips require reconciliation');
+  if(candidates.isEmpty)return null;
+  final selected=candidates.values.single;
+  if(!current())throw StateError('Session changed');
+  final actual=await api.getTrip(id:selected.id);
+  validate(actual);
+  if(!current()||actual.id!=selected.id||actual.version<selected.version||actual.quote.id!=selected.quote.id)
+    throw const FormatException('Invalid recovered trip');
+  return actual;
+}

@@ -43,14 +43,16 @@ final class OriginalDesignRuntime extends DesignRuntime {
       controller.addListener(_changed);
       auth.addListener(_syncFareSession);
     }
-    if (role == 'rider' && dependencies.enableCashCycle && fareConfig != null) {
-      _cashBooking = RiderCashBookingController(dependencies.api, auth);
+    if (role == 'rider' && dependencies.enableCashCycle && (fareConfig != null || dependencies.enableTripRecovery)) {
+      _cashBooking = RiderCashBookingController(dependencies.api, auth, journal:dependencies.bookingJournal,
+        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null);
       _cashBooking!.addListener(_changed);
     }
     if (role == 'captain' && dependencies.enableCashCycle) {
       _duty = CaptainDutyController(dependencies.api, auth);
       _duty!.addListener(_changed);
-      _dispatch = CaptainDispatchController(dependencies.api,auth);
+      _dispatch = CaptainDispatchController(dependencies.api,auth,
+        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null);
       _dispatch!.addListener(_changed);
       final source=dependencies.locationSource, policy=dependencies.locationPolicy;
       if (source!=null && policy!=null) {
@@ -133,6 +135,12 @@ final class OriginalDesignRuntime extends DesignRuntime {
     final config = dependencies.riderFareQualification;
     if (controller == null || config == null || session == null ||
         session.role != 'rider' || auth.busy || _fareLoading) return;
+    if (dependencies.enableTripRecovery && !await _recoverTrip(c)) return;
+    if (_cashBooking?.trip != null && !['completed','cancelled'].contains(_cashBooking!.trip!.status)) {
+      final next=_riderTripScreen();
+      if(next!=null)_go(c,next,replace:true);
+      return;
+    }
     if (_cashBooking?.unresolved == true) {
       _notice(c, 'تحقق من نتيجة الحجز السابق أولاً'); return;
     }
@@ -254,9 +262,33 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _ => null,
   };
 
+  bool _recovering=false;
+  Future<bool> _recoverTrip(BuildContext c) async {
+    if(!dependencies.enableTripRecovery)return true;
+    final rider=_cashBooking, captain=_dispatch;
+    if(rider?.recoveryRequired!=true&&captain?.recoveryRequired!=true)return true;
+    if(_recovering||!_currentRoute(c))return false;
+    _recovering=true;
+    try {
+      final ok=rider!=null?await rider.recover():await captain!.recover();
+      if(!_currentRoute(c))return false;
+      if(!ok) {
+        _notice(c,rider?.error??captain?.error??'تعذر التحقق من الرحلة السابقة');
+        return false;
+      }
+      final next=rider!=null?_riderTripScreen():_captainTripScreen();
+      if(next!=null) {
+        _go(c,next,replace:true);
+        return false;
+      }
+      return true;
+    } finally {_recovering=false;}
+  }
+
   Future<void> _openOffer(BuildContext c) async {
     final d = _dispatch;
     if (d == null || d.busy || !_currentRoute(c)) return;
+    if (dependencies.enableTripRecovery && !await _recoverTrip(c)) return;
     final current = _captainTripScreen();
     if (current != null) {
       if (current != 1) _go(c,current);
@@ -463,6 +495,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
   Future<void> _setDuty(BuildContext context, bool online) async {
     final duty = _duty;
     if (duty == null || duty.busy || _dutyChanging) return;
+    if(dependencies.enableTripRecovery && !await _recoverTrip(context))return;
     _dutyChanging=true;
     final gps=_gps;
     try {
@@ -1275,7 +1308,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
-    if (_duty != null && [1,21].contains(screen)) {
+    if(dependencies.enableTripRecovery &&
+        ((role=='rider'&&screen==2&&_cashBooking?.recoveryRequired==true)||
+         (role=='captain'&&[1,21,53].contains(screen)&&_dispatch?.recoveryRequired==true))) {
+      _recoverTrip(context).then((ok){
+        if(ok&&_currentRoute(context)&&_duty!=null&&[1,21].contains(screen))_loadDuty(context,screen);
+      });
+    } else if (_duty != null && [1,21].contains(screen)) {
       final alreadyConfirmed = _confirmedDutyEntry == screen && _duty!.data != null;
       _confirmedDutyEntry = null;
       if (!alreadyConfirmed) _loadDuty(context, screen);

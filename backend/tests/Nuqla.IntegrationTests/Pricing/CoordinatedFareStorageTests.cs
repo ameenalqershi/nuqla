@@ -662,6 +662,27 @@ public sealed class CoordinatedFareStorageTests
                 using var response=await client.SendAsync(readAssignment);response.EnsureSuccessStatusCode();
                 Assert.Equal(assignment.Vehicle,wire.Decode<Trip>(await response.Content.ReadAsStringAsync()).Vehicle);
             }
+            async Task<TripPage> OwnedTrips(string bearer,string query="")
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Get,"/api/v1/trips"+query);
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                using var response=await client.SendAsync(msg);
+                response.EnsureSuccessStatusCode();
+                return wire.Decode<TripPage>(await response.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(assignment.Id,Assert.Single((await OwnedTrips(captainToken,"?status=assigned")).Items).Id);
+            Assert.Empty((await OwnedTrips(otherCaptainToken,"?status=assigned")).Items);
+            Assert.Equal(assignment.Vehicle,Assert.Single((await OwnedTrips(token,"?status=assigned")).Items).Vehicle);
+            var first=await OwnedTrips(token,"?limit=1");
+            Assert.Single(first.Items);Assert.NotNull(first.NextCursor);
+            var second=await OwnedTrips(token,"?limit=1&cursor="+first.NextCursor);
+            Assert.Single(second.Items);Assert.NotEqual(first.Items[0].Id,second.Items[0].Id);
+            using(var foreignCursor=new HttpRequestMessage(HttpMethod.Get,"/api/v1/trips?cursor="+assignment.Id.ToString("N")))
+            {
+                foreignCursor.Headers.Authorization=new AuthenticationHeaderValue("Bearer",otherCaptainToken);
+                using var cursorDenied=await client.SendAsync(foreignCursor);
+                Assert.Equal(HttpStatusCode.BadRequest,cursorDenied.StatusCode);
+            }
             var assignmentTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE trips.assignment_presentation SET \"Plate\"='fake' WHERE \"TripId\"={assignment.Id}"));
             Assert.Equal(PostgresErrorCodes.CheckViolation,assignmentTamper.SqlState);
