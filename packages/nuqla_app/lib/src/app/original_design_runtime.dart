@@ -19,6 +19,8 @@ import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
+import '../trips/rider_cash_booking_controller.dart';
+import '../fleet/application/captain_duty_controller.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -38,6 +40,14 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _fareSession = auth.session;
       controller.addListener(_changed);
       auth.addListener(_syncFareSession);
+    }
+    if (role == 'rider' && dependencies.enableCashCycle && fareConfig != null) {
+      _cashBooking = RiderCashBookingController(dependencies.api, auth);
+      _cashBooking!.addListener(_changed);
+    }
+    if (role == 'captain' && dependencies.enableCashCycle) {
+      _duty = CaptainDutyController(dependencies.api, auth);
+      _duty!.addListener(_changed);
     }
     if (role == 'control') {
       _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
@@ -113,6 +123,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
     final config = dependencies.riderFareQualification;
     if (controller == null || config == null || session == null ||
         session.role != 'rider' || auth.busy || _fareLoading) return;
+    if (_cashBooking?.unresolved == true) {
+      _notice(c, 'تحقق من نتيجة الحجز السابق أولاً'); return;
+    }
     _clearFare();
     final generation = _fareGeneration;
     _fareDestination = destination;
@@ -156,6 +169,110 @@ final class OriginalDesignRuntime extends DesignRuntime {
         notifyListeners();
       }
     }
+  }
+
+  RiderCashBookingController? _cashBooking;
+  CaptainDutyController? _duty;
+
+  bool _currentRoute(BuildContext context) => context.mounted &&
+      !_disposed && ModalRoute.of(context)?.isCurrent == true && !auth.busy;
+
+  int? _riderTripScreen() => switch (_cashBooking?.trip?.status) {
+    'searching' => 32,
+    'assigned' || 'arriving' => 33,
+    'arrived' => 34,
+    'inProgress' => 36,
+    'completed' => 9,
+    'cancelled' => 50,
+    _ => null,
+  };
+
+  Future<void> _refreshTrip(BuildContext context, int screen) async {
+    final controller = _cashBooking;
+    if (controller == null || controller.busy || !_currentRoute(context)) return;
+    if (await controller.refresh() && _currentRoute(context)) {
+      final next = _riderTripScreen();
+      if (next != null && next != screen) _go(context, next, replace: true);
+    } else if (_currentRoute(context)) {
+      _notice(context, controller.error ?? 'تعذر تحديث الرحلة');
+    }
+  }
+
+  Future<void> _loadDuty(BuildContext context, int screen) async {
+    final duty = _duty;
+    if (duty == null || duty.busy) return;
+    if (await duty.load() && _currentRoute(context)) {
+      final state = duty.data?.availability;
+      if (screen == 1 && state == 'offline') _go(context, 21, replace: true);
+      if (screen == 21 && state == 'online') _go(context, 1, replace: true);
+    }
+  }
+
+  Future<void> _setDuty(BuildContext context, bool online) async {
+    final duty = _duty;
+    if (duty == null || duty.busy) return;
+    if (duty.data == null && !await duty.load()) {
+      if (_currentRoute(context)) _notice(context, duty.error ?? 'تعذر تحميل الحالة');
+      return;
+    }
+    if (!_currentRoute(context)) return;
+    if (await duty.setOnline(online) && _currentRoute(context)) {
+      _go(context, online ? 1 : 21, replace: true);
+    } else if (_currentRoute(context)) {
+      _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
+    }
+  }
+
+  String _riderTripText(String key) {
+    final booking = _cashBooking;
+    final trip = booking?.trip;
+    if (key == 'trip-map') return 'خريطة غير حية';
+    if (key == 'trip-status') {
+      if (trip == null) return 'الرحلة غير متاحة';
+      if (booking?.error != null) return 'تعذر تحديث الحالة';
+      return switch (trip.status) {
+        'searching' => 'جاري البحث عن كابتن',
+        'assigned' || 'arriving' => 'الكابتن في الطريق',
+        'arrived' => 'وصل الكابتن',
+        'inProgress' => 'الرحلة جارية',
+        'completed' => 'مكتملة',
+        'cancelled' => 'ألغيت الرحلة',
+        _ => 'حالة غير متاحة',
+      };
+    }
+    if (key == 'trip-refresh') return 'تحديث الحالة';
+    if (key == 'trip-code') return booking?.code?.code ?? '—';
+    if (trip == null) return '—';
+    final vehicle = trip.vehicle;
+    return switch (key) {
+      'trip-quote' => '${trip.quote.categoryName} • ${_money(trip.quote.amount)}',
+      'trip-pickup' => trip.pickup.label,
+      'trip-destination' => trip.destination.label,
+      'trip-captain' => trip.captain?.displayName ?? '—',
+      'trip-vehicle' => vehicle == null ? '—' : '${vehicle.make} ${vehicle.model} • ${vehicle.plate}',
+      'trip-pickup-eta' => trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-dropoff-eta' => trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
+      'trip-total' => _money(trip.finalFare ?? trip.quote.amount),
+      'trip-info' => booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
+      'trip-unavailable-action' => 'الخدمة غير متاحة',
+      _ => '—',
+    };
+  }
+
+  String _dutyText(String key) {
+    final data = _duty?.data;
+    return switch (key) {
+      'duty-status' => switch (data?.availability) {
+        'online' => 'متاح الآن', 'offline' => 'غير متصل',
+        'busy' => 'مشغول', 'break' => 'استراحة', _ => 'الحالة غير متاحة',
+      },
+      'duty-description' => data == null ? 'تعذر التحقق من حالة الكابتن'
+          : data.availability == 'online' ? 'أنت متصل' : 'الحالة مؤكدة من الخادم',
+      'duty-offers' => 'عروض الرحلات غير متاحة بعد',
+      'duty-map' => 'خريطة غير حية',
+      _ => '—',
+    };
   }
 
   CashEarningsController? _cashEarnings;
@@ -544,6 +661,16 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key.startsWith('trip-')) return _replacement(original, _riderTripText(key));
+    if (key.startsWith('duty-')) return _replacement(original, _dutyText(key));
+    if (key.startsWith('cash-payment-')) {
+      final available = _cashBooking?.cash != null;
+      return _replacement(original, switch (key) {
+        'cash-payment-name' => available ? _cashBooking!.cash!.label : 'النقد غير متاح',
+        'cash-payment-description' => available ? 'الدفع للكابتن' : 'تعذر التحقق من طريقة الدفع',
+        _ => 'غير متاح',
+      });
+    }
     if (key.startsWith('earnings-')) return _replacement(original, _cashEarningsText(key));
     if (key.startsWith('wallet-')) return _replacement(original, _walletText(key));
     if (key.startsWith('inbox-')) {
@@ -568,7 +695,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
       final text = switch (key) {
         'fare-pickup' => _farePickup?.label ?? '—',
         'fare-destination' => _fareDestination?.label ?? '—',
-        'fare-payment' => 'الدفع غير متاح',
+        'fare-payment' => _cashBooking == null ? 'الدفع غير متاح' : _cashBooking!.cashConfirmed ? _cashBooking!.cash!.label : 'اختر طريقة الدفع',
         _ when screen != null && parts[1] == 'price' => slots?.priceText(screen) ?? '—',
         _ when screen != null && parts[1] == 'eta' => slots?.etaText(screen) ?? '—',
         _ => '—',
@@ -857,6 +984,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if (_duty != null && [1,21].contains(screen)) _loadDuty(context, screen);
+    if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
+    if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();
+
     if (_cashEarnings != null) {
       if (screen == 8) {
         _cashEarnings!.load();
@@ -1050,6 +1181,21 @@ final class OriginalDesignRuntime extends DesignRuntime {
       return result;
     }
     final list = [...screen.actions];
+    if (role == 'rider' && [32,33,34,35,36,9,50].contains(screen.number)) {
+      if (_cashBooking?.trip == null) {
+        return list.where((a) => a.target == null).toList();
+      }
+      if ([32,33,35,36].contains(screen.number)) {
+        final target = switch (screen.number) {32 => 33, 33 => 34, 35 => 36, _ => 37};
+        return list.where((a) => a.target == target || a.target == null)
+            .map((a) => a.target == target
+                ? ScreenAction(a.id, 'تحديث حالة الرحلة', a.rect, a.target, visible: a.visible)
+                : a).toList();
+      }
+      if (screen.number == 34) return list.where((a) => a.target == 35).toList();
+      if (screen.number == 9) return list.where((a) => a.target == null).toList();
+    }
+
     if (role == 'rider') {
       if (screen.number == 3) {
         // The real editable Figma text slot receives keyboard input.
@@ -1470,9 +1616,74 @@ final class OriginalDesignRuntime extends DesignRuntime {
         }
         return true;
       }
+      if (_cashBooking != null && screen == 22) {
+        if (action.id == 'rider-22-local-2-None-20-115') {
+          if (_cashBooking!.cash == null) _notice(c, 'الدفع النقدي غير متاح');
+          return true;
+        }
+        if (action.id == 'rider-22-local-4-None-20-754') {
+          if (_cashBooking!.confirmCash()) Navigator.of(c).pop();
+          else _notice(c, 'تعذر التحقق من طريقة الدفع');
+          return true;
+        }
+        if (action.id == 'rider-22-fig-19:2463') return false;
+        _notice(c, 'هذه الطريقة غير متاحة'); return true;
+      }
+      if (_cashBooking != null && [32,33,34,35,36,9,50].contains(screen)) {
+        if (screen == 50 && t == 2) return false;
+        if (screen == 34 && t == 35 && _cashBooking!.trip?.status == 'arrived') {
+          _go(c, 35); return true;
+        }
+        if (screen == 35 && t == null) { _go(c, 34, replace: true); return true; }
+        if ([32,33,35,36].contains(screen) && [33,34,36,37].contains(t)) {
+          await _refreshTrip(c, screen); return true;
+        }
+        if (screen == 9 && t == null) return false;
+        _notice(c, 'هذا الإجراء غير متاح بعد'); return true;
+      }
       if (_fareSlots != null && [4, 5, 6].contains(screen)) {
-        if (t == null) { _clearFare(); return false; }
+        if (t == null) {
+          if (_cashBooking?.unresolved == true) {
+            _notice(c, 'أعد تأكيد الحجز للتحقق من نتيجة الطلب'); return true;
+          }
+          _clearFare(); return false;
+        }
+        if (_cashBooking != null && t == 22) {
+          if (_cashBooking!.unresolved) {
+            _notice(c, 'تحقق من نتيجة الحجز السابق أولاً'); return true;
+          }
+          _go(c, 22); return true;
+        }
+        if (_cashBooking != null && t == 32) {
+          final booking = _cashBooking!;
+          bool success = false;
+          if (booking.unresolved) {
+            success = await booking.retryBooking();
+          } else {
+            final quote = _fareSlots!.quoteForScreen(screen);
+            final pickup = _farePickup, destination = _fareDestination;
+            if (quote == null || pickup == null || destination == null) {
+              _notice(c, 'انتهت صلاحية العرض'); return true;
+            }
+            if (!booking.cashConfirmed) {
+              _go(c, 22); return true;
+            }
+            success = await booking.book(quote,pickup,destination);
+          }
+          if (_currentRoute(c)) {
+            final next = _riderTripScreen();
+            if (success && next != null) {
+              _clearFare(); _go(c, next, replace: true);
+            } else {
+              _notice(c, booking.error ?? 'تعذر تأكيد الحجز');
+            }
+          }
+          return true;
+        }
         if ([4, 5, 6].contains(t)) {
+          if (_cashBooking?.unresolved == true) {
+            _notice(c, 'تحقق من نتيجة الحجز أولاً'); return true;
+          }
           if (_fareSlots!.selectScreen(t!)) {
             _go(c, t, replace: true);
           } else {
@@ -1545,6 +1756,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
       if (t == null) return false;
       if ([2, 3, 8, 10, 13, 21, 31, 47, 51].contains(t)) return false;
     } else if (role == 'captain') {
+      if (_duty != null && screen == 1 && t == 21) {
+        await _setDuty(c, false); return true;
+      }
+      if (_duty != null && screen == 21 && t == 1) {
+        await _setDuty(c, true); return true;
+      }
+      if (_duty != null && [1,21].contains(screen) && t == 8) return false;
       if (screen == 45 && t == 15) {
         await _saveProfile(c, 15);
         return true;
@@ -1600,6 +1818,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _fare?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
+    _cashBooking?.removeListener(_changed);
+    _cashBooking?.dispose();
+    _duty?.removeListener(_changed);
+    _duty?.dispose();
     _cashEarnings?.removeListener(_changed);
     _cashEarnings?.dispose();
     _wallet?.removeListener(_changed);
