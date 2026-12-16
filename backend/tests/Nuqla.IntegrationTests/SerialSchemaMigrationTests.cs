@@ -338,7 +338,9 @@ public sealed class SerialSchemaMigrationTests
                 m=>m.EndsWith("_CaptainProjectionStampStorage",StringComparison.Ordinal));
             var assignmentPresentationMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripAssignmentPresentationStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration),
+            var ratingMigration=Assert.Single(db.Database.GetMigrations(),
+                m=>m.EndsWith("_TripParticipantRatingStorage",StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -464,7 +466,7 @@ public sealed class SerialSchemaMigrationTests
         using var identifier = new NpgsqlCommandBuilder();
         foreach (var (schema,name) in tables)
         {
-            if (historicalTripShape && schema == "trips" && (name == "start_challenges" || name == "cancellation_quotes" || name == "trip_meters" || name == "assignment_presentation")) continue;
+            if (historicalTripShape && schema == "trips" && (name == "start_challenges" || name == "cancellation_quotes" || name == "trip_meters" || name == "assignment_presentation" || name == "participant_ratings")) continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
             var row = historicalTripShape && schema == "trips" && name == "trips"
                 ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor','CashConfirmedAt','CashConfirmationKeyHash','CashConfirmationRequestVersion','CancellationQuoteId','CancellationReasonCode','CancelledAt'])" : "to_jsonb(t)";

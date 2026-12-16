@@ -2437,7 +2437,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_history!=null){
       if((role=='rider'&&screen==31&&t==26)||
           (role=='captain'&&[53,15].contains(screen)&&t==12)){
-        if(dependencies.enableTripRecovery&&!await _recoverTrip(c))return true;
+        // History is read-only and has an independent session fence.
+        // Do not drop this navigation while startup recovery is in flight.
+        // The actual journey controller remains untouched and continues to
+        // gate every subsequent booking/offer mutation.
         return false;
       }
       if(screen==_historyScreen){

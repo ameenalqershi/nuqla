@@ -11,6 +11,23 @@ public static class TripConfiguration
 {
     public static void Apply(ModelBuilder model)
     {
+        var ratings=model.Entity<TripParticipantRating>();
+        ratings.ToTable("participant_ratings","trips",t=>t.HasCheckConstraint("ck_participant_rating_shape","""
+            "ActorRole" IN ('rider','captain') AND "ActorId"<>"RecipientId"
+            AND "Score" BETWEEN 1 AND 5 AND "KeyHash" ~ '^[0-9a-f]{64}$'
+            AND ("Comment" IS NULL OR length(btrim("Comment"))>0)
+            """));
+        ratings.HasKey(r=>r.Id);
+        ratings.Property(r=>r.Id).ValueGeneratedNever();
+        ratings.Property(r=>r.ActorRole).HasMaxLength(16);
+        ratings.Property(r=>r.KeyHash).HasMaxLength(64);
+        ratings.Property(r=>r.Comment).HasMaxLength(1000);
+        ratings.HasIndex(r=>new{r.TripId,r.ActorId}).IsUnique();
+        ratings.HasIndex(r=>new{r.ActorId,r.KeyHash}).IsUnique();
+        ratings.HasIndex(r=>new{r.RecipientId,r.CreatedAt,r.Id});
+        ratings.HasOne<TripLifecycle>().WithMany().HasForeignKey(r=>r.TripId).OnDelete(DeleteBehavior.Restrict);
+        ratings.HasOne<UserAccount>().WithMany().HasForeignKey(r=>r.ActorId).OnDelete(DeleteBehavior.Restrict);
+        ratings.HasOne<UserAccount>().WithMany().HasForeignKey(r=>r.RecipientId).OnDelete(DeleteBehavior.Restrict);
         var assignment=model.Entity<TripAssignmentPresentation>();
         assignment.ToTable("assignment_presentation","trips",t=>t.HasCheckConstraint("ck_trip_assignment_presentation",
             """

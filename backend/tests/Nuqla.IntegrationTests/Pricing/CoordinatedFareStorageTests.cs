@@ -980,6 +980,64 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal("NU-R-"+fourth.Id.ToString("N"),receipt.ReceiptNumber);
                 Assert.Equal(0,receipt.Discount.MinorUnits);
             }
+            async Task<HttpResponseMessage> Rate(Guid id,string bearer,string key,TripRating rating)
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{id}/rating");
+                request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                request.Headers.Add("Idempotency-Key",key);
+                request.Content=JsonContent.Create(rating);
+                return await client.SendAsync(request);
+            }
+            var ratingKey=Guid.NewGuid().ToString("N");
+            var rating=new TripRating(5,"رحلة جيدة");
+            using(var foreignRating=await Rate(fourth.Id,otherCaptainToken,Guid.NewGuid().ToString("N"),rating))
+                Assert.Equal(HttpStatusCode.NotFound,foreignRating.StatusCode);
+            using(var tip=await Rate(fourth.Id,token,Guid.NewGuid().ToString("N"),new TripRating(5,TipBasisPoints:100)))
+                Assert.Equal(HttpStatusCode.Conflict,tip.StatusCode);
+            using(var cancelledRating=await Rate(assignment.Id,token,Guid.NewGuid().ToString("N"),rating))
+                Assert.Equal(HttpStatusCode.Conflict,cancelledRating.StatusCode);
+            var ratings=await Task.WhenAll(Rate(fourth.Id,token,ratingKey,rating),Rate(fourth.Id,token,ratingKey,rating));
+            try
+            {
+                Assert.All(ratings,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));
+                foreach(var rated in ratings)
+                    Assert.Equal(new RatingReceipt(fourth.Id,5),wire.Decode<RatingReceipt>(await rated.Content.ReadAsStringAsync()));
+            }
+            finally{foreach(var response in ratings)response.Dispose();}
+            using(var changed=await Rate(fourth.Id,token,ratingKey,new TripRating(4,"رحلة جيدة")))
+                Assert.Equal(HttpStatusCode.Conflict,changed.StatusCode);
+            using(var duplicate=await Rate(fourth.Id,token,Guid.NewGuid().ToString("N"),rating))
+                Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
+            using(var reverseRating=await Rate(fourth.Id,captainToken,Guid.NewGuid().ToString("N"),new TripRating(4)))
+                reverseRating.EnsureSuccessStatusCode();
+            var savedRatings=await verify.Set<TripParticipantRating>().AsNoTracking().Where(r=>r.TripId==fourth.Id).ToListAsync();
+            Assert.Equal(2,savedRatings.Count);
+            var received=savedRatings.Single(r=>r.ActorRole=="rider");
+            async Task<HttpResponseMessage> Received(string bearer,string query="")
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Get,"/api/v1/captains/me/ratings"+query);
+                request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(request);
+            }
+            using(var own=await Received(captainToken,"?limit=1"))
+            {
+                own.EnsureSuccessStatusCode();
+                var row=Assert.Single(wire.Decode<ReceivedRatingPage>(await own.Content.ReadAsStringAsync()).Items);
+                Assert.Equal(received.Id,row.Id);Assert.Equal(fourth.Id,row.TripId);
+                Assert.Equal(5,row.Score);Assert.Equal(rating.Comment,row.Comment);
+            }
+            using(var other=await Received(otherCaptainToken))
+            {
+                other.EnsureSuccessStatusCode();
+                Assert.Empty(wire.Decode<ReceivedRatingPage>(await other.Content.ReadAsStringAsync()).Items);
+            }
+            using(var foreignRatingCursor=await Received(otherCaptainToken,"?cursor="+received.Id.ToString("N")))
+                Assert.Equal(HttpStatusCode.NotFound,foreignRatingCursor.StatusCode);
+            using(var riderList=await Received(token))
+                Assert.Equal(HttpStatusCode.Forbidden,riderList.StatusCode);
+            var ratingTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE trips.participant_ratings SET \"Score\"=1 WHERE \"Id\"={received.Id}"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,ratingTamper.SqlState);
             clock.Now=clock.Now.AddSeconds(1);
             var cashSummary=await new Nuqla.Infrastructure.Finance.CashReconciliationService(verify,clock)
                 .ReadAsync(now.AddMinutes(-1),clock.Now,default);

@@ -171,4 +171,30 @@ public sealed class TripLifecycleTests
         Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(5,Captain,evidence,tariff,end));
     }
 
+
+    [Fact]
+    public void Rating_requires_completed_trip_and_actual_counterparty()
+    {
+        var quote=Quote();
+        var trip=TripLifecycle.CreateSearching(TripId,Rider,Nuqla.Domain.Payments.InitialCashPolicy.MethodId,quote);
+        var hash=new string('a',64);
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",5,null,hash,Now));
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        trip.MarkArrived(2,Captain,Now.AddSeconds(3));
+        trip.MarkStarted(3,Captain,Now.AddSeconds(4));
+        var end=Now.AddSeconds(94);
+        var tariff=new FareTariff(quote.TariffId,quote.ZoneId,quote.CategoryId,
+            quote.TariffVersion,100,200,60,0,30,10000,1250,Now,true);
+        trip.MarkCompleted(4,Captain,new MeteredCompletionEvidence(TripId,4,Guid.NewGuid(),
+            Guid.NewGuid(),2500,60,false,end),tariff,end);
+        var rider=new TripParticipantRating(trip,Rider,"rider",5,"جيدة",hash,end);
+        var captain=new TripParticipantRating(trip,Captain,"captain",4,null,hash,end);
+        Assert.Equal(Captain,rider.RecipientId);Assert.Equal(Rider,captain.RecipientId);
+        Assert.Equal(5,rider.Score);Assert.Equal(TripId,rider.TripId);
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Guid.NewGuid(),"rider",5,null,hash,end));
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Captain,"rider",5,null,hash,end));
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",0,null,hash,end));
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",5,new string('x',1001),hash,end));
+        Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",5,null,hash,end.AddSeconds(-1)));
+    }
 }

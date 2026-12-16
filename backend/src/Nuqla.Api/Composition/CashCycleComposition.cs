@@ -91,6 +91,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             throw new InvalidOperationException("Bounded fare lifetime and route age required.");
         services.AddVerifiedFareRequests(limits);
         services.AddCashTripBooking();
+        services.AddCashTripRatings();
         services.AddPreStartCancellation(new PreStartCancellationPolicy(
             Required<Guid>(c,"CancellationPolicyId"),Required<long>(c,"CancellationPolicyVersion"),
             Seconds(c,"CancellationQuoteLifetimeSeconds"),presence,RequiredArray(c,"CancellationReasons")));
@@ -146,6 +147,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapVerifiedTripStartCode();
             app.MapVerifiedMeteredLocationUpdates();
             app.MapTripTracking();
+            app.MapCashTripRatings();
         }
         if(Finance)
         {
