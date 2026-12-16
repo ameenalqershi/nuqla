@@ -357,6 +357,7 @@
         "apps/control/lib/features/design/generated/screen_04.dart",
         "apps/control/lib/features/design/generated/screen_40.dart",
         "apps/control/lib/features/design/generated/screen_69.dart",
+        "apps/control/test/control_cancellation_original_runtime_test.dart",
         "apps/control/test/control_trip_original_runtime_test.dart",
         "apps/control/test/original_runtime_test.dart",
         "backend/src/Nuqla.Api/Composition/CashCycleComposition.cs",
@@ -382,9 +383,7 @@
         "tools/finalize-screen-contracts.mjs",
         "tools/verify-contracts.mjs"
       ],
-      "claimedAt": "2026-12-13T04:39:54.411Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7782312805"
+      "claimedAt": "2026-12-13T04:39:54.411Z"
     },
     {
       "issue": 29,
