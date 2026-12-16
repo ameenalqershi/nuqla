@@ -201,4 +201,49 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('foreground rider polling advances only by server state and suspends while backgrounded',
+      (tester) async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final f=CashFixture();
+    var state='searching',reads=0;
+    Trip current(){
+      if(state=='assigned') {
+        final json=f.trip('completed',5).toJson()
+          ..['status']='assigned'..['version']=2
+          ..remove('completedAt')..remove('finalFare');
+        return Trip.fromJson(json);
+      }
+      return f.trip(state,state=='searching'?1:3);
+    }
+    final deps=AppDependencies(role:'rider',enableCashCycle:true,enableTripRecovery:true,
+      tripPollInterval:const Duration(seconds:5),bookingJournal:MemoryJournal(),
+      cancellationJournal:MemoryCancellationJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        expect(r.method,'GET');expect(r.headers['authorization'],'Bearer access-token-verified');
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(
+          items:r.url.queryParameters['status']==state?[current()]:[]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId'){reads++;return jsonResponse(current().toJson());}
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:2,dependencies:deps));
+    await untilScreen(tester,32);expect(reads,1);
+    state='assigned';
+    await tester.pump(const Duration(seconds:5));
+    await untilScreen(tester,33);expect(reads,2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    state='cancelled';
+    await tester.pump(const Duration(seconds:20));expect(reads,2);
+    expect(find.byKey(const ValueKey('screen-33')),findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds:5));
+    await untilScreen(tester,50);expect(reads,3);
+    await tester.pump(const Duration(seconds:15));expect(reads,3);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

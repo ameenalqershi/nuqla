@@ -119,4 +119,40 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('server-side cancellation automatically releases original captain journey and refreshes availability',
+      (tester) async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final f=DispatchFixture();
+    var state='assigned',reads=0,dutyReads=0;
+    Trip current()=>f.trip(state,state=='assigned'?2:3);
+    final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
+      tripPollInterval:const Duration(seconds:5),cashConfirmationJournal:MemoryCashJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        expect(r.method,'GET');expect(r.headers['authorization'],'Bearer access-token-verified');
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(
+          items:r.url.queryParameters['status']==state?[current()]:[]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId'){reads++;return jsonResponse(current().toJson());}
+        if(r.url.path=='/api/v1/captains/me'){
+          dutyReads++;
+          return jsonResponse(Captain(id:actor,fullName:'كابتن فعلي',phone:'+967777123456',
+            status:'approved',availability:'offline',version:8).toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:53,dependencies:deps));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-3')).evaluate().isNotEmpty);
+    expect(reads,1);
+    state='cancelled';
+    await tester.pump(const Duration(seconds:5));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-21')).evaluate().isNotEmpty);
+    expect(reads,2);expect(dutyReads,greaterThanOrEqualTo(1));
+    await tester.pump(const Duration(seconds:15));expect(reads,2);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

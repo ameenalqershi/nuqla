@@ -207,7 +207,8 @@ final class RiderCashBookingController extends ChangeNotifier {
     final old = trip;
     if (old == null || cancellationUnresolved) return Future.value(false);
     return _run(() async {
-      final result = await api.getTrip(id: old.id);
+      final client=scopedApi?.call(_session!)??api;
+      final result = await client.getTrip(id: old.id);
       _validate(result);
       if (result.id != old.id || result.version < old.version ||
           result.quote.id != old.quote.id ||

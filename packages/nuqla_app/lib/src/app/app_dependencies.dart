@@ -28,8 +28,15 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
+    final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
+    final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
+    if(poll!=null && (poll<const Duration(seconds:5)||poll>const Duration(seconds:60)||
+        !enableTripRecovery||!enableCashCycle||!['rider','captain'].contains(role))) {
+      throw ArgumentError('Trip polling requires cash recovery and a bounded 5–60 second interval');
+    }
+    this.tripPollInterval=poll;
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
@@ -65,6 +72,7 @@ final class AppDependencies {
   final bool enableCashEarnings;
   final bool enableCashCycle;
   final bool enableTripRecovery;
+  late final Duration? tripPollInterval;
   BookingJournal? bookingJournal;
   CancellationJournal? cancellationJournal;
   CashConfirmationJournal? cashConfirmationJournal;

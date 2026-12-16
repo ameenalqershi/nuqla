@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -26,7 +27,7 @@ import '../device_location/captain_location_publisher.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
-final class OriginalDesignRuntime extends DesignRuntime {
+final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObserver {
   OriginalDesignRuntime(this.role, this.dependencies) {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
@@ -93,6 +94,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _syncReadSessions();
     for (final c in [auth, profile, places, locations]) {
       c.addListener(_changed);
+    }
+    if(dependencies.tripPollInterval!=null) {
+      WidgetsBinding.instance.addObserver(this);
+      final state=WidgetsBinding.instance.lifecycleState;
+      _pollForeground=state==null||state==AppLifecycleState.resumed;
     }
   }
   final String role;
@@ -468,12 +474,92 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _ => null,
   };
 
+  // One read at a time, only on the original participant journey screens
+  // and in the foreground. An overlay or a mutation owns its own UI state.
+  final _pollRoutes=<BuildContext,int>{};
+  Timer? _tripPollTimer;
+  bool _pollForeground=false,_polling=false;
+  int _pollEpoch=0;
+
+  void _scheduleTripPoll() {
+    _tripPollTimer?.cancel();_tripPollTimer=null;
+    final interval=dependencies.tripPollInterval;
+    if(_disposed||!_pollForeground||interval==null||_pollRoutes.isEmpty)return;
+    _tripPollTimer=Timer.periodic(interval,(_)=>unawaited(_pollTrip()));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if(_disposed||dependencies.tripPollInterval==null)return;
+    _pollForeground=state==AppLifecycleState.resumed;
+    ++_pollEpoch;
+    _scheduleTripPoll();
+  }
+
+  Future<void> _pollTrip() async {
+    if(_disposed||!_pollForeground||_polling||_recovering||auth.busy)return;
+    _pollRoutes.removeWhere((c,_)=>!c.mounted);
+    if(_pollRoutes.isEmpty) {
+      _tripPollTimer?.cancel();_tripPollTimer=null;return;
+    }
+    MapEntry<BuildContext,int>? active;
+    for(final entry in _pollRoutes.entries) {
+      if(_currentRoute(entry.key)){active=entry;break;}
+    }
+    final session=auth.session;
+    if(active==null||session==null)return;
+    final c=active.key,screen=active.value,generation=_pollEpoch;
+    bool current()=>_pollForeground&&generation==_pollEpoch&&
+        _currentRoute(c)&&identical(auth.session,session);
+    _polling=true;
+    try {
+      final rider=_cashBooking,captain=_dispatch;
+      if(rider!=null) {
+        final trip=rider.trip;
+        if(trip==null||rider.busy||rider.unresolved||rider.cancellationUnresolved||rider.recoveryRequired)return;
+        bool move() {
+          final next=_riderTripScreen();
+          // R35 is the original start-code screen for the arrived state.
+          if(next!=null&&next!=screen&&!(screen==35&&next==34)&&current()) {
+            _go(c,next,replace:true);return true;
+          }
+          return false;
+        }
+        if(move())return;
+        if(!['completed','cancelled'].contains(trip.status)||
+            (trip.status=='completed'&&trip.paymentStatus=='pending')) {
+          if(await rider.refresh()&&current())move();
+        }
+      } else if(captain!=null) {
+        if(captain.trip==null||captain.busy||captain.unresolved||captain.recoveryRequired)return;
+        bool move() {
+          if(!current())return false;
+          final trip=captain.trip;
+          if(trip==null)return false;
+          if(trip.status=='cancelled'||(trip.status=='completed'&&trip.paymentStatus=='succeeded')) {
+            if(!captain.releaseTerminal())return false;
+            field('trip-start-input').clear();
+            _duty?.invalidate();
+            _go(c,1,replace:true);return true;
+          }
+          final next=_captainTripScreen();
+          if(next!=null&&next!=screen&&!(screen==5&&next==4)) {
+            _go(c,next,replace:true);return true;
+          }
+          return false;
+        }
+        if(move())return;
+        if(await captain.refreshTrip()&&current())move();
+      }
+    } finally {_polling=false;}
+  }
+
   Future<void> _refreshTrip(BuildContext context, int screen) async {
     final controller = _cashBooking;
     if (controller == null || controller.busy || !_currentRoute(context)) return;
     if (await controller.refresh() && _currentRoute(context)) {
       final next = _riderTripScreen();
-      if (next != null && next != screen) _go(context, next, replace: true);
+      if (next != null && next != screen && !(screen==35&&next==34)) _go(context, next, replace: true);
     } else if (_currentRoute(context)) {
       _notice(context, controller.error ?? 'تعذر تحديث الرحلة');
     }
@@ -1309,6 +1395,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if(dependencies.tripPollInterval!=null &&
+        ((role=='rider'&&[32,33,34,35,36,9].contains(screen))||
+         (role=='captain'&&[3,4,5,6,7].contains(screen)))) {
+      _pollRoutes[context]=screen;
+      _pollRoutes.removeWhere((c,_)=>!c.mounted);
+      if(_tripPollTimer==null)_scheduleTripPoll();
+    }
     if(dependencies.enableTripRecovery &&
         ((role=='rider'&&screen==2&&_cashBooking?.recoveryRequired==true)||
          (role=='captain'&&[1,21,53].contains(screen)&&_dispatch?.recoveryRequired==true))) {
@@ -2251,6 +2344,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
   @override
   void dispose() {
     _disposed = true;
+    ++_pollEpoch;_tripPollTimer?.cancel();_pollRoutes.clear();
+    if(dependencies.tripPollInterval!=null)WidgetsBinding.instance.removeObserver(this);
     auth.removeListener(_syncFareSession);
     _fare?.removeListener(_changed);
     _fare?.dispose();

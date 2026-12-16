@@ -259,6 +259,15 @@ final class CaptainDispatchController extends ChangeNotifier {
     });
   }
 
+  // Only a server-projected terminal state can release the captain for a
+  // subsequent journey; a cancelled trip must not leave availability stuck.
+  bool releaseTerminal() {
+    final current=trip;
+    if(current==null||busy||unresolved||
+        !(current.status=='cancelled'||(current.status=='completed'&&current.paymentStatus=='succeeded')))return false;
+    _trip=null;cashConfirmed=false;notifyListeners();return true;
+  }
+
   void finishConfirmed() {
     if (!live || !cashConfirmed || unresolved) return;
     _trip = null; cashConfirmed = false; notifyListeners();
