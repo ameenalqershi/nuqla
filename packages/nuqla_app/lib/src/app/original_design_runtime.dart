@@ -175,6 +175,41 @@ final class OriginalDesignRuntime extends DesignRuntime {
   }
 
   RiderCashBookingController? _cashBooking;
+  Map<String,String> get _cancelReasons {
+    final configured = dependencies.riderFareQualification?.cancellationReasons ?? const <String,String>{};
+    if (configured.length > 32 || configured.entries.any((e)=>e.key.isEmpty ||
+        e.key.length > 128 || e.key.trim() != e.key || e.value.trim().isEmpty)) return const {};
+    return configured;
+  }
+
+  Widget _cancellationSelector(Text original) {
+    final booking = _cashBooking;
+    final current = booking?.cancellation;
+    final label = current == null ? (_cancelReasons.isEmpty ? 'الأسباب غير مهيأة' : 'اختر السبب')
+        : _cancelReasons[current.reasonCode] ?? 'سبب غير متاح';
+    return PopupMenuButton<String>(
+      key: const ValueKey('design-field-cancellation-reason'),
+      enabled: booking?.canRequestCancellation == true && booking?.busy == false &&
+          booking?.cancellationUnresolved == false && _cancelReasons.isNotEmpty,
+      padding: EdgeInsets.zero,
+      onSelected: (reason) { if (!_disposed && _cancelReasons.containsKey(reason)) booking?.quoteCancellation(reason); },
+      itemBuilder: (_) => _cancelReasons.entries.map((e)=>PopupMenuItem<String>(
+        value:e.key,child:Text(e.value))).toList(),
+      child: _replacement(original,label),
+    );
+  }
+
+  String _receiptText(String key) {
+    final receipt = _cashBooking?.receipt;
+    if (receipt == null) return key == 'receipt-title' ? 'الإيصال غير متاح' : '—';
+    return switch(key) {
+      'receipt-title' => 'فاتورة الرحلة ${receipt.receiptNumber}',
+      'receipt-fare' => _money(receipt.fare), 'receipt-wait' => _money(receipt.waitingFee),
+      'receipt-tip' => _money(receipt.tip), 'receipt-discount' => _money(receipt.discount),
+      'receipt-paid' => _money(receipt.paid), _ => '—',
+    };
+  }
+
   CaptainDutyController? _duty;
   int? _confirmedDutyEntry;
   CaptainDispatchController? _dispatch;
@@ -380,6 +415,18 @@ final class OriginalDesignRuntime extends DesignRuntime {
     final booking = _cashBooking;
     final trip = booking?.trip;
     if (key == 'trip-map') return 'خريطة غير حية';
+    if (key == 'trip-cancel-fee') {
+      if (booking?.busy == true) return 'جارٍ التحقق من الرسوم';
+      final q = booking?.cancellation;
+      if (q == null) return booking?.error ?? 'اختر السبب للتحقق';
+      if (booking?.cancellationUnresolved == true) return 'نتيجة الإلغاء قيد التحقق';
+      if (!q.canCancel) return 'الإلغاء غير مسموح';
+      if (booking?.canConfirmCancellation != true) return 'انتهت صلاحية العرض';
+      return _money(q.fee);
+    }
+    if (key == 'trip-cancel-title') return trip?.status == 'cancelled' ? 'ألغيت الرحلة' : 'الإلغاء غير مؤكد';
+    if (key == 'trip-cancel-info') return trip?.status == 'cancelled' ? 'تم إلغاء الحجز وفق نتيجة الخادم' : 'تعذر التحقق من الإلغاء';
+
     if (key == 'trip-status') {
       if (trip == null) return 'الرحلة غير متاحة';
       if (booking?.error != null) return 'تعذر تحديث الحالة';
@@ -820,6 +867,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     }
     if (key.startsWith('offer-')) return _replacement(original,_dispatchText(key));
     if (key.startsWith('captain-trip-')) return _replacement(original,_captainTripText(key));
+    if (key == 'trip-cancel-reason') return _cancellationSelector(original);
+    if (key.startsWith('receipt-')) return _replacement(original,_receiptText(key));
     if (key.startsWith('trip-')) return _replacement(original, _riderTripText(key));
     if (key.startsWith('duty-')) return _replacement(original, _dutyText(key));
     if (key.startsWith('cash-payment-')) {
@@ -1373,16 +1422,20 @@ final class OriginalDesignRuntime extends DesignRuntime {
       }
       if ([32,33,35,36].contains(screen.number)) {
         final target = switch (screen.number) {32 => 33, 33 => 34, 35 => 36, _ => 37};
-        return list.where((a) => a.target == target || a.target == null)
+        return list.where((a) => a.target == target || a.target == null ||
+            (a.target == 38 && _cashBooking!.canRequestCancellation && _cancelReasons.isNotEmpty))
             .map((a) => a.target == target
                 ? ScreenAction(a.id, 'تحديث حالة الرحلة', a.rect, a.target, visible: a.visible)
                 : a).toList();
       }
       if (screen.number == 34) return list.where((a) => a.target == 35).toList();
-      if (screen.number == 9) return list.where((a) => a.target == null).toList();
+      if (screen.number == 9) return list.where((a) => a.target == null ||
+          (a.target == 56 && _cashBooking!.trip?.status == 'completed')).toList();
     }
 
     if (role == 'rider') {
+      if (screen.number == 38) return list.where((a)=>_cashBooking?.cancellationUnresolved != true || a.target == 50).toList();
+      if (screen.number == 56) return list.where((a)=>a.id == 'rider-56-fig-32:2662').toList();
       if (screen.number == 3) {
         // The real editable Figma text slot receives keyboard input.
         list.removeWhere((a) => a.target == 29);
@@ -1815,8 +1868,39 @@ final class OriginalDesignRuntime extends DesignRuntime {
         if (action.id == 'rider-22-fig-19:2463') return false;
         _notice(c, 'هذه الطريقة غير متاحة'); return true;
       }
+      if (_cashBooking != null && screen == 38) {
+        final booking = _cashBooking!;
+        if (t == 50) {
+          if (!booking.cancellationUnresolved && !booking.canConfirmCancellation) {
+            _notice(c,'اختر السبب وانتظر عرض رسوم صالح'); return true;
+          }
+          final ok = await booking.cancel();
+          if (_currentRoute(c)) {
+            if (ok && booking.trip?.status == 'cancelled') _go(c,50,replace:true);
+            else _notice(c,booking.error ?? 'تعذر تأكيد الإلغاء');
+          }
+          return true;
+        }
+        if (t == null && !booking.cancellationUnresolved) { booking.resetCancellation(); return false; }
+        return true;
+      }
+      if (_cashBooking != null && screen == 56) return action.id != 'rider-56-fig-32:2662';
       if (_cashBooking != null && [32,33,34,35,36,9,50].contains(screen)) {
-        if (screen == 50 && t == 2) return false;
+        if (screen == 50 && t == 2 && _cashBooking!.trip?.status == 'cancelled') {
+          Navigator.of(c).pushNamedAndRemoveUntil('/screen/2',(r)=>false); return true;
+        }
+        if (_cashBooking!.cancellationUnresolved) { _go(c,38); return true; }
+        if ([32,33].contains(screen) && t == 38 && _cashBooking!.canRequestCancellation && _cancelReasons.isNotEmpty) {
+          _cashBooking!.resetCancellation(); _go(c,38); return true;
+        }
+        if (screen == 9 && t == 56 && _cashBooking!.trip?.status == 'completed') {
+          final ok = await _cashBooking!.loadReceipt();
+          if (_currentRoute(c)) {
+            if (ok) _go(c,56);
+            else _notice(c,_cashBooking!.error ?? 'الإيصال غير متاح');
+          }
+          return true;
+        }
         if (screen == 34 && t == 35 && _cashBooking!.trip?.status == 'arrived') {
           _go(c, 35); return true;
         }

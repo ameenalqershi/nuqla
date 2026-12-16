@@ -26,6 +26,27 @@ final class RiderCashBookingController extends ChangeNotifier {
   TripStartCode? _code;
   BookingRequest? _pending;
   String? _key;
+  CancellationQuote? _cancellation;
+  TripReceipt? _receipt;
+  String? _cancelKey;
+  bool _cancelUncertain = false;
+  bool get cancellationUnresolved => live && _cancelKey != null;
+  bool get canRequestCancellation => live &&
+      ['searching','assigned','arriving','arrived'].contains(_trip?.status);
+  CancellationQuote? get cancellation => live && _cancellation?.tripId == _trip?.id
+      ? _cancellation : null;
+  bool get canConfirmCancellation => cancellation != null &&
+      cancellation!.canCancel && cancellation!.tripVersion == _trip?.version &&
+      cancellation!.expiresAt.isAfter(DateTime.now().toUtc());
+  TripReceipt? get receipt => live && _receipt?.tripId == _trip?.id ? _receipt : null;
+  void _clearCancellation() {
+    _cancellation = null; _cancelKey = null; _cancelUncertain = false;
+  }
+  void resetCancellation() {
+    if (_disposed || cancellationUnresolved || busy) return;
+    _clearCancellation(); notifyListeners();
+  }
+
   bool get live => !_disposed && !auth.restoring && !auth.busy &&
       _session?.role == 'rider' && identical(auth.session, _session) &&
       _session!.expiresAt.isAfter(DateTime.now().toUtc());
@@ -51,6 +72,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       _session = session;
       ++_epoch;
       _cash = null; _cashConfirmed = false; _trip = null; clearCode(); _pending = null; _key = null;
+      _clearCancellation(); _receipt = null;
       busy = false; error = null;
       notifyListeners();
     }
@@ -68,7 +90,7 @@ final class RiderCashBookingController extends ChangeNotifier {
   });
 
   Future<bool> book(FareQuote quote, Address pickup, Address destination) async {
-    if (!live || busy) return false;
+    if (!live || busy || cancellationUnresolved) return false;
     if (_trip != null && !['completed', 'cancelled'].contains(_trip!.status)) {
       error = 'توجد رحلة جارية'; notifyListeners(); return false;
     }
@@ -108,13 +130,14 @@ final class RiderCashBookingController extends ChangeNotifier {
       }
       return () {
         _trip = result; _pending = null; _key = null; clearCode();
+        _clearCancellation(); _receipt = null;
       };
     });
   }
 
   Future<bool> refresh() {
     final old = trip;
-    if (old == null) return Future.value(false);
+    if (old == null || cancellationUnresolved) return Future.value(false);
     return _run(() async {
       final result = await api.getTrip(id: old.id);
       _validate(result);
@@ -123,7 +146,11 @@ final class RiderCashBookingController extends ChangeNotifier {
           result.paymentMethod.id != old.paymentMethod.id) {
         throw const FormatException('Unexpected trip revision');
       }
-      return () { _trip = result; if (result.status != 'arrived') clearCode(); };
+      return () {
+        _trip = result;
+        if (result.status != 'arrived') clearCode();
+        if (_cancellation?.tripVersion != result.version) _clearCancellation();
+      };
     });
   }
 
@@ -149,6 +176,71 @@ final class RiderCashBookingController extends ChangeNotifier {
     });
   }
 
+  Future<bool> quoteCancellation(String reason) {
+    final current = trip;
+    if (current == null || !canRequestCancellation || cancellationUnresolved ||
+        reason.isEmpty || reason.length > 128) return Future.value(false);
+    return _run(() async {
+      _clearCancellation();
+      final result = await api.quoteCancellation(id:current.id,body:CancellationRequest(reasonCode:reason));
+      if (result.tripId != current.id || result.reasonCode != reason ||
+          result.tripVersion != current.version || result.fee.currency != 'YER' ||
+          result.currency != 'YER' || result.fee.minorUnits != 0 ||
+          !result.expiresAt.isAfter(DateTime.now().toUtc())) {
+        throw const FormatException('Invalid pre-start cancellation quote');
+      }
+      return () { _cancellation = result; };
+    });
+  }
+
+  Future<bool> cancel() {
+    final q = cancellation;
+    if (!live || busy || q == null) return Future.value(false);
+    if (_cancelKey == null) {
+      if (!canConfirmCancellation || !canRequestCancellation) return Future.value(false);
+      _cancelKey = newRequestKey();
+    }
+    final key = _cancelKey!;
+    final wasUncertain = _cancelUncertain;
+    return _run(() async {
+      final result = await api.transitionTrip(id:q.tripId,
+        body:TripAction(action:'cancel',reasonCode:q.reasonCode,cancellationQuoteId:q.id),
+        idempotencyKey:key,ifMatch:'"${q.tripVersion}"');
+      _validate(result);
+      if (result.id != q.tripId || result.status != 'cancelled' ||
+          result.version != q.tripVersion+1 || result.cancellationReasonCode != q.reasonCode ||
+          result.quote.id != _trip?.quote.id) {
+        throw const FormatException('Invalid cancellation result');
+      }
+      return () { _trip = result; _clearCancellation(); clearCode(); _receipt = null; };
+    }, onFailure:(e) {
+      final definitive = e is ApiException && (e.statusCode == 400 || e.statusCode == 403 ||
+        e.statusCode == 404 || e.statusCode == 412 ||
+        (e.statusCode == 409 && ['cancellation_quote_expired','state_conflict'].contains(e.problem?.code)));
+      if (definitive && !wasUncertain) _clearCancellation();
+      else _cancelUncertain = true;
+    });
+  }
+
+  Future<bool> loadReceipt() {
+    final current = trip;
+    if (current?.status != 'completed' || current?.finalFare == null) return Future.value(false);
+    return _run(() async {
+      _receipt = null;
+      final result = await api.getReceipt(id:current!.id);
+      final money = [result.fare,result.waitingFee,result.tip,result.discount,result.paid];
+      if (result.tripId != current.id || result.paymentMethod.id != current.paymentMethod.id ||
+          result.paymentMethod.kind != 'cash' || money.any((m)=>m.currency != 'YER' || m.minorUnits < 0) ||
+          result.fare.minorUnits != current.finalFare!.minorUnits ||
+          result.waitingFee.minorUnits != 0 || result.tip.minorUnits != 0 ||
+          result.discount.minorUnits != 0 || result.paid.minorUnits != result.fare.minorUnits ||
+          (current.completedAt != null && result.issuedAt.isBefore(current.completedAt!))) {
+        throw const FormatException('Invalid cash receipt');
+      }
+      return () { _receipt = result; };
+    });
+  }
+
   void _validate(Trip result) {
     if (result.riderId != _session?.actorId || result.rider.id != result.riderId ||
         result.version < 1 || result.paymentMethod.kind != 'cash' ||
@@ -162,7 +254,7 @@ final class RiderCashBookingController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _run(Future<VoidCallback> Function() work) async {
+  Future<bool> _run(Future<VoidCallback> Function() work,{void Function(Object)? onFailure}) async {
     if (!live || busy) return false;
     final generation = _epoch;
     busy = true; error = null; notifyListeners();
@@ -172,7 +264,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       if (!_current(generation)) return false;
       apply(); return true;
     } catch (e) {
-      if (_current(generation)) error = errorMessage(e);
+      if (_current(generation)) { onFailure?.call(e); error = errorMessage(e); }
       return false;
     } finally {
       if (_current(generation)) { busy = false; notifyListeners(); }
@@ -184,6 +276,7 @@ final class RiderCashBookingController extends ChangeNotifier {
     _disposed = true; ++_epoch;
     auth.removeListener(_authChanged);
     _cash = null; _cashConfirmed = false; _trip = null; clearCode(); _pending = null; _key = null;
+    _clearCancellation(); _receipt = null;
     super.dispose();
   }
 }

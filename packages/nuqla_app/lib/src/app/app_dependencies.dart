@@ -15,9 +15,11 @@ final class RiderFareQualification {
   const RiderFareQualification({
     required this.economyCategoryId, required this.taxiCategoryId,
     required this.familyCategoryId, required this.confirmedPickup,
+    this.cancellationReasons = const {},
   });
   final String economyCategoryId, taxiCategoryId, familyCategoryId;
   final Future<Address?> Function(Session session) confirmedPickup;
+  final Map<String,String> cancellationReasons;
 }
 
 final class AppDependencies {

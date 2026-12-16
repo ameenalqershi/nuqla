@@ -61,7 +61,7 @@ class DispatchFixture {
   http.Response problem(String code,String title,int status)=>http.Response(
     jsonEncode(Problem(typeValue:'https://api.test/errors/$code',title:title,status:status,
       code:code,traceId:'test-trace').toJson()),status,
-    headers:{'content-type':'application/problem+json'});
+    headers:{'content-type':'application/problem+json; charset=utf-8'});
   late final deps=AppDependencies(role:'captain',enableCashCycle:true,
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     transport:MockClient((r) async {
@@ -193,6 +193,9 @@ void main() {
     await tapKey(tester,'captain-05-fig-19:2136');
     expect(find.byKey(const ValueKey('screen-5')),findsOneWidget);
     expect(f.wrongCode,isTrue);
+    expect(tester.widget<TextField>(input).enabled,isTrue);
+    expect(tester.widget<TextField>(input).controller!.text,isEmpty);
+
     await tester.enterText(input,'628194');
     await tapKey(tester,'captain-05-fig-19:2136');
     expect(find.byKey(const ValueKey('screen-6')),findsOneWidget);
