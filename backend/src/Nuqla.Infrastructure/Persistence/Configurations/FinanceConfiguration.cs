@@ -27,6 +27,29 @@ public static class FinanceConfiguration
         l.HasOne<TripLifecycle>().WithOne().HasForeignKey<CashSettlementLine>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
         l.HasOne<CashSettlementDraft>().WithMany().HasForeignKey(x=>new{x.SettlementId,x.CaptainId})
             .HasPrincipalKey(x=>new{x.Id,x.CaptainId}).OnDelete(DeleteBehavior.Restrict);
+        var proposal=model.Entity<CashSettlementApproval>();
+        proposal.ToTable("cash_settlement_approvals","finance",t=>t.HasCheckConstraint("ck_cash_settlement_approval","""
+            "ResourceVersion"=1 AND "PolicyVersion">0 AND "CommissionMinor">=0
+            AND "CreatedAt"<"ExpiresAt" AND "ExpiresAt"-"CreatedAt"<=interval '7 days'
+            AND "CommandDigest" ~ '^[0-9a-f]{64}$' AND "RequestKeyHash" ~ '^[0-9a-f]{64}$'
+            """));
+        proposal.HasKey(x=>x.Id);proposal.Property(x=>x.Id).ValueGeneratedNever();
+        proposal.Property(x=>x.CommandDigest).HasMaxLength(64);proposal.Property(x=>x.RequestKeyHash).HasMaxLength(64);
+        proposal.HasAlternateKey(x=>new{x.Id,x.SettlementId});
+        proposal.HasIndex(x=>new{x.RequesterId,x.RequestKeyHash}).IsUnique();
+        proposal.HasIndex(x=>x.SettlementId);
+        proposal.HasOne<CashSettlementDraft>().WithMany().HasForeignKey(x=>x.SettlementId).OnDelete(DeleteBehavior.Restrict);
+        proposal.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.RequesterId).OnDelete(DeleteBehavior.Restrict);
+        var decision=model.Entity<CashSettlementApprovalDecision>();
+        decision.ToTable("cash_settlement_approval_decisions","finance",t=>t.HasCheckConstraint("ck_cash_settlement_decision",
+            """ "CommandDigest" ~ '^[0-9a-f]{64}$' AND "DecisionKeyHash" ~ '^[0-9a-f]{64}$' """));
+        decision.HasKey(x=>x.ApprovalId);decision.Property(x=>x.ApprovalId).ValueGeneratedNever();
+        decision.Property(x=>x.CommandDigest).HasMaxLength(64);decision.Property(x=>x.DecisionKeyHash).HasMaxLength(64);
+        decision.HasIndex(x=>new{x.ReviewerId,x.DecisionKeyHash}).IsUnique();
+        decision.HasIndex(x=>x.SettlementId).IsUnique().HasFilter(""" "Approved" """);
+        decision.HasOne<CashSettlementApproval>().WithMany().HasForeignKey(x=>new{x.ApprovalId,x.SettlementId})
+            .HasPrincipalKey(x=>new{x.Id,x.SettlementId}).OnDelete(DeleteBehavior.Restrict);
+        decision.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
         var e=model.Entity<CaptainEarning>();
         e.ToTable("earnings","finance",t=>t.HasCheckConstraint("ck_earning_amount","""
             "GrossMinor" > 0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor"

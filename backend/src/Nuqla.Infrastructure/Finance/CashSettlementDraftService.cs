@@ -87,7 +87,7 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         CheckSession(session);
         return result;
     }
-    private async Task<Settlement> ProjectAsync(CashSettlementDraft draft,CancellationToken ct)
+    internal async Task<Settlement> ProjectAsync(CashSettlementDraft draft,CancellationToken ct)
     {
         // Replay/read verifies exact membership against durable trip evidence,
         // not merely the stored header sums.
@@ -103,10 +103,11 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
                 x.Trip.CashConfirmedAt!=x.Line.ConfirmedAt||x.Trip.FinalFareMinor!=x.Line.GrossMinor||
                 x.Trip.FinalCommissionMinor!=x.Line.CommissionMinor))
             throw Conflict();
-        return Wire(draft);
+        var approved=await db.Set<CashSettlementApprovalDecision>().AnyAsync(x=>x.SettlementId==draft.Id&&x.Approved,ct);
+        return Wire(draft,approved);
     }
-    private static Settlement Wire(CashSettlementDraft d)=>new(d.Id,d.CaptainId,
-        new(d.GrossMinor,"YER"),new(d.CommissionMinor,"YER"),new(d.NetMinor,"YER"),"pending",1,
+    private static Settlement Wire(CashSettlementDraft d,bool approved=false)=>new(d.Id,d.CaptainId,
+        new(d.GrossMinor,"YER"),new(d.CommissionMinor,"YER"),new(d.NetMinor,"YER"),approved?"approved":"pending",approved?2:1,
         new(d.GrossMinor,"YER"),d.PeriodFrom,d.PeriodTo,"NU-S-"+d.Id.ToString("N"));
     private Task FinanceLock(CancellationToken ct)=>db.Database.ExecuteSqlInterpolatedAsync(
         $"SELECT pg_advisory_xact_lock(hashtextextended({FinanceService.LockKey},0))",ct);

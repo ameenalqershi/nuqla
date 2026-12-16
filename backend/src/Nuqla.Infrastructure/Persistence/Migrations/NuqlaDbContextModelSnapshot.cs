@@ -602,6 +602,102 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CommandDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("CommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RequestKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ResourceVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SettlementId");
+
+                    b.HasIndex("RequesterId", "RequestKeyHash")
+                        .IsUnique();
+
+                    b.ToTable("cash_settlement_approvals", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_settlement_approval", "\"ResourceVersion\"=1 AND \"PolicyVersion\">0 AND \"CommissionMinor\">=0\nAND \"CreatedAt\"<\"ExpiresAt\" AND \"ExpiresAt\"-\"CreatedAt\"<=interval '7 days'\nAND \"CommandDigest\" ~ '^[0-9a-f]{64}$' AND \"RequestKeyHash\" ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementApprovalDecision", b =>
+                {
+                    b.Property<Guid>("ApprovalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Approved")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CommandDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ApprovalId");
+
+                    b.HasIndex("SettlementId")
+                        .IsUnique()
+                        .HasFilter(" \"Approved\" ");
+
+                    b.HasIndex("ApprovalId", "SettlementId");
+
+                    b.HasIndex("ReviewerId", "DecisionKeyHash")
+                        .IsUnique();
+
+                    b.ToTable("cash_settlement_approval_decisions", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_settlement_decision", " \"CommandDigest\" ~ '^[0-9a-f]{64}$' AND \"DecisionKeyHash\" ~ '^[0-9a-f]{64}$' ");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2591,6 +2687,37 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementApproval", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Finance.CashSettlementDraft", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementApprovalDecision", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Finance.CashSettlementApproval", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalId", "SettlementId")
+                        .HasPrincipalKey("Id", "SettlementId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -304,6 +304,54 @@ public sealed class CashConfirmationHttpTests
                 var tamper=await Assert.ThrowsAsync<PostgresException>(()=>check.Database.ExecuteSqlRawAsync(
                     "UPDATE finance.cash_settlement_lines SET \"CommissionMinor\"=0"));
                 Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);
+
+                using var reviewClient=factory.CreateClient();
+                var reviewerSession=await Seed(reviewClient,"control");
+                var reviewerLogin=await setup.Set<LoginSession>().AsNoTracking().SingleAsync(x=>x.ActorId==reviewerSession.ActorId);
+                var reviewer=new AuthenticatedActor(reviewerSession.ActorId,reviewerLogin.Id,"control",["id-02.decideApproval","id-02.getApproval"]);
+                var reviewerAccount=await setup.Set<UserAccount>().SingleAsync(x=>x.Id==reviewer.Id);
+                reviewerAccount.SetPermissions(["id-02.decideApproval","id-02.getApproval"]);
+                operatorAccount.SetPermissions(["fin-01.requestSettlementApproval","id-02.decideApproval"]);
+                var requester=receiptOperator with {Permissions=["fin-01.requestSettlementApproval","id-02.decideApproval"]};
+                setup.Add(new ResourceGrant(requester.Id,"fin-01.requestSettlementApproval","settlement",draft.Id,issuer.Id,DateTimeOffset.UtcNow));
+                await setup.SaveChangesAsync();
+                var approvals=new CashSettlementApprovalService(check,reportClock,settlementPolicy,TimeSpan.FromMinutes(2));
+                var requestKey=Guid.NewGuid().ToString("N");
+                var requestApproval=new SettlementDecision("approve");
+                var proposal=await approvals.RequestAsync(requester,draft.Id,1,requestKey,requestApproval,default);
+                Assert.Equal("pending",proposal.Status);Assert.Equal(draft.Commission,proposal.Amount);
+                Assert.Equal(proposal,await approvals.RequestAsync(requester,draft.Id,1,requestKey,requestApproval,default));
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>approvals.RequestAsync(requester,draft.Id,1,
+                    Guid.NewGuid().ToString("N"),requestApproval,default))).Status);
+                setup.AddRange(new ResourceGrant(requester.Id,"id-02.decideApproval","approval",proposal.Id,issuer.Id,DateTimeOffset.UtcNow),
+                    new ResourceGrant(reviewer.Id,"id-02.decideApproval","approval",proposal.Id,issuer.Id,DateTimeOffset.UtcNow),
+                    new ResourceGrant(reviewer.Id,"id-02.getApproval","approval",proposal.Id,issuer.Id,DateTimeOffset.UtcNow));
+                await setup.SaveChangesAsync();
+                var decisionKey=Guid.NewGuid().ToString("N");
+                var confirmation=new ApprovalConfirmation("approve",proposal.CommandDigest);
+                Assert.Equal("self_approval_forbidden",(await Assert.ThrowsAsync<AppFault>(()=>approvals.DecideAsync(requester,
+                    proposal.Id,1,decisionKey,confirmation,default))).Code);
+                Assert.Equal("command_digest_mismatch",(await Assert.ThrowsAsync<AppFault>(()=>approvals.DecideAsync(reviewer,
+                    proposal.Id,1,decisionKey,confirmation with {CommandDigest=new string('0',64)},default))).Code);
+                var expired=new CashSettlementApprovalService(check,new ReportingClock(reportClock.GetUtcNow().AddMinutes(2)),settlementPolicy,TimeSpan.FromMinutes(2));
+                Assert.Equal("approval_expired",(await Assert.ThrowsAsync<AppFault>(()=>expired.DecideAsync(reviewer,
+                    proposal.Id,1,decisionKey,confirmation,default))).Code);
+                async Task<Nuqla.Contracts.V1.Approval> Approve()
+                {
+                    await using var scopeDb=new NuqlaDbContext(options.Options);
+                    return await new CashSettlementApprovalService(scopeDb,reportClock,settlementPolicy,TimeSpan.FromMinutes(2))
+                        .DecideAsync(reviewer,proposal.Id,1,decisionKey,confirmation,default);
+                }
+                var approved=await Task.WhenAll(Approve(),Approve());
+                Assert.Equal(approved[0],approved[1]);Assert.Equal("approved",approved[0].Status);
+                Assert.Equal(2,approved[0].Version);
+                Assert.Equal(approved[0],await approvals.GetAsync(reviewer,proposal.Id,default));
+                Assert.Equal("approval_already_decided",(await Assert.ThrowsAsync<AppFault>(()=>approvals.DecideAsync(reviewer,
+                    proposal.Id,1,Guid.NewGuid().ToString("N"),confirmation,default))).Code);
+                Assert.Equal(1,await check.Set<CashSettlementApprovalDecision>().CountAsync());
+                var reconciled=await settlements.GetAsync(captainActor,draft.Id,default);
+                Assert.Equal("approved",reconciled.Status);Assert.Equal(2,reconciled.Version);
+                Assert.Equal(draft.Commission,reconciled.Commission);
                 Assert.Empty(await check.Set<CaptainEarning>().AsNoTracking().ToListAsync());
                 Assert.Empty(await check.Set<WalletPosting>().AsNoTracking().ToListAsync());
             }
