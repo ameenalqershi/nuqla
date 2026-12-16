@@ -202,12 +202,21 @@
       "issue": 16,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_09.dart",
+        "apps/captain/lib/features/design/generated/screen_48.dart",
+        "apps/captain/test/wallet_original_runtime_test.dart",
+        "apps/rider/lib/features/design/generated/screen_07.dart",
+        "apps/rider/lib/features/design/generated/screen_24.dart",
+        "apps/rider/test/wallet_original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Wallets",
         "backend/src/Nuqla.Application/Wallets",
         "backend/src/Nuqla.Domain/Wallets",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/WalletLedgerConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Wallets",
         "backend/tests/Nuqla.IntegrationTests/Wallets",
-        "backend/tests/Nuqla.UnitTests/Wallets"
+        "backend/tests/Nuqla.UnitTests/Wallets",
+        "packages/nuqla_app/lib/src/wallets",
+        "packages/nuqla_app/test/wallet_read_controller_test.dart"
       ],
       "claimedAt": "2026-12-15T23:15:11.134Z"
     },
