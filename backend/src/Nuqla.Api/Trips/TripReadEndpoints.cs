@@ -38,6 +38,7 @@ public static class TripReadEndpoints
     {
         app.MapGet("/api/v1/trips/{id:guid}",async(Guid id,HttpContext c,TripReadService service,CancellationToken ct)=>
         {
+            c.Response.Headers.CacheControl="no-store";
             var trip=await service.GetAsync(new AuthenticatedActor(c.ActorId(),Guid.Parse(c.User.FindFirstValue("sid")!),
                 c.User.FindFirstValue(ClaimTypes.Role)!,c.User.FindAll("permission").Select(p=>p.Value).ToArray()),id,ct);
             c.Response.Headers.ETag=$"\"{trip.Version}\"";

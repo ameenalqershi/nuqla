@@ -34,6 +34,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Geography;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Pricing;
 using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Geography;
@@ -196,6 +197,9 @@ public sealed class CoordinatedFareStorageTests
         var approved = new Dictionary<Guid, Guid>();
         var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
         var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
+        var operatorAccount=new UserAccount(Guid.NewGuid(),"admin:trip-operator","control",now);
+        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip"]);
+
         var created = false;
         try
         {
@@ -205,7 +209,7 @@ public sealed class CoordinatedFareStorageTests
                 created = true;
                 await DatabaseMigrator.MigrateAsync(db);
                 await using var tx = await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey, default);
-                db.AddRange(a, b, empty, reviewer);
+                db.AddRange(a, b, empty, reviewer,operatorAccount);
                 var riderAccount=new UserAccount(rider.Id, IdentityTestHost.Phone(), "rider", now);
                 riderAccount.UpdateProfile("Verified rider",null,null);
                 db.Add(riderAccount);
@@ -303,7 +307,7 @@ public sealed class CoordinatedFareStorageTests
             app.MapTripRead();
             qualification.Map(app);
             await app.StartAsync();
-            string token, captainToken, otherCaptainToken;
+            string token, captainToken, otherCaptainToken,operatorToken;
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
@@ -313,6 +317,7 @@ public sealed class CoordinatedFareStorageTests
                 captainToken = sessions.Create(await db.Set<UserAccount>().SingleAsync(x => x.Id == captainId)).AccessToken;
                 var otherCaptainId=approved.Keys.Last();
                 otherCaptainToken=sessions.Create(await db.Set<UserAccount>().SingleAsync(x=>x.Id==otherCaptainId)).AccessToken;
+                operatorToken=sessions.Create(await db.Set<UserAccount>().SingleAsync(x=>x.Id==operatorAccount.Id)).AccessToken;
                 await db.SaveChangesAsync();
             }
             using var client = app.GetTestClient();
@@ -735,6 +740,52 @@ public sealed class CoordinatedFareStorageTests
                 using var cursorDenied=await client.SendAsync(foreignCursor);
                 Assert.Equal(HttpStatusCode.BadRequest,cursorDenied.StatusCode);
             }
+            // Actual control HTTP scope: an operation permission alone
+            // does not authorize every trip, and list/detail grants differ.
+            async Task<HttpResponseMessage> ControlRead(string suffix)
+            {
+                using var message=new HttpRequestMessage(HttpMethod.Get,"/api/v1/trips"+suffix);
+                message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",operatorToken);
+                return await client.SendAsync(message);
+            }
+            Assert.Empty((await OwnedTrips(operatorToken)).Items);
+            using(var ungranted=await ControlRead("/"+assignment.Id))
+                Assert.Equal(HttpStatusCode.Forbidden,ungranted.StatusCode);
+            await using(var grantDb=Context())
+            {
+                grantDb.Add(new ResourceGrant(operatorAccount.Id,"trp-01.listTrips","trip",assignment.Id,reviewer.Id,clock.Now));
+                await grantDb.SaveChangesAsync();
+            }
+            var scopedPage=await OwnedTrips(operatorToken,"?limit=1");
+            Assert.Equal(assignment.Id,Assert.Single(scopedPage.Items).Id);
+            Assert.Null(scopedPage.NextCursor);
+            using(var foreignControlCursor=await ControlRead("?cursor="+first.Items.Concat(second.Items).First(t=>t.Id!=assignment.Id).Id.ToString("N")))
+                Assert.Equal(HttpStatusCode.BadRequest,foreignControlCursor.StatusCode);
+            using(var listOnly=await ControlRead("/"+assignment.Id))
+                Assert.Equal(HttpStatusCode.Forbidden,listOnly.StatusCode);
+            await using(var grantDb=Context())
+            {
+                grantDb.Add(new ResourceGrant(operatorAccount.Id,"trp-01.getTrip","trip",assignment.Id,reviewer.Id,clock.Now));
+                await grantDb.SaveChangesAsync();
+            }
+            using(var allowed=await ControlRead("/"+assignment.Id))
+            {
+                allowed.EnsureSuccessStatusCode();
+                Assert.True(allowed.Headers.CacheControl?.NoStore);
+                Assert.Equal(assignment.Id,wire.Decode<Trip>(await allowed.Content.ReadAsStringAsync()).Id);
+            }
+            await using(var grantDb=Context())
+            {
+                var exact=await grantDb.Set<ResourceGrant>().Where(g=>g.ActorId==operatorAccount.Id&&g.ResourceId==assignment.Id).ToListAsync();
+                Assert.Equal(2,exact.Count);
+                foreach(var item in exact)item.Revoke(reviewer.Id,item.Version,clock.Now);
+                await grantDb.SaveChangesAsync();
+            }
+            using(var revokedDetail=await ControlRead("/"+assignment.Id))
+                Assert.Equal(HttpStatusCode.Forbidden,revokedDetail.StatusCode);
+            using(var revokedCursor=await ControlRead("?cursor="+assignment.Id.ToString("N")))
+                Assert.Equal(HttpStatusCode.BadRequest,revokedCursor.StatusCode);
+            Assert.Empty((await OwnedTrips(operatorToken)).Items);
             var assignmentTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE trips.assignment_presentation SET \"Plate\"='fake' WHERE \"TripId\"={assignment.Id}"));
             Assert.Equal(PostgresErrorCodes.CheckViolation,assignmentTamper.SqlState);

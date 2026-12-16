@@ -2553,6 +2553,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
     }
+    if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if(role=='control'&&[3,4,5,40,62,69].contains(screen)){
       if(t==null)return false;
       final h=_controlTrips;
@@ -2561,7 +2562,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if(row!=null&&action.label==_controlTripTitle(row))await _openControlTrip(c,row);
       }else if(h?.selected!=null&&([4,40].contains(screen))&&
           (t==69||screen==4&&t==40)){
-        await _openControlTripSection(c,t!);
+        await _openControlTripSection(c,t);
       }
       return true;
     }
