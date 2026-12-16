@@ -47,7 +47,7 @@
     },
     {
       "issue": 8,
-      "agent": "cap01-onboarding-agent-20261214-0439",
+      "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
         "backend/src/Nuqla.Application/CaptainOnboarding",
         "backend/src/Nuqla.Domain/CaptainOnboarding",
@@ -56,7 +56,9 @@
         "backend/tests/Nuqla.IntegrationTests/CaptainOnboarding",
         "backend/tests/Nuqla.UnitTests/CaptainOnboarding"
       ],
-      "claimedAt": "2026-12-14T01:41:24.889Z"
+      "claimedAt": "2026-12-14T01:41:24.889Z",
+      "recoveredFrom": "cap01-onboarding-agent-20261214-0439",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/8#issuecomment-7782726671"
     },
     {
       "issue": 9,
