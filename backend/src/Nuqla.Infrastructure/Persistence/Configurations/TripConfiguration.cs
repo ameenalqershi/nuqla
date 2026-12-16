@@ -62,7 +62,20 @@ public static class TripConfiguration
                  AND "ActualDistanceMeters" IS NULL AND "ActualDurationSeconds" IS NULL
                  AND "FinalPeakApplies" IS NULL AND "FinalFareMinor" IS NULL AND "FinalCommissionMinor" IS NULL)
                 """);
+            t.HasCheckConstraint("ck_trip_cash_confirmation", """
+                ("CashConfirmedAt" IS NULL AND "CashConfirmationKeyHash" IS NULL AND "CashConfirmationRequestVersion" IS NULL)
+                OR ("CashConfirmedAt" IS NOT NULL AND "CashConfirmationKeyHash" IS NOT NULL
+                 AND "CashConfirmationKeyHash" ~ '^[0-9a-f]{64}$'
+                 AND "CashConfirmationRequestVersion" IS NOT NULL AND "CashConfirmationRequestVersion" > 0
+                 AND "CashConfirmationRequestVersion" < "Version"
+                 AND "Status" = 'Completed' AND "CompletedAt" IS NOT NULL
+                 AND "CashConfirmedAt" BETWEEN "CompletedAt" AND "UpdatedAt"
+                 AND "PaymentMethodId" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)
+                """);
         });
+        b.Property(x => x.CashConfirmationKeyHash).HasMaxLength(64);
+        b.HasIndex(x => new { x.CaptainId, x.CashConfirmationKeyHash }).IsUnique()
+            .HasFilter("\"CashConfirmationKeyHash\" IS NOT NULL");
         b.HasIndex(x => x.CompletionEvidenceId).IsUnique();
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();

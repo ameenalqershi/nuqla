@@ -8,6 +8,11 @@ using Nuqla.Api.Pricing;
 using Nuqla.Api.Fleet;
 using Nuqla.Api.Support;
 using Nuqla.Api.Wallets;
+using Nuqla.Api.Payments;
+using Nuqla.Api.Trips;
+using Nuqla.Application.Trips;
+using Nuqla.Infrastructure.Payments;
+using Nuqla.Infrastructure.Trips;
 using Nuqla.Infrastructure.Wallets;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
@@ -18,6 +23,9 @@ builder.AddNuqla();
 builder.Services.AddFleetCatalog();
 builder.Services.AddSupportRepository().AddSupportInbox();
 builder.Services.AddScoped<WalletReadService>();
+builder.Services.AddScoped<CashMethodCatalog>();
+builder.Services.AddScoped<ITripBookingPaymentAuthority>(s => s.GetRequiredService<CashMethodCatalog>());
+builder.Services.AddScoped<CashConfirmationService>();
 var app = builder.Build();
 if (migrate || bootstrap) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap); return; }
 app.UseExceptionHandler();
@@ -41,6 +49,8 @@ app.MapPricing();
 app.MapFleetCategoryCatalog();
 app.MapSupportOperations("listNotifications", "readNotification");
 app.MapWalletReads();
+app.MapCashPaymentMethods();
+app.MapCashConfirmation();
 app.Run();
 
 public partial class Program { }

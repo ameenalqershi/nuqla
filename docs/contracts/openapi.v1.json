@@ -10157,7 +10157,7 @@
           "rider"
         ],
         "x-work-item": "PAY-02",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []
@@ -20441,7 +20441,7 @@
           "captain"
         ],
         "x-work-item": "TRP-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "bearerAuth": []

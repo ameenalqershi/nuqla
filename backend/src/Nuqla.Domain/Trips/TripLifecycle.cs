@@ -1,5 +1,6 @@
 using Nuqla.Domain.Geography;
 using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Payments;
 
 namespace Nuqla.Domain.Trips;
 
@@ -48,6 +49,10 @@ public sealed class TripLifecycle
     public bool? FinalPeakApplies { get; private set; }
     public long? FinalFareMinor { get; private set; }
     public long? FinalCommissionMinor { get; private set; }
+    public DateTimeOffset? CashConfirmedAt { get; private set; }
+    public string? CashConfirmationKeyHash { get; private set; }
+    public long? CashConfirmationRequestVersion { get; private set; }
+
 
 
     public GeoCoordinate PickupPoint => new(PickupLatitude, PickupLongitude);
@@ -160,6 +165,20 @@ public sealed class TripLifecycle
         FinalPeakApplies = evidence.PeakApplies;
         FinalFareMinor = measured.AmountMinorUnits;
         FinalCommissionMinor = measured.CommissionMinorUnits;
+        Apply(TripLifecycleStatus.Completed, version, timestamp);
+    }
+
+    public void ConfirmCash(long expectedVersion, Guid captainId, string keyHash, DateTimeOffset at)
+    {
+        RequireCaptain(captainId);
+        if (Status != TripLifecycleStatus.Completed || PaymentMethodId != InitialCashPolicy.MethodId ||
+            FinalFareMinor is null || CashConfirmedAt is not null ||
+            keyHash.Length != 64 || keyHash.Any(c => c is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+            throw new InvalidOperationException("Completed cash trip and unused confirmation required.");
+        var (version, timestamp) = Next(expectedVersion, at);
+        CashConfirmedAt = timestamp;
+        CashConfirmationKeyHash = keyHash;
+        CashConfirmationRequestVersion = expectedVersion;
         Apply(TripLifecycleStatus.Completed, version, timestamp);
     }
 

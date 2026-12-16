@@ -20,5 +20,7 @@
   "listNotifications",
   "readNotification",
   "getWallet",
-  "listLedgerEntries"
+  "listLedgerEntries",
+  "listPaymentMethods",
+  "confirmCashReceipt"
 ]

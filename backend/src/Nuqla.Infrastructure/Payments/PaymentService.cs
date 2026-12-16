@@ -44,6 +44,9 @@ public sealed class PaymentService(NuqlaDbContext db,TimeProvider clock,
         if(await db.Set<PaymentOperation>().AnyAsync(p=>p.EvidenceId==proof.EvidenceId,ct)) throw Conflict();
         var trip=await db.Set<TripLifecycle>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==proof.TripId && t.RiderId==proof.RiderId,ct);
         if(trip is null || trip.Status!=TripLifecycleStatus.Completed || trip.FinalFareMinor is null) throw Conflict();
+        // The initial operating policy collects cash directly. Do not create
+        // an external fare charge for the same cash trip.
+        if(kind==PaymentKind.Fare && trip.PaymentMethodId==InitialCashPolicy.MethodId) throw Conflict();
         if(kind==PaymentKind.Refund)
         {
             var parent=await db.Set<PaymentOperation>().AsNoTracking().SingleOrDefaultAsync(p=>p.Id==proof.ParentId,ct);

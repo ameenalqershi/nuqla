@@ -1719,6 +1719,16 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CaptainId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CashConfirmationKeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long?>("CashConfirmationRequestVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("CashConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
@@ -1822,6 +1832,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasIndex("QuoteId")
                         .IsUnique();
 
+                    b.HasIndex("CaptainId", "CashConfirmationKeyHash")
+                        .IsUnique()
+                        .HasFilter("\"CashConfirmationKeyHash\" IS NOT NULL");
+
                     b.HasIndex("RiderId", "Id");
 
                     b.HasIndex("Status", "Id");
@@ -1831,6 +1845,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("trips", "trips", t =>
                         {
                             t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))");
+
+                            t.HasCheckConstraint("ck_trip_cash_confirmation", "(\"CashConfirmedAt\" IS NULL AND \"CashConfirmationKeyHash\" IS NULL AND \"CashConfirmationRequestVersion\" IS NULL)\nOR (\"CashConfirmedAt\" IS NOT NULL AND \"CashConfirmationKeyHash\" IS NOT NULL\n AND \"CashConfirmationKeyHash\" ~ '^[0-9a-f]{64}$'\n AND \"CashConfirmationRequestVersion\" IS NOT NULL AND \"CashConfirmationRequestVersion\" > 0\n AND \"CashConfirmationRequestVersion\" < \"Version\"\n AND \"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CashConfirmedAt\" BETWEEN \"CompletedAt\" AND \"UpdatedAt\"\n AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
                             t.HasCheckConstraint("ck_trip_completion", "(\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CompletionEvidenceId\" IS NOT NULL AND \"CompletionPolicyId\" IS NOT NULL\n AND \"ActualDistanceMeters\" IS NOT NULL AND \"ActualDistanceMeters\" > 0\n AND \"ActualDurationSeconds\" IS NOT NULL AND \"ActualDurationSeconds\" > 0\n AND \"ActualDurationSeconds\" <= EXTRACT(EPOCH FROM (\"CompletedAt\" - \"StartedAt\"))\n AND \"FinalPeakApplies\" IS NOT NULL\n AND \"FinalFareMinor\" IS NOT NULL AND \"FinalFareMinor\" >= 0\n AND \"FinalCommissionMinor\" IS NOT NULL\n AND \"FinalCommissionMinor\" BETWEEN 0 AND \"FinalFareMinor\")\nOR (\"Status\" <> 'Completed' AND \"CompletedAt\" IS NULL\n AND \"CompletionEvidenceId\" IS NULL AND \"CompletionPolicyId\" IS NULL\n AND \"ActualDistanceMeters\" IS NULL AND \"ActualDurationSeconds\" IS NULL\n AND \"FinalPeakApplies\" IS NULL AND \"FinalFareMinor\" IS NULL AND \"FinalCommissionMinor\" IS NULL)");
 

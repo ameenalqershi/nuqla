@@ -1,0 +1,175 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Trips;
+using Nuqla.Application.Payments;
+using Nuqla.Application.Common;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Payments;
+using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Trips;
+using Nuqla.Domain.Wallets;
+using Nuqla.Domain.Finance;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Payments;
+
+namespace Nuqla.IntegrationTests.Trips;
+
+public sealed class CashConfirmationHttpTests
+{
+    private sealed class Approval(ApprovedPayment proof):IPaymentAuthority
+    {
+        public Task<ApprovedPayment?> ReadApprovedAsync(AuthenticatedActor actor,PaymentKind kind,Guid referenceId,CancellationToken ct)
+            =>Task.FromResult<ApprovedPayment?>(proof);
+    }
+    private sealed class NoVerifier:IPaymentEventVerifier
+    {
+        public VerifiedPaymentEvent Verify(Guid p,ReadOnlyMemory<byte> b,ReadOnlyMemory<byte> s,DateTimeOffset now)
+            =>throw new InvalidOperationException();
+    }
+
+    [Fact]
+    public async Task Routes_require_authentication_and_do_not_enable_other_payment_writes()
+    {
+        await using var factory=new WebApplicationFactory<Program>();
+        using var client=factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/payment-methods")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/cash-confirmation",null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/payments",null)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Cash_confirmation_is_owned_versioned_final_fare_only_and_durable_under_concurrency()
+    {
+        var raw=Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(raw));
+        var pg=new NpgsqlConnectionStringBuilder(raw);
+        Assert.EndsWith("_test",pg.Database??"",StringComparison.Ordinal);
+        pg.Database="nuqla_cash_http_"+Guid.NewGuid().ToString("N")+"_test";
+        var options=new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options,pg.ConnectionString);
+        await using var setup=new NuqlaDbContext(options.Options);
+        var created=false;
+        try
+        {
+            await setup.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            created=true;
+            await DatabaseMigrator.MigrateAsync(setup);
+            await using var factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>
+                b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(
+                    new Dictionary<string,string?>{["ConnectionStrings:Nuqla"]=pg.ConnectionString})));
+            using var rider=factory.CreateClient();
+            using var captain=factory.CreateClient();
+            using var stranger=factory.CreateClient();
+            using var admin=factory.CreateClient();
+            async Task<Session> Seed(HttpClient client,string role)
+            {
+                await using var scope=factory.Services.CreateAsyncScope();
+                var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var account=new UserAccount(Guid.NewGuid(),role=="control"?"admin:"+Guid.NewGuid().ToString("N")[..12]:IdentityTestHost.Phone(),role,DateTimeOffset.UtcNow.AddMinutes(-5));
+                db.Add(account);
+                var session=scope.ServiceProvider.GetRequiredService<SessionService>().Create(account);
+                await db.SaveChangesAsync();
+                client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",session.AccessToken);
+                return session;
+            }
+            var r=await Seed(rider,"rider");
+            var c=await Seed(captain,"captain");
+            await Seed(stranger,"captain");
+            await Seed(admin,"control");
+            var methods=await rider.GetFromJsonAsync<PaymentMethodPage>("/api/v1/payment-methods");
+            var method=Assert.Single(methods!.Items);
+            Assert.Equal(InitialCashPolicy.MethodId,method.Id);
+            Assert.Equal("cash",method.Kind);Assert.True(method.Enabled);Assert.Null(method.ProviderId);
+            Assert.Null(methods.NextCursor);
+            Assert.Equal(HttpStatusCode.Forbidden,(await captain.GetAsync("/api/v1/payment-methods")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest,(await rider.GetAsync("/api/v1/payment-methods?cursor=invalid")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest,(await rider.GetAsync("/api/v1/payment-methods?limit=101")).StatusCode);
+            var riderSession=await setup.Set<LoginSession>().AsNoTracking().SingleAsync(x=>x.ActorId==r.ActorId);
+            var actor=new AuthenticatedActor(r.ActorId,riderSession.Id,"rider",[]);
+            await using(var scope=factory.Services.CreateAsyncScope())
+            {
+                var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var policy=scope.ServiceProvider.GetRequiredService<ITripBookingPaymentAuthority>();
+                await using var tx=await new EfUnitOfWork(db).BeginAsync(TripBookingTransaction.LockKey(actor.Id),default);
+                Assert.True(await policy.IsCashMethodAllowedAsync(actor,method.Id,default));
+                Assert.False(await policy.IsCashMethodAllowedAsync(actor,Guid.NewGuid(),default));
+            }
+            var now=DateTimeOffset.UtcNow.AddMinutes(-3);
+            var zone=Guid.NewGuid();var category=Guid.NewGuid();
+            var tariff=new FareTariff(Guid.NewGuid(),zone,category,1,100,200,60,0,30,10000,1250,now,true);
+            setup.Add(tariff);
+            TripLifecycle Trip(Guid paymentMethod,bool complete)
+            {
+                var id=Guid.NewGuid();
+                var quote=FareCalculator.Issue(r.ActorId,Guid.NewGuid(),Guid.NewGuid(),zone,category,4,1500,90,false,tariff,now,TimeSpan.FromMinutes(5));
+                quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,1,15.35,44.2,15.4,44.3,now));
+                quote.MarkConsumed(id,now.AddSeconds(1));
+                var trip=TripLifecycle.CreateSearching(id,r.ActorId,paymentMethod,quote);
+                trip.Assign(1,c.ActorId,Guid.NewGuid(),now.AddSeconds(2));trip.MarkArrived(2,c.ActorId,now.AddSeconds(3));
+                trip.MarkStarted(3,c.ActorId,now.AddSeconds(4));
+                if(complete)trip.MarkCompleted(4,c.ActorId,new(id,4,Guid.NewGuid(),Guid.NewGuid(),2500,60,false,now.AddSeconds(94)),tariff,now.AddSeconds(94));
+                setup.AddRange(quote,trip);
+                return trip;
+            }
+            var cash=Trip(method.Id,true);
+            var other=Trip(method.Id,true);
+            var nonCash=Trip(Guid.NewGuid(),true);
+            var ongoing=Trip(method.Id,false);
+            await setup.SaveChangesAsync();
+            async Task<HttpResponseMessage> Confirm(HttpClient client,Guid id,long version,string key)
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{id}/cash-confirmation");
+                request.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
+                request.Headers.TryAddWithoutValidation("Idempotency-Key",key);
+                return await client.SendAsync(request);
+            }
+            const string key="cash-confirmation-test-123";
+            Assert.Equal(HttpStatusCode.Forbidden,(await Confirm(rider,cash.Id,5,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound,(await Confirm(stranger,cash.Id,5,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.PreconditionFailed,(await Confirm(captain,cash.Id,4,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,ongoing.Id,4,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,nonCash.Id,5,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest,(await Confirm(captain,cash.Id,5,"short")).StatusCode);
+            // No external fare charge may be reserved for a direct cash trip.
+            var proof=new ApprovedPayment(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),cash.Id,r.ActorId,
+                PaymentKind.Fare,null,660,0,"YER");
+            await using(var db=new NuqlaDbContext(options.Options))
+            {
+                var payment=new PaymentService(db,TimeProvider.System,new Approval(proof),new NoVerifier());
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>payment.ReserveAsync(actor,PaymentKind.Fare,proof.ReferenceId,default))).Status);
+            }
+            var responses=await Task.WhenAll(Confirm(captain,cash.Id,5,key),Confirm(captain,cash.Id,5,key));
+            Assert.All(responses,x=>Assert.Equal(HttpStatusCode.OK,x.StatusCode));
+            var first=await responses[0].Content.ReadFromJsonAsync<TripCashConfirmation>();
+            var second=await responses[1].Content.ReadFromJsonAsync<TripCashConfirmation>();
+            Assert.Equal(first,second);Assert.Equal(cash.Id,first!.TripId);
+            Assert.Equal(new Money(660,"YER"),first.Amount);
+            Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,other.Id,5,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,cash.Id,6,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,cash.Id,6,"different-cash-key-123")).StatusCode);
+            setup.ChangeTracker.Clear();
+            var saved=await setup.Set<TripLifecycle>().AsNoTracking().SingleAsync(x=>x.Id==cash.Id);
+            Assert.Equal(6,saved.Version);Assert.Equal(first.ConfirmedAt,saved.CashConfirmedAt);
+            Assert.Equal(5,saved.CashConfirmationRequestVersion);Assert.Equal(64,saved.CashConfirmationKeyHash!.Length);
+            Assert.NotEqual(saved.QuotedFareMinor,saved.FinalFareMinor);
+            Assert.Empty(await setup.Set<PaymentOperation>().ToListAsync());
+            Assert.Empty(await setup.Set<WalletPosting>().ToListAsync());
+            Assert.Empty(await setup.Set<CaptainEarning>().ToListAsync());
+            var login=await setup.Set<LoginSession>().SingleAsync(x=>x.ActorId==c.ActorId);
+            login.Revoke(DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Unauthorized,(await Confirm(captain,cash.Id,5,key)).StatusCode);
+        }
+        finally{if(created)await setup.Database.EnsureDeletedAsync();}
+    }
+}
