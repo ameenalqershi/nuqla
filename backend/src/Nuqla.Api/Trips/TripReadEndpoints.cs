@@ -1,0 +1,20 @@
+using System.Security.Claims;
+using Nuqla.Api.Http;
+using Nuqla.Application.Identity;
+using Nuqla.Infrastructure.Trips;
+
+namespace Nuqla.Api.Trips;
+
+public static class TripReadEndpoints
+{
+    public static void MapTripRead(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/trips/{id:guid}",async(Guid id,HttpContext c,TripReadService service,CancellationToken ct)=>
+        {
+            var trip=await service.GetAsync(new AuthenticatedActor(c.ActorId(),Guid.Parse(c.User.FindFirstValue("sid")!),
+                c.User.FindFirstValue(ClaimTypes.Role)!,c.User.FindAll("permission").Select(p=>p.Value).ToArray()),id,ct);
+            c.Response.Headers.ETag=$"\"{trip.Version}\"";
+            return Results.Ok(trip);
+        }).ForOperation("getTrip");
+    }
+}

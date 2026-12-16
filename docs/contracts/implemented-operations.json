@@ -22,5 +22,6 @@
   "getWallet",
   "listLedgerEntries",
   "listPaymentMethods",
-  "confirmCashReceipt"
+  "confirmCashReceipt",
+  "getTrip"
 ]

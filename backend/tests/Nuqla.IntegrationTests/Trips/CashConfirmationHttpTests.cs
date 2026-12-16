@@ -15,6 +15,7 @@ using Nuqla.Application.Payments;
 using Nuqla.Application.Common;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
@@ -77,6 +78,8 @@ public sealed class CashConfirmationHttpTests
                 await using var scope=factory.Services.CreateAsyncScope();
                 var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
                 var account=new UserAccount(Guid.NewGuid(),role=="control"?"admin:"+Guid.NewGuid().ToString("N")[..12]:IdentityTestHost.Phone(),role,DateTimeOffset.UtcNow.AddMinutes(-5));
+                account.UpdateProfile(role=="rider"?"Actual rider":role=="captain"?"Actual captain":"Actual operator",null,null);
+                if(role=="control") account.SetPermissions(["trp-01.getTrip"]);
                 db.Add(account);
                 var session=scope.ServiceProvider.GetRequiredService<SessionService>().Create(account);
                 await db.SaveChangesAsync();
@@ -86,7 +89,7 @@ public sealed class CashConfirmationHttpTests
             var r=await Seed(rider,"rider");
             var c=await Seed(captain,"captain");
             await Seed(stranger,"captain");
-            await Seed(admin,"control");
+            var operatorSession=await Seed(admin,"control");
             var methods=await rider.GetFromJsonAsync<PaymentMethodPage>("/api/v1/payment-methods");
             var method=Assert.Single(methods!.Items);
             Assert.Equal(InitialCashPolicy.MethodId,method.Id);
@@ -114,6 +117,11 @@ public sealed class CashConfirmationHttpTests
                 var id=Guid.NewGuid();
                 var quote=FareCalculator.Issue(r.ActorId,Guid.NewGuid(),Guid.NewGuid(),zone,category,4,1500,90,false,tariff,now,TimeSpan.FromMinutes(5));
                 quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,1,15.35,44.2,15.4,44.3,now));
+                var presentation=new FareQuotePresentation(quote,new(
+                    new(quote.PickupId,"Pickup","Verified pickup",15.35,44.2),
+                    new(quote.DestinationId,"Destination","Verified destination",15.4,44.3),
+                    "Verified category",35,60));
+                if(paymentMethod==method.Id)setup.Add(presentation);
                 quote.MarkConsumed(id,now.AddSeconds(1));
                 var trip=TripLifecycle.CreateSearching(id,r.ActorId,paymentMethod,quote);
                 trip.Assign(1,c.ActorId,Guid.NewGuid(),now.AddSeconds(2));trip.MarkArrived(2,c.ActorId,now.AddSeconds(3));
@@ -127,6 +135,32 @@ public sealed class CashConfirmationHttpTests
             var nonCash=Trip(Guid.NewGuid(),true);
             var ongoing=Trip(method.Id,false);
             await setup.SaveChangesAsync();
+            var path=$"/api/v1/trips/{cash.Id}";
+            Assert.Equal(HttpStatusCode.NotFound,(await stranger.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,(await admin.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,(await rider.GetAsync($"/api/v1/trips/{nonCash.Id}")).StatusCode);
+            // Independent control issuer, not the rider or the recipient.
+            var issuer=new UserAccount(Guid.NewGuid(),"admin:trip-granter","control",DateTimeOffset.UtcNow.AddMinutes(-5));
+            var grant=new ResourceGrant(operatorSession.ActorId,"trp-01.getTrip","trip",cash.Id,issuer.Id,DateTimeOffset.UtcNow);
+            setup.AddRange(issuer,grant);await setup.SaveChangesAsync();
+            var before=await rider.GetFromJsonAsync<Trip>(path);
+            Assert.NotNull(before);
+            Assert.Equal("Actual rider",before.Rider.DisplayName);
+            Assert.Equal("Actual captain",before.Captain!.DisplayName);
+            Assert.Equal("Verified pickup",before.Pickup.FormattedAddress);
+            Assert.Equal("Verified destination",before.Destination.FormattedAddress);
+            Assert.Equal("Verified category",before.Quote.CategoryName);
+            Assert.Equal(35,before.Quote.PickupEtaMinSeconds);
+            Assert.Equal(60,before.Quote.PickupEtaMaxSeconds);
+            Assert.Equal("completed",before.Status);
+            Assert.Equal("pending",before.PaymentStatus);
+            Assert.Equal(5,before.Timeline.Count);
+            Assert.Equal(new Money(660,"YER"),before.FinalFare);
+            Assert.Equal(HttpStatusCode.OK,(await captain.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK,(await admin.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,(await admin.GetAsync($"/api/v1/trips/{other.Id}")).StatusCode);
+            grant.Revoke(issuer.Id,1,DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
+            Assert.Equal(HttpStatusCode.Forbidden,(await admin.GetAsync(path)).StatusCode);
             async Task<HttpResponseMessage> Confirm(HttpClient client,Guid id,long version,string key)
             {
                 using var request=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{id}/cash-confirmation");
@@ -155,6 +189,16 @@ public sealed class CashConfirmationHttpTests
             var second=await responses[1].Content.ReadFromJsonAsync<TripCashConfirmation>();
             Assert.Equal(first,second);Assert.Equal(cash.Id,first!.TripId);
             Assert.Equal(new Money(660,"YER"),first.Amount);
+            using(var response=await rider.GetAsync(path))
+            {
+                Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+                Assert.Equal("\"6\"",response.Headers.ETag?.Tag);
+                var after=await response.Content.ReadFromJsonAsync<Trip>();
+                Assert.Equal("succeeded",after!.PaymentStatus);
+                Assert.Equal(6,after.Version);
+                Assert.Equal(before.ReferenceNumber,after.ReferenceNumber);
+                Assert.Equal(before.Timeline.Select(e=>e.Status),after.Timeline.Select(e=>e.Status));
+            }
             Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,other.Id,5,key)).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,cash.Id,6,key)).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict,(await Confirm(captain,cash.Id,6,"different-cash-key-123")).StatusCode);
@@ -169,6 +213,7 @@ public sealed class CashConfirmationHttpTests
             var login=await setup.Set<LoginSession>().SingleAsync(x=>x.ActorId==c.ActorId);
             login.Revoke(DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
             Assert.Equal(HttpStatusCode.Unauthorized,(await Confirm(captain,cash.Id,5,key)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized,(await captain.GetAsync(path)).StatusCode);
         }
         finally{if(created)await setup.Database.EnsureDeletedAsync();}
     }

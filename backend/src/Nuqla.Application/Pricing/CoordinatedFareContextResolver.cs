@@ -92,7 +92,7 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
     }
 
     private sealed record MeasuredOption(ResolvedFareContext Fare, string CategoryName,
-        IReadOnlyList<PickupEstimate> Estimates);
+        IReadOnlyList<PickupEstimate> Estimates, Address Pickup, Address Destination);
 
     private static CoordinatedFareContext? Finalize(MeasuredOption option, DateTimeOffset now,
         TimeSpan maximumRouteAge, TimeSpan presenceLimit)
@@ -111,8 +111,14 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
             var presenceExpiry = e.LocationRecordedAt.Add(presenceLimit);
             return routeExpiry < presenceExpiry ? routeExpiry : presenceExpiry;
         });
-        return new(option.Fare with { AvailabilityValidUntil = deadline }, option.CategoryName,
-            eligibleEtas.Min(e => e.DurationSeconds), eligibleEtas.Max(e => e.DurationSeconds));
+        var min = eligibleEtas.Min(e => e.DurationSeconds);
+        var max = eligibleEtas.Max(e => e.DurationSeconds);
+        static VerifiedFareAddress Canonical(Address a) =>
+            new(a.Id,a.Label,a.FormattedAddress,a.Point.Latitude,a.Point.Longitude);
+        var presentation = new VerifiedFarePresentation(Canonical(option.Pickup),Canonical(option.Destination),
+            option.CategoryName,min,max);
+        return new(option.Fare with { AvailabilityValidUntil = deadline, Presentation = presentation },
+            option.CategoryName,min,max);
     }
 
     private async Task<MeasuredOption?> ResolveMeasuredAsync(FleetCategoryCapacity category,
@@ -148,7 +154,7 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
         if (estimates.Count == 0) return null;
         return new(new ResolvedFareContext(route.Pickup.Id, route.Destination.Id, route.PickupZoneId,
             category.Id, category.Seats, route.DistanceMeters, route.DurationSeconds, peakApplies, evidence),
-            category.Name, estimates);
+            category.Name, estimates, route.Pickup, route.Destination);
     }
 
     private static AppFault Conflict(string message) => new(409, "state_conflict", message);

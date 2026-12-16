@@ -38,7 +38,9 @@ public sealed class FareQuoteCommand(PricingService pricing, IIdempotentCommand 
                     input.Fare.CategoryId != category || input.Fare.AvailabilityValidUntil is null ||
                     string.IsNullOrWhiteSpace(input.CategoryName) ||
                     input.PickupEtaMinSeconds <= 0 ||
-                    input.PickupEtaMaxSeconds < input.PickupEtaMinSeconds)
+                    input.PickupEtaMaxSeconds < input.PickupEtaMinSeconds ||
+                    (input.Fare.Presentation is { } p && (p.CategoryName != input.CategoryName ||
+                        p.PickupEtaMinSeconds != input.PickupEtaMinSeconds || p.PickupEtaMaxSeconds != input.PickupEtaMaxSeconds)))
                     throw new AppFault(409, "state_conflict", "تعذر التحقق من بيانات العرض");
                 var quote = await pricing.StageVerifiedIssueAsync(actor, input.Fare, lifetime, maximumRouteAge, ct);
                 return new FareQuote(quote.Id, quote.CategoryId, input.CategoryName, quote.Seats,

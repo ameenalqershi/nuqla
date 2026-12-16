@@ -56,7 +56,7 @@ public sealed class SelectiveActivationTests
         var actual = VersionedRoutes(endpoints);
         Assert.Equal(declared.Where(x => x.Implemented).Select(x => x.Route).Order().ToArray(),
             actual.Order().ToArray());
-        Assert.Equal(24, actual.Length);
+        Assert.Equal(25, actual.Length);
         Assert.Equal(actual.Length, actual.Distinct(StringComparer.Ordinal).Count());
         Assert.Contains(endpoints.OfType<RouteEndpoint>(), e =>
             e.RoutePattern.RawText == "/api/v1/notifications/{id:guid}/read");

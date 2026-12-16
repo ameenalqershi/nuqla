@@ -128,6 +128,19 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(results[0].Id, stored.Id);
             Assert.Equal(zone.Id, stored.RouteEvidence!.PickupZoneId);
             Assert.Equal(category.Version, stored.RouteEvidence.CategoryVersion);
+            var presentation = Assert.Single(await verify.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());
+            Assert.Equal(stored.Id,presentation.QuoteId);
+            Assert.Equal(io.Pickup.Label,presentation.PickupLabel);
+            Assert.Equal(io.Pickup.FormattedAddress,presentation.PickupAddress);
+            Assert.Equal(io.Destination.Label,presentation.DestinationLabel);
+            Assert.Equal(io.Destination.FormattedAddress,presentation.DestinationAddress);
+            Assert.Equal(results[0].CategoryName,presentation.CategoryName);
+            Assert.Equal(results[0].PickupEtaMinSeconds,presentation.PickupEtaMinSeconds);
+            Assert.Equal(results[0].PickupEtaMaxSeconds,presentation.PickupEtaMaxSeconds);
+            var tamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE pricing.fare_quote_presentation SET \"PickupLabel\" = 'wrong' WHERE \"QuoteId\" = {stored.Id}"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);
+            Assert.Equal(io.Pickup.Label,(await verify.Set<FareQuotePresentation>().AsNoTracking().SingleAsync()).PickupLabel);
             Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(x => x.ActorId == rider.Id && x.OperationId == "quoteFare"));
         }
         finally
@@ -278,6 +291,10 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(2, stored.Count);
             Assert.Single(stored.Select(q => q.IssuedAt).Distinct());
             Assert.All(stored, q => Assert.Equal(zone.Id, q.RouteEvidence!.PickupZoneId));
+            var presentations=await verify.Set<FareQuotePresentation>().AsNoTracking().ToListAsync();
+            Assert.Equal(2,presentations.Count);
+            Assert.Equal(stored.Select(q=>q.Id).Order(),presentations.Select(p=>p.QuoteId).Order());
+            Assert.All(presentations,p=>Assert.Equal(io.Pickup.FormattedAddress,p.PickupAddress));
 
             var selected = request with { CategoryId = a.Id };
             using (var noKey = await Post(quotePath, selected, token))

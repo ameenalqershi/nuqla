@@ -13,4 +13,5 @@ public interface IPricingRepository
     Task AcquireTariffLockAsync(CancellationToken ct);
     void AddTariff(FareTariff tariff);
     void AddQuote(FareQuote quote);
+    void AddPresentation(FareQuotePresentation presentation);
 }

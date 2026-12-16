@@ -320,8 +320,11 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_FinancePayablesStorage", StringComparison.Ordinal));
             var cashMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_TripCashConfirmationStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration),
+            var presentationMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_FareQuotePresentationStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainWithdrawal>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.WithdrawalAudit>().AsNoTracking().ToListAsync());
@@ -425,6 +428,7 @@ public sealed class SerialSchemaMigrationTests
               AND NOT (schemaname = ANY(@excluded))
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
+              AND NOT (schemaname = 'pricing' AND tablename = 'fare_quote_presentation')
             ORDER BY schemaname, tablename
             """, conn))
         {

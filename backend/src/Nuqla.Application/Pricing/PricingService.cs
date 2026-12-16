@@ -9,7 +9,7 @@ namespace Nuqla.Application.Pricing;
 /// <summary>Internal trusted context from routing, service zone and fleet services, never a public DTO.</summary>
 public sealed record ResolvedFareContext(Guid PickupId, Guid DestinationId, Guid ZoneId, Guid CategoryId,
     int Seats, long DistanceMeters, int DurationSeconds, bool PeakApplies, FareRouteEvidence? Evidence = null,
-    DateTimeOffset? AvailabilityValidUntil = null);
+    DateTimeOffset? AvailabilityValidUntil = null, VerifiedFarePresentation? Presentation = null);
 
 public sealed class PricingService(IPricingRepository repository, IUnitOfWork work, TimeProvider clock,
     IPricingBookingCouponGuard? couponGuard = null, IPricingZoneCommitGuard? zoneGuard = null, IPricingFleetCommitGuard? fleetGuard = null)
@@ -194,7 +194,16 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         catch (ArgumentException) { throw AppFault.Invalid("بيانات تقدير الأجرة غير صحيحة"); }
         catch (OverflowException) { throw AppFault.Invalid("قيمة الأجرة خارج النطاق"); }
         if (context.Evidence is { } evidence) quote.BindRouteEvidence(evidence);
+        // Store canonical labels and the issued ETA in the same transaction.
+        // Legacy/internal evidence without presentation stays explicitly incomplete.
+        FareQuotePresentation? presentation = null;
+        if (context.Presentation is { } facts)
+        {
+            try { presentation = new FareQuotePresentation(quote, facts); }
+            catch (ArgumentException) { throw AppFault.Invalid("بيانات عرض الرحلة غير صحيحة"); }
+        }
         repository.AddQuote(quote);
+        if (presentation is not null) repository.AddPresentation(presentation);
         return quote;
     }
 

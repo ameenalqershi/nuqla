@@ -53,3 +53,24 @@ public sealed class FareQuoteConfiguration : IEntityTypeConfiguration<FareQuote>
         });
     }
 }
+
+public sealed class FareQuotePresentationConfiguration : IEntityTypeConfiguration<FareQuotePresentation>
+{
+    public void Configure(EntityTypeBuilder<FareQuotePresentation> b)
+    {
+        b.ToTable("fare_quote_presentation","pricing",t=>t.HasCheckConstraint("ck_quote_presentation","""
+            length(btrim("PickupLabel")) > 0 AND length(btrim("PickupAddress")) > 0
+            AND length(btrim("DestinationLabel")) > 0 AND length(btrim("DestinationAddress")) > 0
+            AND length(btrim("CategoryName")) > 0
+            AND "PickupEtaMinSeconds" > 0 AND "PickupEtaMaxSeconds" >= "PickupEtaMinSeconds"
+            """));
+        b.HasKey(x=>x.QuoteId);b.Property(x=>x.QuoteId).ValueGeneratedNever();
+        b.Property(x=>x.PickupLabel).HasMaxLength(500);
+        b.Property(x=>x.PickupAddress).HasMaxLength(500);
+        b.Property(x=>x.DestinationLabel).HasMaxLength(500);
+        b.Property(x=>x.DestinationAddress).HasMaxLength(500);
+        b.Property(x=>x.CategoryName).HasMaxLength(160);
+        b.HasOne<FareQuote>().WithOne().HasForeignKey<FareQuotePresentation>(x=>x.QuoteId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

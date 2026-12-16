@@ -8101,7 +8101,7 @@
           "control"
         ],
         "x-work-item": "TRP-01",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-control-permission": "trp-01.getTrip",
         "security": [
           {

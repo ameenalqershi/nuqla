@@ -31,7 +31,9 @@ public sealed class FareOptionsService(PricingService pricing)
                 i.Fare.DestinationId != request.Destination.Id || i.Fare.CategoryId == Guid.Empty ||
                 (request.CategoryId is Guid category && i.Fare.CategoryId != category) ||
                 string.IsNullOrWhiteSpace(i.CategoryName) || i.PickupEtaMinSeconds <= 0 ||
-                i.PickupEtaMaxSeconds < i.PickupEtaMinSeconds || i.Fare.Evidence is null || i.Fare.AvailabilityValidUntil is null))
+                i.PickupEtaMaxSeconds < i.PickupEtaMinSeconds || i.Fare.Evidence is null || i.Fare.AvailabilityValidUntil is null ||
+                (i.Fare.Presentation is { } p && (p.CategoryName != i.CategoryName ||
+                    p.PickupEtaMinSeconds != i.PickupEtaMinSeconds || p.PickupEtaMaxSeconds != i.PickupEtaMaxSeconds))))
             throw new AppFault(409, "state_conflict", "تعذر التحقق من خيارات السعر");
         if (inputs.Length == 0) return new FareOptions([]);
         var first = inputs[0].Fare;

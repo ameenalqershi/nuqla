@@ -56,4 +56,5 @@ public sealed class PricingRepository(NuqlaDbContext db) : IPricingRepository
 
     public void AddTariff(FareTariff tariff) => db.Add(tariff);
     public void AddQuote(FareQuote quote) => db.Add(quote);
+    public void AddPresentation(FareQuotePresentation presentation) => db.Add(presentation);
 }

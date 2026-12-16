@@ -26,6 +26,7 @@ builder.Services.AddScoped<WalletReadService>();
 builder.Services.AddScoped<CashMethodCatalog>();
 builder.Services.AddScoped<ITripBookingPaymentAuthority>(s => s.GetRequiredService<CashMethodCatalog>());
 builder.Services.AddScoped<CashConfirmationService>();
+builder.Services.AddScoped<TripReadService>();
 var app = builder.Build();
 if (migrate || bootstrap) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap); return; }
 app.UseExceptionHandler();
@@ -51,6 +52,7 @@ app.MapSupportOperations("listNotifications", "readNotification");
 app.MapWalletReads();
 app.MapCashPaymentMethods();
 app.MapCashConfirmation();
+app.MapTripRead();
 app.Run();
 
 public partial class Program { }

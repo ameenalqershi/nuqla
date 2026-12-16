@@ -1175,6 +1175,50 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuotePresentation", b =>
+                {
+                    b.Property<Guid>("QuoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("DestinationAddress")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DestinationLabel")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PickupAddress")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("PickupEtaMaxSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PickupEtaMinSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PickupLabel")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("QuoteId");
+
+                    b.ToTable("fare_quote_presentation", "pricing", t =>
+                        {
+                            t.HasCheckConstraint("ck_quote_presentation", "length(btrim(\"PickupLabel\")) > 0 AND length(btrim(\"PickupAddress\")) > 0\nAND length(btrim(\"DestinationLabel\")) > 0 AND length(btrim(\"DestinationAddress\")) > 0\nAND length(btrim(\"CategoryName\")) > 0\nAND \"PickupEtaMinSeconds\" > 0 AND \"PickupEtaMaxSeconds\" >= \"PickupEtaMinSeconds\"");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Pricing.FareTariff", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2451,6 +2495,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("RouteEvidence");
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Pricing.FareQuotePresentation", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Pricing.FareQuote", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Pricing.FareQuotePresentation", "QuoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Promotions.ReferralAttribution", b =>
