@@ -58,7 +58,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _dispatch!.addListener(_changed);
       final source=dependencies.locationSource, policy=dependencies.locationPolicy;
       if (source!=null && policy!=null) {
-        _gps=CaptainLocationPublisher(dependencies.sendCaptainLocation,auth,source,policy);
+        _gps=CaptainLocationPublisher(dependencies.sendCaptainLocation,auth,source,policy,
+          verifyMeteredTrip:(session,id)async {
+            final trip=await dependencies.sessionApi(session).getTrip(id:id);
+            return trip.id==id&&trip.captainId==session.actorId&&trip.status=='inProgress';
+          });
         _gps!.addListener(_changed);
       }
 
@@ -244,6 +248,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final status=_dispatch?.trip?.status;
     final active=['assigned','arriving','arrived','inProgress'].contains(status);
     gps.require(active || (_duty?.data?.availability=='online' && status==null));
+    gps.setMeteredTrip(status=='inProgress'?_dispatch?.trip?.id:null);
     // Expiration is bounded by the original server offer. Do not suppress
     // heartbeats indefinitely after the user abandons the offer screen.
     if (_gpsOfferHeld && !_gpsOfferLoading &&
@@ -446,7 +451,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   String _captainTripText(String key) {
     final d = _dispatch, trip = d?.trip;
-    if (key == 'captain-trip-map') return _gps?.error != null ? 'الموقع غير متاح' : 'خريطة غير حية';
+    if (key == 'captain-trip-map') return _gps?.error != null ? 'الموقع غير متاح'
+        : _gps?.backgroundNotice ?? 'خريطة غير حية';
     if (key == 'captain-trip-title') return trip == null ? 'الرحلة غير متاحة'
         : d!.error != null ? 'تعذر تحديث الرحلة' : switch(trip.status) {
           'assigned' || 'arriving' => 'اتجه إلى نقطة الالتقاء',
@@ -1446,6 +1452,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final alreadyConfirmed = _confirmedDutyEntry == screen && _duty!.data != null;
       _confirmedDutyEntry = null;
       if (!alreadyConfirmed) _loadDuty(context, screen);
+    }
+    if(_gps!=null&&[3,4,5,6].contains(screen)&&
+        _dispatch?.trip!=null&&!_gps!.authorized) {
+      unawaited(_gps!.authorize());
     }
     if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
     if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();

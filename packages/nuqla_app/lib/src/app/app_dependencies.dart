@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../trips/trip_recovery.dart';
 export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
-export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, CaptainLocationPolicy;
+export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, BackgroundTripLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
 
@@ -63,8 +63,13 @@ final class AppDependencies {
         locationPolicy=CaptainLocationPolicy(
           interval:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_INTERVAL_SECONDS')),
           maximumAge:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_MAX_AGE_SECONDS')),
-          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_GPS_MAX_ACCURACY_METERS')).toDouble());
+          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_GPS_MAX_ACCURACY_METERS')).toDouble(),
+          allowBackgroundTripTracking:const bool.fromEnvironment('NUQLA_CAPTAIN_BACKGROUND_GPS'));
       }
+    }
+    if(locationPolicy?.allowBackgroundTripTracking==true&&
+        (!enableTripRecovery||locationSource is! BackgroundTripLocationSource)) {
+      throw ArgumentError('Background trip GPS requires recovery and a native service source');
     }
 
   }

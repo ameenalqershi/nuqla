@@ -37,6 +37,20 @@ final class FakeGps implements DeviceLocationSource {
   Future<void> cancel() async {cancels++;}
 }
 
+final class FakeTripGps extends FakeGps implements BackgroundTripLocationSource {
+  int starts=0,stops=0;
+  bool running=false,allowStart=true;
+  DateTime? expiry;
+  @override
+  Future<bool> startTripTracking(DateTime expiresAt)async {
+    starts++;expiry=expiresAt;running=allowStart;return running;
+  }
+  @override
+  Future<bool> tripTrackingActive()async=>running;
+  @override
+  Future<void> stopTripTracking()async{stops++;running=false;}
+}
+
 CaptainLocationPolicy get policy=>CaptainLocationPolicy(interval:const Duration(seconds:5),
     maximumAge:const Duration(seconds:15),maximumAccuracyMeters:10);
 
@@ -180,5 +194,104 @@ void main() {
     await tester.pump(const Duration(seconds:12));expect(samples,hasLength(count));
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('visible native lease continues only the verified in-progress trip in background',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final deps=AppDependencies(role:'captain',baseUri:Uri.parse('https://api.test'),
+        vault:MemoryVault()..value=session(),transport:MockClient((_)async=>http.Response('',204)));
+    await tester.runAsync(()=>deps.auth.restore());
+    final gps=FakeTripGps()..permitted=true;
+    final sent=<LocationUpdate>[];
+    var ongoing=true,verified=0;
+    const tripId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    final publisher=CaptainLocationPublisher((bound,fix)async{
+      expect(bound.actorId,actor);sent.add(fix);
+    },deps.auth,gps,CaptainLocationPolicy(interval:const Duration(seconds:5),
+        maximumAge:const Duration(seconds:15),maximumAccuracyMeters:10,allowBackgroundTripTracking:true),
+        verifyMeteredTrip:(bound,id)async{
+          expect(bound.actorId,actor);expect(id,tripId);verified++;return ongoing;
+        });
+    addTearDown((){publisher.dispose();deps.dispose();});
+    publisher.require(true);
+    expect(await publisher.authorize(),isTrue);
+    expect(await publisher.ensureFresh(),isTrue);
+    expect(gps.starts,0,reason:'Idle online must not start a location service');
+    publisher.setMeteredTrip(tripId);
+    await tester.pump();
+    expect(gps.starts,1);expect(publisher.backgroundTracking,isTrue);
+    expect(gps.expiry,deps.auth.session!.expiresAt);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(await publisher.ensureFresh(),isTrue);
+    expect(verified,greaterThan(0));
+    final count=sent.length;
+    ongoing=false;
+    expect(await publisher.ensureFresh(),isFalse);
+    expect(sent,hasLength(count),reason:'A terminal trip must not upload more locations');
+    expect(gps.running,isFalse);expect(publisher.backgroundTracking,isFalse);
+    final reads=gps.reads;
+    await tester.pump(const Duration(seconds:20));expect(gps.reads,reads);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(await publisher.ensureFresh(),isFalse,
+      reason:'The stale local in-progress state must not restart location after terminal verification');
+    publisher.setMeteredTrip(null);publisher.require(false);
+    await tester.pump();
+    expect(gps.starts,1,reason:'A stopped lease must not silently restart');
+  });
+
+  testWidgets('notification stop and denied service do not authorize background upload',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final deps=AppDependencies(role:'captain',baseUri:Uri.parse('https://api.test'),
+      vault:MemoryVault()..value=session(),transport:MockClient((_)async=>http.Response('',204)));
+    await tester.runAsync(()=>deps.auth.restore());
+    final gps=FakeTripGps()..permitted=true;
+    final sent=<LocationUpdate>[];
+    final publisher=CaptainLocationPublisher((_,fix)async{sent.add(fix);},
+      deps.auth,gps,CaptainLocationPolicy(interval:const Duration(seconds:5),
+        maximumAge:const Duration(seconds:15),maximumAccuracyMeters:10,allowBackgroundTripTracking:true),
+        verifyMeteredTrip:(_,_)async=>true);
+    addTearDown((){publisher.dispose();deps.dispose();});
+    publisher.require(true);expect(await publisher.authorize(),isTrue);
+    publisher.setMeteredTrip('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+    await tester.pump();
+    expect(gps.starts,1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    gps.running=false; // Native notification's stop action.
+    final count=sent.length,reads=gps.reads;
+    expect(await publisher.ensureFresh(),isFalse);
+    expect(sent,hasLength(count));expect(gps.reads,reads);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(gps.starts,1);
+    publisher.setMeteredTrip(null);gps.allowStart=false;
+    publisher.setMeteredTrip('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+    await tester.pump();
+    expect(gps.starts,2);expect(publisher.backgroundTracking,isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    expect(await publisher.ensureFresh(),isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    publisher.require(false);
+  });
+
+  testWidgets('native background channel exposes only lease deadline and stop controls',(tester)async {
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<String>[];
+    messenger.setMockMethodCallHandler(AndroidDeviceLocationSource.channel,(call)async{
+      calls.add(call.method);
+      if(call.method=='startTripTracking'){
+        expect(call.arguments,{'expiresAt':1780000000000});
+        return true;
+      }
+      if(call.method=='tripTrackingActive')return true;
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(AndroidDeviceLocationSource.channel,null));
+    const source=AndroidDeviceLocationSource();
+    expect(await source.startTripTracking(DateTime.fromMillisecondsSinceEpoch(1780000000000,isUtc:true)),isTrue);
+    expect(await source.tripTrackingActive(),isTrue);
+    await source.stopTripTracking();
+    expect(calls,['startTripTracking','tripTrackingActive','stopTripTracking']);
   });
 }
