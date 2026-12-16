@@ -210,6 +210,16 @@
       "claimedAt": "2026-12-14T01:53:07.843Z"
     },
     {
+      "issue": 14,
+      "agent": "nuqla-owner-resume-20261216",
+      "paths": [
+        "apps/rider/lib/features/design/generated/screen_38.dart",
+        "apps/rider/lib/features/design/generated/screen_56.dart",
+        "apps/rider/test/cancellation_receipt_original_runtime_test.dart"
+      ],
+      "claimedAt": "2026-12-16T03:03:04.520Z"
+    },
+    {
       "issue": 15,
       "agent": "saf01-agent6-20261215-0035",
       "paths": [
