@@ -347,6 +347,11 @@
       "issue": 21,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/control/lib/features/design/generated/screen_03.dart",
+        "apps/control/lib/features/design/generated/screen_04.dart",
+        "apps/control/lib/features/design/generated/screen_40.dart",
+        "apps/control/lib/features/design/generated/screen_69.dart",
+        "apps/control/test/control_trip_original_runtime_test.dart",
         "apps/control/test/original_runtime_test.dart",
         "backend/src/Nuqla.Api/Composition/CashCycleComposition.cs",
         "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
