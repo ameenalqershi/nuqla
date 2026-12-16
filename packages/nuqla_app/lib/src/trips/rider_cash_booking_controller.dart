@@ -129,7 +129,9 @@ final class RiderCashBookingController extends ChangeNotifier {
 
   Future<bool> loadCode() {
     final current = trip;
-    if (current?.status != 'arrived') return Future.value(false);
+    if (current?.status != 'arrived' || current?.vehicle == null) {
+      error = 'تحقق من بيانات المركبة قبل طلب الرمز'; notifyListeners(); return Future.value(false);
+    }
     return _run(() async {
       clearCode();
       final result = await api.getTripStartCode(id: current!.id);
@@ -155,8 +157,7 @@ final class RiderCashBookingController extends ChangeNotifier {
         (result.finalFare != null && (result.finalFare!.currency != 'YER' ||
           result.finalFare!.minorUnits < 0)) ||
         (['assigned','arriving','arrived','inProgress','completed'].contains(result.status) &&
-          (result.captainId == null || result.captain?.id != result.captainId ||
-           result.vehicle == null))) {
+          (result.captainId == null || result.captain?.id != result.captainId))) {
       throw const FormatException('Inconsistent owned cash trip');
     }
   }

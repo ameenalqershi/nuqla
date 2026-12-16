@@ -48,6 +48,7 @@ final class CaptainDutyController extends ChangeNotifier {
     final generation = _epoch;
     busy = true; error = null; notifyListeners();
     try {
+      if (!live || generation != _epoch) return false;
       final result = await work();
       if (!live || generation != _epoch) return false;
       if (result.id != _session!.actorId || result.version < 1 ||

@@ -11,6 +11,20 @@ public static class TripConfiguration
 {
     public static void Apply(ModelBuilder model)
     {
+        var assignment=model.Entity<TripAssignmentPresentation>();
+        assignment.ToTable("assignment_presentation","trips",t=>t.HasCheckConstraint("ck_trip_assignment_presentation",
+            """
+            "VehicleVersion">0 AND "VehicleDetailsVersion">0 AND "VehicleDetailsVersion"<="VehicleVersion"
+            AND "Seats">0 AND length(btrim("Make"))>0 AND length(btrim("Model"))>0
+            AND length(btrim("Color"))>0 AND length(btrim("Plate"))>0 AND length(btrim("CategoryName"))>0
+            """));
+        assignment.HasKey(x=>x.TripId);assignment.Property(x=>x.TripId).ValueGeneratedNever();
+        assignment.HasIndex(x=>x.OfferId).IsUnique();
+        assignment.Property(x=>x.Make).HasMaxLength(100);assignment.Property(x=>x.Model).HasMaxLength(100);
+        assignment.Property(x=>x.Color).HasMaxLength(64);assignment.Property(x=>x.Plate).HasMaxLength(64);
+        assignment.HasOne<TripLifecycle>().WithOne().HasForeignKey<TripAssignmentPresentation>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
+        assignment.HasOne<Nuqla.Domain.Dispatch.DispatchOffer>().WithOne().HasForeignKey<TripAssignmentPresentation>(x=>x.OfferId).OnDelete(DeleteBehavior.Restrict);
+        assignment.HasOne<Nuqla.Domain.Fleet.RegisteredVehicle>().WithMany().HasForeignKey(x=>x.VehicleId).OnDelete(DeleteBehavior.Restrict);
         var b = model.Entity<TripLifecycle>();
         b.ToTable("trips", "trips", t =>
         {

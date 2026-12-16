@@ -29,7 +29,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId ||
             a.Id==trip.CaptainId).ToListAsync(ct);
-        var result=Project(trip,quote,snapshot,people);
+        var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==id,ct);
+        var result=Project(trip,quote,snapshot,people,assignment);
         CheckSession(session);
         return result;
     }
@@ -90,7 +91,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
     }
 
     internal static Trip Project(TripLifecycle trip,StoredQuote? quote,FareQuotePresentation? snapshot,
-        IReadOnlyList<UserAccount> people)
+        IReadOnlyList<UserAccount> people,TripAssignmentPresentation? assignment=null)
     {
         if(quote is null || snapshot is null || quote.RouteEvidence is not {} route ||
             trip.PaymentMethodId!=InitialCashPolicy.MethodId || quote.CategoryId!=trip.CategoryId ||
@@ -107,6 +108,15 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         }
         var rider=Party(trip.RiderId,"rider");
         var captain=trip.CaptainId is {} captainId?Party(captainId,"captain"):null;
+        TripVehicle? vehicle=null;
+        if(assignment is not null)
+        {
+            if(assignment.TripId!=trip.Id||assignment.OfferId!=trip.OfferId||assignment.CaptainId!=trip.CaptainId||
+                assignment.CategoryId!=trip.CategoryId||assignment.AssignedAt!=trip.AssignedAt||
+                assignment.CategoryName!=snapshot.CategoryName||assignment.Seats<trip.Passengers)throw Incomplete();
+            vehicle=new(assignment.Make,assignment.Model,assignment.Color,assignment.Plate,
+                assignment.CategoryName,assignment.Seats);
+        }
         // Known durable timestamps only. Previously unrecorded intermediate
         // arriving events cannot be reconstructed once the state advances.
         var timeline=new List<TripStatusEvent>{new("searching",trip.BookedAt)};
@@ -137,7 +147,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
             new Address(trip.PickupId,snapshot.PickupLabel,snapshot.PickupAddress,new(trip.PickupLatitude,trip.PickupLongitude)),
             new Address(trip.DestinationId,snapshot.DestinationLabel,snapshot.DestinationAddress,new(trip.DestinationLatitude,trip.DestinationLongitude)),
             wireQuote,trip.CashConfirmedAt is null?"pending":"succeeded",trip.Version,trip.UpdatedAt,
-            CaptainId:trip.CaptainId,Captain:captain,CompletedAt:trip.CompletedAt,
+            CaptainId:trip.CaptainId,Captain:captain,Vehicle:vehicle,CompletedAt:trip.CompletedAt,
             FinalFare:trip.FinalFareMinor is {} fare?new Money(fare,"YER"):null,
             ActualDistanceMeters:trip.ActualDistanceMeters,ActualDurationSeconds:trip.ActualDurationSeconds,
             ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.CancellationReasonCode);

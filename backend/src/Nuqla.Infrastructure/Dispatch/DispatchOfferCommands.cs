@@ -139,7 +139,14 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
             q.RiderId==trip.RiderId&&q.ConsumedBookingId==trip.Id,ct);
         var presentation=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId||a.Id==actor.Id).ToListAsync(ct);
-        var result=TripReadService.Project(trip,quote,presentation,people);
+        // The staged accepted offer and actual registered vehicle are read
+        // under the same trip/fleet/eligibility fence. Freeze public facts
+        // before releasing the assignment transaction.
+        var accepted=db.Set<DispatchOffer>().Local.Single(o=>o.Id==id);
+        var registered=await db.Set<RegisteredVehicle>().AsNoTracking().SingleAsync(v=>v.Id==accepted.VehicleId&&v.CaptainId==actor.Id,ct);
+        var assignment=new TripAssignmentPresentation(trip,accepted,registered,presentation??throw Conflict());
+        db.Add(assignment);
+        var result=TripReadService.Project(trip,quote,presentation,people,assignment);
         await sessions.RequireLiveAsync(actor,ct);
         Store(actor,"acceptOffer",key,hash,result);
         await tx.CommitAsync(ct);

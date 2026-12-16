@@ -97,7 +97,8 @@ public sealed class TripCancellationService(NuqlaDbContext db,TimeProvider clock
             q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
         var presentation=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId || a.Id==trip.CaptainId).ToListAsync(ct);
-        var result=TripReadService.Project(trip,fare,presentation,people);
+        var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==tripId,ct);
+        var result=TripReadService.Project(trip,fare,presentation,people,assignment);
         db.IdempotencyRecords.Add(new IdempotencyRecord(actor.Id,Operation,key,hash,200,
             JsonSerializer.Serialize(result,json),now,now.AddDays(30)));
         if(clock.GetUtcNow()>=expires)throw InvalidSession();

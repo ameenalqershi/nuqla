@@ -173,6 +173,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   RiderCashBookingController? _cashBooking;
   CaptainDutyController? _duty;
+  int? _confirmedDutyEntry;
 
   bool _currentRoute(BuildContext context) => context.mounted &&
       !_disposed && ModalRoute.of(context)?.isCurrent == true && !auth.busy;
@@ -203,8 +204,12 @@ final class OriginalDesignRuntime extends DesignRuntime {
     if (duty == null || duty.busy) return;
     if (await duty.load() && _currentRoute(context)) {
       final state = duty.data?.availability;
-      if (screen == 1 && state == 'offline') _go(context, 21, replace: true);
-      if (screen == 21 && state == 'online') _go(context, 1, replace: true);
+      if (screen == 1 && state == 'offline') {
+        _confirmedDutyEntry = 21; _go(context, 21, replace: true);
+      }
+      if (screen == 21 && state == 'online') {
+        _confirmedDutyEntry = 1; _go(context, 1, replace: true);
+      }
     }
   }
 
@@ -217,7 +222,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     }
     if (!_currentRoute(context)) return;
     if (await duty.setOnline(online) && _currentRoute(context)) {
-      _go(context, online ? 1 : 21, replace: true);
+      _confirmedDutyEntry = online ? 1 : 21;
+      _go(context, _confirmedDutyEntry!, replace: true);
     } else if (_currentRoute(context)) {
       _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
     }
@@ -984,7 +990,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
-    if (_duty != null && [1,21].contains(screen)) _loadDuty(context, screen);
+    if (_duty != null && [1,21].contains(screen)) {
+      final alreadyConfirmed = _confirmedDutyEntry == screen && _duty!.data != null;
+      _confirmedDutyEntry = null;
+      if (!alreadyConfirmed) _loadDuty(context, screen);
+    }
     if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
     if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();
 

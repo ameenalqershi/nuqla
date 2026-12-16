@@ -1923,6 +1923,72 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripAssignmentPresentation", b =>
+                {
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Plate")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("VehicleDetailsVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("VehicleVersion")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TripId");
+
+                    b.HasIndex("OfferId")
+                        .IsUnique();
+
+                    b.HasIndex("VehicleId");
+
+                    b.ToTable("assignment_presentation", "trips", t =>
+                        {
+                            t.HasCheckConstraint("ck_trip_assignment_presentation", "\"VehicleVersion\">0 AND \"VehicleDetailsVersion\">0 AND \"VehicleDetailsVersion\"<=\"VehicleVersion\"\nAND \"Seats\">0 AND length(btrim(\"Make\"))>0 AND length(btrim(\"Model\"))>0\nAND length(btrim(\"Color\"))>0 AND length(btrim(\"Plate\"))>0 AND length(btrim(\"CategoryName\"))>0");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Trips.TripCancellationQuote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2940,6 +3006,27 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TicketId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripAssignmentPresentation", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Dispatch.DispatchOffer", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Trips.TripAssignmentPresentation", "OfferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Trips.TripAssignmentPresentation", "TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Fleet.RegisteredVehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Nuqla.Domain.Trips.TripCancellationQuote", b =>

@@ -56,8 +56,8 @@ void main() {
     stale=true;
     await tapKey(tester,'captain-01-fig-19:2118');
     expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
-    expect(find.text('متاح الآن'),findsNothing);
     expect(writes,['"4"','"5"']);
+    expect(find.text('متاح الآن'),findsNothing);
     await tapKey(tester,'captain-01-fig-19:2118');
     expect(find.byKey(const ValueKey('screen-21')),findsOneWidget);
     expect(writes,['"4"','"5"','"6"']);

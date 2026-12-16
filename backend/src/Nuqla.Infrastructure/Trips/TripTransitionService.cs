@@ -84,7 +84,8 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
             q.RiderId==trip.RiderId&&q.ConsumedBookingId==trip.Id,ct);
         var presentation=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId||a.Id==actor.Id).ToListAsync(ct);
-        _=TripReadService.Project(trip,fare,presentation,people);
+        var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==tripId,ct);
+        _=TripReadService.Project(trip,fare,presentation,people,assignment);
         if(request.Action=="arrive")
             await new TripDispatchParticipant(db,clock).StageArrivedAsync(actor,tripId,version,arrival,ct);
         else if(request.Action=="start")
@@ -109,7 +110,7 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
         }
         if(trip.Version!=checked(version+1)||trip.Status!=ExpectedState(request.Action))
             throw new InvalidOperationException("Transition returned inconsistent state.");
-        var response=TripReadService.Project(trip,fare,presentation,people);
+        var response=TripReadService.Project(trip,fare,presentation,people,assignment);
         RequireSession(expires);
         Store(actor,key,hash,response,json);
         await tx.CommitAsync(ct);

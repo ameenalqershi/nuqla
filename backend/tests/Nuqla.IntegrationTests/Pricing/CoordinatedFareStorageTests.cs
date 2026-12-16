@@ -650,6 +650,21 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(nextTrip.Id,assignment.Id);Assert.Equal("assigned",assignment.Status);
             Assert.Equal(approved.Keys.First(),assignment.CaptainId);
             Assert.Equal("Verified captain",assignment.Captain!.DisplayName);
+            Assert.NotNull(assignment.Vehicle);
+            Assert.Equal("Make",assignment.Vehicle.Make);Assert.Equal("Model",assignment.Vehicle.Model);
+            Assert.Equal("Test",assignment.Vehicle.Plate);Assert.Equal("White",assignment.Vehicle.Color);
+            var frozen=await verify.Set<TripAssignmentPresentation>().AsNoTracking().SingleAsync(p=>p.TripId==assignment.Id);
+            Assert.Equal(nextOffer.Id,frozen.OfferId);Assert.Equal(approved[assignment.CaptainId!.Value],frozen.VehicleId);
+            Assert.Equal(assignment.Vehicle,wire.Decode<Trip>(await accepts[1].Content.ReadAsStringAsync()).Vehicle);
+            using(var readAssignment=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{assignment.Id}"))
+            {
+                readAssignment.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                using var response=await client.SendAsync(readAssignment);response.EnsureSuccessStatusCode();
+                Assert.Equal(assignment.Vehicle,wire.Decode<Trip>(await response.Content.ReadAsStringAsync()).Vehicle);
+            }
+            var assignmentTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE trips.assignment_presentation SET \"Plate\"='fake' WHERE \"TripId\"={assignment.Id}"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,assignmentTamper.SqlState);
             Assert.Equal(assignment.Id,wire.Decode<Trip>(await accepts[1].Content.ReadAsStringAsync()).Id);
             var routeCount=io.RouteCalls;io.Unavailable=true;
             using(var acceptanceReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
