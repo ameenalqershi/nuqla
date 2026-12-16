@@ -6,7 +6,12 @@ public enum NoticeDeliveryStatus { Pending, Delivered, Failed }
 /// delivery, not merely creation of an inbox record.</summary>
 public sealed class RecipientNotice
 {
+    /// <summary>A trip event. Its fixed text holds nothing private, so push may show it.</summary>
+    public const string TripKind = "trip";
+    /// <summary>A trip request to a captain: useful for seconds, never listed in the inbox.</summary>
+    public const string OfferKind = "trip.offer";
     private RecipientNotice() { }
+    public TimeSpan PushLifetime => Kind == OfferKind ? TimeSpan.FromSeconds(30) : TimeSpan.FromDays(1);
     public RecipientNotice(Guid recipientId, string title, string body, string kind,
         DateTimeOffset createdAt, Guid? resourceId = null, string? resourceKind = null)
     {

@@ -42,6 +42,8 @@ final class FirebasePushSource implements PushTokenSource {
     final messaging = await _ready();
     final permission = await messaging.requestPermission();
     if (permission.authorizationStatus == AuthorizationStatus.denied) return null;
+    // iOS hides a notification while the app is open unless told otherwise.
+    await messaging.setForegroundNotificationPresentationOptions(alert: true, sound: true);
     return messaging.getToken();
   }
 

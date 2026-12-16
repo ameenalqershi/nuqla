@@ -220,7 +220,7 @@ public sealed class SupportHttpTests
             var controlSession = await SeedSession(app, control, "control", "eng-02.listNotifications");
             await SeedSession(app, denied, "control");
             var own = Enumerable.Range(0, 3).Select(i => new RecipientNotice(ownerSession.ActorId,
-                "Inbox " + i, "Private body", "support", Now.AddMinutes(-1))).OrderBy(x => x.Id).ToArray();
+                "Inbox " + i, "Private body", "support", Now.AddMinutes(-1 - i))).ToArray(); // newest first
             var foreign = new RecipientNotice(otherSession.ActorId, "Other", "Private other", "support", Now.AddMinutes(-1));
             var staffNotice = new RecipientNotice(controlSession.ActorId, "Control", "Private control", "support", Now.AddMinutes(-1));
             await using (var seed = app.Services.CreateAsyncScope())

@@ -109,10 +109,10 @@ public sealed class ProviderAdapterTests
             signedOut.Revoke(Now);
             await db.SaveChangesAsync();
 
-            async Task<Guid> Notice(UserAccount to, DateTimeOffset at)
+            async Task<Guid> Notice(UserAccount to, DateTimeOffset at, string kind = "account")
             {
                 await using var tx = await work.BeginAsync("notice", default);
-                var notice = new RecipientNotice(to.Id, "سبب خاص", "تفاصيل خاصة", "account", at);
+                var notice = new RecipientNotice(to.Id, "سبب خاص", "تفاصيل خاصة", kind, at);
                 new SupportNoticeStore(db).Stage(notice, true);
                 await tx.CommitAsync(default);
                 db.ChangeTracker.Clear();
@@ -153,6 +153,22 @@ public sealed class ProviderAdapterTests
             Assert.Equal(PushConsumptionResult.Processed, await Consume(riderNotice));
             Assert.Equal(NoticeDeliveryStatus.Failed, await Status(riderNotice));
             Assert.Equal(2, Messages().Length);
+
+            // Trip events carry their own fixed text; a trip request is worthless after seconds.
+            Assert.Equal(PushConsumptionResult.Suppressed, await Consume(await Notice(captain, Now.AddSeconds(-31), RecipientNotice.OfferKind)));
+            Assert.Equal(PushConsumptionResult.Processed, await Consume(await Notice(captain, Now.AddSeconds(-5), RecipientNotice.OfferKind)));
+            var offer = JsonDocument.Parse(Messages()[^1].Body).RootElement.GetProperty("message");
+            Assert.Equal("سبب خاص", offer.GetProperty("notification").GetProperty("title").GetString());
+            Assert.Equal("25s", offer.GetProperty("android").GetProperty("ttl").GetString());
+            Assert.Equal(3, Messages().Length);
+
+            // The inbox runs from the newest to the oldest across pages, without trip requests.
+            var newest = await Notice(captain, Now.AddSeconds(1), RecipientNotice.TripKind);
+            var inbox = new SupportRepository(db);
+            var page = await inbox.ListNoticesAsync(captain.Id, null, 2, default);
+            Assert.Equal([newest, first], page.Select(n => n.Id));
+            Assert.Equal([late], (await inbox.ListNoticesAsync(captain.Id, first, 2, default)).Select(n => n.Id));
+            Assert.Empty(await inbox.ListNoticesAsync(rider.Id, first, 2, default));
 
             fcm = HttpStatusCode.NotFound;
             reply = "{\"error\":{\"details\":[{\"errorCode\":\"UNREGISTERED\"}]}}";

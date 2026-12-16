@@ -58,6 +58,9 @@ public sealed class SupportRepository(DbContext db) : ISupportRepository
     public async Task<IReadOnlyList<RecipientNotice>> ListNoticesAsync(Guid recipientId,
         Guid? after, int take, CancellationToken ct) =>
         await db.Set<RecipientNotice>().AsNoTracking()
-            .Where(n => n.RecipientId == recipientId && (after == null || n.Id.CompareTo(after.Value) > 0))
-            .OrderBy(n => n.Id).Take(take).ToListAsync(ct);
+            .Where(n => n.RecipientId == recipientId && n.Kind != RecipientNotice.OfferKind)
+            // Newest first; the cursor names the last notice already shown.
+            .Where(n => after == null || db.Set<RecipientNotice>().Any(l => l.Id == after && l.RecipientId == recipientId &&
+                (n.CreatedAt < l.CreatedAt || n.CreatedAt == l.CreatedAt && n.Id.CompareTo(l.Id) < 0)))
+            .OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id).Take(take).ToListAsync(ct);
 }

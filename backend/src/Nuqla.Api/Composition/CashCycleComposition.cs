@@ -5,6 +5,7 @@ using Nuqla.Api.Finance;
 using Nuqla.Api.Fleet;
 using Nuqla.Api.Geography;
 using Nuqla.Api.Identity;
+using Nuqla.Api.Messaging;
 using Nuqla.Api.Pricing;
 using Nuqla.Api.Support;
 using Nuqla.Api.Trips;
@@ -159,6 +160,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
             services.AddStaff();
+            if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
         }
