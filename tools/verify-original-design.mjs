@@ -10,19 +10,20 @@ import assert from 'node:assert/strict';
 // original Container, and every other source byte, remains SHA-checked.
 const mapSlots = new Map([
   ["apps/rider/lib/features/design/generated/screen_20.dart",["rider-pickup-map-20",844]],
+  ["apps/control/lib/features/design/generated/screen_04.dart",["control-trip-map-04",190,350,245,313]],
   ...[33,34,36].map(n=>[`apps/rider/lib/features/design/generated/screen_${n}.dart`,[`rider-route-map-${n}`,530]]),
   ...['03','04','06'].map(n=>[`apps/captain/lib/features/design/generated/screen_${n}.dart`,[`captain-route-map-${n}`,570]]),
 ]);
 function canonical(source, file) {
   if (mapSlots.has(file)) {
-    const [id,height]=mapSlots.get(file);
-    const start=`                child: DesignMapSlot("${id}", child: Container(\n                  width: 390,\n                  height: ${height},`;
-    const end=`                )), // NUQLA_MAP_SLOT:${id}\n              ),\n              Positioned(\n                left: 22,\n                top: 13,`;
+    const [id,height,width=390,left=22,top=13]=mapSlots.get(file);
+    const start=`                child: DesignMapSlot("${id}", child: Container(\n                  width: ${width},\n                  height: ${height},`;
+    const end=`                )), // NUQLA_MAP_SLOT:${id}\n              ),\n              Positioned(\n                left: ${left},\n                top: ${top},`;
     assert.equal(source.split(start).length,2,'Expected exact original map slot opening');
     assert.equal(source.split(end).length,2,'Expected exact original map slot closing');
     assert.equal(source.match(/DesignMapSlot\(/g)?.length,1,'Unexpected additional map slot');
-    source=source.replace(start,`                child: Container(\n                  width: 390,\n                  height: ${height},`)
-      .replace(end,'                ),\n              ),\n              Positioned(\n                left: 22,\n                top: 13,');
+    source=source.replace(start,`                child: Container(\n                  width: ${width},\n                  height: ${height},`)
+      .replace(end,`                ),\n              ),\n              Positioned(\n                left: ${left},\n                top: ${top},`);
   } else {
     assert.doesNotMatch(source,/DesignMapSlot\(/,'Unapproved map slot');
   }

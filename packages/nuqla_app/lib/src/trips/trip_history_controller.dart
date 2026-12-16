@@ -25,9 +25,12 @@ final class TripHistoryController extends ChangeNotifier {
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
       identical(_session,auth.session)&&_session!.role==role&&
       _session!.expiresAt.isAfter(DateTime.now().toUtc());
-  List<Trip> get rows=>live?List.unmodifiable(_rows):const [];
-  Trip? get selected=>live?_selected:null;
+  List<Trip> get rows=>canList?List.unmodifiable(_rows):const [];
+  Trip? get selected=>canDetail?_selected:null;
   TripReceipt? get receipt=>live?_receipt:null;
+  int get _pageSize=>role=='control'?5:3;
+  bool get canList=>live&&(role!='control'||_session!.permissions.contains('trp-01.listTrips'));
+  bool get canDetail=>live&&(role!='control'||_session!.permissions.contains('trp-01.getTrip'));
   bool get canReceipt=>selected?.status=='completed'&&selected?.paymentStatus=='succeeded'&&selected?.finalFare!=null;
   bool _current(int g)=>live&&g==_generation;
 
@@ -51,7 +54,7 @@ final class TripHistoryController extends ChangeNotifier {
     if(!live||trip.version<1||trip.referenceNumber.trim().isEmpty||
         !states.contains(trip.status)||trip.paymentMethod.kind!='cash'||
         trip.rider.id!=trip.riderId||
-        (role=='rider'?trip.riderId!=_session!.actorId:trip.captainId!=_session!.actorId)||
+        (role=='rider'&&trip.riderId!=_session!.actorId||role=='captain'&&trip.captainId!=_session!.actorId)||
         (trip.captainId!=null&&trip.captain?.id!=trip.captainId)||
         !_validMoney(trip.quote.amount)||(trip.finalFare!=null&&!_validMoney(trip.finalFare!))||
         (trip.status=='completed'&&(trip.finalFare==null||trip.completedAt==null))||
@@ -69,15 +72,15 @@ final class TripHistoryController extends ChangeNotifier {
     await _page(_back.last,pop:true);
   }
   Future<void> _page(String? cursor,{String? pushPrevious,bool push=false,bool pop=false})async{
-    if(!live||busy)return;
+    if(!canList||busy)return;
     final g=++_generation,session=_session!;
     busy=true;error=null;_rows=const [];_selected=null;_receipt=null;notifyListeners();
     try{
-      final page=await client(session).listTrips(cursor:cursor,limit:3);
+      final page=await client(session).listTrips(cursor:cursor,limit:_pageSize);
       if(!_current(g))return;
       final ids=<String>{};
       DateTime? prior;
-      if(page.items.length>3)throw const FormatException('Oversized trip page');
+      if(page.items.length>_pageSize)throw const FormatException('Oversized trip page');
       for(final trip in page.items){
         _validate(trip);
         if(!ids.add(trip.id)||prior!=null&&trip.bookedAt.isAfter(prior))
@@ -99,7 +102,7 @@ final class TripHistoryController extends ChangeNotifier {
     }
   }
   Future<bool> select(Trip row)async{
-    if(!live||busy||!_rows.any((item)=>identical(item,row)))return false;
+    if(!canList||!canDetail||busy||!_rows.any((item)=>identical(item,row)))return false;
     final g=++_generation,session=_session!;
     busy=true;error=null;_selected=null;_receipt=null;notifyListeners();
     try{
@@ -111,7 +114,22 @@ final class TripHistoryController extends ChangeNotifier {
         throw const FormatException('Trip changed identity');
       _selected=trip;
       return true;
-    }catch(e){if(_current(g))error=errorMessage(e);return false;}
+    }catch(e){if(_current(g)){error=errorMessage(e);if(role=='control'&&e is ApiException&&[401,403,404].contains(e.statusCode)){_rows=const [];_next=null;}}return false;}
+    finally{if(_current(g)){busy=false;notifyListeners();}}
+  }
+  Future<bool> refreshSelected()async{
+    final prior=selected;
+    if(prior==null||busy||!canDetail)return false;
+    final g=++_generation,session=_session!;
+    busy=true;error=null;_selected=null;_receipt=null;notifyListeners();
+    try{
+      final t=await client(session).getTrip(id:prior.id);
+      if(!_current(g))return false;
+      _validate(t);
+      if(t.id!=prior.id||t.version<prior.version||t.quote.id!=prior.quote.id||
+          t.paymentMethod.id!=prior.paymentMethod.id)throw const FormatException('Trip changed identity');
+      _selected=t;return true;
+    }catch(e){if(_current(g)){error=errorMessage(e);if(role=='control'&&e is ApiException&&[401,403,404].contains(e.statusCode)){_rows=const [];_next=null;}}return false;}
     finally{if(_current(g)){busy=false;notifyListeners();}}
   }
   Future<bool> loadReceipt()async{
@@ -130,7 +148,7 @@ final class TripHistoryController extends ChangeNotifier {
           result.issuedAt.isBefore(trip.completedAt!))
         throw const FormatException('Invalid owned cash receipt');
       _receipt=result;return true;
-    }catch(e){if(_current(g))error=errorMessage(e);return false;}
+    }catch(e){if(_current(g)){error=errorMessage(e);if(role=='control'&&e is ApiException&&[401,403,404].contains(e.statusCode)){_rows=const [];_next=null;}}return false;}
     finally{if(_current(g)){busy=false;notifyListeners();}}
   }
   @override
