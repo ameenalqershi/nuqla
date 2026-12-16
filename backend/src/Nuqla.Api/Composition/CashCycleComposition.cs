@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Nuqla.Api.CaptainOnboarding;
 using Nuqla.Api.Dispatch;
 using Nuqla.Api.Finance;
 using Nuqla.Api.Fleet;
@@ -99,6 +100,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             new DispatchIssuancePolicy(Seconds(c,"OfferLifetimeSeconds"),presence,limits.ScanLimit),
             Required<int>(c,"MaximumOffersPerRevision"),Required<int>(c,"MaximumRenewalsPerCaptain")));
         services.AddVerifiedCaptainDuty();
+        services.AddScoped<CaptainDirectoryService>();
         var meter=new MeteredTripPolicy(Required<Guid>(c,"MeterPolicyId"),Required<long>(c,"MeterPolicyVersion"),
             Required<int>(c,"MeterMaximumGapSeconds"),Required<double>(c,"MeterMaximumAccuracyMeters"),
             Required<double>(c,"MeterMaximumSpeedMetersPerSecond"),Required<int>(c,"MeterMaximumDurationSeconds"),
@@ -159,6 +161,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         if(Trips)
         {
             app.MapVerifiedCaptainDuty();
+            app.MapCaptainDirectory();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
             app.MapTripCollection();

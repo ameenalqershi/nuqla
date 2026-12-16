@@ -201,7 +201,7 @@ public sealed class CoordinatedFareStorageTests
         var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
         var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
         var operatorAccount=new UserAccount(Guid.NewGuid(),"admin:trip-operator","control",now);
-        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip","dsp-01.listDispatchCandidates","trp-02.quoteCancellation","trp-01.transitionTrip"}:Array.Empty<string>())]);
+        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip","cap-01.listCaptains","cap-01.listCaptainDocuments",..(reassign?new[]{"dsp-01.reassignTrip","dsp-01.listDispatchCandidates","trp-02.quoteCancellation","trp-01.transitionTrip"}:Array.Empty<string>())]);
 
         var created = false;
         try
@@ -797,6 +797,124 @@ public sealed class CoordinatedFareStorageTests
             using(var revokedCursor=await ControlRead("?cursor="+assignment.Id.ToString("N")))
                 Assert.Equal(HttpStatusCode.BadRequest,revokedCursor.StatusCode);
             Assert.Empty((await OwnedTrips(operatorToken)).Items);
+            await VerifyCaptainDirectory();
+            async Task VerifyCaptainDirectory()
+            {
+                async Task<HttpResponseMessage> Read(string suffix,string? bearer=null)
+                {
+                    using var message=new HttpRequestMessage(HttpMethod.Get,"/api/v1/captains"+suffix);
+                    message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer??operatorToken);
+                    return await client.SendAsync(message);
+                }
+                async Task<CaptainPage> Captains(string query="")
+                {
+                    using var response=await Read(query);
+                    response.EnsureSuccessStatusCode();
+                    Assert.True(response.Headers.CacheControl?.NoStore);
+                    return wire.Decode<CaptainPage>(await response.Content.ReadAsStringAsync());
+                }
+                async Task Expect(HttpStatusCode status,string suffix,string? bearer=null)
+                {
+                    using var response=await Read(suffix,bearer);
+                    Assert.Equal(status,response.StatusCode);
+                }
+                var busy=assignment.CaptainId!.Value;
+                var other=approved.Keys.Single(id=>id!=busy);
+                var applicant=Guid.NewGuid();var rejected=Guid.NewGuid();var replacement=Guid.NewGuid();
+                await using(var create=Context())
+                await using(var tx=await new EfUnitOfWork(create).BeginAsync(FleetTransaction.LockKey,default))
+                {
+                    var account=new UserAccount(applicant,IdentityTestHost.Phone(),"captain",clock.Now.AddSeconds(1));
+                    account.UpdateProfile("Pending applicant",null,null);
+                    create.Add(account);
+                    await create.SaveChangesAsync();
+                    var reviews=new CaptainReviewStore(create,documents,clock);
+                    await reviews.StageSubmissionAsync(new DocumentReview(rejected,applicant,null,null,"id",
+                        Guid.NewGuid(),clock.Now,clock.Now.AddHours(1)),default);
+                    await create.SaveChangesAsync();
+                    await reviews.StageDecisionAsync(applicant,rejected,1,false,false,reviewer.Id,Guid.NewGuid(),"unclear",default);
+                    await tx.CommitAsync(default);
+                }
+                // The operation permission alone grants no captain.
+                Assert.Empty((await Captains()).Items);
+                await Expect(HttpStatusCode.Forbidden,$"/{applicant}/documents");
+                await Expect(HttpStatusCode.Forbidden,"",captainToken);
+                await using(var grantDb=Context())
+                {
+                    foreach(var id in new[]{busy,applicant})
+                        grantDb.Add(new ResourceGrant(operatorAccount.Id,"cap-01.listCaptains","captain",id,reviewer.Id,clock.Now));
+                    await grantDb.SaveChangesAsync();
+                }
+                // Listing a captain does not authorize reading their documents.
+                await Expect(HttpStatusCode.Forbidden,$"/{applicant}/documents");
+                await Expect(HttpStatusCode.BadRequest,"?cursor="+other.ToString("N"));
+                await Expect(HttpStatusCode.BadRequest,"?status=unknown");
+                await Expect(HttpStatusCode.BadRequest,"?cityId="+Guid.NewGuid());
+                var head=await Captains("?limit=1");
+                Assert.Equal(busy,Assert.Single(head.Items).Id);Assert.NotNull(head.NextCursor);
+                var tail=await Captains("?limit=1&cursor="+head.NextCursor);
+                Assert.Equal(applicant,Assert.Single(tail.Items).Id);Assert.Null(tail.NextCursor);
+                Assert.Equal(("approved","busy"),(head.Items[0].Status,head.Items[0].Availability));
+                Assert.Equal(approved[busy],head.Items[0].Vehicle!.Id);
+                Assert.Equal(("pending","offline"),(tail.Items[0].Status,tail.Items[0].Availability));
+                Assert.Null(tail.Items[0].Vehicle);Assert.Null(tail.Items[0].Rating);
+                // Control and the captain observe one projection revision.
+                using(var own=await Read("/me",captainToken))
+                    Assert.Equal(head.Items[0].Version,wire.Decode<Captain>(await own.Content.ReadAsStringAsync()).Version);
+                foreach(var (query,expected) in new[]
+                {
+                    ("?status=approved",busy),("?status=pending",applicant),("?availability=busy",busy),
+                    ("?availability=offline",applicant),("?documentStatus=rejected",applicant),
+                    ("?documentStatus=approved",busy),("?categoryId="+head.Items[0].Vehicle!.CategoryId,busy),
+                    ("?query=applicant",applicant)
+                })Assert.Equal(expected,Assert.Single((await Captains(query)).Items).Id);
+                foreach(var query in new[]{"?status=suspended","?status=rejected","?documentStatus=expired","?query=%25"})
+                    Assert.Empty((await Captains(query)).Items);
+                await using(var grantDb=Context())
+                {
+                    foreach(var id in new[]{busy,applicant})
+                        grantDb.Add(new ResourceGrant(operatorAccount.Id,"cap-01.listCaptainDocuments","captain",id,reviewer.Id,clock.Now));
+                    await grantDb.SaveChangesAsync();
+                }
+                async Task<(DocumentPage Page,string Tag)> Documents(Guid id,string query="")
+                {
+                    using var response=await Read($"/{id}/documents"+query);
+                    response.EnsureSuccessStatusCode();
+                    Assert.True(response.Headers.CacheControl?.NoStore);
+                    return (wire.Decode<DocumentPage>(await response.Content.ReadAsStringAsync()),response.Headers.ETag!.Tag);
+                }
+                var refusal=await Documents(applicant);
+                var shown=Assert.Single(refusal.Page.Items);
+                Assert.Equal((rejected,"id","rejected","unclear"),(shown.Id,shown.Kind,shown.Status,shown.RejectionReason));
+                Assert.Null(shown.File);
+                // A newer submission supersedes the refusal and moves the evidence revision.
+                var submitted=clock.Now;clock.Now=submitted.AddMilliseconds(1);
+                await using(var create=Context())
+                await using(var tx=await new EfUnitOfWork(create).BeginAsync(FleetTransaction.LockKey,default))
+                {
+                    await new CaptainReviewStore(create,documents,clock).StageSubmissionAsync(new DocumentReview(replacement,
+                        applicant,null,null,"id",Guid.NewGuid(),clock.Now,clock.Now.AddHours(1)),default);
+                    await tx.CommitAsync(default);
+                }
+                var renewed=await Documents(applicant);
+                Assert.Equal((replacement,"pending"),(Assert.Single(renewed.Page.Items).Id,renewed.Page.Items[0].Status));
+                Assert.NotEqual(refusal.Tag,renewed.Tag);
+                clock.Now=submitted;
+                var first=await Documents(busy,"?limit=1");
+                var rest=await Documents(busy,"?limit=1&cursor="+first.Page.NextCursor);
+                Assert.Null(rest.Page.NextCursor);
+                Assert.Equal(new[]{"id","vehicle"},first.Page.Items.Concat(rest.Page.Items).Select(d=>d.Kind).Order());
+                Assert.All(first.Page.Items.Concat(rest.Page.Items),d=>Assert.Equal("approved",d.Status));
+                await Expect(HttpStatusCode.BadRequest,$"/{busy}/documents?cursor="+rejected.ToString("N"));
+                await using(var grantDb=Context())
+                {
+                    foreach(var grant in await grantDb.Set<ResourceGrant>().Where(g=>g.ActorId==operatorAccount.Id&&g.ResourceKind=="captain").ToListAsync())
+                        grant.Revoke(reviewer.Id,grant.Version,clock.Now);
+                    await grantDb.SaveChangesAsync();
+                }
+                Assert.Empty((await Captains()).Items);
+                await Expect(HttpStatusCode.Forbidden,$"/{busy}/documents");
+            }
             var assignmentTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE trips.assignment_presentation SET \"Plate\"='fake' WHERE \"TripId\"={assignment.Id}"));
             Assert.Equal(PostgresErrorCodes.CheckViolation,assignmentTamper.SqlState);
