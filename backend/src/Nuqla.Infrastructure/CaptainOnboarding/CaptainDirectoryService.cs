@@ -6,6 +6,7 @@ using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Trips;
@@ -17,16 +18,16 @@ namespace Nuqla.Infrastructure.CaptainOnboarding;
 
 public sealed record CaptainFilter(Guid? CityId,string? Availability,string? Status,
     Guid? CategoryId,string? DocumentStatus,string? Query);
-public sealed record CaptainDocuments(DocumentPage Page,long ReviewVersion);
 
 /// <summary>Scoped control reads of captains and their current documents. Every
 /// captain needs an exact live grant. Status is derived from current review
-/// evidence, never from a stored label. Private files are not disclosed.</summary>
+/// evidence, never from a stored label. File links are issued separately.</summary>
 public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock,
     IFleetDutyStore duties,IFleetCatalogStore catalog,IFleetEligibilitySource eligibility,
     DocumentRequirements documents)
 {
-    private const string ListPermission="cap-01.listCaptains",DocumentsPermission="cap-01.listCaptainDocuments";
+    private const string ListPermission="cap-01.listCaptains",DocumentsPermission="cap-01.listCaptainDocuments",
+        DetailPermission="cap-01.getCaptainById";
 
     public async Task<CaptainPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,
         CaptainFilter filter,CancellationToken ct)
@@ -44,14 +45,12 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
             db.ChangeTracker.Clear();
             await using var tx=await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,ct);
             await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,ListPermission,"captain",id,ct);
-            var captain=(await new CaptainProjectionReader(db,duties,catalog,eligibility,documents).ObserveAsync(id,ct)).Captain;
-            var scores=db.Set<TripParticipantRating>().AsNoTracking().Where(r=>r.RecipientId==id&&r.ActorRole=="rider");
-            var rating=await scores.AverageAsync(r=>(double?)r.Score,ct);
+            var captain=await ObserveAsync(id,ct);
             await tx.CommitAsync(ct);
             // Facts may change after scoping: never return a row outside the filter.
             if(filter.Status is {} status&&captain.Status!=status||
                filter.Availability is {} state&&captain.Availability!=state)continue;
-            items.Add(rating is null?captain:captain with{Rating=Math.Round(rating.Value,1,MidpointRounding.AwayFromZero)});
+            items.Add(captain);
         }
         return new(items,ids.Count>limit?page[^1].ToString("N"):null);
     }
@@ -65,32 +64,37 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
         await using var tx=await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,ct);
         await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,DocumentsPermission,"captain",captainId,ct);
         if(!await db.Set<UserAccount>().AnyAsync(a=>a.Id==captainId&&a.Role=="captain",ct))throw AppFault.Missing();
-        var vehicle=await catalog.ReadVehicleForCaptainAsync(captainId,ct);
-        Guid? vehicleId=vehicle?.Id;long? details=vehicle?.DetailsVersion;
-        var current=Latest().Where(d=>d.CaptainId==captainId&&
-            (d.VehicleId==null||d.VehicleId==vehicleId&&d.DetailsVersion==details));
-        if(after is {} previous)
-        {
-            var prior=await current.SingleOrDefaultAsync(d=>d.Id==previous,ct)??throw AppFault.Invalid("مؤشر الصفحة غير صالح");
-            current=current.Where(d=>d.SubmittedAt>prior.SubmittedAt||d.SubmittedAt==prior.SubmittedAt&&d.Id.CompareTo(prior.Id)>0);
-        }
-        var rows=await current.OrderBy(d=>d.SubmittedAt).ThenBy(d=>d.Id).Take(limit+1).ToListAsync(ct);
-        var version=await db.Set<CaptainReviewRevision>().Where(r=>r.CaptainId==captainId)
-            .Select(r=>(long?)r.Version).SingleOrDefaultAsync(ct);
-        var now=clock.GetUtcNow();
+        var result=await new CurrentCaptainDocuments(db,clock).ReadAsync(captainId,after,limit,ct);
         await tx.CommitAsync(ct);
-        var items=rows.Take(limit).Select(d=>new Document(d.Id,d.Kind,State(d,now),d.ExpiresAt,d.Reason)).ToArray();
-        return new(new(items,rows.Count>limit?items[^1].Id.ToString("N"):null),version??0);
+        return result;
     }
 
-    private static string State(DocumentReview d,DateTimeOffset now)=>
-        d.State is DocumentReviewState.Rejected or DocumentReviewState.Revoked?"rejected":
-        d.ExpiresAt<=now?"expired":d.State==DocumentReviewState.Approved?"approved":"pending";
+    /// <summary>One granted captain. Acceptance is reported only once real offers
+    /// were answered or expired; no payable is inferred from cash trips.</summary>
+    public async Task<CaptainAdminSummary> GetAsync(AuthenticatedActor actor,Guid captainId,CancellationToken ct)
+    {
+        Validate(actor,DetailPermission,1);
+        if(captainId==Guid.Empty)throw AppFault.Invalid("معرف الكابتن غير صحيح");
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,ct);
+        await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,DetailPermission,"captain",captainId,ct);
+        if(!await db.Set<UserAccount>().AnyAsync(a=>a.Id==captainId&&a.Role=="captain",ct))throw AppFault.Missing();
+        var captain=await ObserveAsync(captainId,ct);
+        var offers=db.Set<DispatchOffer>().AsNoTracking().Where(o=>o.CaptainId==captainId);
+        var accepted=await offers.LongCountAsync(o=>o.State==DispatchOfferState.Accepted,ct);
+        var missed=await offers.LongCountAsync(o=>o.State==DispatchOfferState.Rejected||o.State==DispatchOfferState.Expired,ct);
+        await tx.CommitAsync(ct);
+        return new(captain,accepted+missed==0?null:(int)(accepted*10000/(accepted+missed)));
+    }
 
-    // Newest submission per captain, vehicle revision and kind.
-    private IQueryable<DocumentReview> Latest()=>db.Set<DocumentReview>().AsNoTracking().Where(d=>
-        !db.Set<DocumentReview>().Any(o=>o.CaptainId==d.CaptainId&&o.VehicleId==d.VehicleId&&
-            o.DetailsVersion==d.DetailsVersion&&o.Kind==d.Kind&&o.SubmittedAt>d.SubmittedAt));
+    internal async Task<Captain> ObserveAsync(Guid id,CancellationToken ct)
+    {
+        var captain=(await new CaptainProjectionReader(db,duties,catalog,eligibility,documents).ObserveAsync(id,ct)).Captain;
+        var rating=await db.Set<TripParticipantRating>().AsNoTracking().Where(r=>r.RecipientId==id&&r.ActorRole=="rider")
+            .AverageAsync(r=>(double?)r.Score,ct);
+        return rating is null?captain:captain with{Rating=Math.Round(rating.Value,1,MidpointRounding.AwayFromZero)};
+    }
+
+    private IQueryable<DocumentReview> Latest()=>CurrentCaptainDocuments.Latest(db);
 
     private async Task<List<Guid>> ScopeAsync(AuthenticatedActor actor,Guid? anchor,int limit,
         CaptainFilter filter,CancellationToken ct)

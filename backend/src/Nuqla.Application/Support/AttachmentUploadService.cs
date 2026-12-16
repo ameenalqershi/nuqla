@@ -30,24 +30,22 @@ public sealed class AttachmentStorageUnavailableException : Exception
 public sealed record AttachmentVerificationEvidence(string ObjectVersion, long SizeBytes,
     string DetectedContentType, string Sha256, bool ScanClean);
 
-public sealed class AttachmentUploadService(IAttachmentUploadStore store,
-    ISupportRepository tickets, ISupportResourcePolicy policy,
+/// <summary>Purpose-bound private upload shared by tickets and captain documents.
+/// The calling module authorizes the actor and owns the operation name.</summary>
+public sealed class PrivateUploadService(IAttachmentUploadStore store,
     IPrivateAttachmentStorage storage, IIdempotentCommand commands, TimeProvider clock)
 {
     public async Task<UploadTicket> CreateAsync(AuthenticatedActor actor, FileUploadRequest request,
-        string key, CancellationToken ct)
+        string operation, string key, CancellationToken ct)
     {
-        Require(actor, "createAttachmentUpload");
-        // Other purposes belong to their respective owning modules.
-        if (request.Purpose != "ticket") throw AppFault.Invalid("غرض المرفق غير مدعوم");
-        var id = await commands.ExecuteAsync(actor.Id, "createAttachmentUpload", key, request,
+        var id = await commands.ExecuteAsync(actor.Id, operation, key, request,
             "attachment-owner:" + actor.Id, () =>
         {
             SupportAttachment row;
             try
             {
                 row = new SupportAttachment(actor.Id, request.FileName, request.ContentType,
-                    request.SizeBytes, request.Sha256, clock.GetUtcNow());
+                    request.SizeBytes, request.Sha256, clock.GetUtcNow(), request.Purpose);
             }
             catch (ArgumentException ex) when (ex.Message == "file_too_large")
             { throw new AppFault(413, "file_too_large", "حجم الملف غير مسموح"); }
@@ -58,7 +56,7 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
             return Task.FromResult(row.Id);
         }, ct);
         // Replay persists only the ID, never a signed URL. No new PUT after expiry or finalize.
-        var attachment = await Owned(actor, id, false, ct);
+        var attachment = await OwnedAsync(actor, id, false, ct, request.Purpose);
         if (attachment.Status != AttachmentUploadStatus.Pending || clock.GetUtcNow() >= attachment.ExpiresAt)
             throw new AppFault(409, "state_conflict", "انتهت صلاحية الرفع أو تم إنهاؤه");
         var signed = await SignAsync(() => storage.SignPutAsync(attachment, ct));
@@ -69,14 +67,14 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
         return signed;
     }
 
-    public async Task<UploadState> CompleteAsync(AuthenticatedActor actor, Guid id, string key, CancellationToken ct)
+    public async Task<UploadState> CompleteAsync(AuthenticatedActor actor, Guid id, string operation,
+        string key, CancellationToken ct, params string[] purposes)
     {
-        Require(actor, "completeAttachmentUpload");
-        await Owned(actor, id, false, ct);
-        await commands.ExecuteAsync(actor.Id, "completeAttachmentUpload", key, new { id },
+        await OwnedAsync(actor, id, false, ct, purposes);
+        await commands.ExecuteAsync(actor.Id, operation, key, new { id },
             "attachment:" + id, async () =>
         {
-            var row = await Owned(actor, id, true, ct);
+            var row = await OwnedAsync(actor, id, true, ct, purposes);
             var prior = row.Status;
             var now = clock.GetUtcNow();
             row.BeginVerification(actor.Id, now);
@@ -85,38 +83,30 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
             return row.Id;
         }, ct);
         // Polling/replay returns current state, not a stale signed URL or verification result.
-        return Map(await Owned(actor, id, false, ct), clock.GetUtcNow());
+        return Map(await OwnedAsync(actor, id, false, ct, purposes), clock.GetUtcNow());
     }
 
-    public async Task<UploadState> GetStateAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
-    {
-        Require(actor, "getAttachmentUploadState");
-        return Map(await Owned(actor, id, false, ct), clock.GetUtcNow());
-    }
+    public async Task<UploadState> GetStateAsync(AuthenticatedActor actor, Guid id, CancellationToken ct,
+        params string[] purposes) => Map(await OwnedAsync(actor, id, false, ct, purposes), clock.GetUtcNow());
 
-    public async Task<AttachmentAccess> GetAccessAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    /// <summary>Caller must have authorized this exact file already.</summary>
+    public async Task<AttachmentAccess> SignReadAsync(SupportAttachment row, CancellationToken ct)
     {
-        Require(actor, "getAttachmentAccess");
-        var row = await store.FindAsync(id, false, ct);
-        if (row is null || row.Status != AttachmentUploadStatus.Ready || row.ObjectVersion is null)
-            throw AppFault.Missing();
-        if (row.OwnerId != actor.Id)
-        {
-            if (row.TicketId is not { } ticketId) throw AppFault.Missing();
-            var ticket = await tickets.GetTicketAsync(ticketId, false, ct);
-            if (ticket is null || !ticket.Messages.Any(m => m.AttachmentIds.Contains(id)))
-                throw AppFault.Missing();
-            var allowed = actor.Role == "control"
-                ? await policy.CanAccessTicketAsync(actor, ticket, "getAttachmentAccess", ct)
-                : ticket.RequesterId == actor.Id &&
-                  (actor.Role == "rider") == (ticket.RequesterRole == TicketRequesterRole.Rider);
-            if (!allowed) throw AppFault.Missing();
-        }
+        if (row.Status != AttachmentUploadStatus.Ready || row.ObjectVersion is null) throw AppFault.Missing();
         var expires = clock.GetUtcNow().AddMinutes(2);
-        var signed = await SignAsync(() => storage.SignReadAsync(id, row.ObjectVersion, expires, ct));
+        var signed = await SignAsync(() => storage.SignReadAsync(row.Id, row.ObjectVersion, expires, ct));
         if (signed is null || !Https(signed.Url) || signed.ExpiresAt > expires || signed.ExpiresAt <= clock.GetUtcNow())
             throw StorageUnavailable();
         return signed;
+    }
+
+    private async Task<SupportAttachment> OwnedAsync(AuthenticatedActor actor, Guid id, bool forUpdate,
+        CancellationToken ct, params string[] purposes)
+    {
+        var row = await store.FindAsync(id, forUpdate, ct);
+        if (row is null || row.OwnerId != actor.Id || !purposes.Contains(row.Purpose, StringComparer.Ordinal))
+            throw AppFault.Missing();
+        return row;
     }
 
     private static async Task<T> SignAsync<T>(Func<Task<T>> sign)
@@ -127,13 +117,6 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
 
     private static AppFault StorageUnavailable() =>
         new(503, "storage_unavailable", "خدمة التخزين غير جاهزة");
-
-    private async Task<SupportAttachment> Owned(AuthenticatedActor actor, Guid id, bool forUpdate, CancellationToken ct)
-    {
-        var row = await store.FindAsync(id, forUpdate, ct);
-        if (row is null || row.OwnerId != actor.Id) throw AppFault.Missing();
-        return row;
-    }
 
     private static bool Https(string url) =>
         !string.IsNullOrWhiteSpace(url) && !url.Any(char.IsWhiteSpace) &&
@@ -170,19 +153,68 @@ public sealed class AttachmentUploadService(IAttachmentUploadStore store,
         return true;
     }
 
-    private static void Require(AuthenticatedActor actor, string operation)
-    {
-        if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
-            (actor.Role == "control" && !actor.Permissions.Contains("eng-02." + operation, StringComparer.Ordinal)))
-            throw AppFault.Forbidden();
-    }
-
     private static UploadState Map(SupportAttachment row, DateTimeOffset now)
     {
         var status = row.Status == AttachmentUploadStatus.Pending && now >= row.ExpiresAt
             ? AttachmentUploadStatus.Expired : row.Status;
         return new(row.Id, status.ToString().ToLowerInvariant(),
             status == AttachmentUploadStatus.Ready ? row.Id : null, row.FailureCode);
+    }
+}
+
+public sealed class AttachmentUploadService(IAttachmentUploadStore store,
+    ISupportRepository tickets, ISupportResourcePolicy policy,
+    IPrivateAttachmentStorage storage, IIdempotentCommand commands, TimeProvider clock)
+{
+    private readonly PrivateUploadService uploads = new(store, storage, commands, clock);
+
+    public async Task<UploadTicket> CreateAsync(AuthenticatedActor actor, FileUploadRequest request,
+        string key, CancellationToken ct)
+    {
+        Require(actor, "createAttachmentUpload");
+        // Other purposes belong to their respective owning modules.
+        if (request.Purpose != SupportAttachment.TicketPurpose) throw AppFault.Invalid("غرض المرفق غير مدعوم");
+        return await uploads.CreateAsync(actor, request, "createAttachmentUpload", key, ct);
+    }
+
+    public async Task<UploadState> CompleteAsync(AuthenticatedActor actor, Guid id, string key, CancellationToken ct)
+    {
+        Require(actor, "completeAttachmentUpload");
+        return await uploads.CompleteAsync(actor, id, "completeAttachmentUpload", key, ct, SupportAttachment.TicketPurpose);
+    }
+
+    public async Task<UploadState> GetStateAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    {
+        Require(actor, "getAttachmentUploadState");
+        return await uploads.GetStateAsync(actor, id, ct, SupportAttachment.TicketPurpose);
+    }
+
+    public async Task<AttachmentAccess> GetAccessAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    {
+        Require(actor, "getAttachmentAccess");
+        var row = await store.FindAsync(id, false, ct);
+        if (row is null || row.Purpose != SupportAttachment.TicketPurpose || row.Status != AttachmentUploadStatus.Ready || row.ObjectVersion is null)
+            throw AppFault.Missing();
+        if (row.OwnerId != actor.Id)
+        {
+            if (row.TicketId is not { } ticketId) throw AppFault.Missing();
+            var ticket = await tickets.GetTicketAsync(ticketId, false, ct);
+            if (ticket is null || !ticket.Messages.Any(m => m.AttachmentIds.Contains(id)))
+                throw AppFault.Missing();
+            var allowed = actor.Role == "control"
+                ? await policy.CanAccessTicketAsync(actor, ticket, "getAttachmentAccess", ct)
+                : ticket.RequesterId == actor.Id &&
+                  (actor.Role == "rider") == (ticket.RequesterRole == TicketRequesterRole.Rider);
+            if (!allowed) throw AppFault.Missing();
+        }
+        return await uploads.SignReadAsync(row, ct);
+    }
+
+    private static void Require(AuthenticatedActor actor, string operation)
+    {
+        if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
+            (actor.Role == "control" && !actor.Permissions.Contains("eng-02." + operation, StringComparer.Ordinal)))
+            throw AppFault.Forbidden();
     }
 }
 

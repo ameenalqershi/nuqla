@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import 'navigation_registry.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'document_image_picker.dart';
 
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
-    : NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 53));
+    : NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 53,
+        dependencies: AppDependencies(role: 'captain', documentImages: pickDocumentImage)));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

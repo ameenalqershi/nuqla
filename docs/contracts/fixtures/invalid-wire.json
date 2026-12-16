@@ -3988,6 +3988,16 @@
     }
   },
   {
+    "name": "Document",
+    "variant": "version wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "kind": "اختبار NUQLA",
+      "status": "pending",
+      "version": "not-a-number"
+    }
+  },
+  {
     "name": "UploadTicket",
     "variant": "missing uploadId",
     "value": {
@@ -50663,92 +50673,13 @@
   {
     "name": "CaptainAdminSummary",
     "variant": "missing captain",
-    "value": {
-      "acceptanceBasisPoints": 2,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
-    }
+    "value": {}
   },
   {
     "name": "CaptainAdminSummary",
     "variant": "null captain",
     "value": {
-      "captain": null,
-      "acceptanceBasisPoints": 2,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
-    }
-  },
-  {
-    "name": "CaptainAdminSummary",
-    "variant": "missing acceptanceBasisPoints",
-    "value": {
-      "captain": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "pending",
-        "availability": "offline",
-        "version": 123456789
-      },
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
-    }
-  },
-  {
-    "name": "CaptainAdminSummary",
-    "variant": "null acceptanceBasisPoints",
-    "value": {
-      "captain": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "pending",
-        "availability": "offline",
-        "version": 123456789
-      },
-      "acceptanceBasisPoints": null,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
-    }
-  },
-  {
-    "name": "CaptainAdminSummary",
-    "variant": "missing payable",
-    "value": {
-      "captain": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "pending",
-        "availability": "offline",
-        "version": 123456789
-      },
-      "acceptanceBasisPoints": 2
-    }
-  },
-  {
-    "name": "CaptainAdminSummary",
-    "variant": "null payable",
-    "value": {
-      "captain": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "pending",
-        "availability": "offline",
-        "version": 123456789
-      },
-      "acceptanceBasisPoints": 2,
-      "payable": null
+      "captain": null
     }
   },
   {
@@ -50763,11 +50694,6 @@
         "availability": "offline",
         "version": 123456789
       },
-      "acceptanceBasisPoints": 2,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
       "unexpectedProperty": true
     }
   },
@@ -50775,12 +50701,7 @@
     "name": "CaptainAdminSummary",
     "variant": "captain wrong type",
     "value": {
-      "captain": false,
-      "acceptanceBasisPoints": 2,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
+      "captain": false
     }
   },
   {
@@ -50795,11 +50716,7 @@
         "availability": "offline",
         "version": 123456789
       },
-      "acceptanceBasisPoints": "not-a-number",
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
+      "acceptanceBasisPoints": "not-a-number"
     }
   },
   {
@@ -50814,11 +50731,7 @@
         "availability": "offline",
         "version": 123456789
       },
-      "acceptanceBasisPoints": 2147483648,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      }
+      "acceptanceBasisPoints": 2147483648
     }
   },
   {
@@ -50833,7 +50746,6 @@
         "availability": "offline",
         "version": 123456789
       },
-      "acceptanceBasisPoints": 2,
       "payable": false
     }
   },

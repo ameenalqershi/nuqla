@@ -135,6 +135,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             services.AddScoped<Nuqla.Infrastructure.Trips.TripReassignmentService>();
             services.AddScoped<Nuqla.Infrastructure.Trips.TripCandidateService>();
         }
+        if(c.GetValue<bool?>("EnableDocumentReview")==true)
+            services.AddCaptainDocuments(builder.Configuration,RequiredArray(c,"DocumentRejectionReasons"));
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
             var report=new ReportedNoShowPolicy(Required<Guid>(c,"NoShowPolicyId"),
@@ -162,6 +164,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         {
             app.MapVerifiedCaptainDuty();
             app.MapCaptainDirectory();
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainDocumentService)))
+                app.MapCaptainDocuments();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
             app.MapTripCollection();

@@ -533,7 +533,8 @@
         "contentType": "اختبار NUQLA",
         "sizeBytes": 123456789
       },
-      "reuploadInstructions": "اختبار NUQLA"
+      "reuploadInstructions": "اختبار NUQLA",
+      "version": 123456789
     }
   },
   {
@@ -3446,7 +3447,8 @@
             "contentType": "اختبار NUQLA",
             "sizeBytes": 123456789
           },
-          "reuploadInstructions": "اختبار NUQLA"
+          "reuploadInstructions": "اختبار NUQLA",
+          "version": 123456789
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -6691,11 +6693,6 @@
         "status": "pending",
         "availability": "offline",
         "version": 123456789
-      },
-      "acceptanceBasisPoints": 2,
-      "payable": {
-        "minorUnits": 123456789,
-        "currency": "YER"
       }
     }
   },

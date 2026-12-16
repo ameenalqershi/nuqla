@@ -121,7 +121,7 @@ public sealed class CaptainReviewPersistenceTests
         public Guid? Audit { get; set; }
         public CaptainDocumentDecisionFacts? DocumentFacts { get; private set; }
         public CaptainApprovalFacts? ApprovalFacts { get; private set; }
-        public Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, Guid uploadId,
+        public Task<VerifiedCaptainDocument?> ReadVerifiedAsync(AuthenticatedActor actor, DocumentInput request,
             CancellationToken ct) => Task.FromResult(Proof);
         public Task<bool> CanAccessDocumentAsync(AuthenticatedActor actor, Guid documentId,
             CancellationToken ct) => Task.FromResult(Scope);

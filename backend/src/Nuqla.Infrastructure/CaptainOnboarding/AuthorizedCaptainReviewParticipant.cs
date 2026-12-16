@@ -24,7 +24,7 @@ public sealed class AuthorizedCaptainReviewParticipant(DbContext db, DocumentReq
             request.Kind != request.Kind.Trim() || request.Kind.Any(char.IsControl))
             throw AppFault.Invalid("بيانات الوثيقة غير صالحة");
         await new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct);
-        var evidence = await files.ReadVerifiedAsync(actor, request.UploadId, ct);
+        var evidence = await files.ReadVerifiedAsync(actor, request, ct);
         if (evidence is null || evidence.CaptainId != actor.Id || evidence.UploadId != request.UploadId)
             throw AppFault.Missing();
         var now = clock.GetUtcNow();
@@ -35,7 +35,7 @@ public sealed class AuthorizedCaptainReviewParticipant(DbContext db, DocumentReq
             evidence.VehicleId == Guid.Empty || evidence.VehicleId.HasValue != evidence.DetailsVersion.HasValue ||
             evidence.DetailsVersion is <= 0)
             throw Conflict();
-        // Client expiry is an assertion only, never the source of validity.
+        // The declared expiry has no effect until a reviewer who opened the file approves it.
         if (request.ExpiresAt is { } supplied && supplied != evidence.ExpiresAt)
             throw Conflict();
         if (await db.Set<DocumentReview>().AnyAsync(x => x.VerifiedFileId == evidence.VerifiedFileId, ct))
@@ -47,14 +47,15 @@ public sealed class AuthorizedCaptainReviewParticipant(DbContext db, DocumentReq
     }
 
     // "revoke" is internal only; canonical reviewDocument accepts approve/reject.
-    // Reupload instructions are not silently discarded: that contract gap remains.
     public async Task StageDocumentDecisionAsync(AuthenticatedActor actor, Guid documentId, long version,
-        string decision, string? reason, CancellationToken ct)
+        string decision, string? reason, CancellationToken ct, string? reuploadInstructions = null)
     {
         RequireControl(actor, "cap-01.reviewDocument");
         if (documentId == Guid.Empty || version < 1 || decision is not ("approve" or "reject" or "revoke") ||
             (decision == "approve" ? reason is not null : string.IsNullOrWhiteSpace(reason)) ||
-            (reason is not null && (reason.Length > 500 || reason != reason.Trim())))
+            (reason is not null && (reason.Length > 500 || reason != reason.Trim())) ||
+            (reuploadInstructions is not null && (decision != "reject" || reuploadInstructions.Length > 500 ||
+                string.IsNullOrWhiteSpace(reuploadInstructions) || reuploadInstructions != reuploadInstructions.Trim())))
             throw AppFault.Invalid("بيانات قرار الوثيقة غير صالحة");
         await new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct);
         if (!await decisions.CanAccessDocumentAsync(actor, documentId, ct)) throw AppFault.Forbidden();
@@ -72,7 +73,7 @@ public sealed class AuthorizedCaptainReviewParticipant(DbContext db, DocumentReq
         if (audit is not { } id || id == Guid.Empty) throw AppFault.Forbidden();
         await new CaptainReviewDutyParticipant(db, policy, clock).StageDecisionAsync(
             document.CaptainId, document.Id, version, decision == "approve", decision == "revoke",
-            actor.Id, id, reason, ct);
+            actor.Id, id, reason, ct, reuploadInstructions);
     }
 
     public async Task StageCaptainApprovalAsync(AuthenticatedActor actor, Guid captainId, long version,

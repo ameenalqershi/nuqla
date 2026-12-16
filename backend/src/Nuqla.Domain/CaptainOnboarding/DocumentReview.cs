@@ -23,6 +23,7 @@ public sealed class DocumentReview
     public Guid? AuditId { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
     public string? Reason { get; private set; }
+    public string? ReuploadInstructions { get; private set; }
 
     public DocumentReview(Guid id, Guid captainId, Guid? vehicleId, long? detailsVersion,
         string kind, Guid verifiedFileId, DateTimeOffset submittedAt, DateTimeOffset expiresAt)
@@ -47,14 +48,17 @@ public sealed class DocumentReview
         decided <= Persisted(now) && Persisted(now) < ExpiresAt;
 
     public void Decide(long expectedVersion, bool approve, Guid reviewerId, Guid auditId,
-        DateTimeOffset at, string? reason = null)
+        DateTimeOffset at, string? reason = null, string? reuploadInstructions = null)
     {
         RequireDecision(expectedVersion, reviewerId, auditId, ref at);
         if (State != DocumentReviewState.Pending) throw new InvalidOperationException("Review is not pending.");
         if (approve && at >= ExpiresAt) throw new InvalidOperationException("Expired document.");
         if (!approve) RequireReason(reason);
-        else if (reason is not null) throw new ArgumentException("Approval cannot carry a rejection reason.");
+        else if (reason is not null || reuploadInstructions is not null)
+            throw new ArgumentException("Approval cannot carry a rejection reason or instructions.");
+        if (reuploadInstructions is not null) RequireReason(reuploadInstructions);
         Apply(approve ? DocumentReviewState.Approved : DocumentReviewState.Rejected, reviewerId, auditId, at, reason);
+        ReuploadInstructions = reuploadInstructions;
     }
 
     public void Revoke(long expectedVersion, Guid reviewerId, Guid auditId, DateTimeOffset at, string reason)

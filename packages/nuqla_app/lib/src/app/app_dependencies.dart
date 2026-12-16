@@ -1,3 +1,4 @@
+import '../captains/private_files.dart';
 import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -33,7 +34,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons, this.enableControlCancellation=const bool.fromEnvironment('NUQLA_CONTROL_CANCELLATION'), Map<String,String>? operatorCancellationReasons, this.enableControlCaptains=const bool.fromEnvironment('NUQLA_CONTROL_CAPTAINS'), Map<String,String>? documentKindLabels}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons, this.enableControlCancellation=const bool.fromEnvironment('NUQLA_CONTROL_CANCELLATION'), Map<String,String>? operatorCancellationReasons, this.enableControlCaptains=const bool.fromEnvironment('NUQLA_CONTROL_CAPTAINS'), Map<String,String>? documentKindLabels, this.enableDocumentReview=const bool.fromEnvironment('NUQLA_CONTROL_DOCUMENT_REVIEW'), this.enableCaptainDocuments=const bool.fromEnvironment('NUQLA_CAPTAIN_DOCUMENTS'), Map<String,String>? documentRejectionReasons, Set<String>? vehicleDocumentKinds, this.documentImages, this.documentScanInterval=const Duration(seconds:2)}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -53,6 +54,20 @@ final class AppDependencies {
         const String.fromEnvironment('NUQLA_DOCUMENT_KINDS'));
     if(enableControlCaptains&&!TripReassignmentController.validReasons(this.documentKindLabels)) {
       throw ArgumentError('Control captains require configured document kind labels');
+    }
+    this.documentRejectionReasons=documentRejectionReasons??TripReassignmentController.parseReasons(
+        const String.fromEnvironment('NUQLA_DOCUMENT_REJECTION_REASONS'));
+    this.vehicleDocumentKinds=vehicleDocumentKinds??const String.fromEnvironment('NUQLA_VEHICLE_DOCUMENT_KINDS')
+        .split(',').map((k)=>k.trim()).where((k)=>k.isNotEmpty).toSet();
+    if(enableDocumentReview&&(!enableControlCaptains||
+        !TripReassignmentController.validReasons(this.documentRejectionReasons))) {
+      throw ArgumentError('Document review requires control captains and configured rejection reasons');
+    }
+    if(enableCaptainDocuments&&(role!='captain'||documentImages==null||
+        !TripReassignmentController.validReasons(this.documentKindLabels)||
+        !this.documentKindLabels.keys.toSet().containsAll(this.vehicleDocumentKinds)||
+        !TripReassignmentController.validReasons(this.documentRejectionReasons))) {
+      throw ArgumentError('Captain documents require an image source, document kinds and rejection reasons');
     }
     this.operatorCancellationReasons=operatorCancellationReasons??TripReassignmentController.parseReasons(
         const String.fromEnvironment('NUQLA_CONTROL_CANCELLATION_REASONS'));
@@ -155,6 +170,14 @@ final class AppDependencies {
   late final Map<String,String> reassignmentReasons;
   final bool enableControlCancellation;
   final bool enableControlCaptains;
+  final bool enableDocumentReview;
+  final bool enableCaptainDocuments;
+  late final Map<String,String> documentRejectionReasons;
+  late final Set<String> vehicleDocumentKinds;
+  /// Returns the chosen photo, or null when the user backs out.
+  final Future<Uint8List?> Function({required bool camera})? documentImages;
+  final Duration documentScanInterval;
+  late final PrivateFileTransfer privateFiles=PrivateFileTransfer(_transport);
   late final Map<String,String> documentKindLabels;
   late final Map<String,String> operatorCancellationReasons;
   final bool enableGoogleTripMap;

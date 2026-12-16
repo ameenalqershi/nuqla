@@ -1,0 +1,127 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_control/navigation_registry.dart';
+import 'control_captains_original_runtime_test.dart' show captain,id;
+import 'control_trip_original_runtime_test.dart' show controlSession,ready;
+import 'original_runtime_test.dart' show MemoryVault,jsonResponse,tapKey;
+
+const grants=['cap-01.listCaptains','cap-01.listCaptainDocuments','cap-01.getCaptainById',
+  'cap-01.reviewDocument','cap-01.reviewCaptain','eng-02.getAttachmentAccess'];
+final photo=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+Document document(int n,String kind,{String status='pending',int version=1})=>Document(id:id(n),kind:kind,status:status,
+  version:version,expiresAt:DateTime.utc(2028,3,4),
+  file:Attachment(id:id(n+4),fileName:'document.png',contentType:'image/png',sizeBytes:photo.length));
+
+void main(){
+  late List<http.Request> writes;
+  late List<Document> rows;
+  late int opens;
+  var loseReply=false;
+  Future<void> open(WidgetTester tester,{List<String> session=grants})async{
+    writes=[];opens=0;loseReply=false;
+    rows=[document(1,'id'),document(2,'license')];
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final deps=AppDependencies(role:'control',enableControlCaptains:true,enableDocumentReview:true,
+      documentKindLabels:const {'id':'الهوية الشخصية','license':'رخصة القيادة'},
+      documentRejectionReasons:const {'unclear':'الصورة غير واضحة'},
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession(session),
+      transport:MockClient((r)async{
+        if(r.url.host=='files.test'){
+          expect(r.headers.containsKey('authorization'),isFalse);
+          return http.Response.bytes(photo,200);
+        }
+        final path=r.url.path;
+        if(r.method=='GET'){
+          if(path=='/api/v1/captains')return jsonResponse(CaptainPage(items:[captain(1,status:'pending',availability:'offline')]).toJson());
+          if(path.endsWith('/documents'))return jsonResponse(DocumentPage(items:rows).toJson());
+          if(path.startsWith('/api/v1/attachments/')){opens++;return jsonResponse(AttachmentAccess(url:'https://files.test/read?sig=1',
+            expiresAt:DateTime.now().toUtc().add(const Duration(minutes:2))).toJson());}
+          if(path=='/api/v1/captains/${id(1)}')return jsonResponse(CaptainAdminSummary(captain:captain(1,status:'pending',availability:'offline')).toJson());
+        }
+        writes.add(r);
+        final body=jsonDecode(r.body) as Map<String,dynamic>;
+        if(path.startsWith('/api/v1/documents/')){
+          final index=rows.indexWhere((d)=>path.contains(d.id)),d=rows[index];
+          if(loseReply){loseReply=false;throw http.ClientException('lost');}
+          expect(r.headers['if-match'],'"${d.version}"');
+          final status=body['decision']=='approve'?'approved':'rejected';
+          rows[index]=document(index+1,d.kind,status:status,version:d.version!+1);
+          return jsonResponse(rows[index].toJson());
+        }
+        expect(path,'/api/v1/captains/${id(1)}/decision');
+        return jsonResponse(captain(1,availability:'offline').toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:26,dependencies:deps));
+    await ready(tester,find.byKey(const ValueKey('screen-26')));
+    await tapKey(tester,'control-26-fig-19:2368');
+    await tapKey(tester,'control-06-fig-32:2822');
+    await ready(tester,find.text('كابتن رقم 1'));
+    await tapKey(tester,'control-68-fig-32:2948');
+    await ready(tester,find.text('الهوية الشخصية'));
+  }
+  Future<void> view(WidgetTester tester,int index)async{
+    await tapKey(tester,'control-08-document-$index');
+    await ready(tester,find.byKey(const ValueKey('document-file-viewer')));
+    await tester.tap(find.text('إغلاق'));await tester.pumpAndSettle();
+  }
+
+  testWidgets('original 08 approves only after every file was opened, then the captain',(tester)async{
+    await open(tester);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.text('افتح ملف كل وثيقة قبل الاعتماد'));
+    await view(tester,0);
+    expect(writes,isEmpty);
+    expect(find.text('اضغط الوثيقة لعرض ملفها'),findsOneWidget);
+    await view(tester,1);
+    expect(opens,2);
+    expect(find.text('فُتحت ملفات هذه الصفحة'),findsOneWidget);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.byKey(const ValueKey('screen-49')));
+    expect(writes.map((r)=>r.url.path),['/api/v1/documents/${id(1)}/decision','/api/v1/documents/${id(2)}/decision',
+      '/api/v1/captains/${id(1)}/decision']);
+    expect(writes.last.headers['if-match'],'"3"');
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 57 rejects the opened document with a reason and an exact retry',(tester)async{
+    await open(tester);
+    await tapKey(tester,'control-08-fig-32:2826');
+    expect(find.byKey(const ValueKey('screen-8')),findsOneWidget);
+    await view(tester,1);
+    await tapKey(tester,'control-08-fig-32:2826');
+    await ready(tester,find.byKey(const ValueKey('screen-57')));
+    expect(find.text('كابتن رقم 1'),findsOneWidget);expect(find.text('رخصة القيادة'),findsOneWidget);
+    expect(find.text('C-1042'),findsNothing);
+    await tapKey(tester,'control-57-fig-32:2918');
+    expect(writes,isEmpty);
+    await tester.tap(find.byKey(const ValueKey('design-field-document-reason')));await tester.pumpAndSettle();
+    await tester.tap(find.text('الصورة غير واضحة').last);await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('design-field-control-document-instructions')),'أرفق الوجهين');
+    loseReply=true;
+    await tapKey(tester,'control-57-fig-32:2918');
+    await ready(tester,find.textContaining('تعذّر الاتصال'));
+    await tapKey(tester,'control-57-fig-32:2918');
+    await ready(tester,find.byKey(const ValueKey('screen-49')));
+    expect(writes,hasLength(2));
+    expect(writes[0].headers['idempotency-key'],writes[1].headers['idempotency-key']);
+    expect(jsonDecode(writes[1].body),{'decision':'reject','reasonCode':'unclear','reuploadInstructions':'أرفق الوجهين'});
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('without file access there is no viewer and no decision',(tester)async{
+    await open(tester,session:grants.take(2).toList());
+    expect(find.byKey(const ValueKey('control-08-document-0')),findsNothing);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.text('اعتماد الوثائق خارج صلاحياتك'));
+    expect(opens,0);expect(writes,isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

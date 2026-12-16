@@ -135,7 +135,8 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
     }
 
     public async Task StageDecisionAsync(Guid captainId, Guid documentId, long expectedVersion,
-        bool approve, bool revoke, Guid reviewerId, Guid auditId, string? reason, CancellationToken ct)
+        bool approve, bool revoke, Guid reviewerId, Guid auditId, string? reason, CancellationToken ct,
+        string? reuploadInstructions = null)
     {
         await RequireAsync(ct);
         var document = await db.Set<DocumentReview>().SingleOrDefaultAsync(x => x.Id == documentId && x.CaptainId == captainId, ct)
@@ -154,7 +155,7 @@ public sealed class CaptainReviewStore(DbContext db, DocumentRequirements policy
         await RequireUnusedAuditAsync(auditId, ct);
         var at = clock.GetUtcNow();
         if (revoke) document.Revoke(expectedVersion, reviewerId, auditId, at, reason ?? "");
-        else document.Decide(expectedVersion, approve, reviewerId, auditId, at, reason);
+        else document.Decide(expectedVersion, approve, reviewerId, auditId, at, reason, reuploadInstructions);
         revision.Invalidate();
         db.Add(new ReviewDecisionRecord(auditId, captainId, documentId, revision.Version, reviewerId,
             revoke ? "revoke" : approve ? "approve" : "reject", reason, at));

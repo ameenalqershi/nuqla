@@ -5,5 +5,5 @@ namespace Nuqla.Contracts.V1;
 
 public sealed record CaptainAdminSummary(
     [property: JsonPropertyName("captain"), JsonRequired] Captain Captain,
-    [property: JsonPropertyName("acceptanceBasisPoints"), JsonRequired] int AcceptanceBasisPoints,
-    [property: JsonPropertyName("payable"), JsonRequired] Money Payable);
+    [property: JsonPropertyName("acceptanceBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AcceptanceBasisPoints = null,
+    [property: JsonPropertyName("payable"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Payable = null);
