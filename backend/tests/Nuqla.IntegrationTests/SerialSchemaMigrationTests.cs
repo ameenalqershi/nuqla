@@ -316,8 +316,13 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_WalletLedgerStorage", StringComparison.Ordinal));
             var paymentMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_PaymentEvidenceStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration),
+            var financeMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_FinancePayablesStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainWithdrawal>().AsNoTracking().ToListAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Finance.WithdrawalAudit>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Payments.PaymentOperation>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Payments.PaymentEventReceipt>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Wallets.WalletPosting>().AsNoTracking().ToListAsync());
@@ -411,7 +416,7 @@ public sealed class SerialSchemaMigrationTests
         var tables = new List<(string Schema,string Name)>();
         await using (var command = new NpgsqlCommand("""
             SELECT schemaname, tablename FROM pg_tables
-            WHERE schemaname NOT IN ('pg_catalog','information_schema','wallet','payments')
+            WHERE schemaname NOT IN ('pg_catalog','information_schema','wallet','payments','finance')
               AND NOT (schemaname = ANY(@excluded))
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')

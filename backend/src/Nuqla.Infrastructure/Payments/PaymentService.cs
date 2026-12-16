@@ -50,6 +50,10 @@ public sealed class PaymentService(NuqlaDbContext db,TimeProvider clock,
             if(parent is null || parent.Kind==PaymentKind.Refund || parent.Status!=PaymentStatus.Succeeded ||
                 parent.ProviderId!=proof.ProviderId || parent.TripId!=trip.Id || parent.RiderId!=trip.RiderId)
                 throw Conflict();
+            // A finalized payable needs a distinct reversal/chargeback workflow.
+            // This bounded policy does not permit silently refunding settled funds.
+            if(await db.Set<Nuqla.Domain.Finance.CaptainEarning>().AnyAsync(e=>e.PaymentId==parent.Id,ct))
+                throw Conflict();
             var reserved=await db.Set<PaymentOperation>().Where(p=>p.ParentId==parent.Id && p.Status!=PaymentStatus.Failed)
                 .SumAsync(p=>(decimal)p.AmountMinor,ct);
             if(reserved+proof.AmountMinor>parent.AmountMinor) throw Conflict();
