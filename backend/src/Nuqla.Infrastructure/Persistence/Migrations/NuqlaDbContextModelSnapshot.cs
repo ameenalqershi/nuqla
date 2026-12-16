@@ -2113,6 +2113,33 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("FinalPeakApplies")
                         .HasColumnType("boolean");
 
+                    b.Property<double?>("NoShowAccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("NoShowLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("NoShowLongitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("NoShowObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("NoShowPolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("NoShowPolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("NoShowRadiusMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<long?>("NoShowSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("NoShowWaitSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("OfferId")
                         .HasColumnType("uuid");
 
@@ -2201,7 +2228,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("trips", "trips", t =>
                         {
-                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))\nOR (\"Status\" = 'Cancelled' AND \"StartedAt\" IS NULL AND\n    ((\"CaptainId\" IS NULL AND \"OfferId\" IS NULL AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL)\n    OR (\"CaptainId\" IS NOT NULL AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL)))");
+                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed','NoShow') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed','NoShow') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))\nOR (\"Status\" = 'Cancelled' AND \"StartedAt\" IS NULL AND\n    ((\"CaptainId\" IS NULL AND \"OfferId\" IS NULL AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL)\n    OR (\"CaptainId\" IS NOT NULL AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL)))");
 
                             t.HasCheckConstraint("ck_trip_cancellation", "(\"Status\" <> 'Cancelled' AND \"CancellationQuoteId\" IS NULL AND \"CancellationReasonCode\" IS NULL AND \"CancelledAt\" IS NULL)\nOR (\"Status\" = 'Cancelled' AND \"CancellationQuoteId\" IS NOT NULL\n    AND \"CancellationReasonCode\" IS NOT NULL AND length(btrim(\"CancellationReasonCode\")) > 0\n    AND \"CancelledAt\" IS NOT NULL AND \"CancelledAt\" = \"UpdatedAt\"\n    AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
@@ -2212,6 +2239,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
 
                             t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
+
+                            t.HasCheckConstraint("ck_trip_reported_no_show", "(\"Status\" <> 'NoShow' AND \"NoShowPolicyId\" IS NULL AND \"NoShowPolicyVersion\" IS NULL\n    AND \"NoShowWaitSeconds\" IS NULL AND \"NoShowRadiusMeters\" IS NULL AND \"NoShowObservedAt\" IS NULL\n    AND \"NoShowSequence\" IS NULL AND \"NoShowLatitude\" IS NULL AND \"NoShowLongitude\" IS NULL AND \"NoShowAccuracyMeters\" IS NULL)\nOR (\"Status\" = 'NoShow' AND \"NoShowPolicyId\" IS NOT NULL AND \"NoShowPolicyId\" <> '00000000-0000-0000-0000-000000000000'::uuid\n    AND \"NoShowPolicyVersion\" IS NOT NULL AND \"NoShowPolicyVersion\" > 0\n    AND \"NoShowWaitSeconds\" IS NOT NULL AND \"NoShowWaitSeconds\" BETWEEN 120 AND 1800\n    AND \"NoShowRadiusMeters\" IS NOT NULL AND \"NoShowRadiusMeters\" > 0 AND \"NoShowRadiusMeters\" <= 1000\n    AND \"NoShowObservedAt\" IS NOT NULL AND \"NoShowObservedAt\" BETWEEN \"ArrivedAt\" + (\"NoShowWaitSeconds\" * interval '1 second') AND \"UpdatedAt\"\n    AND \"NoShowSequence\" IS NOT NULL AND \"NoShowSequence\" >= 0\n    AND \"NoShowLatitude\" IS NOT NULL AND \"NoShowLatitude\" BETWEEN -90 AND 90\n    AND \"NoShowLongitude\" IS NOT NULL AND \"NoShowLongitude\" BETWEEN -180 AND 180\n    AND \"NoShowAccuracyMeters\" IS NOT NULL AND \"NoShowAccuracyMeters\" BETWEEN 0 AND \"NoShowRadiusMeters\"\n    AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
                             t.HasCheckConstraint("ck_trip_time", "\"UpdatedAt\" >= \"BookedAt\" AND (\"AssignedAt\" IS NULL OR\n\"AssignedAt\" BETWEEN \"BookedAt\" AND \"UpdatedAt\")\nAND (\"ArrivedAt\" IS NULL OR (\"AssignedAt\" IS NOT NULL AND\n\"ArrivedAt\" BETWEEN \"AssignedAt\" AND \"UpdatedAt\"))\nAND (\"StartedAt\" IS NULL OR (\"ArrivedAt\" IS NOT NULL AND\n\"StartedAt\" BETWEEN \"ArrivedAt\" AND \"UpdatedAt\"))\nAND (\"CompletedAt\" IS NULL OR (\"StartedAt\" IS NOT NULL AND\n\"CompletedAt\" BETWEEN \"StartedAt\" AND \"UpdatedAt\"))");
 

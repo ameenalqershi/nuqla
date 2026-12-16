@@ -8,6 +8,7 @@ import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_captain/navigation_registry.dart';
 import 'original_runtime_test.dart' show MemoryVault,actor,session,jsonResponse,tapKey;
 import 'dispatch_original_runtime_test.dart' show DispatchFixture,tripId,offerId;
+import 'device_location_original_runtime_test.dart' show FakeGps;
 
 final class MemoryCashJournal implements CashConfirmationJournal {
   final values=<String,PendingCashConfirmation>{};
@@ -318,6 +319,69 @@ void main(){
     await waitFor(tester,()=>find.byKey(const ValueKey('screen-6')).evaluate().isNotEmpty);
     expect(reads,1);expect(journal.values,isEmpty);
     expect(find.byKey(const ValueKey('design-field-trip-start-input')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original C31 journals a no-show report and recovers the exact key after a lost reply',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final f=DispatchFixture(),journal=MemoryCommandJournal();
+    var reported=false,loseReply=true,uploads=0;
+    final keys=<String>[];
+    Trip actual()=>Trip.fromJson(f.trip(reported?'noShow':'arrived',reported?4:3).toJson()
+      ..['arrivedAt']=f.now.toIso8601String()
+      ..addAll(reported?{'cancellationReasonCode':'rider_no_show_reported'}:{}));
+    AppDependencies create()=>AppDependencies(role:'captain',enableCashCycle:true,
+      enableTripRecovery:true,enableReportedNoShow:true,captainCommandJournal:journal,
+      cashConfirmationJournal:MemoryCashJournal(),captainLocationSource:(FakeGps()..permitted=true),
+      captainLocationPolicy:CaptainLocationPolicy(interval:const Duration(seconds:5),
+        maximumAge:const Duration(seconds:15),maximumAccuracyMeters:10),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        expect(r.headers['authorization'],'Bearer access-token-verified');
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(items:
+          !reported&&r.url.queryParameters['status']=='arrived'?[actual()]:[]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId')return jsonResponse(actual().toJson());
+        if(r.url.path=='/api/v1/captains/me/location'){
+          expect(r.method,'POST');uploads++;
+          return http.Response('',204);
+        }
+        if(r.url.path=='/api/v1/trips/$tripId/actions'){
+          expect(r.method,'POST');
+          expect(jsonDecode(r.body),{'action':'noShow'});
+          expect(r.headers['if-match'],'"3"');
+          final pending=journal.values[actor]!;
+          expect(pending.kind,'noShow');expect(pending.version,3);
+          expect(r.headers['idempotency-key'],pending.key);
+          keys.add(pending.key);reported=true;
+          if(loseReply)return http.Response('lost reply',503);
+          return jsonResponse(actual().toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    final first=create();
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,
+      start:44,home:53,dependencies:first));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-4')).evaluate().isNotEmpty);
+    await tapKey(tester,'captain-04-fig-32:2698');
+    expect(find.byKey(const ValueKey('screen-31')),findsOneWidget);
+    expect(find.text('دون رسوم'),findsOneWidget);
+    expect(find.text('05:00'),findsNothing);expect(keys,isEmpty);
+    await tapKey(tester,'captain-31-fig-32:2700');
+    expect(uploads,greaterThan(0));expect(keys,hasLength(1));
+    expect(journal.values[actor]?.kind,'noShow');
+    expect(find.byKey(const ValueKey('screen-31')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());first.dispose();
+    loseReply=false;
+    final second=create();addTearDown(second.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,
+      start:44,home:53,dependencies:second));
+    await waitFor(tester,()=>keys.length==2&&journal.values.isEmpty);
+    expect(keys[0],keys[1]);expect(find.byKey(const ValueKey('screen-31')),findsNothing);
+    expect(find.byKey(const ValueKey('screen-4')),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -167,7 +167,12 @@ public sealed class CoordinatedFareStorageTests
     }
 
     [PostgresFact]
-    public async Task MultiCategoryOptionsUseOneTripRouteAndActualFleetCatalog()
+    public Task MultiCategoryOptionsUseOneTripRouteAndActualFleetCatalog()=>RunCashJourney(false);
+
+    [PostgresFact]
+    public Task ReportedNoShowRequiresFreshPickupAfterWaitAndReleasesAssignment()=>RunCashJourney(true);
+
+    private async Task RunCashJourney(bool reportNoShow)
     {
         var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
         Assert.False(string.IsNullOrWhiteSpace(raw));
@@ -257,6 +262,14 @@ public sealed class CoordinatedFareStorageTests
             configuration["CashCycle:DocumentPolicyId"]=documents.Id.ToString();
             configuration["CashCycle:DocumentPolicyVersion"]=documents.Version.ToString();
             configuration["CashCycle:LocationMaximumAgeSeconds"]="60";
+            if(reportNoShow)
+            {
+                configuration["CashCycle:EnableReportedNoShow"]="true";
+                configuration["CashCycle:NoShowPolicyId"]=Guid.NewGuid().ToString();
+                configuration["CashCycle:NoShowPolicyVersion"]="1";
+                configuration["CashCycle:NoShowMinimumWaitSeconds"]="120";
+            }
+
             builder.Configuration.AddInMemoryCollection(configuration);
             builder.AddNuqla();
             builder.Services.AddFleetCatalog();
@@ -838,6 +851,67 @@ public sealed class CoordinatedFareStorageTests
             var arrived=wire.Decode<Trip>(await arrivals[0].Content.ReadAsStringAsync());
             Assert.Equal("arrived",arrived.Status);Assert.Equal(3,arrived.Version);
             Assert.Equal(clock.GetUtcNow(),arrived.ArrivedAt);
+            var reportKey=Guid.NewGuid().ToString("N");
+            using(var early=await Transition(new("noShow"),captainToken,3,reportKey))
+                Assert.Equal(HttpStatusCode.Conflict,early.StatusCode);
+            if(reportNoShow)
+            {
+                clock.Now=arrived.ArrivedAt!.Value.AddSeconds(121);
+                using(var stale=await Transition(new("noShow"),captainToken,3,reportKey))
+                    Assert.Equal(HttpStatusCode.Conflict,stale.StatusCode);
+                async Task Upload(GeoPoint point,long sequence)
+                {
+                    using var msg=new HttpRequestMessage(HttpMethod.Post,"/api/v1/captains/me/location")
+                        {Content=JsonContent.Create(new LocationUpdate(point,clock.Now,5,sequence))};
+                    msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",captainToken);
+                    using var sent=await client.SendAsync(msg);
+                    sent.EnsureSuccessStatusCode();
+                }
+                await Upload(io.Destination.Point,4);
+                using(var farReport=await Transition(new("noShow"),captainToken,3,reportKey))
+                    Assert.Equal(HttpStatusCode.Conflict,farReport.StatusCode);
+                clock.Now=clock.Now.AddSeconds(1);
+                await Upload(io.Pickup.Point,5);
+                using(var foreign=await Transition(new("noShow"),otherCaptainToken,3,reportKey))
+                    Assert.Equal(HttpStatusCode.NotFound,foreign.StatusCode);
+                using(var riderReport=await Transition(new("noShow"),token,3,reportKey))
+                    Assert.Equal(HttpStatusCode.Forbidden,riderReport.StatusCode);
+                var reports=await Task.WhenAll(Transition(new("noShow"),captainToken,3,reportKey),
+                    Transition(new("noShow"),captainToken,3,reportKey));
+                try
+                {
+                    foreach(var response in reports)
+                    {
+                        response.EnsureSuccessStatusCode();
+                        var reported=wire.Decode<Trip>(await response.Content.ReadAsStringAsync());
+                        Assert.Equal("noShow",reported.Status);Assert.Equal(4,reported.Version);
+                        Assert.Equal("rider_no_show_reported",reported.CancellationReasonCode);
+                        Assert.Null(reported.FinalFare);
+                    }
+                }
+                finally{foreach(var response in reports)response.Dispose();}
+                using(var changedReport=await Transition(new("complete"),captainToken,3,reportKey))
+                    Assert.Equal(HttpStatusCode.Conflict,changedReport.StatusCode);
+                using(var duplicate=await Transition(new("noShow"),captainToken,3,Guid.NewGuid().ToString("N")))
+                    Assert.Equal(HttpStatusCode.PreconditionFailed,duplicate.StatusCode);
+                using(var laterStart=await Transition(new("start",StartCode:"123456"),captainToken,4,Guid.NewGuid().ToString("N")))
+                    Assert.Equal(HttpStatusCode.Conflict,laterStart.StatusCode);
+                var persisted=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==fourth.Id);
+                Assert.Equal(TripLifecycleStatus.NoShow,persisted.Status);
+                Assert.Equal(5,persisted.NoShowSequence);Assert.Equal(120,persisted.NoShowWaitSeconds);
+                Assert.Null(persisted.FinalFareMinor);Assert.Null(persisted.CashConfirmedAt);
+                var noShowTamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlInterpolatedAsync(
+                    $"UPDATE trips.trips SET \"NoShowWaitSeconds\"=121 WHERE \"Id\"={fourth.Id}"));
+                Assert.Equal(PostgresErrorCodes.CheckViolation,noShowTamper.SqlState);
+
+                Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(fourthOffer.CaptainId,default)).Snapshot.AssignedTrip);
+                var history=await OwnedTrips(token,"?status=noShow");
+                Assert.Equal(fourth.Id,Assert.Single(history.Items).Id);
+                using(var noTracking=await Tracking(fourth.Id,"location",token))
+                    Assert.Equal(HttpStatusCode.NotFound,noTracking.StatusCode);
+                Assert.Empty(await verify.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
+                return;
+            }
             using(var codeDenied=await StartCode(captainToken))Assert.Equal(HttpStatusCode.Forbidden,codeDenied.StatusCode);
             TripStartCode code;
             using(var codeResponse=await StartCode(token))

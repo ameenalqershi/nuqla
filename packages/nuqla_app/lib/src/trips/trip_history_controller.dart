@@ -45,7 +45,7 @@ final class TripHistoryController extends ChangeNotifier {
     if(_disposed)return;
     ++_generation;busy=false;error=null;_selected=null;_receipt=null;notifyListeners();
   }
-  static const states=['searching','assigned','arriving','arrived','inProgress','completed','cancelled'];
+  static const states=['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'];
   static bool _validMoney(Money m)=>m.currency=='YER'&&m.minorUnits>=0;
   void _validate(Trip trip){
     if(!live||trip.version<1||trip.referenceNumber.trim().isEmpty||

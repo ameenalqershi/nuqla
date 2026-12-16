@@ -55,6 +55,15 @@ public sealed class TripLifecycle
     public Guid? CancellationQuoteId { get; private set; }
     public string? CancellationReasonCode { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
+    public Guid? NoShowPolicyId { get; private set; }
+    public long? NoShowPolicyVersion { get; private set; }
+    public int? NoShowWaitSeconds { get; private set; }
+    public double? NoShowRadiusMeters { get; private set; }
+    public DateTimeOffset? NoShowObservedAt { get; private set; }
+    public long? NoShowSequence { get; private set; }
+    public double? NoShowLatitude { get; private set; }
+    public double? NoShowLongitude { get; private set; }
+    public double? NoShowAccuracyMeters { get; private set; }
     public bool CanCancelBeforeStart => PaymentMethodId == InitialCashPolicy.MethodId &&
         Status is TripLifecycleStatus.Searching or TripLifecycleStatus.Assigned or
             TripLifecycleStatus.Arriving or TripLifecycleStatus.Arrived;
@@ -201,6 +210,27 @@ public sealed class TripLifecycle
         CancellationReasonCode=quote.ReasonCode;
         CancelledAt=timestamp;
         Apply(TripLifecycleStatus.Cancelled,version,timestamp);
+    }
+
+    /// <summary>Captain-reported nonattendance, not adjudicated rider fault.
+    /// The transaction caller must also verify the live duty, zone and GPS freshness.</summary>
+    public void ReportNoShow(long expectedVersion,Guid captainId,Guid policyId,long policyVersion,
+        int waitSeconds,double radiusMeters,LocationObservation observation,DateTimeOffset at)
+    {
+        RequireCaptain(captainId);
+        ArgumentNullException.ThrowIfNull(observation);
+        if(!CanCancelBeforeStart||Status!=TripLifecycleStatus.Arrived||ArrivedAt is not {} arrived||
+            policyId==Guid.Empty||policyVersion<1||waitSeconds is <120 or >1800||
+            !double.IsFinite(radiusMeters)||radiusMeters is <=0 or >1000||
+            observation.RecordedAt<arrived.AddSeconds(waitSeconds)||observation.RecordedAt>at||
+            observation.Point.DistanceMetersTo(PickupPoint)+observation.AccuracyMeters>radiusMeters)
+            throw new InvalidOperationException("Current pickup evidence after the configured waiting period required.");
+        var (version,timestamp)=Next(expectedVersion,at);
+        NoShowPolicyId=policyId;NoShowPolicyVersion=policyVersion;NoShowWaitSeconds=waitSeconds;
+        NoShowRadiusMeters=radiusMeters;NoShowObservedAt=Persisted(observation.RecordedAt);
+        NoShowSequence=observation.Sequence;NoShowLatitude=observation.Point.Latitude;
+        NoShowLongitude=observation.Point.Longitude;NoShowAccuracyMeters=observation.AccuracyMeters;
+        Apply(TripLifecycleStatus.NoShow,version,timestamp);
     }
 
     private void RequireCaptain(Guid captainId)

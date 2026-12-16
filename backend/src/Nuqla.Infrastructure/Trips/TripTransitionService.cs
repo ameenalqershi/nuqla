@@ -24,7 +24,7 @@ namespace Nuqla.Infrastructure.Trips;
 /// commit an internal outcome, not a successful public Trip response.</summary>
 public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
     IDispatchAcceptanceFence fence,ITripArrivalAuthority arrival,TripStartService start,
-    TripCompletionService? completion=null,TripMeteringAuthority? meter=null)
+    TripCompletionService? completion=null,TripMeteringAuthority? meter=null,TripNoShowService? noShow=null)
 {
     // Preserve existing qualification receipts; do not silently change the
     // namespace for cancellation already executed by previous hosts.
@@ -36,7 +36,7 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
     {
         if(actor.Role!="captain"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
         if(tripId==Guid.Empty||version<1||key is null||!Regex.IsMatch(key,@"\A[!-~]{16,128}\z")||
-            request.Action is not ("arrive" or "start" or "complete")||request.ReasonCode is not null||
+            request.Action is not ("arrive" or "start" or "complete" or "noShow")||request.ReasonCode is not null||
             request.CaptainId is not null||request.CancellationQuoteId is not null||
             (request.Action=="start" ? request.StartCode is not {Length:6}||request.StartCode.Any(c=>c is <'0' or >'9')
                 : request.StartCode is not null))
@@ -103,6 +103,11 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
             }
             if(meter is not null)await meter.StageStartAsync(actor,trip,ct);
         }
+        else if(request.Action=="noShow")
+        {
+            if(noShow is null)throw new AppFault(409,"state_conflict","سياسة بلاغ عدم الحضور غير متاحة");
+            await noShow.StageAsync(actor,trip,version,ct);
+        }
         else
         {
             if(completion is null)throw new AppFault(409,"state_conflict","مصدر قياسات الرحلة المعتمد غير متاح");
@@ -130,11 +135,11 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
     private static TripLifecycleStatus ExpectedState(string action)=>action switch
     {
         "arrive"=>TripLifecycleStatus.Arrived,"start"=>TripLifecycleStatus.InProgress,
-        "complete"=>TripLifecycleStatus.Completed,_=>throw Conflict()
+        "complete"=>TripLifecycleStatus.Completed,"noShow"=>TripLifecycleStatus.NoShow,_=>throw Conflict()
     };
     private static string ExpectedStatus(string action)=>action switch
     {
-        "arrive"=>"arrived","start"=>"inProgress","complete"=>"completed",_=>throw Conflict()
+        "arrive"=>"arrived","start"=>"inProgress","complete"=>"completed","noShow"=>"noShow",_=>throw Conflict()
     };
     private static AppFault StartFault(string error)=>error switch
     {

@@ -121,6 +121,14 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 Seconds(c,"StartCodeLifetimeSeconds"),Required<int>(c,"StartCodeAttemptLimit"),presence);
         }
         finally{CryptographicOperations.ZeroMemory(secret);}
+        if(c.GetValue<bool?>("EnableReportedNoShow")==true)
+        {
+            var report=new ReportedNoShowPolicy(Required<Guid>(c,"NoShowPolicyId"),
+                Required<long>(c,"NoShowPolicyVersion"),Required<int>(c,"NoShowMinimumWaitSeconds"));
+            report.Validate();
+            services.AddSingleton(report);
+            services.AddScoped<Nuqla.Infrastructure.Trips.TripNoShowService>();
+        }
         if(Required<bool>(c,"EnableWorkers"))
         {
             services.AddVerifiedDispatchWorker(new DispatchCyclePolicy(Seconds(c,"DispatchIntervalSeconds"),

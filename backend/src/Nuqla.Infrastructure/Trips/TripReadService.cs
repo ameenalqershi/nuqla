@@ -75,7 +75,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             null=>null,"searching"=>TripLifecycleStatus.Searching,"assigned"=>TripLifecycleStatus.Assigned,
             "arriving"=>TripLifecycleStatus.Arriving,"arrived"=>TripLifecycleStatus.Arrived,
             "inProgress"=>TripLifecycleStatus.InProgress,"completed"=>TripLifecycleStatus.Completed,
-            "cancelled"=>TripLifecycleStatus.Cancelled,_=>throw AppFault.Invalid("حالة الرحلة غير صالحة")
+            "cancelled"=>TripLifecycleStatus.Cancelled,"noShow"=>TripLifecycleStatus.NoShow,_=>throw AppFault.Invalid("حالة الرحلة غير صالحة")
         };
         Guid? anchor=null;
         if(cursor is not null)
@@ -240,6 +240,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         if(trip.StartedAt is {} started)timeline.Add(new("inProgress",started));
         if(trip.CompletedAt is {} completed)timeline.Add(new("completed",completed));
         if(trip.CancelledAt is {} cancelled)timeline.Add(new("cancelled",cancelled));
+        if(trip.Status==TripLifecycleStatus.NoShow)timeline.Add(new("noShow",trip.UpdatedAt));
         var status=trip.Status switch
         {
             TripLifecycleStatus.Searching=>"searching",
@@ -249,6 +250,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             TripLifecycleStatus.InProgress=>"inProgress",
             TripLifecycleStatus.Completed=>"completed",
             TripLifecycleStatus.Cancelled=>"cancelled",
+            TripLifecycleStatus.NoShow=>"noShow",
             _=>throw Incomplete()
         };
         var wireQuote=new WireQuote(quote.Id,quote.CategoryId,snapshot.CategoryName,quote.Seats,
@@ -264,7 +266,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             CaptainId:trip.CaptainId,Captain:captain,Vehicle:vehicle,CompletedAt:trip.CompletedAt,
             FinalFare:trip.FinalFareMinor is {} fare?new Money(fare,"YER"):null,
             ActualDistanceMeters:trip.ActualDistanceMeters,ActualDurationSeconds:trip.ActualDurationSeconds,
-            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.CancellationReasonCode);
+            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.Status==TripLifecycleStatus.NoShow?"rider_no_show_reported":trip.CancellationReasonCode);
     }
     private void CheckSession(LoginSession s)
     {

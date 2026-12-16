@@ -98,7 +98,7 @@ final class RiderCashBookingController extends ChangeNotifier {
 
   Future<bool> book(FareQuote quote, Address pickup, Address destination) async {
     if (!live || busy || cancellationUnresolved || recoveryRequired) return false;
-    if (_trip != null && !['completed', 'cancelled'].contains(_trip!.status)) {
+    if (_trip != null && !['completed', 'cancelled','noShow'].contains(_trip!.status)) {
       error = 'توجد رحلة جارية'; notifyListeners(); return false;
     }
     if (_pending == null) {
@@ -368,11 +368,11 @@ final class RiderCashBookingController extends ChangeNotifier {
   void _validate(Trip result) {
     if (result.riderId != _session?.actorId || result.rider.id != result.riderId ||
         result.version < 1 || result.paymentMethod.kind != 'cash' ||
-        !['searching','assigned','arriving','arrived','inProgress','completed','cancelled'].contains(result.status) ||
+        !['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
         result.quote.amount.currency != 'YER' || result.quote.amount.minorUnits < 0 ||
         (result.finalFare != null && (result.finalFare!.currency != 'YER' ||
           result.finalFare!.minorUnits < 0)) ||
-        (['assigned','arriving','arrived','inProgress','completed'].contains(result.status) &&
+        (['assigned','arriving','arrived','inProgress','completed','noShow'].contains(result.status) &&
           (result.captainId == null || result.captain?.id != result.captainId))) {
       throw const FormatException('Inconsistent owned cash trip');
     }

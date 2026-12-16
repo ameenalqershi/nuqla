@@ -181,7 +181,7 @@ final class PendingCaptainCommand {
       {this.fareQuoteId,this.reason}) {
     final uuid=RegExp(r'^[0-9a-fA-F-]{36}$');
     final offer=['accept','reject'].contains(kind);
-    if(!['accept','reject','arrive','start','complete'].contains(kind)||
+    if(!['accept','reject','arrive','start','complete','noShow'].contains(kind)||
         !uuid.hasMatch(id)||!uuid.hasMatch(tripId)||version<1||
         !RegExp(r'^[!-~]{16,128}$').hasMatch(key)||
         (offer ? fareQuoteId!=null : id!=tripId||fareQuoteId==null||!uuid.hasMatch(fareQuoteId!))||

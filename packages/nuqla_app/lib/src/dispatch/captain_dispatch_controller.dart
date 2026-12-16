@@ -171,6 +171,7 @@ final class CaptainDispatchController extends ChangeNotifier {
       'arrive' => ['assigned','arriving'].contains(current.status),
       'start' => current.status == 'arrived' && RegExp(r'^[0-9]{6}$').hasMatch(code ?? ''),
       'complete' => current.status == 'inProgress',
+      'noShow' => current.status == 'arrived' && commandJournal!=null,
       'cash' => current.status == 'completed' && current.paymentStatus == 'pending' &&
           current.finalFare != null && current.finalFare!.minorUnits > 0,
       _ => false,
@@ -239,7 +240,7 @@ final class CaptainDispatchController extends ChangeNotifier {
                 idempotencyKey:command.key,ifMatch:version);
         _validate(receipt);
         final expected=switch(command.kind){
-          'accept'=>'assigned','arrive'=>'arrived','start'=>'inProgress','complete'=>'completed',_=>'',
+          'accept'=>'assigned','arrive'=>'arrived','start'=>'inProgress','complete'=>'completed','noShow'=>'noShow',_=>'',
         };
         if(receipt.id!=command.tripId||receipt.status!=expected||
             (!offer&&(receipt.version!=command.version+1||receipt.quote.id!=command.fareQuoteId)))
@@ -269,7 +270,7 @@ final class CaptainDispatchController extends ChangeNotifier {
       if(!offer&&refusal!=null&&result.version==command.version) {
         final valid=switch(command.kind){
           'arrive'=>['assigned','arriving'].contains(result.status),
-          'start'=>result.status=='arrived','complete'=>result.status=='inProgress',_=>false,
+          'start'||'noShow'=>result.status=='arrived','complete'=>result.status=='inProgress',_=>false,
         };
         if(!valid)throw const FormatException('Command state changed without revision');
       }
@@ -337,7 +338,7 @@ final class CaptainDispatchController extends ChangeNotifier {
       _validate(result);
       final expected = switch(command.kind) {
         'accept' => 'assigned', 'arrive' => 'arrived', 'start' => 'inProgress',
-        'complete' => 'completed', _ => '',
+        'complete' => 'completed', 'noShow'=>'noShow', _ => '',
       };
       if (result.id != (command.tripId ?? command.id) || result.status != expected ||
           (command.kind != 'accept' && (result.version != command.version+1 ||
@@ -389,7 +390,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   bool releaseTerminal() {
     final current=trip;
     if(current==null||busy||unresolved||
-        !(current.status=='cancelled'||(current.status=='completed'&&current.paymentStatus=='succeeded')))return false;
+        !(['cancelled','noShow'].contains(current.status)||(current.status=='completed'&&current.paymentStatus=='succeeded')))return false;
     _trip=null;cashConfirmed=false;notifyListeners();return true;
   }
 
@@ -405,7 +406,7 @@ final class CaptainDispatchController extends ChangeNotifier {
         result.rider.id != result.riderId || result.version < 1 ||
         result.paymentMethod.kind != 'cash' || result.quote.amount.currency != 'YER' ||
         result.quote.amount.minorUnits < 0 || result.vehicle == null ||
-        !['assigned','arriving','arrived','inProgress','completed','cancelled'].contains(result.status) ||
+        !['assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
         (result.status == 'completed' && (result.finalFare == null ||
           result.finalFare!.currency != 'YER' || result.finalFare!.minorUnits < 0))) {
       throw const FormatException('Inconsistent owned trip');

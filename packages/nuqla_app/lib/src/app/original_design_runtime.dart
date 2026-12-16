@@ -188,7 +188,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _notice(c,'تحقق من نتيجة الطلب السابق أولاً');return;
     }
     final trip=_cashBooking?.trip;
-    if(trip!=null&&!['completed','cancelled'].contains(trip.status)) {
+    if(trip!=null&&!['completed','cancelled','noShow'].contains(trip.status)) {
       final next=_riderTripScreen();if(next!=null)_go(c,next,replace:true);return;
     }
     if(!_currentRoute(c)||!identical(auth.session,session))return;
@@ -249,7 +249,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (controller == null || config == null || session == null ||
         session.role != 'rider' || auth.busy || _fareLoading) return;
     if (dependencies.enableTripRecovery && !await _recoverTrip(c)) return;
-    if (_cashBooking?.trip != null && !['completed','cancelled'].contains(_cashBooking!.trip!.status)) {
+    if (_cashBooking?.trip != null && !['completed','cancelled','noShow'].contains(_cashBooking!.trip!.status)) {
       final next=_riderTripScreen();
       if(next!=null)_go(c,next,replace:true);
       return;
@@ -361,7 +361,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   String _historyStatus(Trip t)=>switch(t.status){
     'searching'=>'قيد البحث','assigned'||'arriving'=>'الكابتن في الطريق',
-    'arrived'=>'وصل الكابتن','inProgress'=>'جارية','completed'=>'مكتملة','cancelled'=>'ملغاة',_=>'غير متاحة',
+    'arrived'=>'وصل الكابتن','inProgress'=>'جارية','completed'=>'مكتملة','cancelled'=>'ملغاة','noShow'=>'بلاغ عدم حضور',_=>'غير متاحة',
   };
   String _historyTitle(Trip t)=>role=='rider'?t.destination.label:'الرحلة ${t.referenceNumber}';
   String _historyText(String key){
@@ -489,7 +489,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     'arrived' => _dispatch?.pendingKind=='start'?5:4,
     'inProgress' => 6,
     'completed' => 7,
-    'cancelled' => 1,
+    'cancelled' || 'noShow' => 1,
     _ => null,
   };
 
@@ -642,7 +642,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     } else {
       if(d.error!=null)_notice(c,d.error!);
       if(d.releaseTerminal()) {
-        _duty?.invalidate();_go(c,1,replace:true);return;
+        _duty?.invalidate();
+        if(action=='noShow'){
+          _notice(c,'تم إنهاء الرحلة دون رسوم وفق البلاغ المسجل');
+          Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+        }else _go(c,1,replace:true);
+        return;
       }
       final next = _captainTripScreen();
       // A definitive rejected code leaves the user on the original code
@@ -679,7 +684,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           'arrived' => 'وصلت إلى نقطة الالتقاء',
           'inProgress' => 'اتجه إلى الوجهة',
           'completed' => 'تمت الرحلة بنجاح',
-          'cancelled' => 'ألغيت الرحلة', _ => 'غير متاح',
+          'cancelled' => 'ألغيت الرحلة','noShow'=>'بلاغ عدم حضور', _ => 'غير متاح',
         };
     if (key == 'captain-trip-unavailable') return 'غير متاح';
     if (trip == null) return '—';
@@ -712,7 +717,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     'arrived' => 34,
     'inProgress' => 36,
     'completed' => 9,
-    'cancelled' => 50,
+    'cancelled' || 'noShow' => 50,
     _ => null,
   };
 
@@ -925,7 +930,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           return false;
         }
         if(move())return;
-        if(!['completed','cancelled'].contains(trip.status)||
+        if(!['completed','cancelled','noShow'].contains(trip.status)||
             (trip.status=='completed'&&trip.paymentStatus=='pending')) {
           final refreshed=await rider.refresh();
           if(current()) {
@@ -939,7 +944,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           if(!current())return false;
           final trip=captain.trip;
           if(trip==null)return false;
-          if(trip.status=='cancelled'||(trip.status=='completed'&&trip.paymentStatus=='succeeded')) {
+          if(['cancelled','noShow'].contains(trip.status)||(trip.status=='completed'&&trip.paymentStatus=='succeeded')) {
             if(!captain.releaseTerminal())return false;
             field('trip-start-input').clear();
             _duty?.invalidate();
@@ -1034,8 +1039,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if (booking?.canConfirmCancellation != true) return 'انتهت صلاحية العرض';
       return _money(q.fee);
     }
-    if (key == 'trip-cancel-title') return trip?.status == 'cancelled' ? 'ألغيت الرحلة' : 'الإلغاء غير مؤكد';
-    if (key == 'trip-cancel-info') return trip?.status == 'cancelled' ? 'تم إلغاء الحجز وفق نتيجة الخادم' : 'تعذر التحقق من الإلغاء';
+    if (key == 'trip-cancel-title') return trip?.status == 'noShow' ? 'بلاغ عدم حضور' : trip?.status == 'cancelled' ? 'ألغيت الرحلة' : 'الإلغاء غير مؤكد';
+    if (key == 'trip-cancel-info') return trip?.status == 'noShow' ? 'أُنهي الحجز بناءً على بلاغ؛ دون رسوم' : trip?.status == 'cancelled' ? 'تم إلغاء الحجز وفق نتيجة الخادم' : 'تعذر التحقق من الإلغاء';
 
     if (key == 'trip-status') {
       if (trip == null) return 'الرحلة غير متاحة';
@@ -1046,7 +1051,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         'arrived' => 'وصل الكابتن',
         'inProgress' => 'الرحلة جارية',
         'completed' => 'مكتملة',
-        'cancelled' => 'ألغيت الرحلة',
+        'cancelled' => 'ألغيت الرحلة','noShow'=>'بلاغ عدم حضور',
         _ => 'حالة غير متاحة',
       };
     }
@@ -1479,6 +1484,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key == 'trip-start-input') {
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
+    }
+    if(key.startsWith('no-show-')){
+      final d=_dispatch;
+      return _replacement(original,switch(key){
+        'no-show-title'=>'بلاغ عدم حضور الراكب',
+        'no-show-wait'=>'يتحقق الخادم',
+        'no-show-reason'=>'بلاغ الكابتن',
+        'no-show-fee'=>'دون رسوم',
+        'no-show-confirm'=>d?.busy==true?'جارٍ التحقق':d?.unresolved==true?'إعادة المحاولة':'تأكيد البلاغ',
+        _=>'غير متاح',
+      });
     }
     if(key=='rating-stars')return _stars(original);
     if(key=='rating-comment')return _input(key,original,length:1000,hint:'اختياري',
@@ -2086,12 +2102,21 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         return list.where((a)=>!_dispatch!.unresolved ||
             (_dispatch!.pendingKind == 'accept' && a.target == 3)).toList();
       }
+      if(screen.number==31){
+        final d=_dispatch!;
+        return list.where((a)=>a.target==null
+          ? !d.busy&&!d.unresolved
+          : dependencies.enableReportedNoShow&&d.trip?.status=='arrived'&&!d.busy&&
+            (!d.unresolved||d.pendingKind=='noShow')).toList();
+      }
       if (screen.number == 52 && _dispatch!.unresolved) {
         return list.where((a)=>a.target == 1).toList();
       }
       if ([3,4,5,6,7].contains(screen.number)) {
         if (_dispatch!.trip == null) return [];
-        return list.where((a)=>!['captain-04-fig-32:2698'].contains(a.id)).toList();
+        return list.where((a)=>a.id!='captain-04-fig-32:2698'||
+            (dependencies.enableReportedNoShow&&_dispatch!.trip?.status=='arrived'&&
+              !_dispatch!.busy&&(!_dispatch!.unresolved||_dispatch!.pendingKind=='noShow'))).toList();
       }
     }
 
@@ -2651,7 +2676,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if (_cashBooking != null && screen == 56) return action.id != 'rider-56-fig-32:2662';
       if (_cashBooking != null && [32,33,34,35,36,9,50].contains(screen)) {
-        if (screen == 50 && t == 2 && _cashBooking!.trip?.status == 'cancelled') {
+        if (screen == 50 && t == 2 && ['cancelled','noShow'].contains(_cashBooking!.trip?.status)) {
           Navigator.of(c).pushNamedAndRemoveUntil('/screen/2',(r)=>false); return true;
         }
         if (_cashBooking!.cancellationUnresolved) { _go(c,38); return true; }
@@ -2820,6 +2845,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false); return true;
         }
         if (screen == 3 && t == 4) { await _captainTransition(c,'arrive'); return true; }
+        if(screen==4&&t==31&&dependencies.enableReportedNoShow&&
+            d.trip?.status=='arrived'&&!d.busy&&(!d.unresolved||d.pendingKind=='noShow')){
+          _go(c,31);return true;
+        }
+        if(screen==31){
+          if(t==null&&!d.busy&&!d.unresolved)return false;
+          if(t==1&&dependencies.enableReportedNoShow&&d.trip?.status=='arrived')
+            await _captainTransition(c,'noShow');
+          return true;
+        }
         if (screen == 4 && t == 5 && d.trip?.status == 'arrived' && !d.unresolved) {
           _go(c,5,replace:true); return true;
         }

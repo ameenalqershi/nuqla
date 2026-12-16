@@ -47,7 +47,7 @@ public static class TripLifecycleRegistration
         services.AddScoped(s=>new TripTransitionService(s.GetRequiredService<NuqlaDbContext>(),
             s.GetRequiredService<TimeProvider>(),s.GetRequiredService<IDispatchAcceptanceFence>(),
             s.GetRequiredService<ITripArrivalAuthority>(),s.GetRequiredService<TripStartService>(),
-            s.GetService<TripCompletionService>(),s.GetService<TripMeteringAuthority>()));
+            s.GetService<TripCompletionService>(),s.GetService<TripMeteringAuthority>(),s.GetService<TripNoShowService>()));
         return services;
     }
 

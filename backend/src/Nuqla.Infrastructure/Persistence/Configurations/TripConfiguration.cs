@@ -71,15 +71,30 @@ public static class TripConfiguration
             t.HasCheckConstraint("ck_trip_assignment_state", """
                 ("Status" = 'Searching' AND "CaptainId" IS NULL AND "OfferId" IS NULL
                  AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL AND "StartedAt" IS NULL)
-                OR ("Status" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND "CaptainId" IS NOT NULL
+                OR ("Status" IN ('Assigned','Arriving','Arrived','InProgress','Completed','NoShow') AND "CaptainId" IS NOT NULL
                  AND "CaptainId" <> "RiderId" AND "OfferId" IS NOT NULL AND "AssignedAt" IS NOT NULL
-                 AND (("Status" IN ('Arrived','InProgress','Completed') AND "ArrivedAt" IS NOT NULL)
+                 AND (("Status" IN ('Arrived','InProgress','Completed','NoShow') AND "ArrivedAt" IS NOT NULL)
                    OR ("Status" IN ('Assigned','Arriving') AND "ArrivedAt" IS NULL))
                  AND (("Status" IN ('InProgress','Completed') AND "StartedAt" IS NOT NULL)
                    OR ("Status" NOT IN ('InProgress','Completed') AND "StartedAt" IS NULL)))
                 OR ("Status" = 'Cancelled' AND "StartedAt" IS NULL AND
                     (("CaptainId" IS NULL AND "OfferId" IS NULL AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL)
                     OR ("CaptainId" IS NOT NULL AND "CaptainId" <> "RiderId" AND "OfferId" IS NOT NULL AND "AssignedAt" IS NOT NULL)))
+                """);
+            t.HasCheckConstraint("ck_trip_reported_no_show", """
+                ("Status" <> 'NoShow' AND "NoShowPolicyId" IS NULL AND "NoShowPolicyVersion" IS NULL
+                    AND "NoShowWaitSeconds" IS NULL AND "NoShowRadiusMeters" IS NULL AND "NoShowObservedAt" IS NULL
+                    AND "NoShowSequence" IS NULL AND "NoShowLatitude" IS NULL AND "NoShowLongitude" IS NULL AND "NoShowAccuracyMeters" IS NULL)
+                OR ("Status" = 'NoShow' AND "NoShowPolicyId" IS NOT NULL AND "NoShowPolicyId" <> '00000000-0000-0000-0000-000000000000'::uuid
+                    AND "NoShowPolicyVersion" IS NOT NULL AND "NoShowPolicyVersion" > 0
+                    AND "NoShowWaitSeconds" IS NOT NULL AND "NoShowWaitSeconds" BETWEEN 120 AND 1800
+                    AND "NoShowRadiusMeters" IS NOT NULL AND "NoShowRadiusMeters" > 0 AND "NoShowRadiusMeters" <= 1000
+                    AND "NoShowObservedAt" IS NOT NULL AND "NoShowObservedAt" BETWEEN "ArrivedAt" + ("NoShowWaitSeconds" * interval '1 second') AND "UpdatedAt"
+                    AND "NoShowSequence" IS NOT NULL AND "NoShowSequence" >= 0
+                    AND "NoShowLatitude" IS NOT NULL AND "NoShowLatitude" BETWEEN -90 AND 90
+                    AND "NoShowLongitude" IS NOT NULL AND "NoShowLongitude" BETWEEN -180 AND 180
+                    AND "NoShowAccuracyMeters" IS NOT NULL AND "NoShowAccuracyMeters" BETWEEN 0 AND "NoShowRadiusMeters"
+                    AND "PaymentMethodId" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)
                 """);
             t.HasCheckConstraint("ck_trip_cancellation", """
                 ("Status" <> 'Cancelled' AND "CancellationQuoteId" IS NULL AND "CancellationReasonCode" IS NULL AND "CancelledAt" IS NULL)

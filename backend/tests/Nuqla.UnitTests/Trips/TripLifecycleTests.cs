@@ -197,4 +197,28 @@ public sealed class TripLifecycleTests
         Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",5,new string('x',1001),hash,end));
         Assert.Throws<ArgumentException>(()=>new TripParticipantRating(trip,Rider,"rider",5,null,hash,end.AddSeconds(-1)));
     }
+
+    [Fact]
+    public void Reported_no_show_requires_arrival_wait_and_pickup_fix_and_is_terminal()
+    {
+        var trip=TripLifecycle.CreateSearching(TripId,Rider,Nuqla.Domain.Payments.InitialCashPolicy.MethodId,Quote());
+        var policy=Guid.NewGuid();
+        var at=Now.AddSeconds(123);
+        var fix=new LocationObservation(trip.PickupPoint,at,5,12);
+        Assert.Throws<InvalidOperationException>(()=>trip.ReportNoShow(1,Captain,policy,1,120,100,fix,at));
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        trip.MarkArrived(2,Captain,Now.AddSeconds(3));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReportNoShow(3,Captain,policy,1,120,100,
+            new(trip.PickupPoint,at.AddSeconds(-1),5,11),at));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReportNoShow(3,Captain,policy,1,120,100,
+            new(trip.DestinationPoint,at,5,12),at));
+        Assert.Throws<InvalidOperationException>(()=>trip.ReportNoShow(3,Captain,policy,1,120,100,
+            new(trip.PickupPoint,at,101,12),at));
+        trip.ReportNoShow(3,Captain,policy,1,120,100,fix,at);
+        Assert.Equal(TripLifecycleStatus.NoShow,trip.Status);
+        Assert.Equal(4,trip.Version);Assert.Equal(policy,trip.NoShowPolicyId);
+        Assert.Equal(12,trip.NoShowSequence);Assert.Null(trip.FinalFareMinor);
+        Assert.False(trip.CanCancelBeforeStart);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkStarted(4,Captain,at));
+    }
 }
