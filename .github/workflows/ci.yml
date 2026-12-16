@@ -82,3 +82,7 @@ jobs:
         working-directory: apps/${{ matrix.app }}
       - run: flutter test --concurrency=1
         working-directory: apps/${{ matrix.app }}
+      - name: Compile the captain Android GPS bridge
+        if: matrix.app == 'captain'
+        run: flutter build apk --debug --dart-define=NUQLA_CASH_CYCLE=true --dart-define=NUQLA_CAPTAIN_GPS=true --dart-define=NUQLA_GPS_INTERVAL_SECONDS=5 --dart-define=NUQLA_GPS_MAX_AGE_SECONDS=15 --dart-define=NUQLA_GPS_MAX_ACCURACY_METERS=10
+        working-directory: apps/captain

@@ -22,6 +22,7 @@ import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
+import '../device_location/captain_location_publisher.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -51,6 +52,12 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _duty!.addListener(_changed);
       _dispatch = CaptainDispatchController(dependencies.api,auth);
       _dispatch!.addListener(_changed);
+      final source=dependencies.locationSource, policy=dependencies.locationPolicy;
+      if (source!=null && policy!=null) {
+        _gps=CaptainLocationPublisher(dependencies.sendCaptainLocation,auth,source,policy);
+        _gps!.addListener(_changed);
+      }
+
     }
     if (role == 'control') {
       _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
@@ -213,6 +220,29 @@ final class OriginalDesignRuntime extends DesignRuntime {
   CaptainDutyController? _duty;
   int? _confirmedDutyEntry;
   CaptainDispatchController? _dispatch;
+  CaptainLocationPublisher? _gps;
+  bool _gpsOfferHeld=false, _gpsOfferLoading=false, _dutyChanging=false;
+
+  void _syncGps() {
+    final gps=_gps;
+    if (gps==null) return;
+    final status=_dispatch?.trip?.status;
+    final active=['assigned','arriving','arrived','inProgress'].contains(status);
+    gps.require(active || (_duty?.data?.availability=='online' && status==null));
+    // Expiration is bounded by the original server offer. Do not suppress
+    // heartbeats indefinitely after the user abandons the offer screen.
+    if (_gpsOfferHeld && !_gpsOfferLoading &&
+        (_dispatch?.offer==null || _dispatch?.expired==true)) {
+      _gpsOfferHeld=false;
+      gps.release();
+    }
+  }
+
+  void _releaseGpsOffer() {
+    if (!_gpsOfferHeld) return;
+    _gpsOfferHeld=false; _gps?.release();
+  }
+
   String? _rejectReason;
 
   int? _captainTripScreen() => switch (_dispatch?.trip?.status) {
@@ -241,8 +271,30 @@ final class OriginalDesignRuntime extends DesignRuntime {
     if (_duty?.data?.availability != 'online') {
       _notice(c,'تحقق من توفر الكابتن أولاً'); return;
     }
+    final gps=_gps;
+    if (gps!=null) {
+      if (_gpsOfferLoading) return;
+      _gpsOfferLoading=true;
+      try {
+        if (!await gps.authorize() || !_currentRoute(c)) {
+          if (_currentRoute(c)) _notice(c,gps.error ?? 'اسمح بالموقع الدقيق');
+          return;
+        }
+        if (!gps.fresh) {
+          final sent=await gps.ensureFresh();
+          if (_currentRoute(c)) _notice(c,sent?'تم تحديث الموقع؛ تحقق من العروض مجددًا':gps.error ?? 'تعذر تحديث الموقع');
+          return;
+        }
+        _gpsOfferHeld=true;
+        await gps.hold();
+        if (!_currentRoute(c)) { _releaseGpsOffer(); return; }
+      } finally { _gpsOfferLoading=false; }
+    }
+    _gpsOfferLoading=true;
     final ok = await d.loadOffer();
-    if (!_currentRoute(c)) return;
+    _gpsOfferLoading=false;
+    if (!_currentRoute(c)) { _releaseGpsOffer(); return; }
+    if (!ok || d.offer==null || d.expired) _releaseGpsOffer();
     if (ok && d.offer != null && !d.expired) {
       _rejectReason = null; _go(c,2);
     } else {
@@ -259,12 +311,13 @@ final class OriginalDesignRuntime extends DesignRuntime {
     if (!accept && _rejectReason == null && !d.unresolved) {
       _notice(c,'اختر سبب الرفض'); return;
     }
-    if (d.expired && !d.unresolved) { _go(c,38,replace:true); return; }
+    if (d.expired && !d.unresolved) { _releaseGpsOffer(); _go(c,38,replace:true); return; }
     final ok = d.unresolved
         ? await d.retry()
         : accept ? await d.accept() : await d.reject(_rejectReason!);
     if (!_currentRoute(c)) return;
     if (ok) {
+      _releaseGpsOffer();
       _rejectReason = null;
       if (accept && _captainTripScreen() == 3) {
         _duty?.invalidate();
@@ -273,6 +326,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
         Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
       }
     } else if (d.offer == null && !d.unresolved) {
+      _releaseGpsOffer();
       _notice(c,d.error ?? 'العرض غير متاح');
       _go(c,38,replace:true);
     } else {
@@ -289,6 +343,17 @@ final class OriginalDesignRuntime extends DesignRuntime {
     }
     if (d.unresolved && d.pendingKind != action) {
       _notice(c,'تحقق من نتيجة العملية السابقة أولاً'); return;
+    }
+    final gps=_gps;
+    if (gps!=null && action!='cash' && !d.unresolved) {
+      if (!await gps.authorize() || !_currentRoute(c)) {
+        if (_currentRoute(c)) _notice(c,gps.error ?? 'اسمح بالموقع الدقيق');
+        return;
+      }
+      if (!await gps.ensureFresh() || !_currentRoute(c)) {
+        if (_currentRoute(c)) _notice(c,gps.error ?? 'يلزم موقع GPS حديث');
+        return;
+      }
     }
     final ok = d.unresolved ? await d.retry() : await d.transition(action,code:code);
     if (!_currentRoute(c)) return;
@@ -327,7 +392,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   String _captainTripText(String key) {
     final d = _dispatch, trip = d?.trip;
-    if (key == 'captain-trip-map') return 'خريطة غير حية';
+    if (key == 'captain-trip-map') return _gps?.error != null ? 'الموقع غير متاح' : 'خريطة غير حية';
     if (key == 'captain-trip-title') return trip == null ? 'الرحلة غير متاحة'
         : d!.error != null ? 'تعذر تحديث الرحلة' : switch(trip.status) {
           'assigned' || 'arriving' => 'اتجه إلى نقطة الالتقاء',
@@ -397,17 +462,33 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   Future<void> _setDuty(BuildContext context, bool online) async {
     final duty = _duty;
-    if (duty == null || duty.busy) return;
-    if (duty.data == null && !await duty.load()) {
-      if (_currentRoute(context)) _notice(context, duty.error ?? 'تعذر تحميل الحالة');
-      return;
-    }
-    if (!_currentRoute(context)) return;
-    if (await duty.setOnline(online) && _currentRoute(context)) {
-      _confirmedDutyEntry = online ? 1 : 21;
-      _go(context, _confirmedDutyEntry!, replace: true);
-    } else if (_currentRoute(context)) {
-      _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
+    if (duty == null || duty.busy || _dutyChanging) return;
+    _dutyChanging=true;
+    final gps=_gps;
+    try {
+      if (gps!=null) {
+        if (online && (!await gps.authorize() || !_currentRoute(context))) {
+          if (_currentRoute(context)) _notice(context,gps.error ?? 'اسمح بالموقع الدقيق');
+          return;
+        }
+        _gpsOfferHeld=false;
+        await gps.hold();
+      }
+      // GPS heartbeats change the server composite duty revision.
+      if ((gps!=null || duty.data == null) && !await duty.load()) {
+        if (_currentRoute(context)) _notice(context, duty.error ?? 'تعذر تحميل الحالة');
+        return;
+      }
+      if (!_currentRoute(context)) return;
+      if (await duty.setOnline(online) && _currentRoute(context)) {
+        _confirmedDutyEntry = online ? 1 : 21;
+        _go(context, _confirmedDutyEntry!, replace: true);
+      } else if (_currentRoute(context)) {
+        _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
+      }
+    } finally {
+      _dutyChanging=false;
+      _syncGps(); gps?.release();
     }
   }
 
@@ -467,9 +548,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
         'online' => 'متاح الآن', 'offline' => 'غير متصل',
         'busy' => 'مشغول', 'break' => 'استراحة', _ => 'الحالة غير متاحة',
       },
-      'duty-description' => data == null ? 'تعذر التحقق من حالة الكابتن'
+      'duty-description' => _gps?.error != null ? _gps!.error! : data == null ? 'تعذر التحقق من حالة الكابتن'
           : data.availability == 'online' ? 'أنت متصل' : 'الحالة مؤكدة من الخادم',
-      'duty-offers' => _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : 'اضغط للتحقق من العروض',
+      'duty-offers' => _gps!=null && !_gps!.fresh ? 'تحقق من الموقع لاستقبال الطلبات' :
+          _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : 'اضغط للتحقق من العروض',
       'duty-map' => 'خريطة غير حية',
       _ => '—',
     };
@@ -788,6 +870,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   void _changed() {
     if (_disposed) return;
+    _syncGps();
     final actor = auth.session?.actorId;
     if (_actor != actor) {
       _epoch++;
@@ -2028,6 +2111,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     } else if (role == 'captain') {
       if (_dispatch != null) {
         final d = _dispatch!;
+        if (screen == 53 && t == 1) { _go(c,1,replace:true); return true; }
+
         if (screen == 1 && t == 2) { await _openOffer(c); return true; }
         if (screen == 2 && t == 3) { await _respondOffer(c,accept:true); return true; }
         if (screen == 2 && t == 52) {
@@ -2130,6 +2215,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
     _controlPricing?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
+    _gps?.removeListener(_changed);
+    _gps?.dispose();
     _dispatch?.removeListener(_changed);
     _dispatch?.dispose();
     _duty?.removeListener(_changed);

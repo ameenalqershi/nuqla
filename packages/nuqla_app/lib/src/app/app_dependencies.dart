@@ -5,6 +5,9 @@ import '../authentication/data/api_session_repository.dart';
 import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
+import 'package:flutter/foundation.dart';
+import '../device_location/captain_location_publisher.dart';
+export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
 
@@ -23,7 +26,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
@@ -31,13 +34,34 @@ final class AppDependencies {
     _transport = TimeoutClient(transport ?? http.Client());
     _repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
+    if (role == 'captain' && enableCashCycle) {
+      final enabled = const bool.fromEnvironment('NUQLA_CAPTAIN_GPS');
+      if (captainLocationSource != null || captainLocationPolicy != null) {
+        if (captainLocationSource == null || captainLocationPolicy == null) throw ArgumentError('GPS source and policy must be provided together');
+        locationSource=captainLocationSource; locationPolicy=captainLocationPolicy;
+      } else if (enabled && !kIsWeb && defaultTargetPlatform==TargetPlatform.android) {
+        locationSource=const AndroidDeviceLocationSource();
+        locationPolicy=CaptainLocationPolicy(
+          interval:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_INTERVAL_SECONDS')),
+          maximumAge:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_MAX_AGE_SECONDS')),
+          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_GPS_MAX_ACCURACY_METERS')).toDouble());
+      }
+    }
+
   }
   /// Explicit qualification switch. Production entry points do not enable it.
   final bool enableReportingDashboard;
   final bool enableCashEarnings;
   final bool enableCashCycle;
+  DeviceLocationSource? locationSource;
+  CaptainLocationPolicy? locationPolicy;
   final RiderFareQualification? riderFareQualification;
   final ControlPricingScope? controlPricingScope;
+  // Never rotate into another session while uploading a captured observation.
+  Future<void> sendCaptainLocation(Session session,LocationUpdate fix) =>
+      NuqlaClient(baseUri:api.baseUri,transport:_transport,
+          accessToken:() async => !auth.busy && identical(auth.session,session)
+              ? session.accessToken : null).updateLocation(body:fix);
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
   late final ApiSessionRepository _repository;
