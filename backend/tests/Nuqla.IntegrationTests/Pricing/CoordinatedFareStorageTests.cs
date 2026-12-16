@@ -471,8 +471,19 @@ public sealed class CoordinatedFareStorageTests
                 return await scope.ServiceProvider.GetRequiredService<DispatchSweepService>()
                     .IssuePageAsync(tripId,null,default);
             }
-            var sweep=await Task.WhenAll(Sweep(trip.Id),Sweep(trip.Id));
+            // Run the actual scheduler step (without enabling an
+            // uncontrolled timer in the deterministic HTTP fixture).
+            async Task<DispatchCycleRunner.Step> Cycle(DispatchCycleRunner.Cursor cursor)
+            {
+                await using var scope=app.Services.CreateAsyncScope();
+                var cycle=new DispatchCycleRunner(scope.ServiceProvider.GetRequiredService<NuqlaDbContext>(),
+                    clock,scope.ServiceProvider.GetRequiredService<DispatchSweepService>());
+                return await cycle.RunStepAsync(cursor,default);
+            }
+            var sweep=await Task.WhenAll(Cycle(new()),Cycle(new()));
             Assert.Equal(1,sweep.Sum(x=>x.Issued));
+            Assert.All(sweep,s=>{Assert.False(s.Wrapped);Assert.Equal(trip.Id,s.Next.AfterTrip);});
+            Assert.True((await Cycle(sweep[0].Next)).Wrapped);
             Assert.Equal(0,(await Sweep(trip.Id)).Issued);
             var pending=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync();
             Assert.Equal(700,pending.PickupDistanceMeters);
