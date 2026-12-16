@@ -12,4 +12,6 @@ public sealed record Staff(
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email = null,
     [property: JsonPropertyName("roleId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RoleId = null,
-    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null);
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
+    [property: JsonPropertyName("activationCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ActivationCode = null,
+    [property: JsonPropertyName("activationExpiresAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? ActivationExpiresAt = null);

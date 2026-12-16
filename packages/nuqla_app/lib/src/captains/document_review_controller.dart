@@ -24,6 +24,7 @@ final class DocumentReviewController extends ChangeNotifier {
   int _generation=0;
   String? error,_captainId,_reason;
   Document? _target;
+  String? _number;
   final _opened=<String>{};
   // One key per exact command, so a lost reply is retried and never repeated.
   final _keys=<String,String>{};
@@ -37,6 +38,8 @@ final class DocumentReviewController extends ChangeNotifier {
   bool opened(Document d)=>_opened.contains(d.id);
   Document? get target=>canDecide?_target:null;
   String? get reasonCode=>_reason;
+  /// Typed by the captain; compare it with the identity photo.
+  String? get nationalNumber=>canDecide?_number:null;
   bool get canReject=>!busy&&target!=null&&_reason!=null;
 
   void begin(String captainId){
@@ -47,12 +50,17 @@ final class DocumentReviewController extends ChangeNotifier {
     if(busy||!reasons.containsKey(code))return;
     _reason=code;notifyListeners();
   }
-  void _reset(){busy=false;error=null;_captainId=null;_target=null;_reason=null;_opened.clear();_keys.clear();}
+  void _reset(){busy=false;error=null;_captainId=null;_target=null;_reason=null;_number=null;_opened.clear();_keys.clear();}
 
   Future<Uint8List?> open(Document d)async{
     final file=d.file;
     if(!canOpen||file==null)return null;
     return _run<Uint8List>((api,current)async{
+      final captain=_captainId;
+      if(_number==null&&captain!=null&&canDecide&&_may(const ['cap-01.getCaptainById'])){
+        _number=(await api.getCaptainById(id:captain)).nationalNumber;
+        if(!current())return null;
+      }
       final bytes=await files.download(await api.getAttachmentAccess(id:file.id));
       if(!current())return null;
       _opened.add(d.id);

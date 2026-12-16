@@ -38,11 +38,17 @@ public sealed class PostgresResourceAuthorization(DbContext db, TimeProvider clo
         if ((await db.Database.SqlQuery<Guid>($"""
             SELECT "Id" AS "Value" FROM identity.sessions WHERE "Id" = {actor.SessionId} AND "ActorId" = {actor.Id} FOR SHARE
             """).ToListAsync(ct)).Count != 1) throw AppFault.Forbidden();
-        if ((await db.Database.SqlQuery<long>($"""
+        var exact = await db.Database.SqlQuery<long>($"""
             SELECT "Version" AS "Value" FROM "authorization".resource_grants
             WHERE "ActorId" = {actor.Id} AND "Permission" = {permission}
               AND "ResourceKind" = {resourceKind} AND "ResourceId" = {resourceId} FOR SHARE
-            """).ToListAsync(ct)).Count != 1) throw AppFault.Forbidden();
+            """).ToListAsync(ct);
+        // Without an exact grant, the staff member's own city may cover the resource.
+        var assigned = exact.Count != 0 || db.Model.FindEntityType(typeof(StaffAssignment)) is null ? [] :
+            await db.Database.SqlQuery<long>($"""
+                SELECT "Version" AS "Value" FROM "authorization".staff_assignments WHERE "ActorId" = {actor.Id} FOR SHARE
+                """).ToListAsync(ct);
+        if (exact.Count + assigned.Count != 1) throw AppFault.Forbidden();
         // Avoid returning tracked stale values from the caller's DbContext.
         var account = await db.Set<UserAccount>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == actor.Id, ct);
         var session = await db.Set<LoginSession>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == actor.SessionId &&
@@ -53,8 +59,9 @@ public sealed class PostgresResourceAuthorization(DbContext db, TimeProvider clo
         if (account is not { Role: "control", Status: "active" } ||
             !account.Permissions.Contains(permission, StringComparer.Ordinal) ||
             session is null || session.RevokedAt is not null || session.UsedAt is not null || session.CreatedAt > now || session.AccessExpiresAt <= now ||
-            grant is null || !grant.Allows(actor.Id, permission, resourceKind, resourceId, now))
+            (grant is not null && !grant.Allows(actor.Id, permission, resourceKind, resourceId, now)) ||
+            (grant is null && !await StaffScope.Resources(db, actor.Id, permission, resourceKind, now).AnyAsync(id => id == resourceId, ct)))
             throw AppFault.Forbidden();
-        return grant.Version;
+        return grant?.Version ?? assigned[0];
     }
 }

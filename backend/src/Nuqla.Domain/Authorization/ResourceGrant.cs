@@ -1,6 +1,6 @@
 namespace Nuqla.Domain.Authorization;
 
-/// <summary>Exact resource and operation grant. No wildcard or implicit administrator access.</summary>
+/// <summary>Exact resource and operation grant. City-wide staff access is a separate, explicit StaffAssignment.</summary>
 public sealed class ResourceGrant
 {
     private ResourceGrant() { }

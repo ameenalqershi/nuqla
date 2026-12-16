@@ -12,6 +12,10 @@ public sealed class AdminCredential
     public long LastTotpStep { get; private set; } = -1;
     public int FailedAttempts { get; private set; }
     public DateTimeOffset? LockedUntil { get; private set; }
+    /// <summary>True once the owner of the credential has signed in with it.</summary>
+    public bool Used => LastTotpStep >= 0;
+    public void Replace(string passwordHash, string totpSecret)
+    { PasswordHash = passwordHash; TotpSecret = totpSecret; LastTotpStep = -1; FailedAttempts = 0; LockedUntil = null; }
     public void Fail(DateTimeOffset now) { FailedAttempts++; if (FailedAttempts >= 5) { LockedUntil = now.AddMinutes(15); FailedAttempts = 0; } }
     public void Succeed(long step) { FailedAttempts = 0; LockedUntil = null; LastTotpStep = step; }
 }

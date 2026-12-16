@@ -1,0 +1,247 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Fleet;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Support;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Identity;
+using Nuqla.Infrastructure.Identity;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Storage;
+using Nuqla.IntegrationTests.Storage;
+
+namespace Nuqla.IntegrationTests.Authorization;
+
+/// <summary>The owner creates staff, who activate their own credentials and then reach
+/// exactly their city. No grant row is written by hand.</summary>
+public sealed class StaffAccessHttpTests
+{
+    [PostgresFact]
+    public async Task StaffActivateAndReachOnlyTheirOwnCity()
+    {
+        var cs = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
+        cs.Database = "nuqla_staff_" + Guid.NewGuid().ToString("N") + "_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options, cs.ConnectionString);
+        NuqlaDbContext Context() => new(options.Options);
+        var clock = new TestClock { Now = new(2026, 12, 17, 4, 0, 0, TimeSpan.Zero) };
+        var captain = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "captain", clock.Now);
+        var stranger = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "captain", clock.Now);
+        var owner = new UserAccount(Guid.NewGuid(), "admin:owner", "control", clock.Now);
+        owner.UpdateProfile("Owner", "owner@example.test", null);
+        var category = new Nuqla.Domain.Fleet.FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+        var elsewhere = Guid.NewGuid();
+        var s3 = new MemoryS3(); var scanner = new StubScanner();
+        using var objects = new HttpClient(s3);
+        try
+        {
+            await using (var db = Context())
+            {
+                await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+                await DatabaseMigrator.MigrateAsync(db);
+                db.AddRange(captain, stranger, category, owner);
+                await StaffProvisioning.EnsureAsync(db, owner, "owner@example.test", Nuqla.Api.Http.OperationAuthorization.AllControlPermissions(), clock.Now, default);
+                await db.SaveChangesAsync();
+            }
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+            builder.WebHost.UseTestServer();
+            var settings = global::RouteRegistrationTests.QualificationSettings();
+            settings["ConnectionStrings:Nuqla"] = cs.ConnectionString;
+            global::RouteRegistrationTests.EnableDocuments(settings);
+            global::RouteRegistrationTests.EnableJoining(settings);
+            settings["Identity:OtpHashKey"] = new string('k', 40);
+            settings["CashCycle:Cities:1:Id"] = elsewhere.ToString();
+            settings["CashCycle:Cities:1:Name"] = "عدن";
+            builder.Configuration.AddInMemoryCollection(settings);
+            builder.AddNuqla();
+            builder.Services.AddFleetCatalog();
+            builder.Services.RemoveAll<TimeProvider>();
+            builder.Services.AddSingleton<TimeProvider>(clock);
+            builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
+            var composition = CashCycleComposition.Configure(builder);
+            builder.Services.RemoveAll<IMalwareScanner>();
+            builder.Services.AddSingleton<IMalwareScanner>(scanner);
+            builder.Services.AddHttpClient("private-storage").ConfigurePrimaryHttpMessageHandler(() => s3);
+            await using var app = builder.Build();
+            app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication(); app.UseRateLimiter(); app.UseAuthorization();
+            composition.Map(app);
+            Nuqla.Api.Identity.IdentityEndpoints.MapIdentity(app);
+            await app.StartAsync();
+            string own, other, control;
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var sessions = scope.ServiceProvider.GetRequiredService<SessionService>();
+                async Task<string> Token(Guid id) => sessions.Create(await db.Set<UserAccount>().SingleAsync(a => a.Id == id)).AccessToken;
+                own = await Token(captain.Id); other = await Token(stranger.Id); control = await Token(owner.Id);
+                await db.SaveChangesAsync();
+            }
+            using var client = app.GetTestClient();
+            var wire = WireValidator.FromEmbeddedContract();
+            async Task<HttpResponseMessage> Send(HttpMethod method, string path, string token, object? body = null, long? version = null, string? key = null)
+            {
+                using var request = new HttpRequestMessage(method, "/api/v1" + path);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                if (token.Length == 0) request.Headers.Authorization = null;
+                if (method == HttpMethod.Post) request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
+                if (version is { } v) request.Headers.TryAddWithoutValidation("If-Match", $"\"{v}\"");
+                if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
+                return await client.SendAsync(request);
+            }
+            async Task<T> Ok<T>(Task<HttpResponseMessage> pending)
+            {
+                using var response = await pending;
+                var text = await response.Content.ReadAsStringAsync();
+                Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode} {text}");
+                return wire.Decode<T>(text);
+            }
+            async Task Refused(int status, Task<HttpResponseMessage> pending)
+            {
+                using var response = await pending;
+                Assert.True(status == (int)response.StatusCode, $"{status} != {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+            }
+            async Task Verify()
+            {
+                await using var scope = app.Services.CreateAsyncScope();
+                foreach (var id in await scope.ServiceProvider.GetRequiredService<IAttachmentVerificationQueue>().ReadPendingAsync(null, 10, default))
+                    await scope.ServiceProvider.GetRequiredService<AttachmentVerificationConsumer>().ConsumeAsync(id, default);
+            }
+            FileUploadRequest File(byte[] content, string purpose = "identity", string type = "image/png") =>
+                new("document.png", type, content.Length, Convert.ToHexStringLower(SHA256.HashData(content)), purpose);
+            async Task<Guid> Upload(byte[] content, string purpose = "identity")
+            {
+                var ticket = await Ok<UploadTicket>(Send(HttpMethod.Post, "/captains/me/documents/upload", own, File(content, purpose)));
+                using var put = new HttpRequestMessage(HttpMethod.Put, ticket.UploadUrl) { Content = new ByteArrayContent(content) };
+                foreach (var header in ticket.RequiredHeaders)
+                    if (!put.Headers.TryAddWithoutValidation(header.Name, header.Value)) put.Content.Headers.TryAddWithoutValidation(header.Name, header.Value);
+                using var stored = await objects.SendAsync(put);
+                stored.EnsureSuccessStatusCode();
+                Assert.Equal("verifying", (await Ok<UploadState>(Send(HttpMethod.Post, $"/captains/me/documents/uploads/{ticket.UploadId}/complete", own))).Status);
+                return ticket.UploadId;
+            }
+
+            var city = global::RouteRegistrationTests.TestCity;
+            var number = "01234567890"; var expires = clock.Now.AddYears(1);
+            foreach (var (token, place) in new[] { (own, city), (other, elsewhere) })
+                await Ok<Captain>(Send(HttpMethod.Post, "/captains/me/registration", token, new CaptainRegistration("Joining captain", place)));
+            var identity = await Upload(S3PrivateStorageTests.Png(1)); var license = await Upload(S3PrivateStorageTests.Png(2));
+            await Verify();
+            await Ok<Captain>(Send(HttpMethod.Post, "/captains/me/identity", own, new CaptainIdentitySubmission(number, identity, license, expires, expires)));
+
+            var roles = (await Ok<StaffRolePage>(Send(HttpMethod.Get, "/staff/roles", control))).Items;
+            Assert.Equal(["المدير العام", "مشرف العمليات", "المحاسب", "موظف الدعم"], roles.Select(r => r.Name));
+            var supervisor = roles[1];
+            var input = new StaffInput("City reviewer", "Reviewer@example.test", supervisor.Id, city);
+            await Refused(403, Send(HttpMethod.Post, "/staff", own, input));
+            await Refused(403, Send(HttpMethod.Post, "/staff", control, input with { RoleId = roles[0].Id }));
+            await Refused(400, Send(HttpMethod.Post, "/staff", control, input with { CityId = Guid.NewGuid() }));
+            var key = Guid.NewGuid().ToString("N");
+            var created = await Ok<Staff>(Send(HttpMethod.Post, "/staff", control, input, key: key));
+            var code = created.ActivationCode!;
+            Assert.Equal(code, (await Ok<Staff>(Send(HttpMethod.Post, "/staff", control, input, key: key))).ActivationCode);
+            await Refused(409, Send(HttpMethod.Post, "/staff", control, input));
+            await using (var db = Context())
+                Assert.DoesNotContain(await db.IdempotencyRecords.Select(r => r.ResponseJson).ToListAsync(), r => r.Contains(code, StringComparison.Ordinal));
+            Assert.All((await Ok<StaffPage>(Send(HttpMethod.Get, "/staff", control))).Items, s => Assert.Null(s.ActivationCode));
+
+            async Task<string> Activate(string email, string activation, string password)
+            {
+                await Refused(401, Send(HttpMethod.Post, "/auth/admin/activate", "", new StaffActivationRequest(email, "NQ-0000-0000-0000-0000", password)));
+                await Refused(400, Send(HttpMethod.Post, "/auth/admin/activate", "", new StaffActivationRequest(email, activation, "short")));
+                var first = await Ok<StaffActivation>(Send(HttpMethod.Post, "/auth/admin/activate", "", new StaffActivationRequest(email, activation, password)));
+                // A lost reply can be repeated until the first sign-in; only the newest secret works.
+                var last = await Ok<StaffActivation>(Send(HttpMethod.Post, "/auth/admin/activate", "", new StaffActivationRequest(email, activation, password)));
+                Assert.NotEqual(first.TotpSecret, last.TotpSecret);
+                var session = await Ok<Session>(Send(HttpMethod.Post, "/auth/admin", "", new AdminLogin(email, password, IdentityTestHost.Totp(last.TotpSecret, clock.Now))));
+                await Refused(401, Send(HttpMethod.Post, "/auth/admin/activate", "", new StaffActivationRequest(email, activation, password)));
+                return session.AccessToken;
+            }
+            var staff = await Activate("reviewer@example.test", code, "a long staff password");
+
+            // The default supervisor does not manage users until the owner allows it.
+            await Refused(403, Send(HttpMethod.Get, "/captains", staff));
+            string[] review = ["cap-01.listCaptains", "cap-01.getCaptainById", "cap-01.listCaptainDocuments", "cap-01.reviewDocument",
+                "cap-01.reviewCaptain", "cap-02.reviewVehicle", "eng-02.getAttachmentAccess", "id-02.listStaffRoles", "id-02.updateStaffRole",
+                "id-02.createStaff", "id-02.updateStaff"];
+            var wider = new StaffRoleInput(supervisor.Name, [.. supervisor.Permissions, .. review]);
+            await Refused(400, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider with { Permissions = ["made.up"] }, 1));
+            await Refused(412, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider, 2));
+            Assert.Equal(2, (await Ok<StaffRole>(Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider, 1))).Version);
+            await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{roles[0].Id}", control, wider, 1));
+            await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", staff, wider, 2));
+            await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{roles[3].Id}", staff, wider, 1));
+            await Refused(403, Send(HttpMethod.Put, $"/staff/{created.Id}", staff, input, created.Version));
+            await Refused(403, Send(HttpMethod.Post, "/staff", staff, input with { Email = "other@example.test", CityId = elsewhere }));
+            await Refused(403, Send(HttpMethod.Post, "/staff", staff, input with { Email = "other@example.test", RoleId = roles[2].Id }));
+
+            // The same captain is reachable, one from another city is not, and no grant exists.
+            Assert.Equal(captain.Id, Assert.Single((await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains", staff))).Items).Id);
+            Assert.Equal(2, (await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains", control))).Items.Count);
+            Assert.Equal(number, (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", staff))).NationalNumber);
+            await Refused(403, Send(HttpMethod.Get, $"/captains/{stranger.Id}", staff));
+            foreach (var document in (await Ok<DocumentPage>(Send(HttpMethod.Get, $"/captains/{captain.Id}/documents", staff))).Items)
+            {
+                await Ok<AttachmentAccess>(Send(HttpMethod.Get, $"/attachments/{document.File!.Id}/access", staff));
+                await Ok<Document>(Send(HttpMethod.Post, $"/documents/{document.Id}/decision", staff, new DocumentDecision("approve"), document.Version));
+            }
+            var summary = (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", staff))).Captain;
+            Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Post, $"/captains/{captain.Id}/decision", staff, new Decision("approve"), summary.Version))).Status);
+            await using (var db = Context())
+            {
+                Assert.Empty(await db.Set<ResourceGrant>().ToListAsync());
+                // An exact revocation overrides the city scope.
+                var revoked = new ResourceGrant(created.Id, "cap-01.getCaptainById", "captain", captain.Id, owner.Id, clock.Now);
+                revoked.Revoke(owner.Id, 1, clock.Now);
+                db.Add(revoked); await db.SaveChangesAsync();
+            }
+            await Refused(403, Send(HttpMethod.Get, $"/captains/{captain.Id}", staff));
+
+            // Moving city moves the scope at once; a reset ends the session and the old credentials.
+            var moved = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere }, created.Version));
+            Assert.Equal(stranger.Id, Assert.Single((await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains", staff))).Items).Id);
+            var reset = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere, ResetAccess = true }, moved.Version));
+            await Refused(401, Send(HttpMethod.Get, "/captains", staff));
+            Assert.NotEqual(code, reset.ActivationCode);
+            clock.Now = clock.Now.AddMinutes(2);
+            staff = await Activate("reviewer@example.test", reset.ActivationCode!, "another staff password");
+            var off = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere, Active = false }, reset.Version));
+            Assert.False(off.Active);
+            await Refused(401, Send(HttpMethod.Get, "/captains", staff));
+            await using (var db = Context())
+            {
+                Assert.Equal(["role.update", "staff.create", "staff.resetAccess", "staff.update", "staff.update"],
+                    (await db.Set<AuditEntry>().Select(a => a.Action).ToListAsync()).Order(StringComparer.Ordinal));
+                var tamper = await Assert.ThrowsAsync<PostgresException>(() =>
+                    db.Database.ExecuteSqlRawAsync("UPDATE \"authorization\".audit_entries SET \"Action\"='x'"));
+                Assert.Equal(PostgresErrorCodes.CheckViolation, tamper.SqlState);
+                await StaffProvisioning.EnsureAsync(db, await db.Set<UserAccount>().SingleAsync(a => a.Id == owner.Id), "owner@example.test",
+                    Nuqla.Api.Http.OperationAuthorization.AllControlPermissions(), clock.Now, default);
+                await db.SaveChangesAsync();
+                Assert.Equal(4, await db.Set<StaffRoleRecord>().CountAsync());
+            }
+            await app.StopAsync();
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await using var db = Context();
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+}

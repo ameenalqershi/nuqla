@@ -82,6 +82,16 @@ jobs:
         working-directory: apps/${{ matrix.app }}
       - run: flutter test --concurrency=1
         working-directory: apps/${{ matrix.app }}
+      # Maven Central answers 429 when every run downloads the same artifacts again.
+      - name: Reuse downloaded Gradle artifacts
+        if: matrix.app == 'rider' || matrix.app == 'captain'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ matrix.app }}-${{ hashFiles(format('apps/{0}/pubspec.lock', matrix.app), format('apps/{0}/android/**/*.gradle*', matrix.app), format('apps/{0}/android/gradle/wrapper/gradle-wrapper.properties', matrix.app)) }}
+          restore-keys: gradle-${{ matrix.app }}-
       - name: Prepare pinned Android NDK with bounded retry
         if: matrix.app == 'rider' || matrix.app == 'captain'
         shell: bash

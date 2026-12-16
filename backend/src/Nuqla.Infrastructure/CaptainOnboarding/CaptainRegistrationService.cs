@@ -43,6 +43,13 @@ public sealed class CaptainRegistrationService(NuqlaDbContext db,TimeProvider cl
     LiveCaptainReviewAuthority authority,AuthorizedCaptainReviewParticipant documents,CaptainRegistrationPolicy policy,
     CaptainDirectoryService directory,IDataProtectionProvider protection)
 {
+    private const string Purpose="Nuqla.NationalNumber.v1";
+    internal static string? Reveal(IDataProtectionProvider protection,string stored)
+    {
+        try{return protection.CreateProtector(Purpose).Unprotect(stored);}
+        catch(CryptographicException){return null;}
+    }
+
     public CityPage ListCities(string? cursor,int limit)
     {
         if(limit is <1 or >100)throw AppFault.Invalid("حد الصفحة غير صالح");
@@ -94,7 +101,7 @@ public sealed class CaptainRegistrationService(NuqlaDbContext db,TimeProvider cl
                 ??throw new AppFault(409,"state_conflict","أكمل الاسم والمدينة أولًا");
             if(await db.Set<CaptainRegistrationRecord>().AnyAsync(r=>r.NationalNumberFingerprint==fingerprint&&r.CaptainId!=actor.Id,ct))
                 throw new AppFault(409,"state_conflict","تعذر قبول الرقم الوطني. تواصل مع الدعم");
-            record.DeclareIdentity(protection.CreateProtector("Nuqla.NationalNumber.v1").Protect(number),fingerprint,clock.GetUtcNow());
+            record.DeclareIdentity(protection.CreateProtector(Purpose).Protect(number),fingerprint,clock.GetUtcNow());
             await documents.StageSubmissionAsync(actor,Guid.NewGuid(),new(policy.IdentityKind,request.IdentityUploadId,request.IdentityExpiresAt),ct);
             await documents.StageSubmissionAsync(actor,Guid.NewGuid(),new(policy.LicenseKind,request.DrivingLicenseUploadId,request.DrivingLicenseExpiresAt),ct);
             return actor.Id;

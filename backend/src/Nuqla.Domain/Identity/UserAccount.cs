@@ -28,4 +28,5 @@ public sealed class UserAccount
     public void SetPermissions(string[] permissions)
     { if (Role != "control") throw new InvalidOperationException(); Permissions = permissions; Version++; }
     public void Suspend() { Status = "suspended"; Version++; }
+    public void Reactivate() { Status = "active"; Version++; }
 }

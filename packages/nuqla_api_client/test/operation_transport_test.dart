@@ -2701,6 +2701,22 @@ void main() {
   expect(result.toJson(),full("TripStatusEventPage"));
   expect(called,1);
  });
+ test("activateStaff HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/auth/admin/activate");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], isNull);
+   expect(jsonDecode(r.body), full("StaffActivationRequest"));
+   return http.Response(jsonEncode(full("StaffActivation")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.activateStaff(body: StaffActivationRequest.fromJson(full("StaffActivationRequest")));
+  expect(result.toJson(),full("StaffActivation"));
+  expect(called,1);
+ });
  test("getAnalyticsSummary HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

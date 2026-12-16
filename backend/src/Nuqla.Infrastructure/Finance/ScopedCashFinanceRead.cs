@@ -38,8 +38,7 @@ internal static class ScopedCashFinanceRead
         return session;
     }
     public static IQueryable<Guid> Grants(NuqlaDbContext db,AuthenticatedActor actor,string permission,string kind,
-        DateTimeOffset now)=>db.Set<ResourceGrant>().AsNoTracking().Where(g=>g.ActorId==actor.Id&&
-        g.Permission==permission&&g.ResourceKind==kind&&g.RevokedAt==null&&g.GrantedAt<=now).Select(g=>g.ResourceId);
+        DateTimeOffset now)=>Nuqla.Infrastructure.Authorization.StaffScope.Resources(db,actor.Id,permission,kind,now);
     public static void Check(TimeProvider clock,LoginSession s)
     {
         var now=clock.GetUtcNow();

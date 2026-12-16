@@ -26,6 +26,8 @@ import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
 import '../captains/captain_documents_controller.dart';
 import '../captains/captain_joining_controller.dart';
+import '../staff/staff_access_controller.dart';
+import '../staff/staff_sheets.dart';
 import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
@@ -129,6 +131,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
           scanInterval:dependencies.documentScanInterval);
       _ownDocuments!.addListener(_changed);
+    }
+    if(dependencies.enableStaffAccess&&role=='control') {
+      _staff=StaffAccessController(auth,dependencies.sessionApi);
+      _staff!.addListener(_changed);
     }
     if(dependencies.enableCaptainRegistration&&role=='captain') {
       _joining=CaptainJoiningController(auth,dependencies.sessionApi,dependencies.privateFiles,
@@ -525,6 +531,75 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
   DocumentReviewController? _review;
+  StaffAccessController? _staff;
+  static const _staffGroups=['عرض الرحلات','إعادة تعيين الكابتن','تعديل التسعير','اعتماد التسويات','عرض التقارير','إدارة المستخدمين'];
+  static const _staffRows={'control-23-fig-19:2346':0,'control-23-fig-19:2348':1,'control-23-fig-19:2350':2,'control-23-fig-19:2352':3};
+  Widget _staffValue(String key,Text original){
+    final x=_staff,index=int.tryParse(key.split('-').last)??-1;
+    if(x==null)return _replacement(original,'غير متاح');
+    if(key.startsWith('control-staff-role-')){
+      final role=index<x.roles.length?x.roles[index]:null,title=key.contains('-title-');
+      if(role==null)return _replacement(original,!title?'':index!=0?'':x.busy?'جارٍ التحميل':'الأدوار غير متاحة');
+      return _replacement(original,title?role.name:role.description??'');
+    }
+    if(key.startsWith('control-role-value-')){
+      return _replacement(original,x.selected==null?'—':switch(x.allowed(index)){true=>'مسموح',false=>'غير مسموح',null=>'مسموح جزئيًا'});
+    }
+    return switch(key){
+      'control-role-name'=>_replacement(original,x.selected?.name??'اختر دورًا'),
+      'control-staff-name'=>_input(key,original,length:100,enabled:!x.busy),
+      'control-staff-email'=>_input(key,original,length:254,enabled:!x.busy,keyboard:TextInputType.emailAddress),
+      'control-staff-role'=>_replacement(original,x.draftRole?.name??'اختر الدور'),
+      'control-staff-city'=>_replacement(original,x.draftCity?.name??'اختر المدينة'),
+      _=>_replacement(original,'—'),
+    };
+  }
+  Future<bool> _activateStaff(BuildContext c,int screen,ScreenAction action)async{
+    final x=_staff!;
+    if(x.busy)return true;
+    if(screen==23){
+      if(action.target==35){if(x.canCreate)return false;_notice(c,'إضافة الموظفين خارج صلاحياتك');return true;}
+      final index=_staffRows[action.id]??-1;
+      if(index<0||index>=x.roles.length)return true;
+      final role=x.roles[index];
+      x.select(role);
+      final edit=await showModalBottomSheet<bool>(context:c,isScrollControlled:true,builder:(_)=>StaffRoleSheet(x,role));
+      if(edit==true&&_currentRoute(c))_go(c,44);
+      return true;
+    }
+    if(screen==44){
+      if(action.id.startsWith('control-44-group-')){
+        if(!x.canEditRole){_notice(c,'تعديل الأدوار خارج صلاحياتك');}
+        else{x.toggle(int.parse(action.id.split('-').last));}
+        return true;
+      }
+      if(!x.changed){_notice(c,'لم تتغير أي صلاحية');return true;}
+      if(await x.saveRole()){if(_currentRoute(c))_go(c,49,replace:true);}
+      else if(_currentRoute(c)){_notice(c,x.error??'تعذر حفظ الصلاحيات');}
+      return true;
+    }
+    if(action.id=='control-35-role'){
+      final role=await chooseFrom(c,'الدور',[for(final r in x.roles)if(!x.isOwner(r))(r,r.name)]);
+      if(role!=null)x.chooseRole(role);
+      return true;
+    }
+    if(action.id=='control-35-city'){
+      final city=await chooseFrom(c,'المدينة',[for(final v in x.cities)(v,v.name)]);
+      if(city!=null)x.chooseCity(city);
+      return true;
+    }
+    final name=_text('control-staff-name'),email=_text('control-staff-email');
+    if(name.length<2||!email.contains('@')||x.draftRole==null||x.draftCity==null){
+      _notice(c,'أكمل الاسم والبريد والدور والمدينة');return true;
+    }
+    final created=await x.create(name,email);
+    if(!_currentRoute(c))return true;
+    if(created==null){_notice(c,x.error??'تعذر إنشاء الحساب');return true;}
+    field('control-staff-name').clear();field('control-staff-email').clear();
+    if(created.activationCode!=null)await showActivation(c,created);
+    if(_currentRoute(c))_go(c,49,replace:true);
+    return true;
+  }
   CaptainJoiningController? _joining;
   static const _vehicleFields=['captain-vehicle-make','captain-vehicle-model','captain-vehicle-plate','captain-vehicle-year'];
   Widget _joiningValue(String key,Text original){
@@ -584,6 +659,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final number=_text('captain-join-number');
       if(number.length<8||x.identity==null||x.license==null){_notice(c,'اكتب الرقم الوطني وأرفق صورتي الهوية والرخصة');return true;}
       if(await x.submitIdentity(number)){
+        if(_disposed)return true;
         field('captain-join-number').clear();
         if(_currentRoute(c)){_notice(c,'أُرسلت الهوية والرخصة للمراجعة');_go(c,25,replace:true);}
       }else if(_currentRoute(c)){_notice(c,x.error??'تعذر إرسال الهوية');}
@@ -749,6 +825,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         Flexible(child:InteractiveViewer(maxScale:6,child:Image.memory(bytes,fit:BoxFit.contain,
           semanticLabel:dependencies.documentKindLabels[d.kind],
           errorBuilder:(_,_,_)=>const Padding(padding:EdgeInsets.all(24),child:Text('تعذر عرض الصورة'))))),
+        if(r.nationalNumber!=null)Padding(padding:const EdgeInsets.only(top:12),
+          child:SelectableText('الرقم الوطني المُدخل: ${r.nationalNumber}',textDirection:TextDirection.rtl)),
         TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('إغلاق')),
       ])));
   }
@@ -2031,6 +2109,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
     if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
     if(key.startsWith('control-document-'))return _reviewValue(key,original);
     if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
@@ -2393,6 +2472,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(_staff!=null&&(screen==23||screen==35&&!_staff!.loaded)){
+      final x=_staff!;
+      unawaited(x.load().then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
+    }
     if(role=='control'&&_captains!=null){
       if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load('approved')));
       if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
@@ -2650,6 +2733,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(a.target==null)a
       else if(_documentKindAt(_ownDocumentRows[a.id]??-1) case final kind?)
         ScreenAction(a.id,_ownDocuments!.kinds[kind]!,a.rect,a.target,visible:a.visible)];
+    if(_staff!=null&&screen.number==35)return [...list,
+      const ScreenAction('control-35-role','الدور',Rect.fromLTWH(20,307,350,75),35),
+      const ScreenAction('control-35-city','المدينة',Rect.fromLTWH(20,398,350,75),35)];
+    if(_staff!=null&&screen.number==44)return [...list,for(var i=0;i<6;i++)
+      ScreenAction('control-44-group-$i',_staffGroups[i],Rect.fromLTWH(20,120+76.0*i,350,65),44)];
     if(_joining!=null&&auth.session!=null&&screen.number==23)return [...list,
       const ScreenAction('captain-23-city','المدينة',Rect.fromLTWH(20,307,350,75),23)];
     if(_joining!=null&&screen.number==24)return [...list,
@@ -3079,6 +3167,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
             _notice(c, 'أدخل البريد وكلمة المرور');
             return true;
           }
+          final code = _text('admin-secret').toUpperCase();
+          if (staffActivationCode.hasMatch(code)) {
+            await showDialog<void>(context: c, barrierDismissible: false,
+                builder: (_) => StaffActivationDialog(dependencies.api, _text('admin-email'), code));
+            if (!_disposed) field('admin-secret').clear();
+            return true;
+          }
           _adminPassword = field('admin-secret').text;
           field('admin-secret').clear();
           _adminOtp = true;
@@ -3138,6 +3233,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(index>=0&&index<rows.length&&action.label==(dependencies.documentKindLabels[rows[index].kind]??rows[index].kind))
         await _openDocumentFile(c,rows[index]);
       return true;
+    }
+    if(_staff!=null){
+      if(screen==26&&t==23)return false;
+      if([23,35,44].contains(screen)&&t!=null)return _activateStaff(c,screen,action);
     }
     if(role=='control'&&_captains!=null){
       final x=_captains!;
@@ -3688,6 +3787,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _captains?.dispose();
     _review?.removeListener(_changed);
     _review?.dispose();
+    _staff?.removeListener(_changed);
+    _staff?.dispose();
     _joining?.removeListener(_changed);
     _joining?.dispose();
     _ownDocuments?.removeListener(_changed);

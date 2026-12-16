@@ -25,10 +25,21 @@ public static class BootstrapCommands
         var repository = scope.ServiceProvider.GetRequiredService<IIdentityRepository>();
         var secrets = (SecretService)scope.ServiceProvider.GetRequiredService<ISecretService>();
         await using var tx = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync("bootstrap:" + email, default);
-        if (await repository.AdminAsync(email, default) != null) throw new InvalidOperationException("Administrator already exists; no credentials were changed.");
+        if (await repository.AdminAsync(email, default) is { } existing)
+        {
+            var current = await repository.AccountAsync(existing.ActorId, default) ?? throw new InvalidOperationException("Administrator account is missing.");
+            // Only a console administrator, never a staff member promoted by re-running this.
+            if (await db.Set<Nuqla.Domain.Authorization.StaffAssignment>().FindAsync(current.Id) is { CityId: not null })
+                throw new InvalidOperationException("This email belongs to a city staff member.");
+            await StaffProvisioning.EnsureAsync(db, current, email, OperationAuthorization.AllControlPermissions(), DateTimeOffset.UtcNow, default);
+            await tx.CommitAsync(default);
+            app.Logger.LogInformation("Administrator already exists: roles and permissions refreshed, no credentials were changed.");
+            return;
+        }
         var account = new UserAccount(Guid.NewGuid(), "admin:" + Guid.NewGuid().ToString("N")[..12], "control", DateTimeOffset.UtcNow);
         account.UpdateProfile("مدير النظام", email, null); account.SetPermissions(OperationAuthorization.AllControlPermissions());
         repository.Add(account); repository.Add(new AdminCredential(account.Id, email, secrets.HashPassword(password), secrets.ProtectTotp(totp)));
+        await StaffProvisioning.EnsureAsync(db, account, email, OperationAuthorization.AllControlPermissions(), DateTimeOffset.UtcNow, default);
         await tx.CommitAsync(default);
         app.Logger.LogInformation("Administrator created. No credentials are logged.");
     }

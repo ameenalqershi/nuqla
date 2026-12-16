@@ -106,8 +106,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         {
             if(!account.Permissions.Contains(permission,StringComparer.Ordinal))throw AppFault.Forbidden();
             var now=clock.GetUtcNow();
-            var grants=db.Set<ResourceGrant>().AsNoTracking().Where(g=>g.ActorId==actor.Id&&g.Permission==permission&&
-                g.ResourceKind=="trip"&&g.RevokedAt==null&&g.GrantedAt<=now).Select(g=>g.ResourceId);
+            var grants=StaffScope.Resources(db,actor.Id,permission,"trip",now);
             query=query.Where(t=>grants.Contains(t.Id));
         }
         if(state is {} st)query=query.Where(t=>t.Status==st);

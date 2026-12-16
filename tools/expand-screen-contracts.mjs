@@ -181,7 +181,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('ProviderPaymentSummary','providerName:str amount:Money status:str');
  define('PaymentOperationsSummary','providers:ProviderPaymentSummary[] failedCount:int refundCount:int');
  define('ForecastZone','zoneId:uuid zoneName:str demand:enum:low|balanced|high peakAt:time');
- define('CaptainAdminSummary','captain:Captain acceptanceBasisPoints?:int payable?:Money');
+ define('CaptainAdminSummary','captain:Captain acceptanceBasisPoints?:int payable?:Money nationalNumber?:str');
  define('ReportFilter','from:time to:time cityId?:uuid categoryId?:uuid paymentMethodId?:uuid status?:str');
  define('ContactTarget','party:enum:rider|captain');
  define('MapContext','cityId:uuid cityName:str streetName?:str districtName?:str point:GeoPoint');
@@ -212,7 +212,11 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('Document','version?:long');
  extend('StaffRole','description?:str');
  replace('AdminLogin','email:str password:str otpCode?:str');
- replace('StaffInput','name:str email:str roleId:uuid cityId:uuid');
+ replace('StaffInput','name:str email:str roleId:uuid cityId:uuid active?:bool resetAccess?:bool');
+ extend('Staff','activationCode?:str activationExpiresAt?:time');
+ define('StaffActivationRequest','email:str activationCode:str password:str');
+ define('StaffActivation','totpSecret:str totpUri:str');
+ A('ID-02','anonymous','post','/auth/admin/activate','activateStaff','StaffActivationRequest','StaffActivation');
  replace('TransferRequest','quoteId:uuid');
  replace('TopUpRequest','quoteId:uuid');
  req('updatePricing','PricingRuleInput');req('updateDispatch','DispatchRuleInput');

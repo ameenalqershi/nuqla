@@ -24345,6 +24345,138 @@
         }
       }
     },
+    "/api/v1/auth/admin/activate": {
+      "post": {
+        "operationId": "activateStaff",
+        "tags": [
+          "ID-02"
+        ],
+        "summary": "activate Staff",
+        "x-roles": [
+          "anonymous"
+        ],
+        "x-work-item": "ID-02",
+        "x-implementation-status": "planned",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffActivation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffActivationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/analytics": {
       "get": {
         "operationId": "getAnalyticsSummary",
@@ -31044,6 +31176,13 @@
           "cityId": {
             "type": "string",
             "format": "uuid"
+          },
+          "activationCode": {
+            "type": "string"
+          },
+          "activationExpiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -31072,6 +31211,12 @@
           "cityId": {
             "type": "string",
             "format": "uuid"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "resetAccess": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -34554,6 +34699,9 @@
           },
           "payable": {
             "$ref": "#/components/schemas/Money"
+          },
+          "nationalNumber": {
+            "type": "string"
           }
         },
         "required": [
@@ -34770,6 +34918,42 @@
           "distanceWeightBasisPoints",
           "ratingWeightBasisPoints",
           "fairnessWeightBasisPoints"
+        ]
+      },
+      "StaffActivationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "activationCode": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "activationCode",
+          "password"
+        ]
+      },
+      "StaffActivation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "totpSecret": {
+            "type": "string"
+          },
+          "totpUri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "totpSecret",
+          "totpUri"
         ]
       },
       "RiderAdminSummaryPage": {
