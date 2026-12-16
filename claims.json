@@ -210,6 +210,7 @@
         "apps/rider/test/cash_booking_original_runtime_test.dart",
         "apps/rider/test/device_pickup_original_runtime_test.dart",
         "apps/rider/test/trip_recovery_original_runtime_test.dart",
+        "apps/rider/test/trip_tracking_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Trips",
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
