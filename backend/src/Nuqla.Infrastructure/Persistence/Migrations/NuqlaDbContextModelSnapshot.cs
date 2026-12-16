@@ -1743,6 +1743,43 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Support.PushDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("SessionFamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("ActorId", "UpdatedAt");
+
+                    b.ToTable("push_devices", "support", t =>
+                        {
+                            t.HasCheckConstraint("ck_push_device_platform", "\"Platform\" IN ('android','ios')");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Support.RecipientNotice", b =>
                 {
                     b.Property<Guid>("Id")

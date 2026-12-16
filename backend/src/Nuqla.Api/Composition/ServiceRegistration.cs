@@ -5,6 +5,7 @@ using System.Threading.RateLimiting;
 using Nuqla.Api.Health;
 using Nuqla.Api.Http;
 using Nuqla.Api.Identity;
+using Nuqla.Api.Messaging;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Profiles;
@@ -43,7 +44,7 @@ public static class ServiceRegistration
         builder.Services.AddHttpClient<ILocationProvider, GoogleLocationProvider>(client => client.Timeout = TimeSpan.FromSeconds(8)).RemoveAllLoggers();
         builder.Services.AddScoped<IIdentityRepository, IdentityRepository>();
         builder.Services.AddScoped<ISecretService, SecretService>();
-        builder.Services.AddScoped<IOtpSender, DevelopmentOtpSender>();
+        builder.AddOtpSender();
         builder.Services.AddScoped<OtpService>(); builder.Services.AddScoped<SessionService>();
         builder.Services.AddScoped<AdminLoginService>(); builder.Services.AddScoped<ProfileService>();
         builder.Services.AddAuthentication("Session").AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>("Session", _ => { });

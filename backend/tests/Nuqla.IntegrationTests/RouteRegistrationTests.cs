@@ -214,4 +214,73 @@ public class RouteRegistrationTests
         production.AddNuqla();production.Services.AddFleetCatalog();
         Assert.Throws<InvalidOperationException>(()=>CashCycleComposition.Configure(production));
     }
+
+    /// <summary>The published key template and policy file must really start the host.</summary>
+    [Fact]
+    public void PublishedDeploymentFilesConfigureTheProductionHost()
+    {
+        var root=new DirectoryInfo(AppContext.BaseDirectory);
+        while(root is not null&&!File.Exists(Path.Combine(root.FullName,"infra/docker/policy.env")))root=root.Parent;
+        Assert.NotNull(root);
+        Dictionary<string,string?> Read(string name)=>File.ReadAllLines(Path.Combine(root.FullName,"infra/docker",name))
+            .Where(l=>l.Length>0&&l[0]!='#').Select(l=>l.Split('=',2)).ToDictionary(l=>l[0].Replace("__",":",StringComparison.Ordinal),l=>(string?)l[1]);
+        var settings=Read("policy.env");
+        var template=Read(".env.example");
+        // Nothing secret may ever be filled in inside the committed template.
+        Assert.Equal(["CashCycle:ProductionApproved","Push:Enabled","Sms:Provider","Storage:Region"],
+            template.Where(x=>x.Value!="").Select(x=>x.Key).Order().ToArray());
+        var entered=new Dictionary<string,string?>
+        {
+            ["Identity:OtpHashKey"]=Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+            ["CashCycle:StartCodeSecret"]=Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            ["Sms:Twilio:AccountSid"]="AC"+new string('0',32),["Sms:Twilio:AuthToken"]=new string('0',32),
+            ["Sms:Twilio:Sender"]="NUQLA",["Maps:GoogleApiKey"]="unused",
+            ["Storage:Endpoint"]="https://storage.example.invalid",["Storage:Bucket"]="nuqla-private",
+            ["Storage:AccessKeyId"]="unused",["Storage:SecretAccessKey"]="unused",
+            ["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
+            ["CashCycle:ProductionApproved"]="true"
+        };
+        Assert.All(entered.Keys,k=>Assert.Contains(k,template.Keys));
+        Assert.All(template.Where(x=>x.Value==""),x=>Assert.Contains(x.Key,entered.Keys));
+        foreach(var (key,value) in template.Concat(entered))settings[key]=value;
+        // Supplied by compose.production.yaml.
+        settings["ConnectionStrings:Nuqla"]="Host=postgres;Database=nuqla;Username=nuqla;Password=unused";
+        settings["Identity:KeyDirectory"]="/var/lib/nuqla/keys";
+        settings["AllowedHosts"]="api.example.invalid";settings["MalwareScanner:Host"]="clamav";
+        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.AddNuqla();builder.Services.AddFleetCatalog();
+        builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
+        builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
+        var composition=CashCycleComposition.Configure(builder);
+        Assert.True(composition.Trips&&composition.Finance);
+        Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Infrastructure.CaptainOnboarding.CaptainDocumentService));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("CashCycle:ProductionApproved")]
+    [InlineData("Sms:Provider")]
+    [InlineData("Identity:OtpHashKey")]
+    [InlineData("Identity:KeyDirectory")]
+    [InlineData("AllowedHosts")]
+    public void ProductionStartsOnlyWithRealProvidersStableKeysAndExplicitApproval(string? missing)
+    {
+        var settings=QualificationSettings();
+        settings["CashCycle:ProductionApproved"]="true";
+        settings["Sms:Provider"]="Twilio";
+        settings["Sms:Twilio:AccountSid"]="AC"+new string('0',32);
+        settings["Sms:Twilio:AuthToken"]=new string('0',32);
+        settings["Sms:Twilio:Sender"]="NUQLA";
+        settings["Identity:OtpHashKey"]=new string('k',32);
+        settings["Identity:KeyDirectory"]=Path.Combine(Path.GetTempPath(),"nuqla-unused-keys");
+        settings["AllowedHosts"]="api.example.invalid";
+        if(missing is not null)settings[missing]=missing=="AllowedHosts"?"*":"";
+        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.AddNuqla();builder.Services.AddFleetCatalog();
+        builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
+        if(missing is null)Assert.True(CashCycleComposition.Configure(builder).Trips);
+        else Assert.Contains(missing,Assert.Throws<InvalidOperationException>(()=>CashCycleComposition.Configure(builder)).Message);
+    }
 }

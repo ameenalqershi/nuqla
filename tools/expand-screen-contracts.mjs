@@ -151,6 +151,8 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('ReportRequest','cityId?:uuid categoryId?:uuid paymentMethodId?:uuid exportFormat?:enum:csv|pdf');
  extend('SystemStatus','services:ServiceStatus[] pendingJobs:int lastIncidentSummary?:str');
  req('resolveIncident','IncidentDecision');
+ define('PushDeviceInput','token:str platform:enum:android|ios');
+ A('ENG-02','rider|captain','put','/notifications/devices/current','registerPushDevice','PushDeviceInput',null);
  A('ENG-02','control','put','/tickets/{id}','updateTicket','TicketUpdate','Ticket',ver);
  A('SAF-01','control','post','/incidents/{id}/assignment','assignIncident','IncidentAssignment','Incident',iv);
  A('ENG-02','control','post','/notifications/preview','previewNotification','NoticeInput','NoticePreview');

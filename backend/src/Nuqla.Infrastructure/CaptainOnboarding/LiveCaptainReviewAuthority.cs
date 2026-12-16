@@ -9,6 +9,7 @@ using Nuqla.Domain.Identity;
 using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.Authorization;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Support;
 
 namespace Nuqla.Infrastructure.CaptainOnboarding;
 
@@ -63,12 +64,34 @@ public sealed class LiveCaptainReviewAuthority(NuqlaDbContext db, TimeProvider c
         if (!await GrantedAsync(actor, DocumentPermission, facts.CaptainId, ct)) return null;
         if (!await db.Set<DocumentFileView>().AnyAsync(v => v.DocumentId == facts.DocumentId && v.ReviewerId == actor.Id, ct))
             throw new AppFault(409, "state_conflict", "افتح ملف الوثيقة قبل اتخاذ القرار");
+        if (facts.Decision == "reject") await NotifyAsync(facts.CaptainId, false, ct);
         // The immutable ReviewDecisionRecord written with this identity is the audit entry.
         return Guid.NewGuid();
     }
 
-    public async Task<Guid?> AuthorizeCaptainAndStageAuditAsync(AuthenticatedActor actor, CaptainApprovalFacts facts, CancellationToken ct) =>
-        await GrantedAsync(actor, CaptainPermission, facts.CaptainId, ct) ? Guid.NewGuid() : null;
+    public async Task<Guid?> AuthorizeCaptainAndStageAuditAsync(AuthenticatedActor actor, CaptainApprovalFacts facts, CancellationToken ct)
+    {
+        if (!await GrantedAsync(actor, CaptainPermission, facts.CaptainId, ct)) return null;
+        await NotifyAsync(facts.CaptainId, true, ct);
+        return Guid.NewGuid();
+    }
+
+    /// <summary>Tells the captain the outcome in the same transaction as the decision.
+    /// The reason stays behind the captain's own sign-in.</summary>
+    private async Task NotifyAsync(Guid captainId, bool approved, CancellationToken ct)
+    {
+        var store = new SupportNoticeStore(db);
+        if (await store.GetActivePreferencesAsync(captainId, ct) is not { } preferences) return;
+        var english = preferences.Language == "en";
+        var (title, body) = (approved, english) switch
+        {
+            (true, true) => ("Account approved", "Your documents were approved. You can go online now."),
+            (true, false) => ("تم اعتماد حسابك", "اعتُمدت وثائقك ويمكنك الآن استقبال الرحلات."),
+            (false, true) => ("Document needs an update", "Open your documents to see the reason and upload it again."),
+            (false, false) => ("وثيقة تحتاج إلى تحديث", "افتح قائمة الوثائق لمعرفة السبب وإعادة الرفع."),
+        };
+        store.Stage(new RecipientNotice(captainId, title, body, "account", clock.GetUtcNow(), captainId, "captain"), preferences.PushEnabled);
+    }
 
     private async Task<bool> GrantedAsync(AuthenticatedActor actor, string permission, Guid captainId, CancellationToken ct)
     {

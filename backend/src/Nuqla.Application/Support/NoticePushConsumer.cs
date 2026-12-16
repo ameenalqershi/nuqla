@@ -5,13 +5,14 @@ namespace Nuqla.Application.Support;
 
 public sealed record NoticePushRequest(Guid EventId, Guid NoticeId, Guid RecipientId, bool Processed);
 public sealed record NoticePushEligibility(bool PushEnabled, bool MarketingEnabled);
-public enum PushProviderOutcome { Retry, ConfirmedDelivery, PermanentFailure }
+public enum PushProviderOutcome { Retry, ConfirmedDelivery, PermanentFailure, Accepted }
 public enum PushConsumptionResult { Missing, AlreadyProcessed, StateBlocked, Suppressed, Retry, Processed }
 
 /// <summary>Trusted external adapter. Must enforce current recipient/device ownership
 /// and consent immediately before delivery, use EventId as a durable idempotency key
-/// across retries/restarts, and expose confirmed delivery only on authenticated
-/// delivery evidence (provider acceptance alone is not delivery). Only opaque IDs,
+/// or collapse key across retries/restarts, and expose confirmed delivery only on
+/// authenticated delivery evidence. Acceptance by the push service finishes the
+/// request but is never recorded as delivery. Only opaque IDs,
 /// never ticket contents, broadcast text, credentials or private resource details.</summary>
 public interface ISupportPushProvider
 {
@@ -57,7 +58,8 @@ public sealed class NoticePushConsumer(INoticePushStore store, ISupportPushProvi
         var eligibility = await store.ReadEligibilityAsync(request.RecipientId, ct);
         // Classification is not persisted on the notice. Fail closed for every
         // broadcast push when marketing consent is absent; inbox remains private.
-        if (eligibility is null || !eligibility.PushEnabled ||
+        // A push delayed by an outage is stale; the inbox still has the notice.
+        if (eligibility is null || !eligibility.PushEnabled || clock.GetUtcNow() - notice.CreatedAt > TimeSpan.FromDays(1) ||
             (notice.Kind == "broadcast" && !eligibility.MarketingEnabled))
         {
             await store.CompleteAsync(eventId, clock.GetUtcNow(), ct);
@@ -66,6 +68,12 @@ public sealed class NoticePushConsumer(INoticePushStore store, ISupportPushProvi
         }
         var result = await provider.DeliverAsync(eventId, request.RecipientId, notice.Id, ct);
         if (result == PushProviderOutcome.Retry) return PushConsumptionResult.Retry;
+        if (result == PushProviderOutcome.Accepted)
+        {
+            await store.CompleteAsync(eventId, clock.GetUtcNow(), ct);
+            await tx.CommitAsync(ct);
+            return PushConsumptionResult.Processed;
+        }
         if (result is not (PushProviderOutcome.ConfirmedDelivery or PushProviderOutcome.PermanentFailure))
             throw new InvalidOperationException("Unknown push evidence.");
         var now = clock.GetUtcNow();

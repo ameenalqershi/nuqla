@@ -6094,6 +6094,22 @@
     }
   },
   {
+    "name": "PushDeviceInput",
+    "variant": "required",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": "android"
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "full",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": "android"
+    }
+  },
+  {
     "name": "StaffRolePage",
     "variant": "required",
     "value": {

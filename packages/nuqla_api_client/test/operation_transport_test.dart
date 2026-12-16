@@ -2521,6 +2521,21 @@ void main() {
   expect(result.toJson(),full("ExpenseSummary"));
   expect(called,1);
  });
+ test("registerPushDevice HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "PUT");
+   expect(r.url.path, "/api/v1/notifications/devices/current");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(jsonDecode(r.body), full("PushDeviceInput"));
+   return http.Response('', 204, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  await client.registerPushDevice(body: PushDeviceInput.fromJson(full("PushDeviceInput")));
+  expect(called,1);
+ });
  test("assignIncident HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

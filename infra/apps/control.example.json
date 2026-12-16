@@ -1,0 +1,16 @@
+{
+  "NUQLA_API_URL": "https://",
+  "NUQLA_CONTROL_TRIP_READ": true,
+  "NUQLA_CONTROL_REASSIGNMENT": true,
+  "NUQLA_REASSIGNMENT_REASONS": "captain_unavailable=الكابتن غير متاح;vehicle_problem=مشكلة في المركبة;rider_request=طلب الراكب",
+  "NUQLA_CONTROL_CANCELLATION": true,
+  "NUQLA_CONTROL_CANCELLATION_REASONS": "operations_decision=قرار العمليات;wrong_pickup=موقع انطلاق خاطئ;long_wait=انتظار طويل",
+  "NUQLA_CONTROL_CAPTAINS": true,
+  "NUQLA_CONTROL_DOCUMENT_REVIEW": true,
+  "NUQLA_DOCUMENT_KINDS": "national_id=الهوية الشخصية;driving_license=رخصة القيادة;vehicle_registration=استمارة المركبة;vehicle_insurance=التأمين",
+  "NUQLA_DOCUMENT_REJECTION_REASONS": "unclear_photo=الصورة غير واضحة;wrong_document=الوثيقة غير مطابقة للنوع;data_mismatch=البيانات لا تطابق الحساب;expired=الوثيقة منتهية",
+  "NUQLA_CONTROL_PRICING_ZONE_ID": "",
+  "NUQLA_ECONOMY_CATEGORY_ID": "",
+  "NUQLA_TAXI_CATEGORY_ID": "",
+  "NUQLA_FAMILY_CATEGORY_ID": ""
+}

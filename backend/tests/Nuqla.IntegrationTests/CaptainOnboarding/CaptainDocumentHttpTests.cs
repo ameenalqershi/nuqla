@@ -205,6 +205,9 @@ public sealed class CaptainDocumentHttpTests
             await using (var db = Context())
             {
                 Assert.Equal(2, await db.Set<DocumentFileView>().CountAsync(v => v.ReviewerId == reviewer.Id));
+                var notices = await db.Set<Nuqla.Domain.Support.RecipientNotice>().Where(n => n.RecipientId == captain.Id)
+                    .OrderBy(n => n.CreatedAt).ThenBy(n => n.Title).Select(n => n.Title).ToListAsync();
+                Assert.Equal(["وثيقة تحتاج إلى تحديث", "تم اعتماد حسابك"], notices);
                 Assert.Equal(3, await db.Set<ReviewDecisionRecord>().CountAsync(r => r.ReviewerId == reviewer.Id));
                 var tamper = await Assert.ThrowsAsync<PostgresException>(() =>
                     db.Database.ExecuteSqlRawAsync("DELETE FROM captain_onboarding.document_file_views"));

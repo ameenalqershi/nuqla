@@ -539,7 +539,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(key=='captain-document-refusal'||key=='captain-document-pending'){
       final d=x.current,reason=d?.rejectionReason;
-      final text=key=='captain-document-pending'?'استلمنا الوثيقة. تظهر النتيجة هنا في قائمة الوثائق.':
+      final text=key=='captain-document-pending'?original.data!:
           d==null?'الوثيقة غير متاحة':
           [dependencies.documentRejectionReasons[reason]??'لم تُقبل الوثيقة',?d.reuploadInstructions].join('. ');
       return Tooltip(message:text,child:Text(text,style:original.style,textDirection:original.textDirection,

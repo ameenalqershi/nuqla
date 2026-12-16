@@ -1,6 +1,7 @@
 using Nuqla.Api.Composition;
 using Nuqla.Api.Health;
 using Nuqla.Api.Identity;
+using Nuqla.Api.Messaging;
 using Nuqla.Api.Profiles;
 using Nuqla.Api.Places;
 using Nuqla.Api.Geography;
@@ -28,6 +29,7 @@ builder.Services.AddScoped<ITripBookingPaymentAuthority>(s => s.GetRequiredServi
 builder.Services.AddScoped<CashConfirmationService>();
 builder.Services.AddScoped<TripReadService>();
 var cashQualification=migrate||bootstrap?new CashCycleComposition(false,false):CashCycleComposition.Configure(builder);
+var push=!migrate&&!bootstrap&&builder.AddPush();
 var app = builder.Build();
 if (migrate || bootstrap) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap); return; }
 app.UseExceptionHandler();
@@ -55,6 +57,7 @@ app.MapCashPaymentMethods();
 app.MapCashConfirmation();
 app.MapTripRead();
 cashQualification.Map(app);
+if(push)app.MapPush();
 app.Run();
 
 public partial class Program { }
