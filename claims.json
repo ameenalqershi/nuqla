@@ -224,6 +224,7 @@
       "issue": 17,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "backend/src/Nuqla.Api/Payments",
         "backend/src/Nuqla.Application/Payments",
         "backend/src/Nuqla.Domain/Payments",
         "backend/src/Nuqla.Infrastructure/Payments",
