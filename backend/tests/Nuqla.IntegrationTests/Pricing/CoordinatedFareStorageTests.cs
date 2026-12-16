@@ -14,6 +14,8 @@ using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Trips;
+using Nuqla.Application.Trips;
+using Nuqla.Domain.Dispatch;
 using Nuqla.Infrastructure.CaptainOnboarding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -270,6 +272,8 @@ public sealed class CoordinatedFareStorageTests
             Assert.Throws<InvalidOperationException>(() => builder.Services.AddVerifiedFareRequests(limits));
             builder.Services.AddCashTripBooking();
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddCashTripBooking());
+            builder.Services.AddPreStartCancellation(new PreStartCancellationPolicy(Guid.NewGuid(),1,
+                TimeSpan.FromMinutes(1),limits.PresenceLimit,["changed"]));
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -278,6 +282,7 @@ public sealed class CoordinatedFareStorageTests
             app.UseAuthorization();
             app.MapVerifiedFareRequests("quoteFare", "quoteFareOptions");
             app.MapCashTripBooking();
+            app.MapPreStartCancellation();
             await app.StartAsync();
             string token, captainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -431,6 +436,53 @@ public sealed class CoordinatedFareStorageTests
             }
             Assert.Null((await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(q=>q.Id==result.Quotes[0].Id)).ConsumedBookingId);
             Assert.Single(await verify.Set<TripLifecycle>().AsNoTracking().ToListAsync());
+            // Real HTTP cancellation while searching. Pending offer is a
+            // persisted fixture; the dispatch test covers actual issuance.
+            var storedTrip=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync();
+            var candidate=approved.First();
+            var pending=new DispatchOffer(Guid.NewGuid(),trip.Id,storedTrip.RiderId,candidate.Key,
+                candidate.Value,storedTrip.CategoryId,storedTrip.Version,storedTrip.CategoryVersion,2,
+                storedTrip.Passengers,storedTrip.PickupPoint,clock.GetUtcNow(),clock.GetUtcNow().AddMinutes(1));
+            verify.Add(pending);await verify.SaveChangesAsync();
+            var cancelPath=$"/api/v1/trips/{trip.Id}";
+            async Task<HttpResponseMessage> CancelRequest(string path,object payload,string bearer,string? key=null)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Post,cancelPath+path){Content=JsonContent.Create(payload)};
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                if(key is not null)
+                {
+                    msg.Headers.Add("Idempotency-Key",key);
+                    msg.Headers.TryAddWithoutValidation("If-Match","\"1\"");
+                }
+                return await client.SendAsync(msg);
+            }
+            using(var deniedCancel=await CancelRequest("/cancellation-quote",new CancellationRequest("changed"),captainToken))
+                Assert.Equal(HttpStatusCode.NotFound,deniedCancel.StatusCode);
+            using(var invalidReason=await CancelRequest("/cancellation-quote",new CancellationRequest("unapproved"),token))
+                Assert.Equal(HttpStatusCode.BadRequest,invalidReason.StatusCode);
+            using var cancelQuoteResponse=await CancelRequest("/cancellation-quote",new CancellationRequest("changed"),token);
+            cancelQuoteResponse.EnsureSuccessStatusCode();
+            var cancellation=wire.Decode<CancellationQuote>(await cancelQuoteResponse.Content.ReadAsStringAsync());
+            Assert.Equal(0,cancellation.Fee.MinorUnits);
+            var cancelAction=new TripAction("cancel","changed",CancellationQuoteId:cancellation.Id);
+            var cancellationKey=Guid.NewGuid().ToString("N");
+            using var cancelledResponse=await CancelRequest("/actions",cancelAction,token,cancellationKey);
+            cancelledResponse.EnsureSuccessStatusCode();
+            var cancelledTrip=wire.Decode<Trip>(await cancelledResponse.Content.ReadAsStringAsync());
+            Assert.Equal("cancelled",cancelledTrip.Status);
+            Assert.Equal(2,cancelledTrip.Version);
+            Assert.Equal("changed",cancelledTrip.CancellationReasonCode);
+            using var cancelReplay=await CancelRequest("/actions",cancelAction,token,cancellationKey);
+            cancelReplay.EnsureSuccessStatusCode();
+            Assert.Equal(cancelledTrip.Id,wire.Decode<Trip>(await cancelReplay.Content.ReadAsStringAsync()).Id);
+            Assert.Equal(DispatchOfferState.Superseded,(await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync()).State);
+            Assert.Equal(TripLifecycleStatus.Cancelled,(await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync()).Status);
+            var tamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlRawAsync(
+                "UPDATE trips.cancellation_quotes SET \"PolicyVersion\"=2"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);
+            using(var nextBooking=await Book(booking with{QuoteId=result.Quotes[0].Id},Guid.NewGuid().ToString("N"),token))
+                nextBooking.EnsureSuccessStatusCode();
+            Assert.Equal(2,await verify.Set<TripLifecycle>().CountAsync());
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

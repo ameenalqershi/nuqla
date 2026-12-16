@@ -78,6 +78,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
         if(trip.ArrivedAt is {} arrived)timeline.Add(new("arrived",arrived));
         if(trip.StartedAt is {} started)timeline.Add(new("inProgress",started));
         if(trip.CompletedAt is {} completed)timeline.Add(new("completed",completed));
+        if(trip.CancelledAt is {} cancelled)timeline.Add(new("cancelled",cancelled));
         var status=trip.Status switch
         {
             TripLifecycleStatus.Searching=>"searching",
@@ -86,6 +87,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
             TripLifecycleStatus.Arrived=>"arrived",
             TripLifecycleStatus.InProgress=>"inProgress",
             TripLifecycleStatus.Completed=>"completed",
+            TripLifecycleStatus.Cancelled=>"cancelled",
             _=>throw Incomplete()
         };
         var wireQuote=new WireQuote(quote.Id,quote.CategoryId,snapshot.CategoryName,quote.Seats,
@@ -101,7 +103,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
             CaptainId:trip.CaptainId,Captain:captain,CompletedAt:trip.CompletedAt,
             FinalFare:trip.FinalFareMinor is {} fare?new Money(fare,"YER"):null,
             ActualDistanceMeters:trip.ActualDistanceMeters,ActualDurationSeconds:trip.ActualDurationSeconds,
-            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt);
+            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.CancellationReasonCode);
     }
     private void CheckSession(LoginSession s)
     {

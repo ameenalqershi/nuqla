@@ -46,6 +46,16 @@ public static class TripConfiguration
                    OR ("Status" IN ('Assigned','Arriving') AND "ArrivedAt" IS NULL))
                  AND (("Status" IN ('InProgress','Completed') AND "StartedAt" IS NOT NULL)
                    OR ("Status" NOT IN ('InProgress','Completed') AND "StartedAt" IS NULL)))
+                OR ("Status" = 'Cancelled' AND "StartedAt" IS NULL AND
+                    (("CaptainId" IS NULL AND "OfferId" IS NULL AND "AssignedAt" IS NULL AND "ArrivedAt" IS NULL)
+                    OR ("CaptainId" IS NOT NULL AND "CaptainId" <> "RiderId" AND "OfferId" IS NOT NULL AND "AssignedAt" IS NOT NULL)))
+                """);
+            t.HasCheckConstraint("ck_trip_cancellation", """
+                ("Status" <> 'Cancelled' AND "CancellationQuoteId" IS NULL AND "CancellationReasonCode" IS NULL AND "CancelledAt" IS NULL)
+                OR ("Status" = 'Cancelled' AND "CancellationQuoteId" IS NOT NULL
+                    AND "CancellationReasonCode" IS NOT NULL AND length(btrim("CancellationReasonCode")) > 0
+                    AND "CancelledAt" IS NOT NULL AND "CancelledAt" = "UpdatedAt"
+                    AND "PaymentMethodId" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)
                 """);
             t.HasCheckConstraint("ck_trip_completion", """
                 ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL
@@ -82,6 +92,10 @@ public static class TripConfiguration
         b.Property(x => x.Version).IsConcurrencyToken();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         b.Ignore(x => x.Currency);
+        b.Ignore(x => x.CanCancelBeforeStart);
+        b.Property(x=>x.CancellationReasonCode).HasMaxLength(128);
+        b.HasIndex(x=>x.CancellationQuoteId).IsUnique();
+
         b.Ignore(x => x.PickupPoint);
         b.Ignore(x => x.DestinationPoint);
         b.HasIndex(x => x.QuoteId).IsUnique();
@@ -95,6 +109,22 @@ public static class TripConfiguration
         b.HasOne<FareQuote>().WithMany()
             .HasForeignKey(x => new { x.QuoteId, x.RiderId, x.QuotedFareMinor })
             .HasPrincipalKey(q => new { q.Id, q.RiderId, q.AmountMinorUnits })
+            .OnDelete(DeleteBehavior.Restrict);
+        var cancellation=model.Entity<TripCancellationQuote>();
+        cancellation.ToTable("cancellation_quotes","trips",t=>t.HasCheckConstraint("ck_cancellation_quote_shape","""
+            "TripVersion" > 0 AND "PolicyVersion" > 0 AND "ExpiresAt" > "IssuedAt"
+            AND "ActorRole" IN ('rider','captain','control') AND length(btrim("ReasonCode")) > 0
+            """));
+        cancellation.HasKey(x=>x.Id);
+        cancellation.Property(x=>x.Id).ValueGeneratedNever();
+        cancellation.Property(x=>x.ActorRole).HasMaxLength(16);
+        cancellation.Property(x=>x.ReasonCode).HasMaxLength(128);
+        cancellation.HasOne<TripLifecycle>().WithMany().HasForeignKey(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
+        cancellation.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.ActorId).OnDelete(DeleteBehavior.Restrict);
+        cancellation.HasAlternateKey(x=>new{x.Id,x.TripId,x.ReasonCode});
+        b.HasOne<TripCancellationQuote>().WithOne()
+            .HasForeignKey<TripLifecycle>(x=>new{x.CancellationQuoteId,TripId=x.Id,ReasonCode=x.CancellationReasonCode})
+            .HasPrincipalKey<TripCancellationQuote>(x=>new{x.Id,x.TripId,x.ReasonCode})
             .OnDelete(DeleteBehavior.Restrict);
         var code = model.Entity<TripStartChallenge>();
         code.ToTable("start_challenges", "trips", t =>

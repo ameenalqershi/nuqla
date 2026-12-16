@@ -12,6 +12,7 @@ using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Geography;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Payments;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Dispatch;
@@ -52,7 +53,12 @@ public sealed class DispatchAcceptanceTests
             1500, 90, false, tariff, now, TimeSpan.FromMinutes(5));
         quote.BindRouteEvidence(new(zone.Id, 1, 10000, zone.Id, 1, 10000, category.Version,
             pickup.Latitude, pickup.Longitude, 15.5, 44.5, now));
+        var presentation=new FareQuotePresentation(quote,new(
+            new(quote.PickupId,"Pickup","Verified pickup",pickup.Latitude,pickup.Longitude),
+            new(quote.DestinationId,"Destination","Verified destination",15.5,44.5),
+            category.Name,45,60));
         quote.MarkConsumed(trip, now.AddSeconds(1));
+        var riderActor=new AuthenticatedActor(rider,Guid.NewGuid(),"rider",[]);
         var actors = Enumerable.Range(0, 3).Select(_ =>
             new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "captain", [])).ToArray();
         var vehicles = actors.Select(a => new RegisteredVehicle(Guid.NewGuid(), a.Id, category,
@@ -68,8 +74,11 @@ public sealed class DispatchAcceptanceTests
             Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
             await using (var tx = await new EfUnitOfWork(setup).BeginAsync(FleetTransaction.LockKey, default))
             {
-                setup.AddRange(category, tariff, quote, TripLifecycle.CreateSearching(trip, rider, Guid.NewGuid(), quote));
-                setup.Add(new UserAccount(rider, IdentityTestHost.Phone(), "rider", now));
+                setup.AddRange(category, tariff, quote, presentation, TripLifecycle.CreateSearching(trip, rider, InitialCashPolicy.MethodId, quote));
+                var riderAccount=new UserAccount(rider,IdentityTestHost.Phone(),"rider",now);
+                riderAccount.UpdateProfile("Verified rider",null,null);
+                setup.AddRange(riderAccount,new LoginSession(riderActor.SessionId,rider,Guid.NewGuid(),
+                    Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"),now));
                 new ZoneRepository(setup).Add(zone);
                 for (var i = 0; i < actors.Length; i++)
                 {
@@ -78,7 +87,9 @@ public sealed class DispatchAcceptanceTests
                     vehicle.Review(1, true, category, true);
                     var duty = new CaptainDuty(actor.Id);
                     duty.GoOnline(1, true, vehicle.Eligibility(category, true), now);
-                    setup.AddRange(new UserAccount(actor.Id, IdentityTestHost.Phone(), "captain", now),
+                    var captainAccount=new UserAccount(actor.Id,IdentityTestHost.Phone(),"captain",now);
+                    captainAccount.UpdateProfile("Verified captain",null,null);
+                    setup.AddRange(captainAccount,
                         new LoginSession(actor.SessionId, actor.Id, Guid.NewGuid(),
                             Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"), now),
                         vehicle, new FleetDutyRecord(duty));
@@ -303,6 +314,47 @@ public sealed class DispatchAcceptanceTests
             }
             Assert.Equal(401, (await Assert.ThrowsAsync<AppFault>(() => Command(winnerIndex, null))).Status);
             Assert.Equal(3, roads.Calls); // no provider calls under acceptance locks
+
+            // A pre-start cancellation must release the actual winner's busy
+            // assignment without reopening accepted/rejected offers.
+            var cancelPolicy=new PreStartCancellationPolicy(Guid.NewGuid(),1,TimeSpan.FromMinutes(1),presence,["changed"]);
+            TripCancellationService Cancellation(NuqlaDbContext db)
+            {
+                var catalog=new EfFleetCatalogStore(db);
+                var fleet=new FleetDispatchService(catalog,new EfFleetDutyStore(db),
+                    new CatalogEligibilitySource(catalog,approval),clock);
+                return new(db,clock,cancelPolicy,new PostgresDispatchAcceptanceFence(db,clock),fleet);
+            }
+            Nuqla.Contracts.V1.CancellationQuote cancelQuote;
+            await using(var db=Open())
+                cancelQuote=await Cancellation(db).QuoteAsync(riderActor,trip,new("changed"),default);
+            Assert.Equal(assigned.Version,cancelQuote.TripVersion);
+            Assert.Equal(0,cancelQuote.Fee.MinorUnits);
+            var cancelKey=Guid.NewGuid().ToString("N");
+            async Task<Nuqla.Contracts.V1.Trip> Cancel(long version,string key,Guid quoteId)
+            {
+                await using var db=Open();
+                return await Cancellation(db).CancelAsync(riderActor,trip,version,key,new("cancel","changed",CancellationQuoteId:quoteId),default);
+            }
+            Assert.Equal(412,(await Assert.ThrowsAsync<AppFault>(()=>Cancel(1,cancelKey,cancelQuote.Id))).Status);
+            Assert.Equal("cancellation_quote_expired",(await Assert.ThrowsAsync<AppFault>(()=>Cancel(assigned.Version,cancelKey,Guid.NewGuid()))).Code);
+            var cancelled=await Task.WhenAll(Cancel(assigned.Version,cancelKey,cancelQuote.Id),Cancel(assigned.Version,cancelKey,cancelQuote.Id));
+            Assert.All(cancelled,x=>
+            {
+                Assert.Equal("cancelled",x.Status);
+                Assert.Equal("changed",x.CancellationReasonCode);
+                Assert.Equal(assigned.Version+1,x.Version);
+                Assert.Equal(winner.CaptainId,x.CaptainId);
+            });
+            verify.ChangeTracker.Clear();
+            var terminal=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync();
+            Assert.Equal(TripLifecycleStatus.Cancelled,terminal.Status);
+            Assert.Equal(cancelQuote.Id,terminal.CancellationQuoteId);
+            Assert.Equal(DutyState.Online,(await new EfFleetDutyStore(verify).ReadAsync(winner.CaptainId,default)).Snapshot.State);
+            Assert.Equal(rows.Select(x=>x.State).Order(),(await verify.Set<DispatchOffer>().AsNoTracking().ToListAsync()).Select(x=>x.State).Order());
+            Assert.Single(await verify.IdempotencyRecords.Where(x=>x.OperationId=="trip.cancel.internal.v1").ToListAsync());
+            Assert.Equal(trip,(await verify.Set<FareQuote>().AsNoTracking().SingleAsync()).ConsumedBookingId);
+
         }
         finally { if (created) await setup.Database.EnsureDeletedAsync(); }
     }

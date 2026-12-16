@@ -324,8 +324,11 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_FareQuotePresentationStorage", StringComparison.Ordinal));
             var dutyHistoryMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_FleetDutyHistoryStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration),
+            var cancellationMigration=Assert.Single(db.Database.GetMigrations(),
+                m=>m.EndsWith("_TripCancellationStorage",StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Set<TripCancellationQuote>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainWithdrawal>().AsNoTracking().ToListAsync());
@@ -336,6 +339,9 @@ public sealed class SerialSchemaMigrationTests
             var upgraded = await db.Set<TripLifecycle>().AsNoTracking().SingleAsync();
             Assert.Null(upgraded.CompletedAt);
             Assert.Null(upgraded.CashConfirmedAt);
+            Assert.Null(upgraded.CancelledAt);
+            Assert.Null(upgraded.CancellationQuoteId);
+            Assert.Null(upgraded.CancellationReasonCode);
             Assert.Null(upgraded.CashConfirmationKeyHash);
             Assert.Null(upgraded.CashConfirmationRequestVersion);
             Assert.Null(upgraded.FinalFareMinor);
@@ -443,10 +449,10 @@ public sealed class SerialSchemaMigrationTests
         using var identifier = new NpgsqlCommandBuilder();
         foreach (var (schema,name) in tables)
         {
-            if (historicalTripShape && schema == "trips" && name == "start_challenges") continue;
+            if (historicalTripShape && schema == "trips" && (name == "start_challenges" || name == "cancellation_quotes")) continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
             var row = historicalTripShape && schema == "trips" && name == "trips"
-                ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor','CashConfirmedAt','CashConfirmationKeyHash','CashConfirmationRequestVersion'])" : "to_jsonb(t)";
+                ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor','CashConfirmedAt','CashConfirmationKeyHash','CashConfirmationRequestVersion','CancellationQuoteId','CancellationReasonCode','CancelledAt'])" : "to_jsonb(t)";
             await using var cmd = new NpgsqlCommand(
                 $"SELECT COALESCE(jsonb_agg({row} ORDER BY {row}::text), '[]'::jsonb)::text FROM {table} t",conn);
             rows.Add(table + ":" + (string?)await cmd.ExecuteScalarAsync());

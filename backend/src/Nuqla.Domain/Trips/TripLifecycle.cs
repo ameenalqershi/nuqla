@@ -52,6 +52,13 @@ public sealed class TripLifecycle
     public DateTimeOffset? CashConfirmedAt { get; private set; }
     public string? CashConfirmationKeyHash { get; private set; }
     public long? CashConfirmationRequestVersion { get; private set; }
+    public Guid? CancellationQuoteId { get; private set; }
+    public string? CancellationReasonCode { get; private set; }
+    public DateTimeOffset? CancelledAt { get; private set; }
+    public bool CanCancelBeforeStart => PaymentMethodId == InitialCashPolicy.MethodId &&
+        Status is TripLifecycleStatus.Searching or TripLifecycleStatus.Assigned or
+            TripLifecycleStatus.Arriving or TripLifecycleStatus.Arrived;
+
 
 
 
@@ -180,6 +187,20 @@ public sealed class TripLifecycle
         CashConfirmationKeyHash = keyHash;
         CashConfirmationRequestVersion = expectedVersion;
         Apply(TripLifecycleStatus.Completed, version, timestamp);
+    }
+
+    public void CancelBeforeStart(long expectedVersion,TripCancellationQuote quote,Guid actor,string role,
+        string reason,Guid policy,long policyVersion,DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        if(!quote.Allows(this,actor,role,reason,policy,policyVersion,at) ||
+            (role=="rider" && RiderId!=actor) || (role=="captain" && CaptainId!=actor))
+            throw new InvalidOperationException("A current matching pre-start cancellation quote is required.");
+        var (version,timestamp)=Next(expectedVersion,at);
+        CancellationQuoteId=quote.Id;
+        CancellationReasonCode=quote.ReasonCode;
+        CancelledAt=timestamp;
+        Apply(TripLifecycleStatus.Cancelled,version,timestamp);
     }
 
     private void RequireCaptain(Guid captainId)

@@ -1740,6 +1740,54 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripCancellationQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("TripVersion")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("cancellation_quotes", "trips", t =>
+                        {
+                            t.HasCheckConstraint("ck_cancellation_quote_shape", "\"TripVersion\" > 0 AND \"PolicyVersion\" > 0 AND \"ExpiresAt\" > \"IssuedAt\"\nAND \"ActorRole\" IN ('rider','captain','control') AND length(btrim(\"ReasonCode\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Trips.TripLifecycle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1758,6 +1806,16 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("BookedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancellationQuoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReasonCode")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CaptainId")
@@ -1862,6 +1920,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CancellationQuoteId")
+                        .IsUnique();
+
                     b.HasIndex("CaptainId")
                         .IsUnique()
                         .HasFilter("\"CaptainId\" IS NOT NULL AND \"Status\" IN ('Assigned','Arriving','Arrived','InProgress')");
@@ -1884,11 +1945,16 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "Id");
 
+                    b.HasIndex("CancellationQuoteId", "Id", "CancellationReasonCode")
+                        .IsUnique();
+
                     b.HasIndex("QuoteId", "RiderId", "QuotedFareMinor");
 
                     b.ToTable("trips", "trips", t =>
                         {
-                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))");
+                            t.HasCheckConstraint("ck_trip_assignment_state", "(\"Status\" = 'Searching' AND \"CaptainId\" IS NULL AND \"OfferId\" IS NULL\n AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL AND \"StartedAt\" IS NULL)\nOR (\"Status\" IN ('Assigned','Arriving','Arrived','InProgress','Completed') AND \"CaptainId\" IS NOT NULL\n AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL\n AND ((\"Status\" IN ('Arrived','InProgress','Completed') AND \"ArrivedAt\" IS NOT NULL)\n   OR (\"Status\" IN ('Assigned','Arriving') AND \"ArrivedAt\" IS NULL))\n AND ((\"Status\" IN ('InProgress','Completed') AND \"StartedAt\" IS NOT NULL)\n   OR (\"Status\" NOT IN ('InProgress','Completed') AND \"StartedAt\" IS NULL)))\nOR (\"Status\" = 'Cancelled' AND \"StartedAt\" IS NULL AND\n    ((\"CaptainId\" IS NULL AND \"OfferId\" IS NULL AND \"AssignedAt\" IS NULL AND \"ArrivedAt\" IS NULL)\n    OR (\"CaptainId\" IS NOT NULL AND \"CaptainId\" <> \"RiderId\" AND \"OfferId\" IS NOT NULL AND \"AssignedAt\" IS NOT NULL)))");
+
+                            t.HasCheckConstraint("ck_trip_cancellation", "(\"Status\" <> 'Cancelled' AND \"CancellationQuoteId\" IS NULL AND \"CancellationReasonCode\" IS NULL AND \"CancelledAt\" IS NULL)\nOR (\"Status\" = 'Cancelled' AND \"CancellationQuoteId\" IS NOT NULL\n    AND \"CancellationReasonCode\" IS NOT NULL AND length(btrim(\"CancellationReasonCode\")) > 0\n    AND \"CancelledAt\" IS NOT NULL AND \"CancelledAt\" = \"UpdatedAt\"\n    AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
                             t.HasCheckConstraint("ck_trip_cash_confirmation", "(\"CashConfirmedAt\" IS NULL AND \"CashConfirmationKeyHash\" IS NULL AND \"CashConfirmationRequestVersion\" IS NULL)\nOR (\"CashConfirmedAt\" IS NOT NULL AND \"CashConfirmationKeyHash\" IS NOT NULL\n AND \"CashConfirmationKeyHash\" ~ '^[0-9a-f]{64}$'\n AND \"CashConfirmationRequestVersion\" IS NOT NULL AND \"CashConfirmationRequestVersion\" > 0\n AND \"CashConfirmationRequestVersion\" < \"Version\"\n AND \"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CashConfirmedAt\" BETWEEN \"CompletedAt\" AND \"UpdatedAt\"\n AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
@@ -2555,6 +2621,21 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Trips.TripCancellationQuote", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Trips.TripLifecycle", b =>
                 {
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
@@ -2567,6 +2648,12 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RiderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Trips.TripCancellationQuote", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Trips.TripLifecycle", "CancellationQuoteId", "Id", "CancellationReasonCode")
+                        .HasPrincipalKey("Nuqla.Domain.Trips.TripCancellationQuote", "Id", "TripId", "ReasonCode")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Nuqla.Domain.Pricing.FareQuote", null)
                         .WithMany()
