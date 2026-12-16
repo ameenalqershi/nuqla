@@ -58,7 +58,7 @@ public sealed class WalletReadHttpTests
             {
                 await using var scope=factory.Services.CreateAsyncScope();
                 var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-                var actor=new UserAccount(Guid.NewGuid(),role=="control"?"admin:"+Guid.NewGuid().ToString("N"):IdentityTestHost.Phone(),role,DateTimeOffset.UtcNow);
+                var actor=new UserAccount(Guid.NewGuid(),role=="control"?"admin:"+Guid.NewGuid().ToString("N")[..12]:IdentityTestHost.Phone(),role,DateTimeOffset.UtcNow);
                 db.Add(actor);
                 var session=scope.ServiceProvider.GetRequiredService<SessionService>().Create(actor);
                 await db.SaveChangesAsync();
