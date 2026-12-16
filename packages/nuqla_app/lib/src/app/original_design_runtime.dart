@@ -24,6 +24,7 @@ import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
+import '../trips/operator_cancellation_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../dispatch/trip_reassignment_controller.dart';
@@ -115,6 +116,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(dependencies.enableControlReassignment) {
         _reassign=TripReassignmentController(auth,dependencies.sessionApi,dependencies.reassignmentReasons);
         _reassign!.addListener(_changed);
+      }
+      if(dependencies.enableControlCancellation) {
+        _operatorCancel=OperatorCancellationController(auth,dependencies.sessionApi,dependencies.operatorCancellationReasons);
+        _operatorCancel!.addListener(_changed);
       }
     }
     if(dependencies.enableTripHistory&&['rider','captain'].contains(role)) {
@@ -386,6 +391,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final h=_controlTrips,t=h?.selected;
     if(key=='control-trip-list-scope')return h?.canList==true?'ضمن صلاحياتك • كل الفترات':'الرحلات غير متاحة';
     if(key=='control-trip-management-unavailable')return 'الإجراء غير متاح';
+    if(key=='control-trip-cancel-state'){
+      final x=_operatorCancel,q=x?.quoteFor(t);
+      if(x?.eligible(t)!=true)return 'الإجراء غير متاح';
+      if(q==null)return x!.busy?'جارٍ التحقق':'يتطلب سبباً';
+      return '${x!.reasons[q.reasonCode]} • ${q.fee.minorUnits==0?'دون رسوم':'الرسوم ${_money(q.fee)}'}';
+    }
+    if(key=='control-trip-proceed'){
+      final x=_operatorCancel;
+      if(x?.quoteFor(t)==null)return 'متابعة الإجراء';
+      return x!.busy?'جارٍ التحقق':x.unresolvedFor(t)?'إعادة المحاولة':'تأكيد الإلغاء';
+    }
     if(key=='control-trip-reassign-state')return _reassign?.eligible(t)==true?'للطلبات المؤهلة':'الإجراء غير متاح';
     if(key.startsWith('control-trip-row-')||key.startsWith('control-trip-sub-')){
       final index=int.tryParse(key.split('-').last)??-1;
@@ -411,6 +427,34 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':t.timeline.last.eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(t.timeline.last.status),
       _=>'—',
     };
+  }
+  static const _cancelRow='control-40-local-5-69-20-272',_proceed='control-40-local-5-69-20-754';
+  OperatorCancellationController? _operatorCancel;
+  Future<void> _chooseCancellation(BuildContext c,Trip t)async{
+    final x=_operatorCancel;
+    if(x==null||!x.canQuote(t)||!_currentRoute(c))return;
+    final size=MediaQuery.sizeOf(c);
+    final reason=await showMenu<String>(context:c,
+      position:RelativeRect.fromLTRB(size.width*.1,size.height*.35,size.width*.1,0),
+      items:[for(final e in x.reasons.entries)PopupMenuItem<String>(value:e.key,child:Text(e.value))]);
+    if(reason==null||!_currentRoute(c)||_controlTrips?.selected?.version!=t.version)return;
+    if(!await x.quote(t,reason)&&_currentRoute(c)){
+      _notice(c,x.error??'تعذر حساب الإلغاء');
+      await _controlTrips?.refreshSelected();
+    }
+  }
+  Future<void> _confirmCancellation(BuildContext c,Trip t)async{
+    final x=_operatorCancel;
+    if(x==null||!x.canConfirm(t)||!_currentRoute(c))return;
+    final done=await x.confirm(t);
+    if(!_currentRoute(c))return;
+    if(done){
+      _notice(c,'أُلغيت الرحلة');
+      Navigator.of(c).popUntil((route)=>route.settings.name=='/screen/3'||route.isFirst);
+      return;
+    }
+    _notice(c,x.error??'تعذر إلغاء الرحلة');
+    if(!x.unresolvedFor(t))await _controlTrips?.refreshSelected();
   }
   TripReassignmentController? _reassign;
   static const _reassignRows=[
@@ -2249,10 +2293,18 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           return [ScreenAction(a.id,_controlTripTitle(trip),a.rect,4,visible:a.visible)];
         }).toList();
       }
+      if(screen.number==40&&h?.selected!=null&&h?.busy!=true){
+        final x=_operatorCancel,t=h!.selected,quoted=x?.quoteFor(t)!=null;
+        return [for(final a in list)
+          if(a.target==null||a.target==5&&!quoted&&_reassign?.eligible(t)==true)a
+          else if(a.id==_cancelRow&&x?.canQuote(t)==true)ScreenAction(a.id,'إلغاء الرحلة',a.rect,a.target)
+          else if(a.id==_proceed&&quoted&&x?.canConfirm(t)==true)
+            ScreenAction(a.id,_controlTripText('control-trip-proceed'),a.rect,a.target)
+          else if(a.target==69&&a.id!=_cancelRow&&(a.id!=_proceed||!quoted))a];
+      }
       if(screen.number==4||screen.number==40){
         return list.where((a)=>a.target==null||(h?.selected!=null&&h?.busy!=true&&
-            (a.target==69||screen.number==4&&a.target==40||
-              screen.number==40&&a.target==5&&_reassign?.eligible(h?.selected)==true))).toList();
+            (a.target==69||screen.number==4&&a.target==40))).toList();
       }
       if(screen.number==5){
         final r=_reassign;
@@ -2675,6 +2727,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           return false;
         }
         await _submitReassignment(c);
+      }else if(screen==40&&action.id==_cancelRow){
+        final trip=h?.selected;
+        if(trip!=null)await _chooseCancellation(c,trip);
+      }else if(screen==40&&action.id==_proceed&&_operatorCancel?.quoteFor(h?.selected)!=null){
+        await _confirmCancellation(c,h!.selected!);
       }else if(h?.selected!=null&&([4,40].contains(screen))&&
           (t==69||screen==4&&t==40||screen==40&&t==5&&_reassign?.eligible(h?.selected)==true)){
         await _openControlTripSection(c,t);
@@ -3182,6 +3239,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _cashBooking?.dispose();
     _ratings?.removeListener(_changed);
     _ratings?.dispose();
+    _operatorCancel?.removeListener(_changed);
+    _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
     _controlTrips?.removeListener(_changed);
