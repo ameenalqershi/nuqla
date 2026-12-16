@@ -10,6 +10,7 @@ using Nuqla.Application.Geography;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
@@ -104,6 +105,7 @@ public sealed class TripReassignmentService(NuqlaDbContext db,TimeProvider clock
         foreach(var prior in pending)prior.Supersede(prior.Version,now);
         var release=new TripAssignmentRelease(trip,old,offer,actor.Id,policy.Id,policy.Version,request.ReasonCode,request.Notes);
         db.AddRange(offer,release);
+        db.Add(new AuditEntry(actor.Id,"trip.reassign","trip",id,null,request.ReasonCode,now));
         var quote=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId&&q.RiderId==trip.RiderId&&q.ConsumedBookingId==id,ct);
         var presentation=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);
         var people=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==trip.RiderId).ToListAsync(ct);

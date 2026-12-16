@@ -12,6 +12,7 @@ public static class StaffRegistration
     {
         services.AddSingleton(new ControlPermissionCatalog(OperationAuthorization.AllControlPermissions()));
         services.AddScoped<StaffService>();
+        services.AddScoped<AuditReadService>();
     }
 
     public static void MapStaff(this IEndpointRouteBuilder app)
@@ -29,6 +30,10 @@ public static class StaffRegistration
         app.MapPut("/api/v1/staff/roles/{id:guid}",async(Guid id,HttpContext c,JsonElement body,StaffService s,CancellationToken ct)=>
             Private(c,await s.UpdateRoleAsync(CaptainDocumentRegistration.Actor(c),id,RequestContracts.Decode<StaffRoleInput>(body),c.Version(),ct)))
             .ForOperation("updateStaffRole");
+        app.MapGet("/api/v1/audit",async(HttpContext c,AuditReadService s,string? cursor,int? limit,CancellationToken ct)=>
+            Private(c,await s.ListAsync(CaptainDocumentRegistration.Actor(c),cursor,limit??25,ct))).ForOperation("listAudit");
+        app.MapGet("/api/v1/audit/{id:guid}",async(Guid id,HttpContext c,AuditReadService s,CancellationToken ct)=>
+            Private(c,await s.GetAsync(CaptainDocumentRegistration.Actor(c),id,ct))).ForOperation("getAuditDetail");
         app.MapPost("/api/v1/auth/admin/activate",async(HttpContext c,JsonElement body,StaffService s,CancellationToken ct)=>
             Private(c,await s.ActivateAsync(RequestContracts.Decode<StaffActivationRequest>(body),ct)))
             .ForOperation("activateStaff").RequireRateLimiting("authentication");

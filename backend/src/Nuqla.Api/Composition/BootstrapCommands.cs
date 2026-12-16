@@ -9,12 +9,21 @@ namespace Nuqla.Api.Composition;
 
 public static class BootstrapCommands
 {
-    public static async Task ExecuteAsync(WebApplication app, bool migrate, bool bootstrap)
+    public static async Task ExecuteAsync(WebApplication app, bool migrate, bool bootstrap, bool catalog = false)
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
         if (db.Database.ProviderName is null) throw new InvalidOperationException("Database configuration is required.");
         if (migrate) { await DatabaseMigrator.MigrateAsync(db); app.Logger.LogInformation("Database migration completed."); }
+        if (catalog)
+        {
+            var path = app.Configuration["Catalog:File"] ?? throw new InvalidOperationException("Catalog__File is required.");
+            var cities = app.Configuration.GetSection("CashCycle:Cities").GetChildren().Select(c => c.GetValue<Guid>("Id")).ToArray();
+            var changes = await Nuqla.Infrastructure.Catalog.CatalogProvisioning.ApplyAsync(db,
+                Nuqla.Infrastructure.Catalog.CatalogFile.Parse(await File.ReadAllTextAsync(path)), cities, DateTimeOffset.UtcNow, default);
+            foreach (var change in changes) app.Logger.LogInformation("Catalog: {Change}", change);
+            app.Logger.LogInformation("Catalog applied: {Count} changes.", changes.Count);
+        }
         if (!bootstrap) return;
         var config = app.Configuration;
         var email = config["Bootstrap:Email"]?.Trim().ToLowerInvariant();

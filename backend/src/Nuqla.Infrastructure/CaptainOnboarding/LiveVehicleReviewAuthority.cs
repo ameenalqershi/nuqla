@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Fleet;
 using Nuqla.Infrastructure.Authorization;
@@ -34,6 +35,7 @@ public sealed class LiveVehicleReviewAuthority(NuqlaDbContext db,TimeProvider cl
             throw AppFault.Invalid("سبب قرار المركبة غير صالح");
         db.Add(new VehicleDecisionRecord(facts.VehicleId,facts.CaptainId,actor.Id,facts.VehicleVersion,
             facts.DetailsVersion,facts.CategoryVersion,facts.Approve,facts.ReasonCode,clock.GetUtcNow()));
+        db.Add(new AuditEntry(actor.Id,facts.Approve?"vehicle.approve":"vehicle.reject","captain",facts.CaptainId,null,facts.ReasonCode,clock.GetUtcNow()));
         return true;
     }
 

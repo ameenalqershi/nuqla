@@ -48,6 +48,18 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+  # Run by hand: docker compose -f compose.production.yaml run --rm catalog
+  catalog:
+    <<: *api
+    profiles: [setup]
+    command: ["--apply-catalog"]
+    restart: "no"
+    environment:
+      <<: *environment
+      Catalog__File: /run/nuqla/catalog.json
+    volumes:
+      - keys:/var/lib/nuqla/keys
+      - ./catalog.json:/run/nuqla/catalog.json:ro
   caddy:
     image: caddy:2
     restart: unless-stopped

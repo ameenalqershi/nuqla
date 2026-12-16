@@ -1,0 +1,95 @@
+import 'package:flutter/foundation.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../authentication/application/auth_controller.dart';
+import '../shared/error_message.dart';
+
+/// Read-only pages of the server's immutable audit log, newest first.
+final class AuditLogController extends ChangeNotifier {
+  AuditLogController(this.auth,this.client):_session=auth.session{auth.addListener(_sessionChanged);}
+  static const pageSize=4;
+  final AuthController auth;
+  final NuqlaClient Function(Session) client;
+  Session? _session;
+  bool _disposed=false,busy=false;
+  int _generation=0;
+  String? error,_cursor,_next;
+  final _back=<String?>[];
+  List<AuditEvent> _rows=const [];
+  AuditEvent? _selected;
+  AuditDetail? _detail;
+
+  bool _may(String permission)=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&identical(_session,auth.session)&&
+      _session!.role=='control'&&_session!.expiresAt.isAfter(DateTime.now().toUtc())&&_session!.permissions.contains(permission);
+  bool get canList=>_may('adm-02.listAudit');
+  bool get canOpen=>_may('adm-02.getAuditDetail');
+  List<AuditEvent> get rows=>canList?_rows:const [];
+  AuditDetail? get detail=>canOpen?_detail:null;
+
+  Future<void> load()async{_back.clear();await _page(null);}
+  Future<void> next()async{
+    if(busy||_next==null)return;
+    final from=_cursor;
+    if(await _page(_next))_back.add(from);
+  }
+  Future<void> previous()async{
+    if(busy||_back.isEmpty)return;
+    if(await _page(_back.last))_back.removeLast();
+  }
+  Future<bool> _page(String? cursor)=>_run(canList,(api,current)async{
+    final page=await api.listAudit(cursor:cursor,limit:pageSize);
+    if(!current())return;
+    _rows=List.unmodifiable(page.items);_cursor=cursor;_next=page.nextCursor;
+  });
+  void select(AuditEvent event){_selected=event;_detail=null;notifyListeners();}
+  Future<bool> open()=>_run(canOpen&&_selected!=null,(api,current)async{
+    final id=_selected!.id,result=await api.getAuditDetail(id:id);
+    if(!current())return;
+    if(result.event.id!=id)throw const FormatException('Invalid audit entry');
+    _detail=result;
+  });
+  Future<bool> _run(bool allowed,Future<void> Function(NuqlaClient,bool Function()) work)async{
+    if(!allowed||busy)return false;
+    final generation=++_generation,session=_session!;
+    bool current()=>!_disposed&&generation==_generation&&identical(session,auth.session);
+    busy=true;error=null;notifyListeners();
+    try{await work(client(session),current);return current();}
+    catch(e){if(current())error=errorMessage(e);return false;}
+    finally{if(!_disposed&&generation==_generation){busy=false;notifyListeners();}}
+  }
+  void _sessionChanged(){
+    final next=auth.busy||auth.restoring?null:auth.session;
+    if(_disposed||identical(next,_session))return;
+    _session=next;++_generation;busy=false;error=null;_rows=const [];_back.clear();_cursor=null;_next=null;_selected=null;_detail=null;
+    notifyListeners();
+  }
+  @override
+  void dispose(){_disposed=true;++_generation;auth.removeListener(_sessionChanged);super.dispose();}
+}
+
+String auditAction(String action)=>switch(action){
+  'staff.create'=>'إضافة موظف','staff.update'=>'تعديل حساب موظف','staff.resetAccess'=>'إصدار رمز دخول لموظف',
+  'role.update'=>'تغيير الصلاحيات','captain.approve'=>'اعتماد كابتن',
+  'document.approve'=>'اعتماد وثيقة','document.reject'=>'رفض وثيقة','document.revoke'=>'إلغاء اعتماد وثيقة',
+  'vehicle.approve'=>'اعتماد مركبة','vehicle.reject'=>'رفض مركبة',
+  'settlement.approve'=>'اعتماد تسوية','settlement.reject'=>'رفض تسوية','trip.reassign'=>'إعادة تعيين كابتن الرحلة',
+  'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات',
+  'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة',
+  'tariff.create'=>'إضافة سعر','tariff.update'=>'تعديل سعر',_=>action,
+};
+
+/// Times are shown in Yemen time, which has no daylight saving.
+String auditTime(DateTime value,{DateTime? now}){
+  const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  final t=value.toUtc().add(const Duration(hours:3)),today=(now??DateTime.now()).toUtc().add(const Duration(hours:3));
+  final clock='${t.hour.toString().padLeft(2,'0')}:${t.minute.toString().padLeft(2,'0')}';
+  if(t.year==today.year&&t.month==today.month&&t.day==today.day)return clock;
+  return '${t.day} ${months[t.month-1]}${t.year==today.year?'':' ${t.year}'} • $clock';
+}
+
+/// One line for the card; the full stored value opens when the card is tapped.
+String auditValue(String action,String? value){
+  if(value==null||value.isEmpty)return '—';
+  if(action!='role.update')return value;
+  final split=value.lastIndexOf(': ');
+  return split<0?value:'${value.substring(0,split)} • ${value.substring(split+2).split(', ').where((p)=>p.isNotEmpty).length} صلاحية';
+}

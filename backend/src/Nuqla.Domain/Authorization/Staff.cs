@@ -66,6 +66,8 @@ public sealed class StaffAssignment
 public sealed class AuditEntry
 {
     private AuditEntry() { }
+    /// <summary>Changes made from the server command line, which has no signed-in person.</summary>
+    public static readonly Guid Console = new("c0c0c0c0-0000-4000-8000-000000000001");
     public AuditEntry(Guid actorId, string action, string resourceType, Guid resourceId, string? before, string? after, DateTimeOffset now)
     {
         if (actorId == Guid.Empty || resourceId == Guid.Empty || string.IsNullOrWhiteSpace(action) || string.IsNullOrWhiteSpace(resourceType))

@@ -18,7 +18,9 @@ using Nuqla.Infrastructure.Wallets;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
 var bootstrap = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
-var builder = WebApplication.CreateBuilder(args.Where(x => x is not ("--migrate" or "--bootstrap-admin")).ToArray());
+var catalog = args.Contains("--apply-catalog", StringComparer.Ordinal);
+var console = migrate || bootstrap || catalog;
+var builder = WebApplication.CreateBuilder(args.Where(x => x is not ("--migrate" or "--bootstrap-admin" or "--apply-catalog")).ToArray());
 builder.AddNuqla();
 // Selective qualification: no ticket, broadcast, push or vehicle mutation.
 builder.Services.AddFleetCatalog();
@@ -28,10 +30,10 @@ builder.Services.AddScoped<CashMethodCatalog>();
 builder.Services.AddScoped<ITripBookingPaymentAuthority>(s => s.GetRequiredService<CashMethodCatalog>());
 builder.Services.AddScoped<CashConfirmationService>();
 builder.Services.AddScoped<TripReadService>();
-var cashQualification=migrate||bootstrap?new CashCycleComposition(false,false):CashCycleComposition.Configure(builder);
-var push=!migrate&&!bootstrap&&builder.AddPush();
+var cashQualification=console?new CashCycleComposition(false,false):CashCycleComposition.Configure(builder);
+var push=!console&&builder.AddPush();
 var app = builder.Build();
-if (migrate || bootstrap) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap); return; }
+if (console) { await BootstrapCommands.ExecuteAsync(app, migrate, bootstrap, catalog); return; }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (context, next) =>

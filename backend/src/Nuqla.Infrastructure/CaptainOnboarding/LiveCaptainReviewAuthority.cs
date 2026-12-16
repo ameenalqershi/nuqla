@@ -4,6 +4,7 @@ using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Support;
@@ -65,15 +66,19 @@ public sealed class LiveCaptainReviewAuthority(NuqlaDbContext db, TimeProvider c
         if (!await db.Set<DocumentFileView>().AnyAsync(v => v.DocumentId == facts.DocumentId && v.ReviewerId == actor.Id, ct))
             throw new AppFault(409, "state_conflict", "افتح ملف الوثيقة قبل اتخاذ القرار");
         if (facts.Decision == "reject") await NotifyAsync(facts.CaptainId, false, ct);
-        // The immutable ReviewDecisionRecord written with this identity is the audit entry.
-        return Guid.NewGuid();
+        var audit = new AuditEntry(actor.Id, "document." + facts.Decision, "captain", facts.CaptainId, null,
+            facts.Reason is null ? facts.Kind : facts.Kind + ": " + facts.Reason, clock.GetUtcNow());
+        db.Add(audit);
+        return audit.Id;
     }
 
     public async Task<Guid?> AuthorizeCaptainAndStageAuditAsync(AuthenticatedActor actor, CaptainApprovalFacts facts, CancellationToken ct)
     {
         if (!await GrantedAsync(actor, CaptainPermission, facts.CaptainId, ct)) return null;
         await NotifyAsync(facts.CaptainId, true, ct);
-        return Guid.NewGuid();
+        var audit = new AuditEntry(actor.Id, "captain.approve", "captain", facts.CaptainId, null, null, clock.GetUtcNow());
+        db.Add(audit);
+        return audit.Id;
     }
 
     /// <summary>Tells the captain the outcome in the same transaction as the decision.
