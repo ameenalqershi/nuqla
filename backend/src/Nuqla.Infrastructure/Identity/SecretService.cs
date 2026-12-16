@@ -55,6 +55,11 @@ public sealed class SecretService(IConfiguration config, IDataProtectionProvider
         }
         return null;
     }
+    public static string NewTotpSecret()
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        return string.Create(32, 0, (text, _) => { for (var i = 0; i < text.Length; i++) text[i] = alphabet[RandomNumberGenerator.GetInt32(32)]; });
+    }
     public static byte[] DecodeBase32(string input)
     {
         const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

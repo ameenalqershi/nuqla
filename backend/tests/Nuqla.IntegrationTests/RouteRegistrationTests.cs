@@ -159,7 +159,8 @@ public class RouteRegistrationTests
         };
         if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates","createDocumentUpload",
             "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain",
-            "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle"]);
+            "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
+            "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -167,7 +168,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?68:53,actual.Length);
+        Assert.Equal(reassign?74:53,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

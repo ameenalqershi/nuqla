@@ -6,6 +6,7 @@
   "NUQLA_CONTROL_CANCELLATION": true,
   "NUQLA_CONTROL_CANCELLATION_REASONS": "operations_decision=قرار العمليات;wrong_pickup=موقع انطلاق خاطئ;long_wait=انتظار طويل",
   "NUQLA_CONTROL_CAPTAINS": true,
+  "NUQLA_CONTROL_STAFF": true,
   "NUQLA_CONTROL_DOCUMENT_REVIEW": true,
   "NUQLA_DOCUMENT_KINDS": "national_id=الهوية الشخصية;driving_license=رخصة القيادة;vehicle_registration=استمارة المركبة;vehicle_insurance=التأمين",
   "NUQLA_DOCUMENT_REJECTION_REASONS": "unclear_photo=الصورة غير واضحة;wrong_document=الوثيقة غير مطابقة للنوع;data_mismatch=البيانات لا تطابق الحساب;expired=الوثيقة منتهية",

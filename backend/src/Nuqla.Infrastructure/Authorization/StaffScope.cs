@@ -1,0 +1,41 @@
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Domain.Authorization;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Finance;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.Geography;
+
+namespace Nuqla.Infrastructure.Authorization;
+
+/// <summary>Resources one staff member may reach with one permission: their exact
+/// live grants, plus everything inside their assigned city. A revoked exact grant
+/// always wins. The caller still checks the account permission and session.</summary>
+public static class StaffScope
+{
+    public static IQueryable<Guid> Resources(DbContext db,Guid actor,string permission,string kind,DateTimeOffset now)
+    {
+        var grants=db.Set<ResourceGrant>().AsNoTracking().Where(g=>g.ActorId==actor&&g.Permission==permission&&g.ResourceKind==kind);
+        var exact=grants.Where(g=>g.RevokedAt==null&&g.GrantedAt<=now).Select(g=>g.ResourceId);
+        if(InCity(db,actor,kind) is not {} city)return exact;
+        return exact.Union(city.Where(id=>!grants.Any(g=>g.ResourceId==id&&g.RevokedAt!=null)));
+    }
+
+    private static IQueryable<Guid>? InCity(DbContext db,Guid actor,string kind)
+    {
+        if(db.Model.FindEntityType(typeof(StaffAssignment)) is null)return null;
+        var staff=db.Set<StaffAssignment>().AsNoTracking().Where(a=>a.ActorId==actor);
+        var captains=db.Set<UserAccount>().AsNoTracking().Where(c=>c.Role=="captain"&&staff.Any(a=>a.CityId==null||
+            db.Set<CaptainRegistrationRecord>().Any(r=>r.CaptainId==c.Id&&r.CityId==a.CityId))).Select(c=>c.Id);
+        return kind switch
+        {
+            "captain"=>captains,
+            "trip"=>db.Set<TripLifecycle>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null||
+                db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==a.CityId))).Select(t=>t.Id),
+            "settlement"=>db.Set<CashSettlementDraft>().AsNoTracking().Where(d=>captains.Contains(d.CaptainId)).Select(d=>d.Id),
+            "approval"=>db.Set<CashSettlementApproval>().AsNoTracking().Where(p=>db.Set<CashSettlementDraft>()
+                .Any(d=>d.Id==p.SettlementId&&captains.Contains(d.CaptainId))).Select(p=>p.Id),
+            _=>null,
+        };
+    }
+}

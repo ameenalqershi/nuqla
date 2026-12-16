@@ -11,6 +11,15 @@ using Nuqla.Infrastructure.Persistence;
 public sealed class IdentityTestHost : WebApplicationFactory<Program>
 {
     public TestSmsSender Sms { get; } = new();
+    /// <summary>RFC 6238 code, computed as a phone's authenticator would.</summary>
+    public static string Totp(string secret, DateTimeOffset now)
+    {
+        var counter = BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(now.ToUnixTimeSeconds() / 30));
+        var hash = System.Security.Cryptography.HMACSHA1.HashData(Nuqla.Infrastructure.Identity.SecretService.DecodeBase32(secret), counter);
+        var at = hash[^1] & 15;
+        var value = (hash[at] & 127) << 24 | hash[at + 1] << 16 | hash[at + 2] << 8 | hash[at + 3];
+        return (value % 1000000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+    }
     public TestClock Clock { get; } = new();
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

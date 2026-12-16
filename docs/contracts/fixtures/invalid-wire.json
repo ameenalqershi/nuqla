@@ -26303,6 +26303,51 @@
     }
   },
   {
+    "name": "Staff",
+    "variant": "activationCode wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "active": true,
+      "version": 123456789,
+      "activationCode": false
+    }
+  },
+  {
+    "name": "Staff",
+    "variant": "activationExpiresAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "active": true,
+      "version": 123456789,
+      "activationExpiresAt": false
+    }
+  },
+  {
+    "name": "Staff",
+    "variant": "activationExpiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "username": "اختبار NUQLA",
+      "permissions": [
+        "اختبار NUQLA"
+      ],
+      "active": true,
+      "version": 123456789,
+      "activationExpiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
     "name": "StaffInput",
     "variant": "missing name",
     "value": {
@@ -26447,6 +26492,28 @@
       "email": "اختبار NUQLA",
       "roleId": "12345678-1234-4234-8234-123456789abc",
       "cityId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "StaffInput",
+    "variant": "active wrong type",
+    "value": {
+      "name": "اختبار NUQLA",
+      "email": "اختبار NUQLA",
+      "roleId": "12345678-1234-4234-8234-123456789abc",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "active": 0
+    }
+  },
+  {
+    "name": "StaffInput",
+    "variant": "resetAccess wrong type",
+    "value": {
+      "name": "اختبار NUQLA",
+      "email": "اختبار NUQLA",
+      "roleId": "12345678-1234-4234-8234-123456789abc",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "resetAccess": 0
     }
   },
   {
@@ -50923,6 +50990,21 @@
     }
   },
   {
+    "name": "CaptainAdminSummary",
+    "variant": "nationalNumber wrong type",
+    "value": {
+      "captain": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "fullName": "اختبار NUQLA",
+        "phone": "+967700000000",
+        "status": "pending",
+        "availability": "offline",
+        "version": 123456789
+      },
+      "nationalNumber": false
+    }
+  },
+  {
     "name": "ReportFilter",
     "variant": "missing from",
     "value": {
@@ -52791,6 +52873,149 @@
       "distanceWeightBasisPoints": 2,
       "ratingWeightBasisPoints": 2,
       "fairnessWeightBasisPoints": 2147483648
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "missing email",
+    "value": {
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "null email",
+    "value": {
+      "email": null,
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "missing activationCode",
+    "value": {
+      "email": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "null activationCode",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": null,
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "missing password",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "null password",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA",
+      "password": null
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "unknown member",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "email wrong type",
+    "value": {
+      "email": false,
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "activationCode wrong type",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": false,
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "password wrong type",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA",
+      "password": false
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "missing totpSecret",
+    "value": {
+      "totpUri": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "null totpSecret",
+    "value": {
+      "totpSecret": null,
+      "totpUri": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "missing totpUri",
+    "value": {
+      "totpSecret": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "null totpUri",
+    "value": {
+      "totpSecret": "اختبار NUQLA",
+      "totpUri": null
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "unknown member",
+    "value": {
+      "totpSecret": "اختبار NUQLA",
+      "totpUri": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "totpSecret wrong type",
+    "value": {
+      "totpSecret": false,
+      "totpUri": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "totpUri wrong type",
+    "value": {
+      "totpSecret": "اختبار NUQLA",
+      "totpUri": false
     }
   },
   {

@@ -941,6 +941,10 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/trips/${Uri.encodeComponent(id)}/events', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
     return TripStatusEventPage.fromJson(result!);
   }
+  Future<StaffActivation> activateStaff({required StaffActivationRequest body}) async {
+    final result = await _send('POST', '/api/v1/auth/admin/activate', authenticated: false, body: body.toJson());
+    return StaffActivation.fromJson(result!);
+  }
   Future<AnalyticsSummary> getAnalyticsSummary({String? cityId, DateTime? from, DateTime? to}) async {
     if (cityId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, cityId, "cityId");
     if (from != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, from.toUtc().toIso8601String(), "from");

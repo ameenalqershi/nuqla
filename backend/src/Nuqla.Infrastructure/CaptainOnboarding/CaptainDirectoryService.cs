@@ -24,7 +24,7 @@ public sealed record CaptainFilter(Guid? CityId,string? Availability,string? Sta
 /// evidence, never from a stored label. File links are issued separately.</summary>
 public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock,
     IFleetDutyStore duties,IFleetCatalogStore catalog,IFleetEligibilitySource eligibility,
-    DocumentRequirements documents)
+    DocumentRequirements documents,Microsoft.AspNetCore.DataProtection.IDataProtectionProvider? protection=null)
 {
     private const string ListPermission="cap-01.listCaptains",DocumentsPermission="cap-01.listCaptainDocuments",
         DetailPermission="cap-01.getCaptainById";
@@ -82,8 +82,14 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
         var offers=db.Set<DispatchOffer>().AsNoTracking().Where(o=>o.CaptainId==captainId);
         var accepted=await offers.LongCountAsync(o=>o.State==DispatchOfferState.Accepted,ct);
         var missed=await offers.LongCountAsync(o=>o.State==DispatchOfferState.Rejected||o.State==DispatchOfferState.Expired,ct);
+        // Only someone who decides on the identity photo may read the number beside it.
+        string? number=null;
+        if(protection is not null&&actor.Permissions.Contains("cap-01.reviewDocument",StringComparer.Ordinal)&&
+           await db.Set<CaptainRegistrationRecord>().AsNoTracking().Where(r=>r.CaptainId==captainId)
+               .Select(r=>r.ProtectedNationalNumber).SingleOrDefaultAsync(ct) is {} stored)
+            number=CaptainRegistrationService.Reveal(protection,stored);
         await tx.CommitAsync(ct);
-        return new(captain,accepted+missed==0?null:(int)(accepted*10000/(accepted+missed)));
+        return new(captain,accepted+missed==0?null:(int)(accepted*10000/(accepted+missed)),NationalNumber:number);
     }
 
     internal async Task<Captain> ObserveAsync(Guid id,CancellationToken ct)
@@ -107,9 +113,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
                 session.RevokedAt==null&&session.UsedAt==null&&session.CreatedAt<=now&&session.AccessExpiresAt>now
             select account.Id).AnyAsync(ct);
         if(!live)throw AppFault.Forbidden();
-        var granted=db.Set<ResourceGrant>().AsNoTracking().Where(g=>g.ActorId==actor.Id&&
-            g.Permission==ListPermission&&g.ResourceKind=="captain"&&g.RevokedAt==null&&g.GrantedAt<=now)
-            .Select(g=>g.ResourceId);
+        var granted=StaffScope.Resources(db,actor.Id,ListPermission,"captain",now);
         var query=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&granted.Contains(a.Id));
         if(filter.Status is "approved" or "pending")
         {

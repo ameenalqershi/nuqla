@@ -2357,7 +2357,9 @@
       "version": 123456789,
       "email": "اختبار NUQLA",
       "roleId": "12345678-1234-4234-8234-123456789abc",
-      "cityId": "12345678-1234-4234-8234-123456789abc"
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "activationCode": "اختبار NUQLA",
+      "activationExpiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -2377,7 +2379,9 @@
       "name": "اختبار NUQLA",
       "email": "اختبار NUQLA",
       "roleId": "12345678-1234-4234-8234-123456789abc",
-      "cityId": "12345678-1234-4234-8234-123456789abc"
+      "cityId": "12345678-1234-4234-8234-123456789abc",
+      "active": true,
+      "resetAccess": true
     }
   },
   {
@@ -3251,7 +3255,9 @@
           "version": 123456789,
           "email": "اختبار NUQLA",
           "roleId": "12345678-1234-4234-8234-123456789abc",
-          "cityId": "12345678-1234-4234-8234-123456789abc"
+          "cityId": "12345678-1234-4234-8234-123456789abc",
+          "activationCode": "اختبار NUQLA",
+          "activationExpiresAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -6748,7 +6754,8 @@
       "payable": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "nationalNumber": "اختبار NUQLA"
     }
   },
   {
@@ -6924,6 +6931,40 @@
       "distanceWeightBasisPoints": 2,
       "ratingWeightBasisPoints": 2,
       "fairnessWeightBasisPoints": 2
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "required",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivationRequest",
+    "variant": "full",
+    "value": {
+      "email": "اختبار NUQLA",
+      "activationCode": "اختبار NUQLA",
+      "password": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "required",
+    "value": {
+      "totpSecret": "اختبار NUQLA",
+      "totpUri": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "StaffActivation",
+    "variant": "full",
+    "value": {
+      "totpSecret": "اختبار NUQLA",
+      "totpUri": "اختبار NUQLA"
     }
   },
   {
