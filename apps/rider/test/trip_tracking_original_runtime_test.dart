@@ -54,9 +54,13 @@ void main(){
     Future<void> settleUntil(bool Function() condition)async {
       for(var i=0;i<80&&!condition();i++){
         await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
-        await tester.pump(const Duration(milliseconds:20));
+        // Polling is one-shot and schedules only after the prior async
+        // transport completes. Advance fake time incrementally rather
+        // than assume its deadline is relative to the previous pump.
+        await tester.pump(const Duration(milliseconds:100));
       }
-      await tester.pumpAndSettle();expect(condition(),isTrue);
+      await tester.pumpAndSettle();expect(condition(),isTrue,
+        reason:'tracking requests: location=$locations, route=$routes');
     }
     await settleUntil(()=>find.text('3 دقائق').evaluate().isNotEmpty);
     expect(locations,1);expect(routes,1);

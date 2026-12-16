@@ -704,7 +704,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if(move())return;
         if(!['completed','cancelled'].contains(trip.status)||
             (trip.status=='completed'&&trip.paymentStatus=='pending')) {
-          if(await rider.refresh()&&current()&&!move())await _loadTracking(c,screen);
+          final refreshed=await rider.refresh();
+          if(current()) {
+            if(refreshed&&!move())await _loadTracking(c,screen);
+            else if(!refreshed){_clearTracking();notifyListeners();}
+          }
         }
       } else if(captain!=null) {
         if(captain.trip==null||captain.busy||captain.unresolved||captain.recoveryRequired)return;
@@ -725,7 +729,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           return false;
         }
         if(move())return;
-        if(await captain.refreshTrip()&&current()&&!move())await _loadTracking(c,screen);
+        final refreshed=await captain.refreshTrip();
+        if(current()) {
+          if(refreshed&&!move())await _loadTracking(c,screen);
+          else if(!refreshed){_clearTracking();notifyListeners();}
+        }
       }
     } finally {_polling=false;}
   }
@@ -736,7 +744,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (await controller.refresh() && _currentRoute(context)) {
       final next = _riderTripScreen();
       if (next != null && next != screen && !(screen==35&&next==34)) _go(context, next, replace: true);
+      else await _loadTracking(context,screen);
     } else if (_currentRoute(context)) {
+      _clearTracking();notifyListeners();
       _notice(context, controller.error ?? 'تعذر تحديث الرحلة');
     }
   }
