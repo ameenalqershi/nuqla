@@ -8,7 +8,7 @@ import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
 import '../device_location/captain_location_publisher.dart';
 import '../trips/trip_recovery.dart';
-export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation;
+export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
 export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
@@ -28,7 +28,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -50,6 +50,7 @@ final class AppDependencies {
 
     if(enableTripRecovery && enableCashCycle && role=='captain') {
       this.cashConfirmationJournal=cashConfirmationJournal??SecureCashConfirmationJournal(uri);
+      this.captainCommandJournal=captainCommandJournal??SecureCaptainCommandJournal(uri);
     }
 
     if (role == 'captain' && enableCashCycle) {
@@ -76,6 +77,7 @@ final class AppDependencies {
   BookingJournal? bookingJournal;
   CancellationJournal? cancellationJournal;
   CashConfirmationJournal? cashConfirmationJournal;
+  CaptainCommandJournal? captainCommandJournal;
   DeviceLocationSource? locationSource;
   CaptainLocationPolicy? locationPolicy;
   final RiderFareQualification? riderFareQualification;

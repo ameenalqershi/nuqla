@@ -172,3 +172,58 @@ final class SecureCashConfirmationJournal implements CashConfirmationJournal {
   @override
   Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
 }
+
+/// Persist only the command identity and nonsecret inputs. In particular,
+/// start-code digits are never persisted; a restarted client must reconcile
+/// the trip revision or explicitly re-enter the original code.
+final class PendingCaptainCommand {
+  PendingCaptainCommand(this.kind,this.id,this.tripId,this.version,this.key,
+      {this.fareQuoteId,this.reason}) {
+    final uuid=RegExp(r'^[0-9a-fA-F-]{36}$');
+    final offer=['accept','reject'].contains(kind);
+    if(!['accept','reject','arrive','start','complete'].contains(kind)||
+        !uuid.hasMatch(id)||!uuid.hasMatch(tripId)||version<1||
+        !RegExp(r'^[!-~]{16,128}$').hasMatch(key)||
+        (offer ? fareQuoteId!=null : id!=tripId||fareQuoteId==null||!uuid.hasMatch(fareQuoteId!))||
+        (kind=='reject'? !['distance_too_far','unavailable','other'].contains(reason):reason!=null)) {
+      throw const FormatException('Invalid captain command journal');
+    }
+  }
+  final String kind,id,tripId,key;
+  final int version;
+  final String? fareQuoteId,reason;
+  Map<String,dynamic> toJson()=>{'kind':kind,'id':id,'tripId':tripId,'version':version,'key':key,
+    if(fareQuoteId!=null)'fareQuoteId':fareQuoteId,if(reason!=null)'reason':reason};
+  factory PendingCaptainCommand.fromJson(Map<String,dynamic> json) {
+    if(json.keys.any((key)=>!['kind','id','tripId','version','key','fareQuoteId','reason'].contains(key))) {
+      throw const FormatException('Unknown captain command journal field');
+    }
+    return PendingCaptainCommand(json['kind'] as String,json['id'] as String,
+      json['tripId'] as String,json['version'] as int,json['key'] as String,
+      fareQuoteId:json['fareQuoteId'] as String?,reason:json['reason'] as String?);
+  }
+}
+
+abstract interface class CaptainCommandJournal {
+  Future<PendingCaptainCommand?> read(String actor);
+  Future<void> write(String actor,PendingCaptainCommand value);
+  Future<void> clear(String actor);
+}
+final class SecureCaptainCommandJournal implements CaptainCommandJournal {
+  SecureCaptainCommandJournal(Uri server):_namespace=Uri.encodeComponent(server.toString());
+  final String _namespace;
+  final _storage=const FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  String _key(String actor) {
+    if(!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(actor))throw const FormatException('Invalid actor');
+    return 'nuqla.command.captain.$_namespace.$actor';
+  }
+  @override
+  Future<PendingCaptainCommand?> read(String actor) async {
+    final value=await _storage.read(key:_key(actor));
+    return value==null?null:PendingCaptainCommand.fromJson(jsonDecode(value) as Map<String,dynamic>);
+  }
+  @override
+  Future<void> write(String actor,PendingCaptainCommand value)=>_storage.write(key:_key(actor),value:jsonEncode(value.toJson()));
+  @override
+  Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
+}

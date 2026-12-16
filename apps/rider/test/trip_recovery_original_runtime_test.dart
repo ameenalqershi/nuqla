@@ -240,7 +240,7 @@ void main(){
     await tester.pump(const Duration(seconds:20));expect(reads,2);
     expect(find.byKey(const ValueKey('screen-33')),findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(seconds:5));
+    await tester.pump();
     await untilScreen(tester,50);expect(reads,3);
     await tester.pump(const Duration(seconds:15));expect(reads,3);
     expect(tester.takeException(),isNull);

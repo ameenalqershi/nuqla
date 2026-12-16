@@ -54,7 +54,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _duty!.addListener(_changed);
       _dispatch = CaptainDispatchController(dependencies.api,auth,
         scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null,
-        cashJournal:dependencies.cashConfirmationJournal);
+        cashJournal:dependencies.cashConfirmationJournal,commandJournal:dependencies.captainCommandJournal);
       _dispatch!.addListener(_changed);
       final source=dependencies.locationSource, policy=dependencies.locationPolicy;
       if (source!=null && policy!=null) {
@@ -262,7 +262,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   int? _captainTripScreen() => switch (_dispatch?.trip?.status) {
     'assigned' || 'arriving' => 3,
-    'arrived' => 4,
+    'arrived' => _dispatch?.pendingKind=='start'?5:4,
     'inProgress' => 6,
     'completed' => 7,
     'cancelled' => 1,
@@ -285,6 +285,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       final next=rider!=null?_riderTripScreen():_captainTripScreen();
       if(next!=null) {
+        if(captain?.needsOriginalStartCode==true) {
+          _notice(c,'أعد إدخال رمز البدء الأصلي للتحقق من الطلب السابق');
+        }
         _go(c,next,replace:true);
         return false;
       }
@@ -358,11 +361,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (ok) {
       _releaseGpsOffer();
       _rejectReason = null;
-      if (accept && _captainTripScreen() == 3) {
+      if(d.error!=null)_notice(c,d.error!);
+      final next=_captainTripScreen();
+      if(next!=null&&next!=1&&d.releaseTerminal()==false) {
         _duty?.invalidate();
-        _go(c,3,replace:true);
-      } else if (!accept) {
-        Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+        _go(c,next,replace:true);
+      } else {
+        d.releaseTerminal();
+        _duty?.invalidate();
+        if(accept&&next==null)_go(c,38,replace:true);
+        else Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
       }
     } else if (d.offer == null && !d.unresolved) {
       _releaseGpsOffer();
@@ -377,7 +385,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final d = _dispatch!;
     if (d.busy) return;
     final code = action == 'start' ? _text('trip-start-input') : null;
-    if (action == 'start' && !d.unresolved && !RegExp(r'^[0-9]{6}$').hasMatch(code ?? '')) {
+    if (action == 'start' && (!d.unresolved||d.needsOriginalStartCode) && !RegExp(r'^[0-9]{6}$').hasMatch(code ?? '')) {
       _notice(c,'أدخل رمز الرحلة المكوّن من ستة أرقام'); return;
     }
     if (d.unresolved && d.pendingKind != action) {
@@ -394,10 +402,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         return;
       }
     }
-    final ok = d.unresolved ? await d.retry() : await d.transition(action,code:code);
+    final ok = d.unresolved&&!d.needsOriginalStartCode ? await d.retry() : await d.transition(action,code:code);
     if (!_currentRoute(c)) return;
     if (!ok) {
-      if (action == 'start' && !d.unresolved) field('trip-start-input').clear();
+      if (action == 'start' && (!d.unresolved||d.needsOriginalStartCode)) field('trip-start-input').clear();
       _notice(c,d.error ?? 'تعذر تأكيد العملية'); return;
     }
     field('trip-start-input').clear();
@@ -407,7 +415,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _notice(c,'تم تأكيد استلام الأجرة');
       Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
     } else {
+      if(d.error!=null)_notice(c,d.error!);
+      if(d.releaseTerminal()) {
+        _duty?.invalidate();_go(c,1,replace:true);return;
+      }
       final next = _captainTripScreen();
+      // A definitive rejected code leaves the user on the original code
+      // field, ready for another explicitly confirmed attempt.
+      if(action=='start'&&next==4&&d.error!=null)return;
       if (next != null) _go(c,next,replace:true);
     }
   }
@@ -481,11 +496,20 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   bool _pollForeground=false,_polling=false;
   int _pollEpoch=0;
 
-  void _scheduleTripPoll() {
+  void _scheduleTripPoll({bool immediately=false}) {
     _tripPollTimer?.cancel();_tripPollTimer=null;
     final interval=dependencies.tripPollInterval;
     if(_disposed||!_pollForeground||interval==null||_pollRoutes.isEmpty)return;
-    _tripPollTimer=Timer.periodic(interval,(_)=>unawaited(_pollTrip()));
+    final epoch=_pollEpoch;
+    _tripPollTimer=Timer(immediately?Duration.zero:interval,() async {
+      try {
+        await _pollTrip();
+      } finally {
+        if(!_disposed&&epoch==_pollEpoch&&_pollForeground) {
+          _scheduleTripPoll();
+        }
+      }
+    });
   }
 
   @override
@@ -493,7 +517,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_disposed||dependencies.tripPollInterval==null)return;
     _pollForeground=state==AppLifecycleState.resumed;
     ++_pollEpoch;
-    _scheduleTripPoll();
+    // Resume with a new immediate read, not the cancelled background timer.
+    _scheduleTripPoll(immediately:_pollForeground);
   }
 
   Future<void> _pollTrip() async {
@@ -1066,7 +1091,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   Widget value(String key, Text original) {
     if (key == 'trip-start-input') {
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
-          enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && _dispatch?.unresolved == false);
+          enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if (key.startsWith('offer-')) return _replacement(original,_dispatchText(key));
     if (key.startsWith('captain-trip-')) return _replacement(original,_captainTripText(key));

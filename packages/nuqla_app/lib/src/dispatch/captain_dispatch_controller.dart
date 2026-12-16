@@ -9,13 +9,14 @@ import '../trips/trip_recovery.dart';
 /// One original offer card, one exact pending command, and one server-owned
 /// trip. No client-side simulation of assignment, arrival or cash collection.
 final class CaptainDispatchController extends ChangeNotifier {
-  CaptainDispatchController(this.api, this.auth,{this.scopedApi,this.cashJournal}) : _session = auth.session {
+  CaptainDispatchController(this.api, this.auth,{this.scopedApi,this.cashJournal,this.commandJournal}) : _session = auth.session {
     auth.addListener(_authChanged);
   }
   final NuqlaClient api;
   final AuthController auth;
   final NuqlaClient Function(Session)? scopedApi;
   final CashConfirmationJournal? cashJournal;
+  final CaptainCommandJournal? commandJournal;
   bool recovered=false;
   bool get recoveryRequired=>scopedApi!=null&&!recovered;
   Session? _session;
@@ -38,6 +39,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   bool get expired => offer != null && (_expired || !offer!.expiresAt.isAfter(DateTime.now().toUtc()));
   bool get unresolved => live && _pending != null;
   String? get pendingKind => live ? _pending?.kind : null;
+  bool get needsOriginalStartCode=>live&&_pending?.kind=='start'&&_pending?.code==null;
   bool _current(int generation) => live && generation == _generation;
   void _authChanged() {
     if (_disposed) return;
@@ -59,6 +61,33 @@ final class CaptainDispatchController extends ChangeNotifier {
       bool current()=>_current(generation);
       final pending=await cashJournal?.read(session.actorId);
       if(!current())throw StateError('Session changed');
+      final command=await commandJournal?.read(session.actorId);
+      if(!current())throw StateError('Session changed');
+      if(pending!=null&&command!=null)throw const FormatException('Conflicting pending captain commands');
+      if(command!=null) {
+        if(command.kind=='start') {
+          final result=await _readCommandTrip(client,command,current);
+          if(result.version==command.version) {
+            if(result.status!='arrived')throw const FormatException('Invalid pending start state');
+            // No stored OTP. Require the operator to explicitly re-enter
+            // the original digits using the same persisted key.
+            return () {
+              _trip=result;
+              _pending=_Command('start',command.id,command.version,command.key);
+              _uncertain=true;recovered=true;
+              error='أعد إدخال رمز البدء الأصلي للتحقق من الطلب السابق';
+            };
+          }
+          await commandJournal!.clear(session.actorId);
+          if(_needsJourney(result))return (){_trip=result;recovered=true;};
+        } else {
+          final outcome=await _reconcileCommand(client,session,command,null,current);
+          final result=outcome.trip;
+          if(result!=null&&_needsJourney(result))return (){
+            _trip=result;recovered=true;error=outcome.message;
+          };
+        }
+      }
       if(pending!=null) {
         final result=await _reconcileCash(client,session,pending,current);
         if(result.paymentStatus=='pending') {
@@ -77,7 +106,8 @@ final class CaptainDispatchController extends ChangeNotifier {
   Future<bool> loadOffer() {
     if (unresolved || trip != null || recoveryRequired) return Future.value(false);
     return _run(() async {
-      final page = await api.listOffers(limit:100);
+      final client=scopedApi?.call(_session!)??api;
+      final page = await client.listOffers(limit:100);
       final ids = <String>{};
       if (page.nextCursor != null) throw const FormatException('Too many offers for one original card');
       for (final item in page.items) {
@@ -127,7 +157,12 @@ final class CaptainDispatchController extends ChangeNotifier {
   Future<bool> transition(String action,{String? code}) {
     if (!live || busy) return Future.value(false);
     if (_pending != null) {
-      if (_pending!.kind != action || _pending!.code != code) return Future.value(false);
+      if (_pending!.kind != action) return Future.value(false);
+      if(needsOriginalStartCode) {
+        if(!RegExp(r'^[0-9]{6}$').hasMatch(code??''))return Future.value(false);
+        final p=_pending!;
+        _pending=_Command(p.kind,p.id,p.version,p.key,code:code);
+      } else if (_pending!.code != code) return Future.value(false);
       return retry();
     }
     final current = trip;
@@ -172,15 +207,99 @@ final class CaptainDispatchController extends ChangeNotifier {
     return result;
   }
 
+  bool _needsJourney(Trip result)=>activeTripStates.contains(result.status)||
+      (result.status=='completed'&&result.paymentStatus=='pending');
+
+  Future<Trip> _readCommandTrip(NuqlaClient client,PendingCaptainCommand command,
+      bool Function() current) async {
+    if(!current())throw StateError('Session changed');
+    final result=await client.getTrip(id:command.tripId);
+    _validate(result);
+    if(!current()||result.id!=command.tripId||
+        (command.fareQuoteId!=null&&(result.quote.id!=command.fareQuoteId||
+          result.version<command.version)))throw const FormatException('Invalid command trip revision');
+    return result;
+  }
+
+  Future<_CommandOutcome> _reconcileCommand(NuqlaClient client,Session session,
+      PendingCaptainCommand command,String? code,bool Function() current) async {
+    final offer=['accept','reject'].contains(command.kind);
+    final version='"${command.version}"';
+    Trip? receipt;
+    ApiException? refusal;
+    if(!current())throw StateError('Session changed');
+    try {
+      if(command.kind=='reject') {
+        await client.rejectOffer(id:command.id,body:Reason(reasonCode:command.reason!),
+            idempotencyKey:command.key,ifMatch:version);
+      } else {
+        receipt=command.kind=='accept'
+            ?await client.acceptOffer(id:command.id,idempotencyKey:command.key,ifMatch:version)
+            :await client.transitionTrip(id:command.id,body:TripAction(action:command.kind,startCode:code),
+                idempotencyKey:command.key,ifMatch:version);
+        _validate(receipt);
+        final expected=switch(command.kind){
+          'accept'=>'assigned','arrive'=>'arrived','start'=>'inProgress','complete'=>'completed',_=>'',
+        };
+        if(receipt.id!=command.tripId||receipt.status!=expected||
+            (!offer&&(receipt.version!=command.version+1||receipt.quote.id!=command.fareQuoteId)))
+          throw const FormatException('Invalid captain command receipt');
+      }
+    } on ApiException catch(e) {
+      // Exact replay was checked server-side before these refusals. Do not
+      // discard on access, network, unknown or key mismatch errors.
+      final known=offer?['offer_expired','offer_already_taken','captain_unavailable','state_conflict']:
+          ['state_conflict',if(command.kind=='start')...['start_code_invalid','start_code_expired']];
+      if(e.statusCode!=412&&!(e.statusCode==409&&known.contains(e.problem?.code)))rethrow;
+      refusal=e;
+    }
+    if(!current())throw StateError('Session changed');
+    Trip? result;
+    if(offer&&receipt==null) {
+      // Rejected offers are not owned trips. A refusal can also mean the
+      // accepted trip advanced past its replay revision. Scan owned state.
+      result=await findRecoverableTrip(client,session,_validate,current:current);
+    } else {
+      result=await _readCommandTrip(client,command,current);
+      if(receipt!=null&&(result.version<receipt.version||result.quote.id!=receipt.quote.id||
+          (result.version==receipt.version&&result.status!=receipt.status)))
+        throw const FormatException('Command receipt and trip disagree');
+      if(!offer&&refusal?.statusCode==412&&result.version<=command.version)
+        throw const FormatException('Unresolved stale command');
+      if(!offer&&refusal!=null&&result.version==command.version) {
+        final valid=switch(command.kind){
+          'arrive'=>['assigned','arriving'].contains(result.status),
+          'start'=>result.status=='arrived','complete'=>result.status=='inProgress',_=>false,
+        };
+        if(!valid)throw const FormatException('Command state changed without revision');
+      }
+    }
+    if(!current())throw StateError('Session changed');
+    await commandJournal!.clear(session.actorId);
+    return _CommandOutcome(result,refusal==null?null:errorMessage(refusal));
+  }
+
   Future<bool> retry() {
     final command = _pending;
-    if (command == null) return Future.value(false);
+    if (command == null || needsOriginalStartCode) return Future.value(false);
     final wasUncertain = _uncertain;
     final session=_session;
     final generation=_generation;
     return _run(() async {
       final client=session==null?api:(scopedApi?.call(session)??api);
       final version = '"${command.version}"';
+      if(commandJournal!=null&&command.kind!='cash') {
+        if(session==null)throw StateError('No session');
+        final offer=['accept','reject'].contains(command.kind);
+        final pending=PendingCaptainCommand(command.kind,command.id,command.tripId??command.id,
+            command.version,command.key,fareQuoteId:offer?null:_trip?.quote.id,reason:command.reason);
+        await commandJournal!.write(session.actorId,pending);
+        if(!_current(generation))throw StateError('Session changed');
+        final result=await _reconcileCommand(client,session,pending,command.code,()=>_current(generation));
+        return () {
+          _trip=result.trip;_clearCommand();_clearOffer();error=result.message;
+        };
+      }
       if (command.kind == 'reject') {
         await client.rejectOffer(id:command.id,body:Reason(reasonCode:command.reason!),
           idempotencyKey:command.key,ifMatch:version);
@@ -236,7 +355,13 @@ final class CaptainDispatchController extends ChangeNotifier {
           e.statusCode == 404 || e.statusCode == 412 ||
           (e.statusCode == 409 && ['offer_expired','offer_already_taken','captain_unavailable',
             'start_code_invalid','start_code_expired','state_conflict'].contains(code)));
-      if (definitive && !wasUncertain && !(command.kind=='cash'&&cashJournal!=null)) {
+      if(commandJournal!=null&&command.kind!='cash') {
+        _uncertain=true;
+        if(command.kind=='start'&&code=='idempotency_conflict') {
+          // A different re-entered code must not create a second command.
+          _pending=_Command(command.kind,command.id,command.version,command.key);
+        }
+      } else if (definitive && !wasUncertain && !(command.kind=='cash'&&cashJournal!=null)) {
         _clearCommand();
         if (['accept','reject'].contains(command.kind)) _clearOffer();
       } else {
@@ -321,4 +446,10 @@ final class _Command {
   final String kind,id,key;
   final int version;
   final String? reason,tripId,code;
+}
+
+final class _CommandOutcome {
+  const _CommandOutcome(this.trip,this.message);
+  final Trip? trip;
+  final String? message;
 }
