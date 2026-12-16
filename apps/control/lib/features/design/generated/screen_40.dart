@@ -160,7 +160,7 @@ class ControlScreen40 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "control-trip-management-unavailable", "للطلبات المؤهلة",
+                            "control-trip-reassign-state", "للطلبات المؤهلة",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -484,7 +484,7 @@ class ControlScreen40 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "control-trip-management-unavailable", "يتطلب سبباً",
+                            "control-trip-cancel-state", "يتطلب سبباً",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -780,8 +780,8 @@ class ControlScreen40 extends StatelessWidget {
                         child: SizedBox(
                           width: 109,
                           height: 22,
-                          child: Text(
-                            "متابعة الإجراء",
+                          child: DesignText(
+                            "control-trip-proceed", "متابعة الإجراء",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.left,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

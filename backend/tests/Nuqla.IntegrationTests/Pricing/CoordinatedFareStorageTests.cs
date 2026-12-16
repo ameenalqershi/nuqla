@@ -201,7 +201,7 @@ public sealed class CoordinatedFareStorageTests
         var documents=new DocumentRequirements(Guid.NewGuid(),1,["id"],["vehicle"]);
         var reviewer=new UserAccount(Guid.NewGuid(),"admin:fare-review","control",now);
         var operatorAccount=new UserAccount(Guid.NewGuid(),"admin:trip-operator","control",now);
-        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip"}:Array.Empty<string>())]);
+        operatorAccount.SetPermissions(["trp-01.listTrips","trp-01.getTrip",..(reassign?new[]{"dsp-01.reassignTrip","dsp-01.listDispatchCandidates","trp-02.quoteCancellation","trp-01.transitionTrip"}:Array.Empty<string>())]);
 
         var created = false;
         try
@@ -859,6 +859,38 @@ public sealed class CoordinatedFareStorageTests
                     message.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
                     return await client.SendAsync(message);
                 }
+                async Task<HttpResponseMessage> Candidates(string bearer,string query="")
+                {
+                    using var message=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{assignment.Id}/candidates"+query);
+                    message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                    return await client.SendAsync(message);
+                }
+                // A claim without the exact live trip grant discloses nobody.
+                using(var ungranted=await Candidates(operatorToken))Assert.Equal(HttpStatusCode.Forbidden,ungranted.StatusCode);
+                var candidateGrant=new ResourceGrant(operatorAccount.Id,"dsp-01.listDispatchCandidates","trip",assignment.Id,reviewer.Id,clock.Now);
+                await using(var grantDb=Context()){grantDb.Add(candidateGrant);await grantDb.SaveChangesAsync();}
+                foreach(var participant in new[]{token,captainToken})
+                    using(var participantDenied=await Candidates(participant))Assert.Equal(HttpStatusCode.Forbidden,participantDenied.StatusCode);
+                foreach(var invalid in new[]{"?limit=0","?limit=101","?cursor=bad"})
+                    using(var bad=await Candidates(operatorToken,invalid))Assert.Equal(HttpStatusCode.BadRequest,bad.StatusCode);
+                using(var listed=await Candidates(operatorToken,"?limit=3"))
+                {
+                    listed.EnsureSuccessStatusCode();Assert.True(listed.Headers.CacheControl!.NoStore);
+                    var candidates=wire.Decode<DispatchCandidatePage>(await listed.Content.ReadAsStringAsync());
+                    // The assigned captain and other categories are excluded.
+                    var candidate=Assert.Single(candidates.Items);
+                    Assert.Equal(replacementId,candidate.CaptainId);Assert.Equal("Verified replacement",candidate.DisplayName);
+                    Assert.Equal(45,candidate.PickupEtaSeconds);Assert.Equal(700,candidate.PickupDistanceMeters);
+                    Assert.True(candidate.Available);Assert.Null(candidate.Rating);Assert.Null(candidates.NextCursor);
+                }
+                using(var exhausted=await Candidates(operatorToken,"?cursor="+replacementId.ToString("N")))
+                {
+                    exhausted.EnsureSuccessStatusCode();
+                    Assert.DoesNotContain(wire.Decode<DispatchCandidatePage>(await exhausted.Content.ReadAsStringAsync()).Items,c=>c.CaptainId==replacementId);
+                }
+                io.Unavailable=true;
+                try{using var providerDown=await Candidates(operatorToken);Assert.Equal(HttpStatusCode.Conflict,providerDown.StatusCode);}
+                finally{io.Unavailable=false;}
                 var commandKey=Guid.NewGuid().ToString("N");
                 using(var reassignDenied=await Reassign(operatorToken,replacementId,assignment.Version,commandKey))
                     Assert.Equal(HttpStatusCode.Forbidden,reassignDenied.StatusCode);
@@ -906,6 +938,8 @@ public sealed class CoordinatedFareStorageTests
                 finally{foreach(var response in replacements)response.Dispose();}
                 var history=await verify.Set<TripAssignmentRelease>().AsNoTracking().SingleAsync(r=>r.TripId==assignment.Id);
                 Assert.Equal(frozen.OfferId,history.PreviousOfferId);Assert.Equal(replacementId,history.TargetCaptainId);
+                // A released trip is no longer eligible for another choice.
+                using(var releasedList=await Candidates(operatorToken))Assert.Equal(HttpStatusCode.Conflict,releasedList.StatusCode);
                 using(var changedKey=await Reassign(operatorToken,approved.Keys.Last(),assignment.Version,commandKey))
                     Assert.Equal(HttpStatusCode.Conflict,changedKey.StatusCode);
                 var alternative=Guid.NewGuid();
@@ -951,6 +985,51 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal(PostgresErrorCodes.CheckViolation,immutable.SqlState);
                 using(var obsoleteRelease=await Reassign(operatorToken,replacementId,assignment.Version,commandKey))
                     Assert.Equal(HttpStatusCode.Conflict,obsoleteRelease.StatusCode);
+
+                // Operator cancellation: quoting and executing are separate
+                // live grants; the replacement captain is released atomically.
+                var cancelVersion=assignment.Version+2;
+                async Task<HttpResponseMessage> OperatorCancel(string suffix,object payload,string? key=null)
+                {
+                    using var message=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{assignment.Id}/{suffix}"){Content=JsonContent.Create(payload)};
+                    message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",operatorToken);
+                    if(key is not null)
+                    {
+                        message.Headers.Add("Idempotency-Key",key);
+                        message.Headers.TryAddWithoutValidation("If-Match",$"\"{cancelVersion}\"");
+                    }
+                    return await client.SendAsync(message);
+                }
+                async Task Grant(string permission)
+                {
+                    await using var grantDb=Context();
+                    grantDb.Add(new ResourceGrant(operatorAccount.Id,permission,"trip",assignment.Id,reviewer.Id,clock.Now));
+                    await grantDb.SaveChangesAsync();
+                }
+                using(var ungrantedQuote=await OperatorCancel("cancellation-quote",new CancellationRequest("changed")))
+                    Assert.Equal(HttpStatusCode.Forbidden,ungrantedQuote.StatusCode);
+                await Grant("trp-02.quoteCancellation");
+                CancellationQuote operatorQuote;
+                using(var quoted=await OperatorCancel("cancellation-quote",new CancellationRequest("changed")))
+                {
+                    quoted.EnsureSuccessStatusCode();
+                    operatorQuote=wire.Decode<CancellationQuote>(await quoted.Content.ReadAsStringAsync());
+                    Assert.Equal(cancelVersion,operatorQuote.TripVersion);Assert.Equal(0,operatorQuote.Fee.MinorUnits);
+                }
+                var operatorAction=new TripAction("cancel","changed",CancellationQuoteId:operatorQuote.Id);
+                var operatorCancelKey=Guid.NewGuid().ToString("N");
+                using(var ungrantedCancel=await OperatorCancel("actions",operatorAction,operatorCancelKey))
+                    Assert.Equal(HttpStatusCode.Forbidden,ungrantedCancel.StatusCode);
+                await Grant("trp-01.transitionTrip");
+                for(var attempt=0;attempt<2;attempt++)
+                    using(var operatorCancelled=await OperatorCancel("actions",operatorAction,operatorCancelKey))
+                    {
+                        operatorCancelled.EnsureSuccessStatusCode();
+                        var final=wire.Decode<Trip>(await operatorCancelled.Content.ReadAsStringAsync());
+                        Assert.Equal("cancelled",final.Status);Assert.Equal(cancelVersion+1,final.Version);
+                        Assert.Equal("changed",final.CancellationReasonCode);
+                    }
+                Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(replacementId,default)).Snapshot.AssignedTrip);
                 return;
             }
             // Cancel the assigned trip, then book a third category and reject
