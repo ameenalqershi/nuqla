@@ -434,6 +434,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<int>("Passengers")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("PickupCalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("PickupDistanceMeters")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("PickupEtaSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<double>("PickupLatitude")
                         .HasColumnType("double precision");
 
@@ -483,6 +492,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_offer_deadline", "\"ExpiresAt\" > \"IssuedAt\" AND (\"ResolvedAt\" IS NULL OR \"ResolvedAt\" >= \"IssuedAt\")");
 
                             t.HasCheckConstraint("ck_offer_evidence", "\"Id\" <> '00000000-0000-0000-0000-000000000000' AND\n\"TripId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"RiderId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"CaptainId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"VehicleId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"CategoryId\" <> '00000000-0000-0000-0000-000000000000' AND\n\"RiderId\" <> \"CaptainId\" AND \"TripVersion\" > 0 AND\n\"CategoryVersion\" > 0 AND \"DutyVersion\" > 0 AND \"Passengers\" > 0");
+
+                            t.HasCheckConstraint("ck_offer_pickup_metrics", "(\"PickupDistanceMeters\" IS NULL AND \"PickupEtaSeconds\" IS NULL AND \"PickupCalculatedAt\" IS NULL)\nOR (\"PickupDistanceMeters\" IS NOT NULL AND \"PickupDistanceMeters\" > 0\n    AND \"PickupEtaSeconds\" IS NOT NULL AND \"PickupEtaSeconds\" > 0\n    AND \"PickupCalculatedAt\" IS NOT NULL AND \"PickupCalculatedAt\" <= \"IssuedAt\")");
 
                             t.HasCheckConstraint("ck_offer_point", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"PickupLongitude\" BETWEEN -180 AND 180");
 

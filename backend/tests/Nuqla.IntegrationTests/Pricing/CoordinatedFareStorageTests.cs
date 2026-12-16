@@ -9,6 +9,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Pricing;
 using Nuqla.Api.Fleet;
+using Nuqla.Api.Dispatch;
+using Nuqla.Application.Dispatch;
+using Nuqla.Infrastructure.Dispatch;
 using Nuqla.Api.Trips;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Domain.CaptainOnboarding;
@@ -210,8 +213,9 @@ public sealed class CoordinatedFareStorageTests
                     var duty = new CaptainDuty(captain);
                     duty.GoOnline(1, true, vehicle.Eligibility(category, true), now);
                     approved.Add(captain, vehicle.Id);
-                    db.AddRange(vehicle, new FleetDutyRecord(duty),
-                        new UserAccount(captain, IdentityTestHost.Phone(), "captain", now),
+                    var captainAccount=new UserAccount(captain,IdentityTestHost.Phone(),"captain",now);
+                    captainAccount.UpdateProfile("Verified captain",null,null);
+                    db.AddRange(vehicle, new FleetDutyRecord(duty),captainAccount,
                         new FareTariff(Guid.NewGuid(), zone.Id, category.Id, 1,
                             category == a ? 100 : 200, category == a ? 200 : 300, 60,
                             0, 30, 15000, 1250, now, true));
@@ -264,6 +268,8 @@ public sealed class CoordinatedFareStorageTests
             builder.Services.AddScoped<IFareGeography, FareGeographyService>();
             builder.Services.AddSingleton(new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50));
             builder.Services.AddScoped<IFleetGeography, FleetGeographyService>();
+            builder.Services.AddScoped<IPickupLocationReadFence,PostgresPickupLocationReadFence>();
+            builder.Services.AddScoped<IPickupLocationCommitGuard,PickupLocationCommitGuard>();
             var policy = new ControlledPolicy();
             builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
             var limits = new FareRequestLimits(TimeSpan.FromMinutes(5),
@@ -274,6 +280,10 @@ public sealed class CoordinatedFareStorageTests
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddCashTripBooking());
             builder.Services.AddPreStartCancellation(new PreStartCancellationPolicy(Guid.NewGuid(),1,
                 TimeSpan.FromMinutes(1),limits.PresenceLimit,["changed"]));
+            builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
+                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2));
+            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
+                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2)));
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -283,8 +293,9 @@ public sealed class CoordinatedFareStorageTests
             app.MapVerifiedFareRequests("quoteFare", "quoteFareOptions");
             app.MapCashTripBooking();
             app.MapPreStartCancellation();
+            app.MapVerifiedDispatch();
             await app.StartAsync();
-            string token, captainToken;
+            string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
@@ -292,6 +303,8 @@ public sealed class CoordinatedFareStorageTests
                 token = sessions.Create(await db.Set<UserAccount>().SingleAsync(x => x.Id == rider.Id)).AccessToken;
                 var captainId = approved.Keys.First();
                 captainToken = sessions.Create(await db.Set<UserAccount>().SingleAsync(x => x.Id == captainId)).AccessToken;
+                var otherCaptainId=approved.Keys.Last();
+                otherCaptainToken=sessions.Create(await db.Set<UserAccount>().SingleAsync(x=>x.Id==otherCaptainId)).AccessToken;
                 await db.SaveChangesAsync();
             }
             using var client = app.GetTestClient();
@@ -436,14 +449,61 @@ public sealed class CoordinatedFareStorageTests
             }
             Assert.Null((await verify.Set<StoredQuote>().AsNoTracking().SingleAsync(q=>q.Id==result.Quotes[0].Id)).ConsumedBookingId);
             Assert.Single(await verify.Set<TripLifecycle>().AsNoTracking().ToListAsync());
-            // Real HTTP cancellation while searching. Pending offer is a
-            // persisted fixture; the dispatch test covers actual issuance.
-            var storedTrip=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync();
-            var candidate=approved.First();
-            var pending=new DispatchOffer(Guid.NewGuid(),trip.Id,storedTrip.RiderId,candidate.Key,
-                candidate.Value,storedTrip.CategoryId,storedTrip.Version,storedTrip.CategoryVersion,2,
-                storedTrip.Passengers,storedTrip.PickupPoint,clock.GetUtcNow(),clock.GetUtcNow().AddMinutes(1));
-            verify.Add(pending);await verify.SaveChangesAsync();
+            // Actual bounded dispatch worker creates persisted provider
+            // metrics. Independent concurrent workers cannot duplicate offers.
+            async Task<DispatchSweepService.Batch> Sweep(Guid tripId)
+            {
+                await using var scope=app.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<DispatchSweepService>()
+                    .IssuePageAsync(tripId,null,default);
+            }
+            var sweep=await Task.WhenAll(Sweep(trip.Id),Sweep(trip.Id));
+            Assert.Equal(1,sweep.Sum(x=>x.Issued));
+            Assert.Equal(0,(await Sweep(trip.Id)).Issued);
+            var pending=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync();
+            Assert.Equal(700,pending.PickupDistanceMeters);
+            Assert.Equal(45,pending.PickupEtaSeconds);
+            var immutableMetrics=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlRawAsync(
+                "UPDATE dispatch.offers SET \"PickupEtaSeconds\"=99"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation,immutableMetrics.SqlState);
+            async Task<HttpResponseMessage> Offers(string bearer,string suffix="")
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Get,"/api/v1/offers"+suffix);
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(msg);
+            }
+            async Task<HttpResponseMessage> RespondOffer(Guid id,string action,string bearer,string key,
+                long version=1,Reason? reason=null)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/offers/{id}/{action}");
+                if(reason is not null)msg.Content=JsonContent.Create(reason);
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                msg.Headers.Add("Idempotency-Key",key);
+                msg.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
+                return await client.SendAsync(msg);
+            }
+            using(var list=await Offers(captainToken))
+            {
+                list.EnsureSuccessStatusCode();
+                var offer=Assert.Single(wire.Decode<TripOfferPage>(await list.Content.ReadAsStringAsync()).Items);
+                Assert.Equal(pending.Id,offer.Id);
+                Assert.Equal(io.Pickup,offer.Pickup);
+                Assert.Equal(io.Destination,offer.Destination);
+                Assert.Equal(700,offer.PickupDistanceMeters);Assert.Equal(45,offer.PickupEtaSeconds);
+                Assert.Equal("Economy",offer.CategoryName);
+            }
+            using(var others=await Offers(otherCaptainToken))
+            {
+                others.EnsureSuccessStatusCode();
+                Assert.Empty(wire.Decode<TripOfferPage>(await others.Content.ReadAsStringAsync()).Items);
+            }
+            using(var riderOffers=await Offers(token))Assert.Equal(HttpStatusCode.Forbidden,riderOffers.StatusCode);
+            using(var foreignCursor=await Offers(otherCaptainToken,"?cursor="+pending.Id.ToString("N")))
+                Assert.Equal(HttpStatusCode.BadRequest,foreignCursor.StatusCode);
+            using(var foreignAccept=await RespondOffer(pending.Id,"accept",otherCaptainToken,Guid.NewGuid().ToString("N")))
+                Assert.Equal(HttpStatusCode.NotFound,foreignAccept.StatusCode);
+            using(var foreignReject=await RespondOffer(pending.Id,"reject",otherCaptainToken,Guid.NewGuid().ToString("N"),reason:new("busy")))
+                Assert.Equal(HttpStatusCode.NotFound,foreignReject.StatusCode);
             var cancelPath=$"/api/v1/trips/{trip.Id}";
             async Task<HttpResponseMessage> CancelRequest(string path,object payload,string bearer,string? key=null)
             {
@@ -480,9 +540,78 @@ public sealed class CoordinatedFareStorageTests
             var tamper=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlRawAsync(
                 "UPDATE trips.cancellation_quotes SET \"PolicyVersion\"=2"));
             Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);
-            using(var nextBooking=await Book(booking with{QuoteId=result.Quotes[0].Id},Guid.NewGuid().ToString("N"),token))
+            // The next real booking exercises public acceptance after the
+            // cancelled trip freed the rider. No sample offer or route.
+            Trip nextTrip;
+            using(var nextBooking=await Book(booking with{QuoteId=result.Quotes.Single(q=>q.CategoryId==a.Id).Id},
+                Guid.NewGuid().ToString("N"),token))
+            {
                 nextBooking.EnsureSuccessStatusCode();
+                nextTrip=wire.Decode<Trip>(await nextBooking.Content.ReadAsStringAsync());
+            }
             Assert.Equal(2,await verify.Set<TripLifecycle>().CountAsync());
+            Assert.Equal(1,(await Sweep(nextTrip.Id)).Issued);
+            var nextOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==nextTrip.Id);
+            var acceptKey=Guid.NewGuid().ToString("N");
+            using(var stale=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey,2))
+                Assert.Equal(HttpStatusCode.PreconditionFailed,stale.StatusCode);
+            var accepts=await Task.WhenAll(RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey),
+                RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey));
+            Assert.All(accepts,x=>Assert.Equal(HttpStatusCode.OK,x.StatusCode));
+            var assignment=wire.Decode<Trip>(await accepts[0].Content.ReadAsStringAsync());
+            Assert.Equal(nextTrip.Id,assignment.Id);Assert.Equal("assigned",assignment.Status);
+            Assert.Equal(approved.Keys.First(),assignment.CaptainId);
+            Assert.Equal("Verified captain",assignment.Captain!.DisplayName);
+            Assert.Equal(assignment.Id,wire.Decode<Trip>(await accepts[1].Content.ReadAsStringAsync()).Id);
+            var routeCount=io.RouteCalls;io.Unavailable=true;
+            using(var acceptanceReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
+                acceptanceReplay.EnsureSuccessStatusCode();
+            Assert.Equal(routeCount,io.RouteCalls);io.Unavailable=false;
+            Assert.Equal(DutyState.Busy,(await new EfFleetDutyStore(verify).ReadAsync(assignment.CaptainId!.Value,default)).Snapshot.State);
+            Assert.Equal(DispatchOfferState.Accepted,(await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.Id==nextOffer.Id)).State);
+            // An expired/superseded historical offer must not be replayed as a
+            // new assignment, even with an otherwise valid request.
+            using(var unavailableOffer=await RespondOffer(pending.Id,"accept",captainToken,Guid.NewGuid().ToString("N"),2))
+                Assert.Equal(HttpStatusCode.Conflict,unavailableOffer.StatusCode);
+            // Cancel the assigned trip, then book a third category and reject
+            // its actual dispatched offer. Rejection is idempotent and does
+            // not modify the searching trip.
+            cancelPath=$"/api/v1/trips/{assignment.Id}";
+            using var assignedQuoteResponse=await CancelRequest("/cancellation-quote",new CancellationRequest("changed"),token);
+            assignedQuoteResponse.EnsureSuccessStatusCode();
+            var assignedQuote=wire.Decode<CancellationQuote>(await assignedQuoteResponse.Content.ReadAsStringAsync());
+            using(var msg=new HttpRequestMessage(HttpMethod.Post,cancelPath+"/actions")
+                {Content=JsonContent.Create(new TripAction("cancel","changed",CancellationQuoteId:assignedQuote.Id))})
+            {
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                msg.Headers.Add("Idempotency-Key",Guid.NewGuid().ToString("N"));
+                msg.Headers.TryAddWithoutValidation("If-Match","\"2\"");
+                using var cancelledAssignment=await client.SendAsync(msg);
+                cancelledAssignment.EnsureSuccessStatusCode();
+            }
+            using(var obsoleteReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
+                Assert.Equal(HttpStatusCode.Conflict,obsoleteReplay.StatusCode);
+            Trip third;
+            using(var thirdBooking=await Book(booking with{QuoteId=result.Quotes.Single(q=>q.CategoryId==b.Id).Id},
+                Guid.NewGuid().ToString("N"),token))
+            {
+                thirdBooking.EnsureSuccessStatusCode();
+                third=wire.Decode<Trip>(await thirdBooking.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(1,(await Sweep(third.Id)).Issued);
+            var thirdOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==third.Id);
+            var rejectKey=Guid.NewGuid().ToString("N");
+            var reason=new Reason("busy");
+            using(var rejected=await RespondOffer(thirdOffer.Id,"reject",otherCaptainToken,rejectKey,reason:reason))
+                Assert.Equal(HttpStatusCode.NoContent,rejected.StatusCode);
+            using(var rejectionReplay=await RespondOffer(thirdOffer.Id,"reject",otherCaptainToken,rejectKey,reason:reason))
+                Assert.Equal(HttpStatusCode.NoContent,rejectionReplay.StatusCode);
+            using(var rejectionMismatch=await RespondOffer(thirdOffer.Id,"reject",otherCaptainToken,rejectKey,reason:new("different")))
+                Assert.Equal(HttpStatusCode.Conflict,rejectionMismatch.StatusCode);
+            Assert.Equal(DispatchOfferState.Rejected,(await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.Id==thirdOffer.Id)).State);
+            Assert.Equal(TripLifecycleStatus.Searching,(await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==third.Id)).Status);
+            Assert.Equal(0,(await Sweep(third.Id)).Issued);
+            Assert.Single(await verify.IdempotencyRecords.AsNoTracking().Where(r=>r.OperationId=="rejectOffer").ToListAsync());
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

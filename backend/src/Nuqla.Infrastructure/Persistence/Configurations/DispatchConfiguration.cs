@@ -29,6 +29,12 @@ public static class DispatchConfiguration
             t.HasCheckConstraint("ck_offer_deadline", """
                 "ExpiresAt" > "IssuedAt" AND ("ResolvedAt" IS NULL OR "ResolvedAt" >= "IssuedAt")
                 """);
+            t.HasCheckConstraint("ck_offer_pickup_metrics","""
+                ("PickupDistanceMeters" IS NULL AND "PickupEtaSeconds" IS NULL AND "PickupCalculatedAt" IS NULL)
+                OR ("PickupDistanceMeters" IS NOT NULL AND "PickupDistanceMeters" > 0
+                    AND "PickupEtaSeconds" IS NOT NULL AND "PickupEtaSeconds" > 0
+                    AND "PickupCalculatedAt" IS NOT NULL AND "PickupCalculatedAt" <= "IssuedAt")
+                """);
             t.HasCheckConstraint("ck_offer_state", """
                 ("State" = 'Pending' AND "Version" = 1 AND "ResolvedAt" IS NULL AND "AssignedTripVersion" IS NULL)
                 OR ("State" = 'Accepted' AND "Version" = 2 AND "ResolvedAt" IS NOT NULL AND

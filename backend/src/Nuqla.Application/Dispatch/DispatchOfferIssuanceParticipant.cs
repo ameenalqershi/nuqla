@@ -72,6 +72,7 @@ public sealed class DispatchOfferIssuanceParticipant(IDispatchOfferStore offers,
             preparedCandidate.CaptainId, preparedCandidate.VehicleId, trip.CategoryId,
             trip.Version, trip.CategoryVersion, preparedCandidate.DutyVersion,
             trip.Passengers, trip.CanonicalPickup, now, expires);
+        offer.BindPickupMetrics(estimate.DistanceMeters,estimate.DurationSeconds,estimate.CalculatedAt);
         await offers.StageNewAsync(offer, ct);
         return offer;
     }

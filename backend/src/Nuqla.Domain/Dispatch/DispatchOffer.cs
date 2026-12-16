@@ -32,6 +32,10 @@ public sealed class DispatchOffer
     public long Version { get; private set; }
     public DateTimeOffset? ResolvedAt { get; private set; }
     public long? AssignedTripVersion { get; private set; }
+    public long? PickupDistanceMeters { get; private set; }
+    public int? PickupEtaSeconds { get; private set; }
+    public DateTimeOffset? PickupCalculatedAt { get; private set; }
+
 
     public DispatchOffer(Guid id, Guid tripId, Guid riderId, Guid captainId,
         Guid vehicleId, Guid categoryId, long tripVersion, long categoryVersion,
@@ -52,6 +56,17 @@ public sealed class DispatchOffer
         PickupLatitude = pickup.Latitude; PickupLongitude = pickup.Longitude;
         IssuedAt = issuedAt; ExpiresAt = expiresAt; Version = 1;
         State = DispatchOfferState.Pending;
+    }
+
+    // Only the issuance participant may bind provider metrics, after the
+    // actual location commit guard has validated the in-process evidence.
+    public void BindPickupMetrics(long distanceMeters,int etaSeconds,DateTimeOffset calculatedAt)
+    {
+        calculatedAt=Persisted(calculatedAt);
+        if(State!=DispatchOfferState.Pending || Version!=1 || PickupCalculatedAt is not null ||
+            distanceMeters<=0 || etaSeconds<=0 || calculatedAt>IssuedAt)
+            throw new InvalidOperationException("Verified immutable pickup metrics required.");
+        PickupDistanceMeters=distanceMeters;PickupEtaSeconds=etaSeconds;PickupCalculatedAt=calculatedAt;
     }
 
     public bool IsAvailableTo(Guid captainId, DateTimeOffset now)

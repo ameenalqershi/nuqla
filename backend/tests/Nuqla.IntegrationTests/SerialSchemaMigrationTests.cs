@@ -326,7 +326,9 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_FleetDutyHistoryStorage", StringComparison.Ordinal));
             var cancellationMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripCancellationStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration),
+            var metricsMigration=Assert.Single(db.Database.GetMigrations(),
+                m=>m.EndsWith("_DispatchPickupMetricsStorage",StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<TripCancellationQuote>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());
