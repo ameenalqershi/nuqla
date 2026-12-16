@@ -28,6 +28,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "nuqla/trip-map", com.nuqla.maps.TripMapFactory(this, flutterEngine.dartExecutor.binaryMessenger))
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            "nuqla/pickup-map", com.nuqla.maps.PickupMapFactory(this, flutterEngine.dartExecutor.binaryMessenger))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nuqla/rider/location")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

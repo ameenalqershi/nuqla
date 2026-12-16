@@ -93,3 +93,67 @@ final class _GoogleTripMapState extends State<GoogleTripMap> {
     super.dispose();
   }
 }
+
+typedef PickupMapBuilder=Widget Function(GeoPoint anchor,GeoPoint? candidate,
+    VoidCallback moving,ValueChanged<GeoPoint> selected);
+
+/// Only a real native user gesture can request a new geocode; moving
+/// immediately revokes the old confirmed address before idle resolution.
+final class GooglePickupMap extends StatefulWidget {
+  const GooglePickupMap({super.key,required this.anchor,required this.candidate,
+    required this.moving,required this.selected});
+  final GeoPoint anchor;
+  final GeoPoint? candidate;
+  final VoidCallback moving;
+  final ValueChanged<GeoPoint> selected;
+  @override
+  State<GooglePickupMap> createState()=>_GooglePickupMapState();
+}
+final class _GooglePickupMapState extends State<GooglePickupMap>{
+  MethodChannel? _channel;
+  bool _failed=false;
+  static List<double> _pair(GeoPoint p)=>[p.latitude,p.longitude];
+  Future<void> _candidate()async{
+    final channel=_channel;
+    if(channel==null)return;
+    try{
+      final point=widget.candidate;
+      await channel.invokeMethod<bool>('candidate',point==null?null:_pair(point));
+    }catch(_){if(mounted)setState(()=>_failed=true);}
+  }
+  @override
+  void didUpdateWidget(covariant GooglePickupMap oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(!identical(oldWidget.candidate,widget.candidate))unawaited(_candidate());
+  }
+  @override
+  Widget build(BuildContext context){
+    if(_failed||kIsWeb||defaultTargetPlatform!=TargetPlatform.android||
+        !TripMapFrame.validPoint(widget.anchor))
+      return unavailableTripMap('خريطة Google غير متاحة');
+    return AndroidView(viewType:'nuqla/pickup-map',creationParamsCodec:const StandardMessageCodec(),
+      creationParams:{'anchor':_pair(widget.anchor),
+        'candidate':widget.candidate==null?null:_pair(widget.candidate!)},
+      gestureRecognizers:{Factory<OneSequenceGestureRecognizer>(()=>EagerGestureRecognizer())},
+      onPlatformViewCreated:(id){
+        if(!mounted)return;
+        final channel=MethodChannel('nuqla/pickup-map/$id');
+        _channel=channel;
+        channel.setMethodCallHandler((call)async{
+          if(!mounted||!identical(_channel,channel))return null;
+          if(call.method=='moving'){widget.moving();return null;}
+          if(call.method=='selected'){
+            final pair=call.arguments;
+            if(pair is List&&pair.length==2&&pair[0] is num&&pair[1] is num){
+              final point=GeoPoint(latitude:(pair[0] as num).toDouble(),longitude:(pair[1] as num).toDouble());
+              if(TripMapFrame.validPoint(point))widget.selected(point);
+            }
+          }
+          return null;
+        });
+        unawaited(_candidate());
+      });
+  }
+  @override
+  void dispose(){_channel?.setMethodCallHandler(null);_channel=null;super.dispose();}
+}

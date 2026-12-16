@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 // Normalize only nonvisual bindings whose exact original preview child
 // remains covered by the approved SHA. C08 metric bindings are narrowly
 // validated; no geometry, decoration or baseline hash can change.
-// Only the six approved map placeholders may be bound. Their complete
+// Only the seven approved map placeholders may be bound. Their complete
 // original Container, and every other source byte, remains SHA-checked.
 const mapSlots = new Map([
+  ["apps/rider/lib/features/design/generated/screen_20.dart",["rider-pickup-map-20",844]],
   ...[33,34,36].map(n=>[`apps/rider/lib/features/design/generated/screen_${n}.dart`,[`rider-route-map-${n}`,530]]),
   ...['03','04','06'].map(n=>[`apps/captain/lib/features/design/generated/screen_${n}.dart`,[`captain-route-map-${n}`,570]]),
 ]);

@@ -123,6 +123,52 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   RiderDevicePickup? _devicePickup;
   Address? _pickupDestination;
   Session? _pickupSession;
+  GeoPoint? _pickupAnchor;
+  int _pickupMapEpoch=0;
+  bool _pickupMoving=false;
+  void _clearPickupMap() {
+    ++_pickupMapEpoch;_pickupAnchor=null;_pickupMoving=false;
+  }
+
+  Future<void> _capturePickup(BuildContext c)async {
+    final device=_devicePickup,session=_pickupSession,generation=_pickupMapEpoch;
+    if(device==null||session==null||!identical(session,auth.session)||_pickupMoving)return;
+    await device.capture();
+    if(!_currentRoute(c)||generation!=_pickupMapEpoch||
+        !identical(session,auth.session)||!identical(session,_pickupSession)||_pickupMoving)return;
+    // A real destination is an initial camera anchor only. It cannot
+    // become pickup without a deliberate map selection and confirmation.
+    if(dependencies.enableGooglePickupMap)_pickupAnchor??=device.candidate?.point??_pickupDestination?.point;
+    notifyListeners();
+  }
+
+  Widget _pickupMapSlot(BuildContext c,Container original) {
+    if(!dependencies.enableGooglePickupMap)return original;
+    final session=_pickupSession,anchor=_pickupAnchor,device=_devicePickup,generation=_pickupMapEpoch;
+    bool current()=>_currentRoute(c)&&_pollForeground&&session!=null&&
+        identical(session,auth.session)&&identical(session,_pickupSession)&&
+        generation==_pickupMapEpoch;
+    Widget child=unavailableTripMap('حدد موقعك أو ابحث عن وجهة أولاً');
+    if(current()&&anchor!=null&&device!=null&&TripMapFrame.validPoint(anchor)) {
+      void moving(){
+        if(!current())return;
+        _pickupMoving=true;
+        device.clear();
+        notifyListeners();
+      }
+      void selected(GeoPoint point){
+        if(!current()||!_pickupMoving||!TripMapFrame.validPoint(point))return;
+        _pickupMoving=false;
+        unawaited(device.resolveManual(point));
+      }
+      final candidate=device.candidate?.point;
+      child=dependencies.pickupMapBuilder?.call(anchor,candidate,moving,selected)??
+          GooglePickupMap(key:ValueKey(generation),anchor:anchor,candidate:candidate,
+            moving:moving,selected:selected);
+    }
+    return SizedBox(width:original.constraints!.maxWidth,height:original.constraints!.maxHeight,child:child);
+  }
+
 
   Future<void> _beginDevicePickup(BuildContext c,{Address? destination})async {
     final device=_devicePickup,session=auth.session;
@@ -136,7 +182,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final next=_riderTripScreen();if(next!=null)_go(c,next,replace:true);return;
     }
     if(!_currentRoute(c)||!identical(auth.session,session))return;
-    device.clear();_clearFare();
+    device.clear();_clearFare();_clearPickupMap();
     _pickupDestination=destination;_pickupSession=session;
     _go(c,20);
   }
@@ -147,9 +193,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(device==null)return key=='pickup-title'?'تحديد الموقع غير متاح':'—';
     return switch(key) {
       'pickup-title'=>candidate?.label??(device.busy?'جارٍ تحديد الموقع':'حدد موقع الانطلاق'),
-      'pickup-detail'=>candidate==null?(device.error??'تحقق من الموقع الدقيق'):
+      'pickup-detail'=>candidate==null?(_pickupMoving?'حرّك الخريطة لاختيار النقطة':device.error??(_pickupAnchor!=null?'حرّك الخريطة لاختيار النقطة':'تحقق من الموقع الدقيق')):
           '${candidate.point.latitude.toStringAsFixed(6)}, ${candidate.point.longitude.toStringAsFixed(6)}',
-      'pickup-confirm'=>device.busy?'جارٍ التحقق':candidate==null?'إعادة المحاولة':'تأكيد الموقع',
+      'pickup-confirm'=>device.busy||_pickupMoving?'جارٍ التحقق':candidate==null?'إعادة المحاولة':'تأكيد الموقع',
       'pickup-settings-title'=>'خدمات الموقع',
       'pickup-settings-info'=>'تحقق من إذن الموقع الدقيق',
       'pickup-settings-action'=>'تحديد الموقع',
@@ -176,7 +222,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final session = auth.busy ? null : auth.session;
     if (!identical(session, _fareSession)) {
       _fareSession = session;
-      _pickupDestination=null;_pickupSession=null;
+      _pickupDestination=null;_pickupSession=null;_clearPickupMap();
       _clearFare();
     }
   }
@@ -653,6 +699,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   @override
   Widget mapSlot(BuildContext context,String key,Container original) {
+    if(key=='rider-pickup-map-20')return _pickupMapSlot(context,original);
     if(!dependencies.enableGoogleTripMap)return original;
     final screen=int.tryParse(key.split('-').last);
     final frame=_mapFrame;
@@ -702,7 +749,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_disposed||dependencies.tripPollInterval==null)return;
     _pollForeground=state==AppLifecycleState.resumed;
     ++_pollEpoch;
-    if(!_pollForeground){_clearTracking();if(!_disposed)notifyListeners();}
+    if(!_pollForeground){
+      _clearTracking();
+      // During the first native permission dialog no map/anchor is
+      // visible yet. Do not invalidate the pending authorization reply.
+      if(_pickupAnchor!=null||_pickupMoving)_clearPickupMap();
+      if(!_disposed)notifyListeners();
+    }
     _tripPollTimer?.cancel();_tripPollTimer=null;
     if(!_pollForeground)return;
     // A lifecycle callback can precede restoration of the Navigator's
@@ -1637,6 +1690,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(screen!=20&&role=='rider'&&_pickupSession!=null) {
+      _devicePickup?.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
+    }
     if(dependencies.enableTripTracking) {
       _clearTracking();
       if(_trackingScreen(screen))unawaited(_loadTracking(context,screen));
@@ -1665,7 +1721,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(role=='rider'&&screen==20&&_devicePickup!=null&&
         identical(_pickupSession,auth.session)) {
-      unawaited(_devicePickup!.capture());
+      unawaited(_capturePickup(context));
     }
     if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
     if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();
@@ -1905,7 +1961,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
     if (role == 'rider') {
       if(_devicePickup!=null&&screen.number==20) {
-        if(_devicePickup!.busy)return [];
+        if(_devicePickup!.busy||_pickupMoving)return [];
         return list.map((a)=>ScreenAction(a.id,_pickupText('pickup-confirm'),a.rect,a.target,visible:a.visible)).toList();
       }
       if(_devicePickup!=null&&screen.number==30) {
@@ -2302,15 +2358,15 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         await _beginDevicePickup(c);return true;
       }
       if(device!=null&&screen==20) {
-        if(device.busy)return true;
+        if(device.busy||_pickupMoving)return true;
         if(!identical(_pickupSession,auth.session)) {
           device.clear();_notice(c,'أعد تحديد نقطة الانطلاق');return true;
         }
         final displayed=device.candidate;
-        if(displayed==null) {await device.capture();return true;}
+        if(displayed==null) {await _capturePickup(c);return true;}
         if(!device.confirm(displayed)){_notice(c,'تعذر تأكيد الموقع');return true;}
         final destination=_pickupDestination;
-        _pickupDestination=null;_pickupSession=null;
+        _pickupDestination=null;_pickupSession=null;_clearPickupMap();
         if(destination!=null)await _loadFare(c,destination,replace:true);
         else _go(c,3,replace:true);
         return true;
@@ -2330,7 +2386,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         return false;
       }
       if(device!=null&&((screen==3&&t==null&&_editor==null)||(screen==2&&t==3))) {
-        device.clear();_pickupDestination=null;_pickupSession=null;
+        device.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
       }
       if (screen == 3 && t == 29) {
         await _search(c);

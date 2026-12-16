@@ -120,6 +120,36 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
       if(_current(generation)){_busy=false;notifyListeners();}
     }
   }
+  /// A deliberate map gesture is not a GPS measurement. It must resolve
+  /// the selected coordinate through the same scoped canonical provider
+  /// and cannot reuse the previously displayed confirmation.
+  Future<bool> resolveManual(GeoPoint point)async {
+    if(!_live||!_visible||!_point(point))return false;
+    clear();
+    final generation=_generation,session=_session!;
+    final selectedAt=DateTime.now().toUtc();
+    _busy=true;notifyListeners();
+    try{
+      final resolved=await client(session).reverseGeocode(body:point);
+      if(!_current(generation)||!_visible)return false;
+      final deadline=selectedAt.add(policy.confirmationLifetime);
+      if(!deadline.isAfter(DateTime.now().toUtc())||!_point(resolved.point)||
+          resolved.id=='00000000-0000-0000-0000-000000000000'||
+          resolved.label.trim().isEmpty||resolved.formattedAddress.trim().isEmpty||
+          _distance(point,resolved.point)>policy.maximumSnapMeters) {
+        error='تعذر مطابقة العنوان مع النقطة المختارة';return false;
+      }
+      _candidate=resolved;_deadline=deadline;
+      _expiry=Timer(deadline.difference(DateTime.now().toUtc()),clear);
+      return true;
+    }catch(e){
+      if(_current(generation))error=errorMessage(e);
+      return false;
+    }finally{
+      if(_current(generation)){_busy=false;notifyListeners();}
+    }
+  }
+
   bool confirm(Address displayed){
     if(_busy||!_valid||!identical(displayed,_candidate))return false;
     _confirmed=displayed;notifyListeners();return true;
