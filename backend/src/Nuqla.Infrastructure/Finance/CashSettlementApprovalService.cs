@@ -7,6 +7,7 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Finance;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Finance;
 using Nuqla.Infrastructure.Authorization;
 using Nuqla.Infrastructure.Payments;
@@ -95,6 +96,8 @@ public sealed class CashSettlementApprovalService(NuqlaDbContext db,TimeProvider
         var decision=new CashSettlementApprovalDecision(proposal,actor.Id,request.Decision=="approve",hash,
             request.CommandDigest,now);
         db.Add(decision);
+        db.Add(new AuditEntry(actor.Id,decision.Approved?"settlement.approve":"settlement.reject","settlement",draft.Id,null,
+            "NU-A-"+proposal.Id.ToString("N")[..8].ToUpperInvariant(),now));
         await tx.CommitAsync(ct);
         return Wire(proposal,decision);
     }

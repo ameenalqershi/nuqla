@@ -26,6 +26,7 @@ import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
 import '../captains/captain_documents_controller.dart';
 import '../captains/captain_joining_controller.dart';
+import '../staff/audit_log_controller.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/control_captains_controller.dart';
@@ -135,6 +136,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(dependencies.enableStaffAccess&&role=='control') {
       _staff=StaffAccessController(auth,dependencies.sessionApi);
       _staff!.addListener(_changed);
+      _audit=AuditLogController(auth,dependencies.sessionApi);
+      _audit!.addListener(_changed);
     }
     if(dependencies.enableCaptainRegistration&&role=='captain') {
       _joining=CaptainJoiningController(auth,dependencies.sessionApi,dependencies.privateFiles,
@@ -531,6 +534,29 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
   DocumentReviewController? _review;
+  AuditLogController? _audit;
+  static const _auditRows={'control-24-fig-32:2870':0,'control-24-fig-32:2872':1,'control-24-fig-32:2874':2,'control-24-fig-32:2876':3};
+  String _auditText(String key){
+    final x=_audit;
+    if(key.startsWith('control-audit-detail-')){
+      final d=x?.detail;
+      if(d==null)return key.endsWith('action')&&x?.busy==true?'جارٍ التحميل':'—';
+      return switch(key){
+        'control-audit-detail-action'=>auditAction(d.event.action),
+        'control-audit-detail-actor'=>d.actorDisplayName,
+        'control-audit-detail-before'=>auditValue(d.event.action,d.previousValue),
+        'control-audit-detail-after'=>auditValue(d.event.action,d.newValue),
+        _=>auditTime(d.event.occurredAt),
+      };
+    }
+    final index=int.parse(key.split('-').last),rows=x?.rows??const <AuditEvent>[];
+    if(index<rows.length){
+      final e=rows[index];
+      return key.contains('-title-')?auditAction(e.action):'${e.actorDisplayName} • ${auditTime(e.occurredAt)}';
+    }
+    if(index!=0||!key.contains('-title-'))return '';
+    return x?.busy==true?'جارٍ التحميل':x?.canList!=true?'سجل التدقيق غير متاح':x?.error!=null?'تعذر تحميل السجل':'لا توجد أحداث';
+  }
   StaffAccessController? _staff;
   static const _staffGroups=['عرض الرحلات','إعادة تعيين الكابتن','تعديل التسعير','اعتماد التسويات','عرض التقارير','إدارة المستخدمين'];
   static const _staffRows={'control-23-fig-19:2346':0,'control-23-fig-19:2348':1,'control-23-fig-19:2350':2,'control-23-fig-19:2352':3};
@@ -2109,6 +2135,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
     if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
     if(key.startsWith('control-document-'))return _reviewValue(key,original);
@@ -2472,6 +2499,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(_audit!=null&&(screen==24||screen==75)){
+      final x=_audit!;
+      unawaited((screen==24?x.load():x.open()).then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
+    }
     if(_staff!=null&&(screen==23||screen==35&&!_staff!.loaded)){
       final x=_staff!;
       unawaited(x.load().then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
@@ -2733,6 +2764,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(a.target==null)a
       else if(_documentKindAt(_ownDocumentRows[a.id]??-1) case final kind?)
         ScreenAction(a.id,_ownDocuments!.kinds[kind]!,a.rect,a.target,visible:a.visible)];
+    if(_audit!=null&&screen.number==75)return [...list,
+      const ScreenAction('control-75-value-before','القيمة السابقة كاملة',Rect.fromLTWH(20,272,350,65),75),
+      const ScreenAction('control-75-value-after','القيمة الجديدة كاملة',Rect.fromLTWH(20,348,350,65),75)];
     if(_staff!=null&&screen.number==35)return [...list,
       const ScreenAction('control-35-role','الدور',Rect.fromLTWH(20,307,350,75),35),
       const ScreenAction('control-35-city','المدينة',Rect.fromLTWH(20,398,350,75),35)];
@@ -3026,6 +3060,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
       notifyListeners();return;
     }
+    if(_audit!=null&&screen==24){
+      if(velocity.abs()>=100){
+        final x=_audit!;
+        await (velocity<0?x.next():x.previous());
+        if(x.error!=null&&_currentRoute(c))_notice(c,x.error!);
+      }
+      return;
+    }
     if(role=='control'&&[8,67,68].contains(screen)){
       final x=_captains;
       if(x!=null&&velocity.abs()>=100&&_currentRoute(c)){
@@ -3235,7 +3277,21 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if(_staff!=null){
-      if(screen==26&&t==23)return false;
+      if(screen==26&&(t==23||t==24)||screen==75&&t==24)return false;
+      if(screen==24&&t==75){
+        final rows=_audit!.rows,index=_auditRows[action.id]??-1;
+        if(index<0||index>=rows.length||!_audit!.canOpen)return true;
+        _audit!.select(rows[index]);
+        return false;
+      }
+      if(screen==75&&action.id.startsWith('control-75-value')){
+        final d=_audit!.detail;
+        if(d!=null)await showDialog<void>(context:c,builder:(dialog)=>Directionality(textDirection:TextDirection.rtl,child:AlertDialog(
+          scrollable:true,title:Text(auditAction(d.event.action)),
+          content:SelectableText('قبل:\n${d.previousValue??'—'}\n\nبعد:\n${d.newValue??'—'}'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('إغلاق'))])));
+        return true;
+      }
       if([23,35,44].contains(screen)&&t!=null)return _activateStaff(c,screen,action);
     }
     if(role=='control'&&_captains!=null){
@@ -3789,6 +3845,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _review?.dispose();
     _staff?.removeListener(_changed);
     _staff?.dispose();
+    _audit?.removeListener(_changed);
+    _audit?.dispose();
     _joining?.removeListener(_changed);
     _joining?.dispose();
     _ownDocuments?.removeListener(_changed);

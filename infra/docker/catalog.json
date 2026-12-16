@@ -1,0 +1,76 @@
+// What NUQLA offers. PROPOSED values: the owner reviews them, then sets "approved" to true.
+// Prices are riyals. A polygon lists [latitude, longitude] points around the service area.
+// Never reuse or change an id. To withdraw a row set "enabled" to false.
+{
+  "approved": false,
+  "categories": [
+    {
+      "id": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c01",
+      "name": "اقتصادي",
+      "seats": 4,
+      "enabled": true
+    },
+    {
+      "id": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c02",
+      "name": "تاكسي",
+      "seats": 4,
+      "enabled": true
+    },
+    {
+      "id": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c03",
+      "name": "عائلي",
+      "seats": 6,
+      "enabled": true
+    }
+  ],
+  "zones": [
+    {
+      "id": "9d2e7a44-13c8-4f6e-8b7a-61c5d2f0aa01",
+      "cityId": "3c9b7c0e-5a0d-4c53-9a51-8f2d8c0e7a11",
+      "name": "صنعاء",
+      "enabled": true,
+      "polygon": [[15.47, 44.12], [15.52, 44.20], [15.50, 44.30], [15.38, 44.30], [15.24, 44.26], [15.24, 44.16], [15.34, 44.10]]
+    }
+  ],
+  "tariffs": [
+    {
+      "id": "e4a86b10-7f25-4d39-a1c6-2b9d5c3e0f01",
+      "zoneId": "9d2e7a44-13c8-4f6e-8b7a-61c5d2f0aa01",
+      "categoryId": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c01",
+      "enabled": true,
+      "baseFare": 400,
+      "perKilometer": 180,
+      "perMinute": 20,
+      "minimumFare": 800,
+      "waitingPerMinute": 20,
+      "peakMultiplier": 1.2,
+      "commissionPercent": 15
+    },
+    {
+      "id": "e4a86b10-7f25-4d39-a1c6-2b9d5c3e0f02",
+      "zoneId": "9d2e7a44-13c8-4f6e-8b7a-61c5d2f0aa01",
+      "categoryId": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c02",
+      "enabled": true,
+      "baseFare": 500,
+      "perKilometer": 200,
+      "perMinute": 20,
+      "minimumFare": 900,
+      "waitingPerMinute": 20,
+      "peakMultiplier": 1.2,
+      "commissionPercent": 15
+    },
+    {
+      "id": "e4a86b10-7f25-4d39-a1c6-2b9d5c3e0f03",
+      "zoneId": "9d2e7a44-13c8-4f6e-8b7a-61c5d2f0aa01",
+      "categoryId": "5b1f0c52-6d0e-4b0c-9a53-0d5f0b7e1c03",
+      "enabled": true,
+      "baseFare": 800,
+      "perKilometer": 250,
+      "perMinute": 25,
+      "minimumFare": 1200,
+      "waitingPerMinute": 20,
+      "peakMultiplier": 1.2,
+      "commissionPercent": 15
+    }
+  ]
+}

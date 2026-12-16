@@ -213,19 +213,34 @@ public sealed class StaffAccessHttpTests
             await Refused(403, Send(HttpMethod.Get, $"/captains/{captain.Id}", staff));
 
             // Moving city moves the scope at once; a reset ends the session and the old credentials.
+            clock.Now = clock.Now.AddSeconds(1);
             var moved = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere }, created.Version));
             Assert.Equal(stranger.Id, Assert.Single((await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains", staff))).Items).Id);
+            clock.Now = clock.Now.AddSeconds(1);
             var reset = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere, ResetAccess = true }, moved.Version));
             await Refused(401, Send(HttpMethod.Get, "/captains", staff));
             Assert.NotEqual(code, reset.ActivationCode);
             clock.Now = clock.Now.AddMinutes(2);
             staff = await Activate("reviewer@example.test", reset.ActivationCode!, "another staff password");
+            // The log is newest first, names people, and is closed to city staff.
+            await Refused(403, Send(HttpMethod.Get, "/audit", staff));
+            var first = await Ok<AuditEventPage>(Send(HttpMethod.Get, "/audit?limit=2", control));
+            Assert.Equal(["staff.resetAccess", "staff.update"], first.Items.Select(i => i.Action));
+            Assert.All(first.Items, i => Assert.Equal("Owner", i.ActorDisplayName));
+            var rest = await Ok<AuditEventPage>(Send(HttpMethod.Get, "/audit?limit=100&cursor=" + first.NextCursor, control));
+            Assert.Empty(rest.Items.Select(i => i.Id).Intersect(first.Items.Select(i => i.Id)));
+            var approval = Assert.Single(rest.Items, i => i.Action == "captain.approve");
+            Assert.Equal((captain.Id, "City reviewer"), (approval.ResourceId, approval.ActorDisplayName));
+            Assert.Equal(2, rest.Items.Count(i => i.Action == "document.approve"));
+            var role = await Ok<AuditDetail>(Send(HttpMethod.Get, "/audit/" + rest.Items.Single(i => i.Action == "role.update").Id, control));
+            Assert.Contains("cap-01.reviewCaptain", role.NewValue); Assert.DoesNotContain("cap-01.reviewCaptain", role.PreviousValue);
+            await Refused(404, Send(HttpMethod.Get, "/audit/" + Guid.NewGuid(), control));
             var off = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere, Active = false }, reset.Version));
             Assert.False(off.Active);
             await Refused(401, Send(HttpMethod.Get, "/captains", staff));
             await using (var db = Context())
             {
-                Assert.Equal(["role.update", "staff.create", "staff.resetAccess", "staff.update", "staff.update"],
+                Assert.Equal(["captain.approve", "document.approve", "document.approve", "role.update", "staff.create", "staff.resetAccess", "staff.update", "staff.update"],
                     (await db.Set<AuditEntry>().Select(a => a.Action).ToListAsync()).Order(StringComparer.Ordinal));
                 var tamper = await Assert.ThrowsAsync<PostgresException>(() =>
                     db.Database.ExecuteSqlRawAsync("UPDATE \"authorization\".audit_entries SET \"Action\"='x'"));
