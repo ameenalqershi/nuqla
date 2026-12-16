@@ -12,6 +12,16 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
 {
     public Task<DutySnapshot> SetAvailabilityAsync(AuthenticatedActor actor, Availability request,
         long version, CancellationToken ct)
+        => AvailabilityAsync(actor,request,version,false,ct);
+
+    // A verified HTTP composition owns the outer fleet transaction and live
+    // session fence, and compares its aggregate projection version separately.
+    public Task<DutySnapshot> StageAvailabilityAsync(AuthenticatedActor actor,Availability request,
+        long dutyVersion,CancellationToken ct)
+        => AvailabilityAsync(actor,request,dutyVersion,true,ct);
+
+    private Task<DutySnapshot> AvailabilityAsync(AuthenticatedActor actor,Availability request,
+        long version,bool staged,CancellationToken ct)
     {
         RequireCaptain(actor);
         if (request.HomeDestination is not null || request.HomewardUntil is not null)
@@ -46,7 +56,7 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
                 default:
                     throw AppFault.Invalid("حالة التوفر غير صالحة");
             }
-        }, ct);
+        }, ct, staged);
     }
 
     public Task<DutySnapshot> SetHomewardAsync(AuthenticatedActor actor, HomewardMode request,
@@ -73,17 +83,29 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
     }
 
     private async Task<DutySnapshot> MutateAsync(Guid captainId, long version,
-        Func<CaptainDuty, DateTimeOffset, Task> command, CancellationToken ct)
+        Func<CaptainDuty, DateTimeOffset, Task> command, CancellationToken ct,bool staged=false)
     {
         if (version < 1) throw AppFault.Invalid("إصدار البيانات غير صالح");
+        if(staged)
+        {
+            await store.RequireDispatchTransactionAsync(ct);
+            return await StageMutationAsync(captainId,version,command,ct);
+        }
         await using var tx = await work.BeginAsync(FleetTransaction.LockKey, ct);
+        var result=await StageMutationAsync(captainId,version,command,ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<DutySnapshot> StageMutationAsync(Guid captainId,long version,
+        Func<CaptainDuty,DateTimeOffset,Task> command,CancellationToken ct)
+    {
         var duty = await store.LoadAsync(captainId, ct);
         if (duty.Snapshot.Version != version) throw AppFault.Version();
         try { await command(duty, clock.GetUtcNow()); }
         catch (ArgumentException) { throw AppFault.Invalid("بيانات حالة الكابتن غير صالحة"); }
         catch (InvalidOperationException) { throw new AppFault(409, "state_conflict", "حالة الكابتن لا تسمح بالإجراء"); }
         await store.StageAsync(duty, version, ct);
-        await tx.CommitAsync(ct);
         return duty.Snapshot;
     }
 

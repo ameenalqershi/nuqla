@@ -2306,6 +2306,28 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.CaptainProjectionStamp", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CaptainId");
+
+                    b.ToTable("captain_projection_stamps", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_captain_projection_stamp", " \"Version\">0 AND \"Fingerprint\" ~ '^[0-9a-f]{64}$' ");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Fleet.DutyObservation", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -2990,6 +3012,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("ToOwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.CaptainProjectionStamp", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

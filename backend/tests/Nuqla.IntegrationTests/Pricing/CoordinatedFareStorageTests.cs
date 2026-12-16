@@ -284,6 +284,7 @@ public sealed class CoordinatedFareStorageTests
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1));
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
+            builder.Services.AddVerifiedCaptainDuty();
             var meterPolicy=new MeteredTripPolicy(Guid.NewGuid(),1,30,10,50,3600,1000,100,false);
             builder.Services.AddVerifiedTripMetering(meterPolicy);
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
@@ -306,6 +307,7 @@ public sealed class CoordinatedFareStorageTests
             app.MapCashConfirmation();
             app.MapTripRead();
             app.MapCashTripReceipt();
+            app.MapVerifiedCaptainDuty();
             await app.StartAsync();
             string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -320,6 +322,51 @@ public sealed class CoordinatedFareStorageTests
                 await db.SaveChangesAsync();
             }
             using var client = app.GetTestClient();
+            async Task<HttpResponseMessage> CaptainState(string bearer,Availability? availability=null,long? version=null)
+            {
+                using var msg=new HttpRequestMessage(availability is null?HttpMethod.Get:HttpMethod.Put,
+                    availability is null?"/api/v1/captains/me":"/api/v1/captains/me/availability");
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                if(availability is not null)msg.Content=JsonContent.Create(availability);
+                if(version is {} v)msg.Headers.TryAddWithoutValidation("If-Match",$"\"{v}\"");
+                return await client.SendAsync(msg);
+            }
+            var captainWire=WireValidator.FromEmbeddedContract();
+            using(var forbidden=await CaptainState(token))Assert.Equal(HttpStatusCode.Forbidden,forbidden.StatusCode);
+            using var captainState=await CaptainState(captainToken);
+            captainState.EnsureSuccessStatusCode();
+            var initialCaptain=captainWire.Decode<Captain>(await captainState.Content.ReadAsStringAsync());
+            Assert.Equal("approved",initialCaptain.Status);Assert.Equal("online",initialCaptain.Availability);
+            Assert.Equal(1,initialCaptain.Version);
+            using var offlineResponse=await CaptainState(captainToken,new Availability("offline"),initialCaptain.Version);
+            offlineResponse.EnsureSuccessStatusCode();
+            var offline=captainWire.Decode<Captain>(await offlineResponse.Content.ReadAsStringAsync());
+            Assert.Equal("offline",offline.Availability);Assert.Equal(2,offline.Version);
+            using(var stale=await CaptainState(captainToken,new Availability("online"),initialCaptain.Version))
+                Assert.Equal(HttpStatusCode.PreconditionFailed,stale.StatusCode);
+            using var onlineResponse=await CaptainState(captainToken,new Availability("online"),offline.Version);
+            onlineResponse.EnsureSuccessStatusCode();
+            var online=captainWire.Decode<Captain>(await onlineResponse.Content.ReadAsStringAsync());
+            Assert.Equal("online",online.Availability);Assert.Equal(3,online.Version);
+            using(var repeated=await CaptainState(captainToken))
+            {
+                repeated.EnsureSuccessStatusCode();
+                Assert.Equal(online,captainWire.Decode<Captain>(await repeated.Content.ReadAsStringAsync()));
+            }
+            // A profile change invalidates the composite projection, even
+            // though it is not a duty mutation and duty revision stays fixed.
+            await using(var identity=Context())
+            {
+                var account=await identity.Set<UserAccount>().SingleAsync(a=>a.Id==online.Id);
+                account.UpdateProfile("Verified captain",null,null);await identity.SaveChangesAsync();
+            }
+            using(var obsolete=await CaptainState(captainToken,new Availability("offline"),online.Version))
+                Assert.Equal(HttpStatusCode.PreconditionFailed,obsolete.StatusCode);
+            using(var refreshed=await CaptainState(captainToken))
+            {
+                refreshed.EnsureSuccessStatusCode();
+                Assert.Equal(4,captainWire.Decode<Captain>(await refreshed.Content.ReadAsStringAsync()).Version);
+            }
             async Task<HttpResponseMessage> Post(string path, FareRequest payload, string? bearer, string? key = null)
             {
                 using var msg = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(payload) };

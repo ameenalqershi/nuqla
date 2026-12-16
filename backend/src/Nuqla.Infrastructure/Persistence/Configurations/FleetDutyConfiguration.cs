@@ -47,3 +47,15 @@ public sealed class DutyObservationConfiguration : IEntityTypeConfiguration<Duty
         b.HasOne<FleetDutyRecord>().WithMany().HasForeignKey(x=>x.CaptainId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public sealed class CaptainProjectionStampConfiguration : IEntityTypeConfiguration<CaptainProjectionStamp>
+{
+    public void Configure(EntityTypeBuilder<CaptainProjectionStamp> b)
+    {
+        b.ToTable("captain_projection_stamps","fleet",t=>t.HasCheckConstraint("ck_captain_projection_stamp",
+            """ "Version">0 AND "Fingerprint" ~ '^[0-9a-f]{64}$' """));
+        b.HasKey(x=>x.CaptainId);b.Property(x=>x.CaptainId).ValueGeneratedNever();
+        b.Property(x=>x.Version).IsConcurrencyToken();b.Property(x=>x.Fingerprint).HasMaxLength(64);
+        b.HasOne<Nuqla.Domain.Identity.UserAccount>().WithMany().HasForeignKey(x=>x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

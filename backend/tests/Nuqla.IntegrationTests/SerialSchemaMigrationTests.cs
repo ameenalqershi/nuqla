@@ -334,7 +334,9 @@ public sealed class SerialSchemaMigrationTests
                 m=>m.EndsWith("_CashSettlementDraftStorage",StringComparison.Ordinal));
             var approvalMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_CashSettlementApprovalStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration),
+            var captainProjectionMigration=Assert.Single(db.Database.GetMigrations(),
+                m=>m.EndsWith("_CaptainProjectionStampStorage",StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -448,7 +450,7 @@ public sealed class SerialSchemaMigrationTests
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
               AND NOT (schemaname = 'pricing' AND tablename = 'fare_quote_presentation')
-              AND NOT (schemaname = 'fleet' AND tablename = 'duty_observations')
+              AND NOT (schemaname = 'fleet' AND tablename IN ('duty_observations','captain_projection_stamps'))
             ORDER BY schemaname, tablename
             """, conn))
         {
