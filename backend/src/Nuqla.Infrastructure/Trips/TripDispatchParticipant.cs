@@ -146,7 +146,7 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
         return await ReadAsync(actor, tripId, ct);
     }
 
-    private async Task RequireTripLockAsync(Guid tripId, CancellationToken ct)
+    internal async Task RequireTripLockAsync(Guid tripId, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is not { } tx ||
             tx.GetDbTransaction().IsolationLevel != IsolationLevel.ReadCommitted)

@@ -100,6 +100,20 @@ public sealed class TripStartService
             suppliedCode.Length != 6 || suppliedCode.Any(ch => ch is < '0' or > '9'))
             throw AppFault.Invalid("بيانات بدء الرحلة غير صحيحة");
         await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId), ct);
+        var result=await StageStartAsync(actor,tripId,expectedVersion,suppliedCode,ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    // Caller holds the trip lock and owns the exact response/failed attempt
+    // transaction. No nested commit and no plaintext code in replay storage.
+    internal async Task<StartResult> StageStartAsync(AuthenticatedActor actor,Guid tripId,
+        long expectedVersion,string? suppliedCode,CancellationToken ct)
+    {
+        Validate(actor,tripId,"captain");
+        if(expectedVersion<1||suppliedCode is null||suppliedCode.Length!=6||suppliedCode.Any(ch=>ch is <'0' or >'9'))
+            throw AppFault.Invalid("بيانات بدء الرحلة غير صحيحة");
+        await new TripDispatchParticipant(db,clock).RequireTripLockAsync(tripId,ct);
         // Preserve trip -> fleet -> live account/session lock ordering.
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
@@ -122,13 +136,23 @@ public sealed class TripStartService
         if (!correct)
         {
             c.Fail(trip.Version, now);
-            await tx.CommitAsync(ct);
             return new(false, "start_code_invalid", trip.Version);
         }
         c.Consume(trip.Version, now);
         trip.MarkStarted(expectedVersion, actor.Id, now);
-        await tx.CommitAsync(ct);
         return new(true, null, trip.Version);
+    }
+
+    // A public start replay fingerprint must be keyed: a database reader
+    // cannot brute-force the six digit code from an ordinary SHA-256 hash.
+    internal string Fingerprint(ReadOnlySpan<byte> canonicalRequest)
+    {
+        var domain=Encoding.UTF8.GetBytes("nuqla-trip-start-command-v1:");
+        var payload=new byte[domain.Length+canonicalRequest.Length];
+        domain.CopyTo(payload,0);
+        canonicalRequest.CopyTo(payload.AsSpan(domain.Length));
+        try{return Convert.ToHexStringLower(HMACSHA256.HashData(key,payload));}
+        finally{CryptographicOperations.ZeroMemory(payload);}
     }
 
     private void RequireCleanContext()

@@ -33,6 +33,17 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
             throw new InvalidOperationException("Completion requires a clean owned transaction.");
         db.ChangeTracker.Clear();
         await using var tx = await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId), ct);
+        var receipt=await StageCompleteAsync(actor,tripId,expectedVersion,ct);
+        await tx.CommitAsync(ct);
+        return receipt;
+    }
+
+    internal async Task<CompletionReceipt> StageCompleteAsync(AuthenticatedActor actor,Guid tripId,
+        long expectedVersion,CancellationToken ct)
+    {
+        if(actor.Role!="captain"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
+        if(tripId==Guid.Empty||expectedVersion<1||presenceLimit<=TimeSpan.Zero)throw AppFault.Invalid("بيانات إكمال الرحلة غير صحيحة");
+        await new TripDispatchParticipant(db,clock).RequireTripLockAsync(tripId,ct);
         await new PricingRepository(db).AcquireTariffLockAsync(ct);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
@@ -76,7 +87,6 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
         var fleet = new FleetDispatchService(new EfFleetCatalogStore(db),duties,eligibility,clock);
         await fleet.StageCompletionAsync(actor.Id,tripId,duty.Version,presenceLimit,ct);
         CheckSession(login,clock.GetUtcNow());
-        await tx.CommitAsync(ct);
         return Receipt(trip);
     }
 

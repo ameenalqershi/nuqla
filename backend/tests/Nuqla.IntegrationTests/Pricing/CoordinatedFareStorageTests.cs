@@ -284,6 +284,9 @@ public sealed class CoordinatedFareStorageTests
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1));
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
                 new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
+            var startSecret=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            builder.Services.AddVerifiedTripLifecycle(new VerifiedTripArrivalPolicy(Guid.NewGuid(),1,100),
+                startSecret,TimeSpan.FromMinutes(2),3,limits.PresenceLimit);
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -294,6 +297,7 @@ public sealed class CoordinatedFareStorageTests
             app.MapCashTripBooking();
             app.MapPreStartCancellation();
             app.MapVerifiedDispatch();
+            app.MapVerifiedTripStartCode();
             await app.StartAsync();
             string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())
@@ -389,10 +393,12 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(3, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
             Assert.Equal(1, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
             io.Unavailable = false;
+            WireQuote recoveredQuote;
             using (var recovered = await Post(quotePath, selected, token, unavailableKey))
             {
                 recovered.EnsureSuccessStatusCode();
-                Assert.Equal(490, wire.Decode<WireQuote>(await recovered.Content.ReadAsStringAsync()).Amount.MinorUnits);
+                recoveredQuote=wire.Decode<WireQuote>(await recovered.Content.ReadAsStringAsync());
+                Assert.Equal(490,recoveredQuote.Amount.MinorUnits);
             }
             Assert.Equal(4, await verify.Set<StoredQuote>().CountAsync(q => q.RiderId == rider.Id));
             Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
@@ -649,6 +655,112 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(TripLifecycleStatus.Searching,(await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==third.Id)).Status);
             Assert.Equal(0,(await Sweep(third.Id)).Issued);
             Assert.Single(await verify.IdempotencyRecords.AsNoTracking().Where(r=>r.OperationId=="rejectOffer").ToListAsync());
+            // Close the searching trip after rejection and exercise the
+            // actual arrival and start-code routes on a fourth booking.
+            cancelPath=$"/api/v1/trips/{third.Id}";
+            using(var quoteThird=await CancelRequest("/cancellation-quote",new CancellationRequest("changed"),token))
+            {
+                quoteThird.EnsureSuccessStatusCode();
+                var cancelThird=wire.Decode<CancellationQuote>(await quoteThird.Content.ReadAsStringAsync());
+                using var done=await CancelRequest("/actions",new TripAction("cancel","changed",CancellationQuoteId:cancelThird.Id),
+                    token,Guid.NewGuid().ToString("N"));
+                done.EnsureSuccessStatusCode();
+            }
+            Trip fourth;
+            using(var fourthBooking=await Book(booking with{QuoteId=recoveredQuote.Id},Guid.NewGuid().ToString("N"),token))
+            {
+                fourthBooking.EnsureSuccessStatusCode();
+                fourth=wire.Decode<Trip>(await fourthBooking.Content.ReadAsStringAsync());
+            }
+            Assert.Equal(1,(await Sweep(fourth.Id)).Issued);
+            var fourthOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==fourth.Id);
+            using(var accepted=await RespondOffer(fourthOffer.Id,"accept",captainToken,Guid.NewGuid().ToString("N")))
+                accepted.EnsureSuccessStatusCode();
+            async Task<HttpResponseMessage> Transition(TripAction action,string bearer,long version,string commandKey)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Post,$"/api/v1/trips/{fourth.Id}/actions")
+                    {Content=JsonContent.Create(action)};
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                msg.Headers.Add("Idempotency-Key",commandKey);
+                msg.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
+                return await client.SendAsync(msg);
+            }
+            async Task<HttpResponseMessage> StartCode(string bearer)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{fourth.Id}/start-code");
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(msg);
+            }
+            var arrivalKey=Guid.NewGuid().ToString("N");
+            using(var far=await Transition(new("arrive"),captainToken,2,arrivalKey))
+                Assert.Equal(HttpStatusCode.Forbidden,far.StatusCode);
+            using(var stranger=await Transition(new("arrive"),otherCaptainToken,2,arrivalKey))
+                Assert.Equal(HttpStatusCode.NotFound,stranger.StatusCode);
+            using(var riderArrive=await Transition(new("arrive"),token,2,arrivalKey))
+                Assert.Equal(HttpStatusCode.Forbidden,riderArrive.StatusCode);
+            clock.Now=now.AddSeconds(1);
+            await using(var gps=Context())
+            {
+                await using var tx=await new EfUnitOfWork(gps).BeginAsync(FleetTransaction.LockKey,default);
+                await gps.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(fourthOffer.CaptainId)},0))");
+                await new TrackingRepository(gps).StoreLatestAsync(fourthOffer.CaptainId,
+                    new(new(io.Pickup.Point.Latitude,io.Pickup.Point.Longitude),clock.GetUtcNow(),5,3),default);
+                await tx.CommitAsync(default);
+            }
+            var arrivals=await Task.WhenAll(Transition(new("arrive"),captainToken,2,arrivalKey),
+                Transition(new("arrive"),captainToken,2,arrivalKey));
+            Assert.All(arrivals,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));
+            var arrived=wire.Decode<Trip>(await arrivals[0].Content.ReadAsStringAsync());
+            Assert.Equal("arrived",arrived.Status);Assert.Equal(3,arrived.Version);
+            Assert.Equal(clock.GetUtcNow(),arrived.ArrivedAt);
+            using(var codeDenied=await StartCode(captainToken))Assert.Equal(HttpStatusCode.Forbidden,codeDenied.StatusCode);
+            TripStartCode code;
+            using(var codeResponse=await StartCode(token))
+            {
+                codeResponse.EnsureSuccessStatusCode();
+                Assert.True(codeResponse.Headers.CacheControl?.NoStore);
+                code=wire.Decode<TripStartCode>(await codeResponse.Content.ReadAsStringAsync());
+                Assert.Equal(6,code.Code.Length);
+            }
+            var badCode=code.Code=="000000"?"000001":"000000";
+            var wrongKey=Guid.NewGuid().ToString("N");
+            var wrongAction=new TripAction("start",StartCode:badCode);
+            for(var attempt=0;attempt<2;attempt++)
+            {
+                using var wrongCode=await Transition(wrongAction,captainToken,3,wrongKey);
+                Assert.Equal(HttpStatusCode.Conflict,wrongCode.StatusCode);
+                Assert.Equal("start_code_invalid",wire.Decode<Problem>(await wrongCode.Content.ReadAsStringAsync()).Code);
+            }
+            Assert.Equal(1,(await verify.Set<TripStartChallenge>().AsNoTracking().SingleAsync(c=>c.TripId==fourth.Id)).FailedAttempts);
+            using(var changedCode=await Transition(new("start",StartCode:code.Code),captainToken,3,wrongKey))
+            {
+                Assert.Equal(HttpStatusCode.Conflict,changedCode.StatusCode);
+                Assert.Equal("idempotency_conflict",wire.Decode<Problem>(await changedCode.Content.ReadAsStringAsync()).Code);
+            }
+            using(var reusedAction=await Transition(new("start",StartCode:code.Code),captainToken,3,arrivalKey))
+                Assert.Equal(HttpStatusCode.Conflict,reusedAction.StatusCode);
+            var startKey=Guid.NewGuid().ToString("N");
+            var starts=await Task.WhenAll(Transition(new("start",StartCode:code.Code),captainToken,3,startKey),
+                Transition(new("start",StartCode:code.Code),captainToken,3,startKey));
+            Assert.All(starts,r=>Assert.Equal(HttpStatusCode.OK,r.StatusCode));
+            var started=wire.Decode<Trip>(await starts[0].Content.ReadAsStringAsync());
+            Assert.Equal("inProgress",started.Status);Assert.Equal(4,started.Version);
+            var challenge=await verify.Set<TripStartChallenge>().AsNoTracking().SingleAsync(c=>c.TripId==fourth.Id);
+            Assert.Equal(1,challenge.FailedAttempts);Assert.Equal(started.StartedAt,challenge.ConsumedAt);
+            var receipts=await verify.IdempotencyRecords.AsNoTracking().Where(r=>r.Key==startKey||r.Key==wrongKey).ToListAsync();
+            Assert.Equal(2,receipts.Count);
+            Assert.All(receipts,r=>Assert.DoesNotContain("startCode",r.ResponseJson,StringComparison.OrdinalIgnoreCase));
+            var publicHash=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {tripId=fourth.Id,version=3L,
+                    request=new TripAction("start",StartCode:code.Code)},ContractJson.CreateOptions())));
+            Assert.NotEqual(publicHash,receipts.Single(r=>r.Key==startKey).RequestHash);
+            // The production measurement authority is intentionally absent.
+            // It must not use the quoted trip distance as completed evidence.
+            using(var incomplete=await Transition(new("complete"),captainToken,4,Guid.NewGuid().ToString("N")))
+                Assert.Equal(HttpStatusCode.Conflict,incomplete.StatusCode);
+            var ongoing=await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==fourth.Id);
+            Assert.Equal(TripLifecycleStatus.InProgress,ongoing.Status);Assert.Null(ongoing.FinalFareMinor);
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

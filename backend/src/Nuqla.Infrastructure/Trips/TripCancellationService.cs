@@ -26,7 +26,7 @@ namespace Nuqla.Infrastructure.Trips;
 public sealed class TripCancellationService(NuqlaDbContext db,TimeProvider clock,PreStartCancellationPolicy policy,
     IDispatchAcceptanceFence fence,FleetDispatchService fleet)
 {
-    private const string Operation="trip.cancel.internal.v1";
+    private const string Operation=TripTransitionService.Operation;
     public async Task<CancellationQuote> QuoteAsync(AuthenticatedActor actor,Guid tripId,
         CancellationRequest request,CancellationToken ct)
     {

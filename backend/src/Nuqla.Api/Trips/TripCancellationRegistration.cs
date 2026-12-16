@@ -39,8 +39,16 @@ public static class TripCancellationRegistration
         app.MapPost("/api/v1/trips/{id:guid}/actions",async(Guid id,HttpContext c,JsonElement body,
             TripCancellationService service,CancellationToken ct)=>
         {
-            var trip=await service.CancelAsync(Actor(c),id,c.Version(),c.Request.Headers["Idempotency-Key"].ToString(),
-                RequestContracts.Decode<TripAction>(body),ct);
+            c.Response.Headers.CacheControl="no-store";
+            var request=RequestContracts.Decode<TripAction>(body);
+            var actor=Actor(c);
+            var version=c.Version();
+            var key=c.Request.Headers["Idempotency-Key"].ToString();
+            var trip=request.Action=="cancel"
+                ? await service.CancelAsync(actor,id,version,key,request,ct)
+                : await (c.RequestServices.GetService<TripTransitionService>()
+                    ?? throw new Nuqla.Application.Common.AppFault(409,"state_conflict","سياسة انتقال الرحلة غير متاحة"))
+                    .ExecuteAsync(actor,id,version,key,request,ct);
             c.Response.Headers.ETag=$"\"{trip.Version}\"";
             return Results.Ok(trip);
         }).ForOperation("transitionTrip");
