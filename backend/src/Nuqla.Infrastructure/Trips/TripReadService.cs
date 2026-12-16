@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
+using Nuqla.Application.Geography;
+using Nuqla.Domain.Geography;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
@@ -19,8 +21,30 @@ namespace Nuqla.Infrastructure.Trips;
 /// <summary>Exact participant or scoped control read. No external maps calls,
 /// guessed addresses, phone disclosure or fake timeline/vehicle information.
 /// Historical incomplete snapshots are rejected rather than manufactured.</summary>
-public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock)
+public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITripTrackingAuthority
 {
+    // Resolve the actual owned trip under its lifecycle lock and current
+    // account/session/resource grant fence. No tracking before assignment or
+    // after termination; phase-specific target comes from the immutable trip.
+    public async Task<TripTrackingScope?> ResolveAsync(AuthenticatedActor actor,Guid id,
+        string operation,CancellationToken ct)
+    {
+        if(operation is not ("getTripLocation" or "getTripRoute"))throw AppFault.Forbidden();
+        Validate(actor,id);
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
+        var (trip,session)=await ReadOwnedAsync(actor,id,"map-01."+operation,ct);
+        if(trip.CaptainId is not {} captain || trip.AssignedAt is not {} assigned ||
+            trip.PaymentMethodId!=InitialCashPolicy.MethodId ||
+            trip.Status is not (TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving or
+                TripLifecycleStatus.Arrived or TripLifecycleStatus.InProgress))
+            return null;
+        var target=trip.Status==TripLifecycleStatus.InProgress
+            ?new GeoCoordinate(trip.DestinationLatitude,trip.DestinationLongitude)
+            :new GeoCoordinate(trip.PickupLatitude,trip.PickupLongitude);
+        CheckSession(session);
+        return new(trip.Id,trip.RiderId,captain,trip.Version,assigned,true,target);
+    }
+
     public async Task<Trip> GetAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
     {
         Validate(actor,id);

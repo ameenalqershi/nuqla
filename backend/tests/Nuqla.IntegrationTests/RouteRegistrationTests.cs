@@ -117,7 +117,7 @@ public class RouteRegistrationTests
         var allowed=new HashSet<string>(StringComparer.Ordinal)
         {
             "getCaptain","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
-            "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation",
+            "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation","getTripLocation","getTripRoute",
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
@@ -128,15 +128,17 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(46,actual.Length);
+        Assert.Equal(48,actual.Length);
         foreach(var path in new[]{"/api/v1/captains/me","/api/v1/offers","/api/v1/earnings","/api/v1/trips",
-            "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt"})
+            "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt",
+            $"/api/v1/trips/{Guid.NewGuid()}/location",$"/api/v1/trips/{Guid.NewGuid()}/route"})
             Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync($"/api/v1/settlements/{Guid.NewGuid()}/decision",null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/payments",null)).StatusCode);
         await using var scope=factory.Services.CreateAsyncScope();
         // Verify the real dependency graph, not only route registration.
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Trips.TripTransitionService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Application.Geography.TripTrackingService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Dispatch.DispatchSweepService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Fleet.VerifiedCaptainDutyService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Finance.CashSettlementApprovalService>());

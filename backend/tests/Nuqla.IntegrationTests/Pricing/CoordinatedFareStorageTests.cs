@@ -270,6 +270,8 @@ public sealed class CoordinatedFareStorageTests
             builder.Services.AddSingleton<ILocationProvider>(io);
             builder.Services.RemoveAll<IRoadRouteProvider>();
             builder.Services.AddSingleton<IRoadRouteProvider>(io);
+            builder.Services.RemoveAll<IRoadGeometryProvider>();
+            builder.Services.AddSingleton<IRoadGeometryProvider>(io);
             var policy=new ControlledPolicy();
             builder.Services.RemoveAll<IFareRequestPolicyAuthority>();
             builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
@@ -662,6 +664,43 @@ public sealed class CoordinatedFareStorageTests
                 using var response=await client.SendAsync(readAssignment);response.EnsureSuccessStatusCode();
                 Assert.Equal(assignment.Vehicle,wire.Decode<Trip>(await response.Content.ReadAsStringAsync()).Vehicle);
             }
+            async Task<HttpResponseMessage> Tracking(Guid trip,string suffix,string bearer)
+            {
+                using var message=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{trip}/{suffix}");
+                message.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer);
+                return await client.SendAsync(message);
+            }
+            // Actual participant, current assignment and stored accepted GPS.
+            // Both location and road geometry must deny an unrelated captain.
+            using(var location=await Tracking(assignment.Id,"location",token))
+            {
+                location.EnsureSuccessStatusCode();
+                Assert.Equal("no-store",location.Headers.CacheControl!.ToString());
+                var fix=wire.Decode<LocationUpdate>(await location.Content.ReadAsStringAsync());
+                Assert.Equal(point.Latitude,fix.Point.Latitude);
+                Assert.Equal(point.Longitude,fix.Point.Longitude);
+                Assert.Equal(2,fix.Sequence);
+            }
+            using(var route=await Tracking(assignment.Id,"route",captainToken))
+            {
+                route.EnsureSuccessStatusCode();
+                var remaining=wire.Decode<TripRoute>(await route.Content.ReadAsStringAsync());
+                Assert.Equal(assignment.Id,remaining.TripId);Assert.Equal(assignment.Version,remaining.Version);
+                Assert.Equal(io.Pickup.Point,remaining.Route.Points.Last());
+            }
+            using(var trackingDenied=await Tracking(assignment.Id,"location",otherCaptainToken))
+                Assert.Equal(HttpStatusCode.NotFound,trackingDenied.StatusCode);
+            using(var trackingDenied=await Tracking(assignment.Id,"route",otherCaptainToken))
+                Assert.Equal(HttpStatusCode.NotFound,trackingDenied.StatusCode);
+            using(var notAssigned=await Tracking(Guid.NewGuid(),"location",token))
+                Assert.Equal(HttpStatusCode.NotFound,notAssigned.StatusCode);
+            clock.Now=now.AddSeconds(61);
+            try
+            {
+                using var staleLocation=await Tracking(assignment.Id,"location",token);
+                Assert.Equal(HttpStatusCode.Conflict,staleLocation.StatusCode);
+            }
+            finally{clock.Now=now;}
             async Task<TripPage> OwnedTrips(string bearer,string query="")
             {
                 using var msg=new HttpRequestMessage(HttpMethod.Get,"/api/v1/trips"+query);
@@ -713,6 +752,10 @@ public sealed class CoordinatedFareStorageTests
                 using var cancelledAssignment=await client.SendAsync(msg);
                 cancelledAssignment.EnsureSuccessStatusCode();
             }
+            using(var noLocation=await Tracking(assignment.Id,"location",token))
+                Assert.Equal(HttpStatusCode.NotFound,noLocation.StatusCode);
+            using(var noRoute=await Tracking(assignment.Id,"route",captainToken))
+                Assert.Equal(HttpStatusCode.NotFound,noRoute.StatusCode);
             using(var obsoleteReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
                 Assert.Equal(HttpStatusCode.Conflict,obsoleteReplay.StatusCode);
             Trip third;
@@ -1006,7 +1049,7 @@ public sealed class CoordinatedFareStorageTests
             Task.FromResult(approved && captainId == captain && vehicleId == vehicle && detailsVersion == 1);
     }
 
-    private sealed class ControlledProvider(DateTimeOffset now, GeoCoordinate captain) : ILocationProvider, IRoadRouteProvider
+    private sealed class ControlledProvider(DateTimeOffset now, GeoCoordinate captain) : ILocationProvider, IRoadRouteProvider, IRoadGeometryProvider
     {
         private int routeCalls, tripRouteCalls;
         public int TripRouteCalls => tripRouteCalls;
@@ -1018,6 +1061,13 @@ public sealed class CoordinatedFareStorageTests
             Task.FromResult<Address?>(point == Pickup.Point ? Pickup : point == Destination.Point ? Destination : null);
         public Task<AddressPage> SearchAsync(PlaceQuery query, string? cursor, int limit, CancellationToken ct) =>
             Task.FromResult(new AddressPage([]));
+        public Task<RouteGeometry> ComputeGeometryAsync(GeoCoordinate origin,GeoCoordinate destination,CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            if(Unavailable)throw new AppFault(503,"maps_unavailable","خدمة تحديد المسار غير متاحة");
+            return Task.FromResult(new RouteGeometry([new(origin.Latitude,origin.Longitude),
+                new(destination.Latitude,destination.Longitude)],700,45,now));
+        }
         public Task<RoadRouteMetrics> ComputeAsync(GeoCoordinate origin, GeoCoordinate destination, CancellationToken ct)
         {
             Interlocked.Increment(ref routeCalls);

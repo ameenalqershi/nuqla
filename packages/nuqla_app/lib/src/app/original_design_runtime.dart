@@ -9,6 +9,7 @@ import '../profiles/data/profile_repository.dart';
 import '../places/application/places_controller.dart';
 import '../places/data/api_places_repository.dart';
 import '../geography/application/location_search_controller.dart';
+import '../geography/application/trip_tracking_controller.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
 import '../pricing/application/fare_options_controller.dart';
@@ -514,8 +515,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'captain-trip-rider' => trip.rider.displayName,
       'captain-trip-pickup' => trip.pickup.label,
       'captain-trip-destination' => trip.destination.label,
-      'captain-trip-eta' => trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
+      'captain-trip-eta' => dependencies.enableTripTracking ? (_trackingDistanceEta??'المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
       'captain-trip-wait' => 'مدة الانتظار غير متاحة',
+      'captain-trip-remaining' => _trackingDistanceEta??'المسار غير متاح',
       'captain-trip-fare' => trip.finalFare == null ? '—' : _money(trip.finalFare!),
       'captain-trip-payment' => trip.paymentMethod.label,
       'captain-trip-measurement' => trip.actualDistanceMeters == null || trip.actualDurationSeconds == null ? '—'
@@ -544,6 +546,92 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   // One read at a time, only on the original participant journey screens
   // and in the foreground. An overlay or a mutation owns its own UI state.
+  TripTrackingController? _tracking;
+  Session? _trackingSession;
+  Timer? _trackingExpiry;
+  int _trackingGeneration=0;
+  bool _trackingLoading=false,_trackingPublished=false;
+  Trip? get _trackingTrip=>role=='rider'?_cashBooking?.trip:_dispatch?.trip;
+  bool get _trackingAllowed=>dependencies.enableTripTracking&&_pollForeground&&!auth.busy&&
+      ['assigned','arriving','arrived','inProgress'].contains(_trackingTrip?.status)&&
+      _trackingTrip?.captainId!=null&&_cashBooking?.unresolved!=true&&
+      _cashBooking?.cancellationUnresolved!=true&&_dispatch?.unresolved!=true;
+  bool _trackingScreen(int screen)=>role=='rider'?[33,34,36].contains(screen):[3,4,6].contains(screen);
+  bool _freshTime(DateTime value) {
+    final now=DateTime.now().toUtc(),time=value.toUtc();
+    return !time.isAfter(now)&&now.difference(time)<=const Duration(seconds:30);
+  }
+  TripRoute? get _verifiedRoute {
+    final t=_trackingTrip,route=_tracking?.route,fix=_tracking?.location;
+    if(!_trackingPublished||!_trackingAllowed||!identical(_trackingSession,auth.session)||
+        t==null||route==null||fix==null||_tracking?.tripId!=t.id||
+        route.tripId!=t.id||route.version!=t.version||
+        !_freshTime(fix.recordedAt)||!_freshTime(route.route.calculatedAt)||
+        !fix.accuracyMeters.isFinite||fix.accuracyMeters<=0||
+        route.remainingSeconds<=0||route.remainingDistanceMeters<=0||
+        route.remainingSeconds!=route.route.durationSeconds||
+        route.remainingDistanceMeters!=route.route.distanceMeters||
+        route.route.points.length<2||route.route.points.length>10000)return null;
+    return route;
+  }
+  void _clearTracking() {
+    ++_trackingGeneration;_trackingExpiry?.cancel();_trackingPublished=false;
+    final old=_tracking;_tracking=null;_trackingSession=null;
+    if(old!=null){old.removeListener(_changed);old.dispose();}
+  }
+  Future<void> _loadTracking(BuildContext c,int screen)async {
+    if(!_trackingAllowed||!_trackingScreen(screen)||!_currentRoute(c)||_trackingLoading)return;
+    if(_cashBooking?.busy==true||_cashBooking?.unresolved==true||
+        _cashBooking?.cancellationUnresolved==true||_dispatch?.busy==true||
+        _dispatch?.unresolved==true)return;
+    final trip=_trackingTrip!,session=auth.session!;
+    // Each load has the exact original session token and its own generation.
+    _clearTracking();
+    final generation=_trackingGeneration;
+    _trackingLoading=true;
+    final reader=TripTrackingController(dependencies.sessionApi(session),auth:auth);
+    _tracking=reader;_trackingSession=session;
+    notifyListeners();
+    // Publish only after the current route/session and both responses agree.
+    try{
+      await reader.load(trip.id);
+      if(_disposed||generation!=_trackingGeneration||!_trackingAllowed||
+          !identical(session,auth.session)||!_currentRoute(c)||_trackingTrip?.id!=trip.id) {
+        if(generation==_trackingGeneration)_clearTracking();
+        return;
+      }
+      _trackingPublished=true;
+      if(_verifiedRoute!=null) {
+        final deadline=reader.location!.recordedAt.add(const Duration(seconds:30));
+        final routeDeadline=reader.route!.route.calculatedAt.add(const Duration(seconds:30));
+        final until=deadline.isBefore(routeDeadline)?deadline:routeDeadline;
+        _trackingExpiry=Timer(until.difference(DateTime.now().toUtc()),(){
+          if(!_disposed&&generation==_trackingGeneration){_clearTracking();notifyListeners();}
+        });
+      }else{
+        _clearTracking();
+      }
+      notifyListeners();
+    }finally{_trackingLoading=false;}
+  }
+  Widget _trackingMapText(Text original,String label) {
+    final route=_verifiedRoute,fix=_tracking?.location;
+    final child=_replacement(original,label);
+    if(route==null||fix==null)return child;
+    return Tooltip(message:'موقع الكابتن المؤكد: ${fix.point.latitude.toStringAsFixed(6)}, '
+        '${fix.point.longitude.toStringAsFixed(6)}؛ '
+        '${(route.remainingDistanceMeters/1000).toStringAsFixed(1)} كم متبقية. الخريطة غير حية.',
+        child:child);
+  }
+  String? get _trackingEta {
+    final route=_verifiedRoute;
+    return route==null?null:'${(route.remainingSeconds+59)~/60} دقائق';
+  }
+  String? get _trackingDistanceEta {
+    final route=_verifiedRoute;
+    return route==null?null:'${(route.remainingDistanceMeters/1000).toStringAsFixed(1)} كم • ${(route.remainingSeconds+59)~/60} دقائق';
+  }
+
   final _pollRoutes=<BuildContext,int>{};
   Timer? _tripPollTimer;
   bool _pollForeground=false,_polling=false;
@@ -570,6 +658,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_disposed||dependencies.tripPollInterval==null)return;
     _pollForeground=state==AppLifecycleState.resumed;
     ++_pollEpoch;
+    if(!_pollForeground){_clearTracking();if(!_disposed)notifyListeners();}
     _tripPollTimer?.cancel();_tripPollTimer=null;
     if(!_pollForeground)return;
     // A lifecycle callback can precede restoration of the Navigator's
@@ -615,7 +704,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if(move())return;
         if(!['completed','cancelled'].contains(trip.status)||
             (trip.status=='completed'&&trip.paymentStatus=='pending')) {
-          if(await rider.refresh()&&current())move();
+          if(await rider.refresh()&&current()&&!move())await _loadTracking(c,screen);
         }
       } else if(captain!=null) {
         if(captain.trip==null||captain.busy||captain.unresolved||captain.recoveryRequired)return;
@@ -636,7 +725,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           return false;
         }
         if(move())return;
-        if(await captain.refreshTrip()&&current())move();
+        if(await captain.refreshTrip()&&current()&&!move())await _loadTracking(c,screen);
       }
     } finally {_polling=false;}
   }
@@ -738,8 +827,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'trip-destination' => trip.destination.label,
       'trip-captain' => trip.captain?.displayName ?? '—',
       'trip-vehicle' => vehicle == null ? '—' : '${vehicle.make} ${vehicle.model} • ${vehicle.plate}',
-      'trip-pickup-eta' => trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
-      'trip-dropoff-eta' => trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-pickup-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-dropoff-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
       'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
       'trip-total' => _money(trip.finalFare ?? trip.quote.amount),
       'trip-info' => booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
@@ -1078,6 +1167,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void _changed() {
     if (_disposed) return;
     _syncGps();
+    if(_tracking!=null&&(!_trackingAllowed||!identical(_trackingSession,auth.session)||
+        _tracking?.tripId!=_trackingTrip?.id))_clearTracking();
     final actor = auth.session?.actorId;
     if (_actor != actor) {
       _epoch++;
@@ -1164,6 +1255,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           ? Tooltip(message:candidate.formattedAddress,child:text):text;
     }
     if (key.startsWith('offer-')) return _replacement(original,_dispatchText(key));
+    if(key=='trip-map')return _trackingMapText(original,_riderTripText(key));
+    if(key=='captain-trip-map')return _trackingMapText(original,_captainTripText(key));
     if (key.startsWith('captain-trip-')) return _replacement(original,_captainTripText(key));
     if (key == 'trip-cancel-reason') return _cancellationSelector(original);
     if (key.startsWith('receipt-')) return _replacement(original,_receiptText(key));
@@ -1490,6 +1583,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(dependencies.enableTripTracking) {
+      _clearTracking();
+      if(_trackingScreen(screen))unawaited(_loadTracking(context,screen));
+    }
     if(dependencies.tripPollInterval!=null &&
         ((role=='rider'&&[32,33,34,35,36,9].contains(screen))||
          (role=='captain'&&[3,4,5,6,7].contains(screen)))) {
@@ -2480,6 +2577,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void dispose() {
     _disposed = true;
     ++_pollEpoch;_tripPollTimer?.cancel();_pollRoutes.clear();
+    _clearTracking();
     if(dependencies.tripPollInterval!=null)WidgetsBinding.instance.removeObserver(this);
     auth.removeListener(_syncFareSession);
     _fare?.removeListener(_changed);

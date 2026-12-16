@@ -1813,7 +1813,7 @@ class CaptainScreen06 extends StatelessWidget {
                           width: 320,
                           height: 18,
                           child: DesignText(
-                            "captain-trip-unavailable", "4.8 كم • 12 دقيقة",
+                            "captain-trip-remaining", "4.8 كم • 12 دقيقة",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

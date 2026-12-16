@@ -75,6 +75,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             locationAge>presence||!double.IsFinite(accuracy)||accuracy is <=0 or >1000)
             throw new InvalidOperationException("Bounded location/presence policy required.");
         services.AddGeographyTracking(new LocationAcceptancePolicy(locationAge,TimeSpan.Zero,accuracy));
+        services.AddTripTracking<Nuqla.Infrastructure.Trips.TripReadService>();
         var peak=Required<bool>(c,"PeakApplies");
         var passengers=Required<int>(c,"Passengers");
         if(passengers is <1 or >20)throw new InvalidOperationException("Explicit supported passenger policy required.");
@@ -144,6 +145,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapVerifiedDispatch();
             app.MapVerifiedTripStartCode();
             app.MapVerifiedMeteredLocationUpdates();
+            app.MapTripTracking();
         }
         if(Finance)
         {
