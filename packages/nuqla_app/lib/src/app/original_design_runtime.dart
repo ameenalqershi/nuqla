@@ -24,6 +24,7 @@ import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
+import '../captains/control_captains_controller.dart';
 import '../trips/operator_cancellation_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
@@ -109,6 +110,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(dependencies.enableTripRatings&&['rider','captain'].contains(role)) {
       _ratings=TripRatingController(auth,dependencies.sessionApi,role);
       _ratings!.addListener(_changed);
+    }
+    if(dependencies.enableControlCaptains&&role=='control') {
+      _captains=ControlCaptainsController(auth,dependencies.sessionApi);
+      _captains!.addListener(_changed);
     }
     if(dependencies.enableControlTripRead&&role=='control') {
       _controlTrips=TripHistoryController(auth,dependencies.sessionApi,role);
@@ -427,6 +432,75 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':t.timeline.last.eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(t.timeline.last.status),
       _=>'—',
     };
+  }
+  ControlCaptainsController? _captains;
+  static const _captainScreens=[6,7,8,67,68];
+  static const _captainRows={
+    'control-67-fig-32:2938':0,'control-67-fig-32:2940':1,'control-67-fig-32:2942':2,'control-67-fig-32:2944':3,
+    'control-68-fig-32:2948':0,'control-68-fig-32:2950':1,'control-68-fig-32:2952':2,
+  };
+  Captain? _captainAt(int index){
+    final rows=_captains?.rows??const <Captain>[];
+    return index>=0&&index<rows.length?rows[index]:null;
+  }
+  static String _captainName(Captain c)=>c.fullName.trim().isEmpty?'كابتن دون اسم مسجل':c.fullName;
+  static String _captainState(Captain c)=>switch(c.status){
+    'pending'=>'بانتظار المراجعة','suspended'=>'موقوف','rejected'=>'مرفوض',
+    _=>switch(c.availability){'online'=>'متاح','busy'=>'في رحلة','break'=>'استراحة',_=>'غير متصل'},
+  };
+  static String _captainRating(Captain c)=>c.rating?.toStringAsFixed(1)??'بدون تقييم';
+  static String _documentState(Document d){
+    final e=d.expiresAt?.toUtc().add(const Duration(hours:3));
+    final until=e==null?'':' • حتى ${e.year}/${e.month.toString().padLeft(2,'0')}/${e.day.toString().padLeft(2,'0')}';
+    return switch(d.status){
+      'approved'=>'معتمدة$until','pending'=>'قيد المراجعة$until','expired'=>'منتهية الصلاحية',_=>'مرفوضة',
+    };
+  }
+  String _captainsText(String key){
+    final x=_captains,c=x?.selected;
+    if(key.startsWith('control-captains-menu-')){
+      return key.contains('unavailable')||x?.canList!=true?'غير متاح':'ضمن صلاحياتك';
+    }
+    if(key.startsWith('control-captain-row-')){
+      final index=int.tryParse(key.split('-').last)??-1,row=_captainAt(index);
+      if(row==null){
+        if(index!=0||!key.contains('-title-'))return '';
+        return x?.busy==true?'جارٍ تحميل الكباتن':x?.error!=null?'تعذر تحميل الكباتن':
+            x?.canList!=true?'قائمة الكباتن غير متاحة':'لا توجد نتائج';
+      }
+      if(key.contains('-mark-'))return '•';
+      if(key.contains('-title-'))return _captainName(row);
+      return row.status=='approved'&&row.availability!='offline'?
+          '${_captainState(row)} • ${_captainRating(row)}':_captainState(row);
+    }
+    if(key=='control-captain-document-images')return 'عرض الملفات غير متاح بعد';
+    if(key.startsWith('control-captain-document-')){
+      final index=int.tryParse(key.split('-').last)??-1,rows=x?.documents??const <Document>[];
+      final title=key.contains('-title-');
+      if(index<0||index>=rows.length){
+        if(index!=0||!title)return '';
+        return x?.busy==true?'جارٍ تحميل الوثائق':x?.error!=null?'تعذر تحميل الوثائق':
+            c==null||x?.canReadDocuments!=true?'الوثائق غير متاحة':'لا توجد وثائق مرفوعة';
+      }
+      return title?dependencies.documentKindLabels[rows[index].kind]??rows[index].kind:_documentState(rows[index]);
+    }
+    if(key.startsWith('control-captain-unavailable-'))return 'غير متاح';
+    if(c==null)return key=='control-captain-name'?'الكابتن غير متاح':'—';
+    final v=c.vehicle;
+    return switch(key){
+      'control-captain-name'=>_captainName(c),
+      'control-captain-state'=>_captainState(c),
+      'control-captain-vehicle'=>v==null?'لا توجد مركبة مسجلة':'${v.make} ${v.model}',
+      'control-captain-plate'=>v==null?'—':'لوحة ${v.plate} • ${v.color}',
+      'control-captain-rating'=>_captainRating(c),
+      'control-captain-documents'=>x?.canReadDocuments==true?'عرض حالة الوثائق':'غير متاح',
+      _=>'—',
+    };
+  }
+  Future<void> _readCaptains(BuildContext c,Future<void> Function() read)async{
+    await read();
+    final error=_captains?.error;
+    if(error!=null&&_currentRoute(c))_notice(c,error);
   }
   static const _cancelRow='control-40-local-5-69-20-272',_proceed='control-40-local-5-69-20-754';
   OperatorCancellationController? _operatorCancel;
@@ -1683,6 +1757,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
     if(key=='control-reassign-reason')return _reassignReason(original);
     if(key.startsWith('control-reassign-'))return _replacement(original,_reassignText(key));
     if(key.startsWith('control-trip-'))return _replacement(original,_controlTripText(key));
@@ -2042,6 +2117,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(role=='control'&&_captains!=null){
+      if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load('approved')));
+      if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
+      if(screen==8)unawaited(_readCaptains(context,_captains!.loadDocuments));
+    }
     if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
     if(role=='control'&&screen==5&&_reassign!=null){
       final selected=_controlTrips?.selected;
@@ -2283,6 +2363,15 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return result;
     }
     final list = [...screen.actions];
+    if(role=='control'&&[67,68].contains(screen.number)){
+      return list.expand<ScreenAction>((a){
+        final index=_captainRows[a.id];
+        if(index==null)return [a];
+        final row=_captainAt(index);
+        if(row==null||_captains!.busy||screen.number==68&&!_captains!.canReadDocuments)return <ScreenAction>[];
+        return [ScreenAction(a.id,_captainName(row),a.rect,a.target,visible:a.visible)];
+      }).toList();
+    }
     if(role=='control'&&[3,4,5,40,62,69].contains(screen.number)){
       final h=_controlTrips;
       if(screen.number==3){
@@ -2543,6 +2632,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(role=='control'&&[8,67,68].contains(screen)){
+      final x=_captains;
+      if(x!=null&&velocity.abs()>=100&&_currentRoute(c)){
+        await _readCaptains(c,screen==8?(velocity<0?x.nextDocuments:x.previousDocuments):
+            (velocity<0?x.next:x.previous));
+      }
+      return;
+    }
     if(role=='control'&&screen==5){
       if(velocity.abs()>=100&&_currentRoute(c)){
         final r=_reassign;
@@ -2711,6 +2808,19 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if(role=='control'&&_captains!=null){
+      final x=_captains!;
+      if(_captainScreens.contains(screen)){
+        if(t==null||screen==6&&[67,68].contains(t))return false;
+        final index=_captainRows[action.id];
+        if(index!=null){
+          final row=_captainAt(index);
+          return row==null||action.label!=_captainName(row)||!x.select(row);
+        }
+        if(screen==7&&t==8&&x.selected!=null&&x.canReadDocuments)return false;
+        if(screen==8){_notice(c,'قرار الوثائق يتطلب عرض الملف، وهو غير متاح بعد');return true;}
+      }
+    }
     if(role=='control'&&[3,4,5,40,62,69].contains(screen)){
       if(t==null)return false;
       final h=_controlTrips;
@@ -3243,6 +3353,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _captains?.removeListener(_changed);
+    _captains?.dispose();
     _controlTrips?.removeListener(_changed);
     _controlTrips?.dispose();
     _history?.removeListener(_changed);
