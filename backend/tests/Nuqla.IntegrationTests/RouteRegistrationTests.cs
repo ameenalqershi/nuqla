@@ -1,3 +1,11 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Nuqla.Api.Composition;
+using Nuqla.Api.Fleet;
+using System.Net;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +26,7 @@ public class RouteRegistrationTests
             .OfType<RouteEndpoint>()
             .Where(e => (e.RoutePattern.RawText ?? "").StartsWith("/api/v1/", StringComparison.Ordinal))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
-                .Select(m => m.ToUpperInvariant() + " " + e.RoutePattern.RawText))
+                .Select(m => m.ToUpperInvariant() + " " + e.RoutePattern.RawText!.Replace("{id:guid}", "{id}", StringComparison.Ordinal)))
             .ToHashSet(StringComparer.Ordinal);
         var implemented = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in contract.RootElement.GetProperty("paths").EnumerateObject())
@@ -27,5 +35,169 @@ public class RouteRegistrationTests
                     implemented.Add(method.Name.ToUpperInvariant() + " " + path.Name);
         Assert.Equal(implemented.Order().ToArray(), actual.Order().ToArray());
         Assert.Contains("GET /api/v1/health", actual);
+    }
+
+    // Minimal Program reads configuration before Build. Deferred test-host
+    // application callbacks run too late for composition; supply host config
+    // through the deferred factory's startup arguments instead.
+    private sealed class ConfiguredFactory(Dictionary<string,string?> settings):WebApplicationFactory<Program>
+    {
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            builder.ConfigureHostConfiguration(c=>c.AddInMemoryCollection(settings));
+            builder.UseEnvironment("Testing");
+            return base.CreateHost(builder);
+        }
+    }
+
+    internal static Dictionary<string,string?> QualificationSettings()=>new()
+    {
+        ["ConnectionStrings:Nuqla"]="Host=localhost;Database=nuqla_route_registration_test;Username=qualification;Password=unused",
+        ["Maps:GoogleApiKey"]="qualification-only-no-provider-call",
+        ["CashCycle:Enabled"]="true",
+        ["CashCycle:DocumentPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashCycle:DocumentPolicyVersion"]="1",
+        ["CashCycle:CaptainDocumentKinds:0"]="id",
+        ["CashCycle:VehicleDocumentKinds:0"]="vehicle",
+        ["CashCycle:PresenceSeconds"]="60",
+        ["CashCycle:LocationMaximumAgeSeconds"]="30",
+        ["CashCycle:LocationMaximumAccuracyMeters"]="50",
+        ["CashCycle:PeakApplies"]="false",
+        ["CashCycle:Passengers"]="2",
+        ["CashCycle:QuoteLifetimeSeconds"]="300",
+        ["CashCycle:MaximumRouteAgeSeconds"]="60",
+        ["CashCycle:CandidateScanLimit"]="20",
+        ["CashCycle:MaximumCategories"]="10",
+        ["CashCycle:CancellationPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashCycle:CancellationPolicyVersion"]="1",
+        ["CashCycle:CancellationQuoteLifetimeSeconds"]="60",
+        ["CashCycle:CancellationReasons:0"]="changed",
+        ["CashCycle:OfferLifetimeSeconds"]="60",
+        ["CashCycle:MaximumOffersPerRevision"]="2",
+        ["CashCycle:MaximumRenewalsPerCaptain"]="1",
+        ["CashCycle:MeterPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashCycle:MeterPolicyVersion"]="1",
+        ["CashCycle:MeterMaximumGapSeconds"]="30",
+        ["CashCycle:MeterMaximumAccuracyMeters"]="10",
+        ["CashCycle:MeterMaximumSpeedMetersPerSecond"]="50",
+        ["CashCycle:MeterMaximumDurationSeconds"]="3600",
+        ["CashCycle:MeterMaximumSamples"]="1000",
+        ["CashCycle:MeterEndpointRadiusMeters"]="100",
+        ["CashCycle:StartCodeSecret"]=Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+        ["CashCycle:ArrivalPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashCycle:ArrivalPolicyVersion"]="1",
+        ["CashCycle:ArrivalRadiusMeters"]="100",
+        ["CashCycle:StartCodeLifetimeSeconds"]="120",
+        ["CashCycle:StartCodeAttemptLimit"]="3",
+        ["CashCycle:EnableWorkers"]="false",
+        ["CashFinance:Enabled"]="true",
+        ["CashFinance:EarningsPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashFinance:EarningsPolicyVersion"]="1",
+        ["CashFinance:DefaultDays"]="7",
+        ["CashFinance:PresenceSeconds"]="60",
+        ["CashFinance:SettlementPolicyId"]=Guid.NewGuid().ToString(),
+        ["CashFinance:SettlementPolicyVersion"]="1",
+        ["CashFinance:MaximumSettlementTrips"]="100",
+        ["CashFinance:ApprovalLifetimeSeconds"]="120"
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Explicit_configured_host_maps_only_bounded_cash_operations_and_enforces_authentication(bool reassign)
+    {
+        var settings=QualificationSettings();
+        if(reassign)
+        {
+            settings["CashCycle:EnableReassignment"]="true";
+            settings["CashCycle:ReassignmentPolicyId"]=Guid.NewGuid().ToString();
+            settings["CashCycle:ReassignmentPolicyVersion"]="1";
+            settings["CashCycle:MaximumReassignments"]="2";
+            settings["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
+        }
+        await using var factory=new ConfiguredFactory(settings);
+        using var client=factory.CreateClient();
+        using var stream=typeof(Health).Assembly.GetManifestResourceStream("Nuqla.OpenApi.V1")!;
+        using var contract=await JsonDocument.ParseAsync(stream);
+        var actual=factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e=>(e.RoutePattern.RawText??"").StartsWith("/api/v1/",StringComparison.Ordinal))
+            .SelectMany(e=>(e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods??[])
+                .Select(m=>m.ToUpperInvariant()+" "+e.RoutePattern.RawText!.Replace("{id:guid}","{id}",StringComparison.Ordinal)))
+            .ToArray();
+        var allowed=new HashSet<string>(StringComparer.Ordinal)
+        {
+            "getCaptain","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
+            "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation","getTripLocation","getTripRoute","rateTrip","listReceivedRatings",
+            "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
+            "getApproval","listApprovals","decideApproval"
+        };
+        if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates"]);
+        var expected=new List<string>();
+        foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
+            foreach(var method in path.Value.EnumerateObject())
+                if(method.Value.GetProperty("x-implementation-status").GetString()=="implemented"||
+                    allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
+                    expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
+        Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
+        Assert.Equal(reassign?52:50,actual.Length);
+        Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
+            (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
+        Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/v1/trips/{Guid.NewGuid()}/candidates")).StatusCode);
+        foreach(var path in new[]{"/api/v1/captains/me","/api/v1/offers","/api/v1/earnings","/api/v1/trips",
+            "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt",
+            $"/api/v1/trips/{Guid.NewGuid()}/location",$"/api/v1/trips/{Guid.NewGuid()}/route"})
+            Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync($"/api/v1/settlements/{Guid.NewGuid()}/decision",null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/payments",null)).StatusCode);
+        await using var scope=factory.Services.CreateAsyncScope();
+        // Verify the real dependency graph, not only route registration.
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Trips.TripTransitionService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Application.Geography.TripTrackingService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Dispatch.DispatchSweepService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Fleet.VerifiedCaptainDutyService>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Finance.CashSettlementApprovalService>());
+        Assert.Equal(reassign,scope.ServiceProvider.GetService<Nuqla.Infrastructure.Trips.TripReassignmentService>() is not null);
+        Assert.Equal(reassign,scope.ServiceProvider.GetService<Nuqla.Infrastructure.Trips.TripCandidateService>() is not null);
+    }
+
+    [Fact]
+    public void Explicit_worker_configuration_registers_all_four_bounded_workers()
+    {
+        var settings=QualificationSettings();
+        settings["CashCycle:EnableWorkers"]="true";
+        settings["CashCycle:DispatchIntervalSeconds"]="2";
+        settings["CashCycle:DispatchTickBudgetSeconds"]="1";
+        settings["CashCycle:DispatchMaximumSteps"]="10";
+        settings["CashCycle:FleetMaintenanceIntervalSeconds"]="30";
+        settings["CashCycle:FleetMaintenancePageTimeoutSeconds"]="5";
+        settings["CashCycle:FleetMaintenanceBatchSize"]="20";
+        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.AddNuqla();builder.Services.AddFleetCatalog();
+        builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
+        builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
+        var configured=CashCycleComposition.Configure(builder);
+        Assert.True(configured.Trips&&configured.Finance);
+        var workers=builder.Services.Where(d=>d.ServiceType==typeof(IHostedService)).Select(d=>d.ImplementationType).ToArray();
+        Assert.Contains(typeof(Nuqla.Api.Dispatch.DispatchCycleWorker),workers);
+        Assert.Contains(typeof(Nuqla.Api.Fleet.FleetAutoResumeScheduler),workers);
+        Assert.Contains(typeof(Nuqla.Api.Fleet.FleetHomewardExpiryScheduler),workers);
+        Assert.Contains(typeof(Nuqla.Api.Fleet.FleetEligibilityReconciliationScheduler),workers);
+    }
+
+    [Fact]
+    public void Cash_host_rejects_missing_policy_and_unqualified_production_configuration()
+    {
+        var settings=QualificationSettings();
+        var incomplete=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
+        settings.Remove("CashCycle:StartCodeSecret");
+        incomplete.Configuration.AddInMemoryCollection(settings);
+        incomplete.AddNuqla();incomplete.Services.AddFleetCatalog();
+        Assert.Throws<InvalidOperationException>(()=>CashCycleComposition.Configure(incomplete));
+        var production=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
+        production.Configuration.AddInMemoryCollection(QualificationSettings());
+        production.AddNuqla();production.Services.AddFleetCatalog();
+        Assert.Throws<InvalidOperationException>(()=>CashCycleComposition.Configure(production));
     }
 }

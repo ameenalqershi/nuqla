@@ -82,3 +82,35 @@ jobs:
         working-directory: apps/${{ matrix.app }}
       - run: flutter test --concurrency=1
         working-directory: apps/${{ matrix.app }}
+      - name: Prepare pinned Android NDK with bounded retry
+        if: matrix.app == 'rider' || matrix.app == 'captain'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=28.2.13676358
+          metadata="$ANDROID_HOME/ndk/$version/source.properties"
+          valid() { test -f "$metadata" && grep -Eq "^Pkg.Revision[[:space:]]*=[[:space:]]*28\.2\.13676358[[:space:]]*$" "$metadata"; }
+          if valid; then exit 0; fi
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$manager" ]; then
+            manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' -perm -u+x | sort -V | tail -n 1)"
+          fi
+          if [ -z "$manager" ] || [ ! -x "$manager" ]; then
+            echo "::error::Android SDK command-line tools are missing"
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            echo "Install NDK $version (attempt $attempt/3)"
+            if "$manager" --sdk_root="$ANDROID_HOME" --install "ndk;$version" && valid; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 5))"; fi
+          done
+          echo "::error::Required Flutter NDK could not be installed after three attempts"
+          exit 1
+      - name: Compile the captain Android GPS bridge
+        if: matrix.app == 'captain'
+        run: flutter build apk --debug --dart-define=NUQLA_CASH_CYCLE=true --dart-define=NUQLA_CAPTAIN_GPS=true --dart-define=NUQLA_TRIP_RECOVERY=true --dart-define=NUQLA_CAPTAIN_BACKGROUND_GPS=true --dart-define=NUQLA_TRIP_TRACKING=true --dart-define=NUQLA_TRIP_POLL_SECONDS=5 --dart-define=NUQLA_GOOGLE_TRIP_MAP=true --dart-define=NUQLA_TRIP_HISTORY=true --dart-define=NUQLA_GPS_INTERVAL_SECONDS=5 --dart-define=NUQLA_GPS_MAX_AGE_SECONDS=15 --dart-define=NUQLA_GPS_MAX_ACCURACY_METERS=10
+        working-directory: apps/captain
+      - name: Compile the rider Android pickup bridge
+        if: matrix.app == 'rider'
+        run: flutter build apk --debug --dart-define=NUQLA_CASH_CYCLE=true --dart-define=NUQLA_RIDER_GPS=true --dart-define=NUQLA_GOOGLE_PICKUP_MAP=true --dart-define=NUQLA_TRIP_RECOVERY=true --dart-define=NUQLA_TRIP_TRACKING=true --dart-define=NUQLA_TRIP_POLL_SECONDS=5 --dart-define=NUQLA_GOOGLE_TRIP_MAP=true --dart-define=NUQLA_TRIP_HISTORY=true --dart-define=NUQLA_RIDER_GPS_MAX_AGE_SECONDS=15 --dart-define=NUQLA_RIDER_GPS_MAX_ACCURACY_METERS=10 --dart-define=NUQLA_RIDER_PICKUP_MAX_SNAP_METERS=50 --dart-define=NUQLA_RIDER_PICKUP_LIFETIME_SECONDS=120 --dart-define=NUQLA_ECONOMY_CATEGORY_ID=55555555-5555-4555-8555-555555555555 --dart-define=NUQLA_TAXI_CATEGORY_ID=66666666-6666-4666-8666-666666666666 --dart-define=NUQLA_FAMILY_CATEGORY_ID=77777777-7777-4777-8777-777777777777
+        working-directory: apps/rider

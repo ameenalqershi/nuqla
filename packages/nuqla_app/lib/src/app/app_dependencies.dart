@@ -5,16 +5,174 @@ import '../authentication/data/api_session_repository.dart';
 import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import '../device_location/google_trip_map.dart';
+import '../device_location/captain_location_publisher.dart';
+import '../device_location/rider_device_pickup.dart';
+export '../device_location/rider_device_pickup.dart' show RiderPickupPolicy;
+import '../trips/trip_recovery.dart';
+export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
+export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, BackgroundTripLocationSource, CaptainLocationPolicy;
+import '../pricing/application/control_pricing_controller.dart';
+import '../dispatch/trip_reassignment_controller.dart';
+export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
+
+/// Qualification-only configuration. The caller must provide a pickup
+/// explicitly confirmed by the current rider via the actual location flow.
+/// No production entry point supplies this configuration yet.
+final class RiderFareQualification {
+  const RiderFareQualification({
+    required this.economyCategoryId, required this.taxiCategoryId,
+    required this.familyCategoryId, required this.confirmedPickup,
+    this.cancellationReasons = const {},
+  });
+  final String economyCategoryId, taxiCategoryId, familyCategoryId;
+  final Future<Address?> Function(Session session) confirmedPickup;
+  final Map<String,String> cancellationReasons;
+}
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault}) {
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons, this.enableControlCancellation=const bool.fromEnvironment('NUQLA_CONTROL_CANCELLATION'), Map<String,String>? operatorCancellationReasons}) :
+    controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
+    final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
+    final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
+    if(poll!=null && (poll<const Duration(seconds:5)||poll>const Duration(seconds:60)||
+        !enableTripRecovery||!enableCashCycle||!['rider','captain'].contains(role))) {
+      throw ArgumentError('Trip polling requires cash recovery and a bounded 5–60 second interval');
+    }
+    this.tripPollInterval=poll;
+    if(enableControlTripRead&&role!='control')throw ArgumentError('Control trip reads require the control role');
+    this.reassignmentReasons=reassignmentReasons??TripReassignmentController.parseReasons(
+        const String.fromEnvironment('NUQLA_REASSIGNMENT_REASONS'));
+    if(enableControlReassignment&&(!enableControlTripRead||
+        !TripReassignmentController.validReasons(this.reassignmentReasons))) {
+      throw ArgumentError('Control reassignment requires control trip reads and configured reasons');
+    }
+    this.operatorCancellationReasons=operatorCancellationReasons??TripReassignmentController.parseReasons(
+        const String.fromEnvironment('NUQLA_CONTROL_CANCELLATION_REASONS'));
+    if(enableControlCancellation&&(!enableControlTripRead||
+        !TripReassignmentController.validReasons(this.operatorCancellationReasons))) {
+      throw ArgumentError('Control cancellation requires control trip reads and configured reasons');
+    }
+    if(enableTripRatings&&(!enableCashCycle||!['rider','captain'].contains(role))) {
+      throw ArgumentError('Trip ratings require the participant cash cycle');
+    }
+    if(enableTripHistory&&(!enableTripRecovery||!enableCashCycle||
+        !['rider','captain'].contains(role))) {
+      throw ArgumentError('Trip history requires the owned cash recovery composition');
+    }
+
+    if(enableGoogleTripMap&&!enableTripTracking) {
+      throw ArgumentError('Google trip maps require owned trip tracking');
+    }
+
+    if(enableTripTracking&&(poll==null||!enableTripRecovery||!enableCashCycle||
+        !['rider','captain'].contains(role))) {
+      throw ArgumentError('Live tracking requires the scoped trip recovery and polling composition');
+    }
+
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
     _transport = TimeoutClient(transport ?? http.Client());
     _repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
+    this.riderFareQualification=riderFareQualification;
+    if(role=='rider'&&enableCashCycle) {
+      final nativeEnabled=const bool.fromEnvironment('NUQLA_RIDER_GPS');
+      if(riderLocationSource!=null||riderPickupPolicy!=null) {
+        if(riderLocationSource==null||riderPickupPolicy==null||riderFareQualification==null)
+          throw ArgumentError('Pickup source, policy and fare category configuration required');
+        pickupSource=riderLocationSource;pickupPolicy=riderPickupPolicy;
+      } else if(nativeEnabled&&!kIsWeb&&defaultTargetPlatform==TargetPlatform.android) {
+        pickupSource=const AndroidRiderLocationSource();
+        pickupPolicy=RiderPickupPolicy(
+          maximumAge:const Duration(seconds:int.fromEnvironment('NUQLA_RIDER_GPS_MAX_AGE_SECONDS')),
+          confirmationLifetime:const Duration(seconds:int.fromEnvironment('NUQLA_RIDER_PICKUP_LIFETIME_SECONDS')),
+          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_RIDER_GPS_MAX_ACCURACY_METERS')).toDouble(),
+          maximumSnapMeters:(const int.fromEnvironment('NUQLA_RIDER_PICKUP_MAX_SNAP_METERS')).toDouble());
+        this.riderFareQualification??=RiderFareQualification(
+          economyCategoryId:const String.fromEnvironment('NUQLA_ECONOMY_CATEGORY_ID'),
+          taxiCategoryId:const String.fromEnvironment('NUQLA_TAXI_CATEGORY_ID'),
+          familyCategoryId:const String.fromEnvironment('NUQLA_FAMILY_CATEGORY_ID'),
+          confirmedPickup:(_)async=>null);
+      }
+    }
+
+    if(enableTripRecovery && enableCashCycle && role=='rider') {
+      this.bookingJournal=bookingJournal??SecureBookingJournal(uri);
+      this.cancellationJournal=cancellationJournal??SecureCancellationJournal(uri);
+    }
+
+    if(enableTripRecovery && enableCashCycle && role=='captain') {
+      this.cashConfirmationJournal=cashConfirmationJournal??SecureCashConfirmationJournal(uri);
+      this.captainCommandJournal=captainCommandJournal??SecureCaptainCommandJournal(uri);
+    }
+
+    if (role == 'captain' && enableCashCycle) {
+      final enabled = const bool.fromEnvironment('NUQLA_CAPTAIN_GPS');
+      if (captainLocationSource != null || captainLocationPolicy != null) {
+        if (captainLocationSource == null || captainLocationPolicy == null) throw ArgumentError('GPS source and policy must be provided together');
+        locationSource=captainLocationSource; locationPolicy=captainLocationPolicy;
+      } else if (enabled && !kIsWeb && defaultTargetPlatform==TargetPlatform.android) {
+        locationSource=const AndroidDeviceLocationSource();
+        locationPolicy=CaptainLocationPolicy(
+          interval:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_INTERVAL_SECONDS')),
+          maximumAge:const Duration(seconds:int.fromEnvironment('NUQLA_GPS_MAX_AGE_SECONDS')),
+          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_GPS_MAX_ACCURACY_METERS')).toDouble(),
+          allowBackgroundTripTracking:const bool.fromEnvironment('NUQLA_CAPTAIN_BACKGROUND_GPS'));
+      }
+    }
+    if(enableGooglePickupMap&&(role!='rider'||pickupSource==null||!enableGoogleTripMap)) {
+      throw ArgumentError('Google pickup map requires the rider device and tracking composition');
+    }
+    if(enableReportedNoShow&&(role!='captain'||!enableCashCycle||!enableTripRecovery||locationSource==null||locationPolicy==null)) {
+      throw ArgumentError('Reported no-show requires captain recovery and GPS');
+    }
+    if(locationPolicy?.allowBackgroundTripTracking==true&&
+        (!enableTripRecovery||locationSource is! BackgroundTripLocationSource)) {
+      throw ArgumentError('Background trip GPS requires recovery and a native service source');
+    }
+
   }
+  /// Explicit qualification switch. Production entry points do not enable it.
+  final bool enableReportingDashboard;
+  final bool enableCashEarnings;
+  final bool enableCashCycle;
+  final bool enableTripRecovery;
+  final bool enableTripTracking;
+  final bool enableTripHistory;
+  final bool enableTripRatings;
+  final bool enableReportedNoShow;
+  final bool enableControlTripRead;
+  final bool enableControlReassignment;
+  late final Map<String,String> reassignmentReasons;
+  final bool enableControlCancellation;
+  late final Map<String,String> operatorCancellationReasons;
+  final bool enableGoogleTripMap;
+  final Widget Function(TripMapFrame)? tripMapBuilder;
+  final bool enableGooglePickupMap;
+  final PickupMapBuilder? pickupMapBuilder;
+  late final Duration? tripPollInterval;
+  BookingJournal? bookingJournal;
+  CancellationJournal? cancellationJournal;
+  CashConfirmationJournal? cashConfirmationJournal;
+  CaptainCommandJournal? captainCommandJournal;
+  DeviceLocationSource? locationSource;
+  CaptainLocationPolicy? locationPolicy;
+  RiderFareQualification? riderFareQualification;
+  DeviceLocationSource? pickupSource;
+  RiderPickupPolicy? pickupPolicy;
+  final ControlPricingScope? controlPricingScope;
+  NuqlaClient sessionApi(Session session) => NuqlaClient(baseUri:api.baseUri,transport:_transport,
+      accessToken:() async=>!auth.busy && identical(auth.session,session)?session.accessToken:null);
+  // Never rotate into another session while uploading a captured observation.
+  Future<void> sendCaptainLocation(Session session,LocationUpdate fix) =>
+      NuqlaClient(baseUri:api.baseUri,transport:_transport,
+          accessToken:() async => !auth.busy && identical(auth.session,session)
+              ? session.accessToken : null).updateLocation(body:fix);
+  Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
   late final ApiSessionRepository _repository;
   late final NuqlaClient api;

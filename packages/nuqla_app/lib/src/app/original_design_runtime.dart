@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -8,19 +9,132 @@ import '../profiles/data/profile_repository.dart';
 import '../places/application/places_controller.dart';
 import '../places/data/api_places_repository.dart';
 import '../geography/application/location_search_controller.dart';
+import '../geography/application/trip_tracking_controller.dart';
 import '../shared/error_message.dart';
+import '../reporting/application/reporting_controller.dart';
+import '../pricing/application/fare_options_controller.dart';
+import '../pricing/application/control_pricing_controller.dart';
+import '../fleet/application/vehicle_category_controller.dart';
+import '../notifications/application/notice_inbox_controller.dart';
+import '../notifications/presentation/notice_inbox_slots.dart';
+import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
+import '../wallets/wallet_read_controller.dart';
+import '../finance/cash_earnings_controller.dart';
+import '../trips/rider_cash_booking_controller.dart';
+import '../trips/trip_history_controller.dart';
+import '../trips/trip_rating_controller.dart';
+import '../trips/operator_cancellation_controller.dart';
+import '../fleet/application/captain_duty_controller.dart';
+import '../dispatch/captain_dispatch_controller.dart';
+import '../dispatch/trip_reassignment_controller.dart';
+import '../device_location/captain_location_publisher.dart';
+import '../device_location/rider_device_pickup.dart';
+import '../device_location/google_trip_map.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
-final class OriginalDesignRuntime extends DesignRuntime {
+final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObserver {
   OriginalDesignRuntime(this.role, this.dependencies) {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
     places = PlacesController(ApiPlacesRepository(dependencies.api));
-    locations = LocationSearchController(dependencies.api);
+    final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
+    locations = LocationSearchController(dependencies.api, auth: fareConfig == null ? null : auth);
+    if (fareConfig != null) {
+      final controller = FareOptionsController(dependencies.api, auth: auth);
+      _fareSlots = RiderFareSlots(controller,
+        economyCategoryId: fareConfig.economyCategoryId,
+        taxiCategoryId: fareConfig.taxiCategoryId,
+        familyCategoryId: fareConfig.familyCategoryId);
+      _fareSession = auth.session;
+      controller.addListener(_changed);
+      auth.addListener(_syncFareSession);
+    }
+    if(role=='rider'&&fareConfig!=null&&dependencies.pickupSource!=null&&dependencies.pickupPolicy!=null) {
+      _devicePickup=RiderDevicePickup(auth,dependencies.sessionApi,
+          dependencies.pickupSource!,dependencies.pickupPolicy!);
+      _devicePickup!.addListener(_changed);
+    }
+    if (role == 'rider' && dependencies.enableCashCycle && (fareConfig != null || dependencies.enableTripRecovery)) {
+      _cashBooking = RiderCashBookingController(dependencies.api, auth, journal:dependencies.bookingJournal, cancellationJournal:dependencies.cancellationJournal,
+        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null);
+      _cashBooking!.addListener(_changed);
+    }
+    if (role == 'captain' && dependencies.enableCashCycle) {
+      _duty = CaptainDutyController(dependencies.api, auth);
+      _duty!.addListener(_changed);
+      _dispatch = CaptainDispatchController(dependencies.api,auth,
+        scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null,
+        cashJournal:dependencies.cashConfirmationJournal,commandJournal:dependencies.captainCommandJournal);
+      _dispatch!.addListener(_changed);
+      final source=dependencies.locationSource, policy=dependencies.locationPolicy;
+      if (source!=null && policy!=null) {
+        _gps=CaptainLocationPublisher(dependencies.sendCaptainLocation,auth,source,policy,
+          verifyMeteredTrip:(session,id)async {
+            final trip=await dependencies.sessionApi(session).getTrip(id:id);
+            return trip.id==id&&trip.captainId==session.actorId&&trip.status=='inProgress';
+          });
+        _gps!.addListener(_changed);
+      }
+
+    }
+    if (role == 'control') {
+      _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
+      _controlPricing!.addListener(_changed);
+    }
+    if (role == 'control' && dependencies.enableReportingDashboard) {
+      _reportSession = auth.busy ? null : auth.session;
+      _reporting = ReportingController(dependencies.api,
+        initialSession: _reportSession, sessionChanges: dependencies.sessionChanges);
+      _reporting!.addListener(_changed);
+      auth.addListener(_syncReportSession);
+    }
+    if (role == 'captain' && dependencies.enableCashEarnings) {
+      _cashEarnings = CashEarningsController(dependencies.api, auth);
+      _cashEarnings!.addListener(_changed);
+    }
+    if (role == 'rider' || role == 'captain') {
+      _wallet = WalletReadController(dependencies.api, auth, role);
+      _wallet!.addListener(_changed);
+      _inbox = NoticeInboxController(dependencies.api, sessionChanges: dependencies.sessionChanges);
+      _inboxSlots = NoticeInboxSlots(_inbox!, role: role);
+      _inbox!.suspendSession();
+      _inbox!.addListener(_changed);
+    } else if (role == 'control') {
+      _categories = VehicleCategoryController(dependencies.api, sessionChanges: dependencies.sessionChanges);
+      _categories!.suspendSession();
+      _categories!.addListener(_changed);
+    }
+    if(dependencies.enableTripRatings&&['rider','captain'].contains(role)) {
+      _ratings=TripRatingController(auth,dependencies.sessionApi,role);
+      _ratings!.addListener(_changed);
+    }
+    if(dependencies.enableControlTripRead&&role=='control') {
+      _controlTrips=TripHistoryController(auth,dependencies.sessionApi,role);
+      _controlTrips!.addListener(_changed);
+      if(dependencies.enableControlReassignment) {
+        _reassign=TripReassignmentController(auth,dependencies.sessionApi,dependencies.reassignmentReasons);
+        _reassign!.addListener(_changed);
+      }
+      if(dependencies.enableControlCancellation) {
+        _operatorCancel=OperatorCancellationController(auth,dependencies.sessionApi,dependencies.operatorCancellationReasons);
+        _operatorCancel!.addListener(_changed);
+      }
+    }
+    if(dependencies.enableTripHistory&&['rider','captain'].contains(role)) {
+      _history=TripHistoryController(auth,dependencies.sessionApi,role);
+      _history!.addListener(_changed);
+    }
+    auth.addListener(_syncReadSessions);
+    _syncReadSessions();
     for (final c in [auth, profile, places, locations]) {
       c.addListener(_changed);
+    }
+    if(dependencies.tripPollInterval!=null) {
+      WidgetsBinding.instance.addObserver(this);
+      final state=WidgetsBinding.instance.lifecycleState;
+      _pollForeground=state==null||state==AppLifecycleState.resumed;
     }
   }
   final String role;
@@ -29,6 +143,1443 @@ final class OriginalDesignRuntime extends DesignRuntime {
   late final ProfileController profile;
   late final PlacesController places;
   late final LocationSearchController locations;
+  RiderFareSlots? _fareSlots;
+  RiderDevicePickup? _devicePickup;
+  Address? _pickupDestination;
+  Session? _pickupSession;
+  GeoPoint? _pickupAnchor;
+  int _pickupMapEpoch=0;
+  bool _pickupMoving=false;
+  void _clearPickupMap() {
+    ++_pickupMapEpoch;_pickupAnchor=null;_pickupMoving=false;
+  }
+
+  Future<void> _capturePickup(BuildContext c)async {
+    final device=_devicePickup,session=_pickupSession,generation=_pickupMapEpoch;
+    if(device==null||session==null||!identical(session,auth.session)||_pickupMoving)return;
+    await device.capture();
+    if(!_currentRoute(c)||generation!=_pickupMapEpoch||
+        !identical(session,auth.session)||!identical(session,_pickupSession)||_pickupMoving)return;
+    // A real destination is an initial camera anchor only. It cannot
+    // become pickup without a deliberate map selection and confirmation.
+    if(dependencies.enableGooglePickupMap)_pickupAnchor??=device.candidate?.point??_pickupDestination?.point;
+    notifyListeners();
+  }
+
+  Widget _pickupMapSlot(BuildContext c,Container original) {
+    if(!dependencies.enableGooglePickupMap)return original;
+    final session=_pickupSession,anchor=_pickupAnchor,device=_devicePickup,generation=_pickupMapEpoch;
+    bool current()=>_currentRoute(c)&&_pollForeground&&session!=null&&
+        identical(session,auth.session)&&identical(session,_pickupSession)&&
+        generation==_pickupMapEpoch;
+    Widget child=unavailableTripMap('حدد موقعك أو ابحث عن وجهة أولاً');
+    if(current()&&anchor!=null&&device!=null&&TripMapFrame.validPoint(anchor)) {
+      void moving(){
+        if(!current())return;
+        _pickupMoving=true;
+        device.clear();
+        notifyListeners();
+      }
+      void selected(GeoPoint point){
+        if(!current()||!_pickupMoving||!TripMapFrame.validPoint(point))return;
+        _pickupMoving=false;
+        unawaited(device.resolveManual(point));
+      }
+      final candidate=device.candidate?.point;
+      child=dependencies.pickupMapBuilder?.call(anchor,candidate,moving,selected)??
+          GooglePickupMap(key:ValueKey(generation),anchor:anchor,candidate:candidate,
+            moving:moving,selected:selected);
+    }
+    return SizedBox(width:original.constraints!.maxWidth,height:original.constraints!.maxHeight,child:child);
+  }
+
+
+  Future<void> _beginDevicePickup(BuildContext c,{Address? destination})async {
+    final device=_devicePickup,session=auth.session;
+    if(device==null||session==null||device.busy||!_currentRoute(c))return;
+    if(dependencies.enableTripRecovery&&!await _recoverTrip(c))return;
+    if(_cashBooking?.unresolved==true||_cashBooking?.cancellationUnresolved==true) {
+      _notice(c,'تحقق من نتيجة الطلب السابق أولاً');return;
+    }
+    final trip=_cashBooking?.trip;
+    if(trip!=null&&!['completed','cancelled','noShow'].contains(trip.status)) {
+      final next=_riderTripScreen();if(next!=null)_go(c,next,replace:true);return;
+    }
+    if(!_currentRoute(c)||!identical(auth.session,session))return;
+    device.clear();_clearFare();_clearPickupMap();
+    _pickupDestination=destination;_pickupSession=session;
+    _go(c,20);
+  }
+
+  String _pickupText(String key) {
+    final device=_devicePickup,candidate=device?.candidate;
+    if(key=='pickup-map')return 'خريطة غير حية';
+    if(device==null)return key=='pickup-title'?'تحديد الموقع غير متاح':'—';
+    return switch(key) {
+      'pickup-title'=>candidate?.label??(device.busy?'جارٍ تحديد الموقع':'حدد موقع الانطلاق'),
+      'pickup-detail'=>candidate==null?(_pickupMoving?'حرّك الخريطة لاختيار النقطة':device.error??(_pickupAnchor!=null?'حرّك الخريطة لاختيار النقطة':'تحقق من الموقع الدقيق')):
+          '${candidate.point.latitude.toStringAsFixed(6)}, ${candidate.point.longitude.toStringAsFixed(6)}',
+      'pickup-confirm'=>device.busy||_pickupMoving?'جارٍ التحقق':candidate==null?'إعادة المحاولة':'تأكيد الموقع',
+      'pickup-settings-title'=>'خدمات الموقع',
+      'pickup-settings-info'=>'تحقق من إذن الموقع الدقيق',
+      'pickup-settings-action'=>'تحديد الموقع',
+      _=>'—',
+    };
+  }
+
+  Session? _fareSession;
+  Address? _farePickup, _fareDestination;
+  int _fareGeneration = 0;
+  bool _fareLoading = false;
+  FareOptionsController? get _fare => _fareSlots?.controller;
+
+  void _clearFare() {
+    ++_fareGeneration;
+    _fareLoading = false;
+    _farePickup = null;
+    _fareDestination = null;
+    _fare?.reset();
+  }
+
+  void _syncFareSession() {
+    if (_disposed) return;
+    final session = auth.busy ? null : auth.session;
+    if (!identical(session, _fareSession)) {
+      _fareSession = session;
+      _pickupDestination=null;_pickupSession=null;_clearPickupMap();
+      _clearFare();
+    }
+  }
+
+  bool _fareCurrent(BuildContext c, int generation, Session session) =>
+      !_disposed && c.mounted && ModalRoute.of(c)?.isCurrent == true &&
+      generation == _fareGeneration && !auth.busy &&
+      identical(auth.session, session);
+
+  Future<void> _loadFare(BuildContext c, Address destination, {bool replace = false}) async {
+    final controller = _fare;
+    final session = auth.session;
+    final config = dependencies.riderFareQualification;
+    if (controller == null || config == null || session == null ||
+        session.role != 'rider' || auth.busy || _fareLoading) return;
+    if (dependencies.enableTripRecovery && !await _recoverTrip(c)) return;
+    if (_cashBooking?.trip != null && !['completed','cancelled','noShow'].contains(_cashBooking!.trip!.status)) {
+      final next=_riderTripScreen();
+      if(next!=null)_go(c,next,replace:true);
+      return;
+    }
+    if (_cashBooking?.unresolved == true) {
+      _notice(c, 'تحقق من نتيجة الحجز السابق أولاً'); return;
+    }
+    _clearFare();
+    final generation = _fareGeneration;
+    _fareDestination = destination;
+    _fareLoading = true;
+    try {
+      final pickup = _devicePickup!=null?_devicePickup!.confirmed(session):await config.confirmedPickup(session);
+      if (!_fareCurrent(c, generation, session)) return;
+      if (pickup == null || pickup.id == destination.id || pickup.point == destination.point) {
+        if(_devicePickup!=null) {
+          _fareLoading=false;
+          await _beginDevicePickup(c,destination:destination);
+        } else _notice(c, 'حدد نقطة انطلاق مختلفة أولاً');
+        return;
+      }
+      _farePickup = pickup;
+      _fareDestination = destination;
+      await controller.load(FareRequest(pickup: pickup, destination: destination));
+      if (!_fareCurrent(c, generation, session)) return;
+      if (controller.error != null) {
+        _notice(c, controller.error!);
+        return;
+      }
+      final slots = _fareSlots!;
+      if (slots.hasUnmappedOptions) {
+        _notice(c, 'فئات الرحلات غير مهيأة');
+        return;
+      }
+      final screen = slots.firstAvailableScreen;
+      if (screen != null) {
+        _go(c, screen, replace: replace);
+      } else if (slots.showNoVehicles) {
+        _go(c, 42, replace: replace);
+      } else {
+        _notice(c, 'انتهت صلاحية العروض، أعد البحث');
+      }
+    } catch (e) {
+      if (_fareCurrent(c, generation, session)) {
+        controller.reset();
+        _notice(c, errorMessage(e));
+      }
+    } finally {
+      if (!_disposed && generation == _fareGeneration) {
+        _fareLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  RiderCashBookingController? _cashBooking;
+  TripHistoryController? _history;
+  bool _historyViewing=false;
+  TripRatingController? _ratings;
+  int get _ratingScreen=>role=='rider'?37:28;
+  Trip? get _ratingCandidate=>_historyViewing?_history?.selected:_cashBooking?.trip;
+  bool _openRating(BuildContext c,Trip? trip) {
+    final ratings=_ratings;
+    if(ratings==null||trip==null||!ratings.eligible(trip)||!_currentRoute(c))return false;
+    if(ratings.trip?.id!=trip.id)field('rating-comment').clear();
+    return ratings.open(trip);
+  }
+  Widget _stars(Text original) {
+    final ratings=_ratings;
+    if(ratings==null||ratings.trip==null)return _replacement(original,'☆☆☆☆☆');
+    return Row(mainAxisAlignment:MainAxisAlignment.end,textDirection:TextDirection.ltr,
+        children:[for(var n=1;n<=5;n++)
+          Semantics(button:true,selected:ratings.score==n,label:'$n من 5',
+            child:GestureDetector(key:ValueKey('rating-star-$n'),
+              onTap:ratings.busy||ratings.locked?null:()=>ratings.choose(n),
+              child:Text(n<=ratings.score?'★':'☆',style:original.style,
+                textDirection:TextDirection.ltr,textHeightBehavior:original.textHeightBehavior)))]);
+  }
+  String _receivedText(String key) {
+    final ratings=_ratings;
+    final index=int.tryParse(key.split('-').last)??-1;
+    final rows=ratings?.rows??const <ReceivedRating>[];
+    if(index<0||index>=rows.length)return key.startsWith('received-score-')?'—':
+        index==0?(ratings?.listBusy==true?'جارٍ التحميل':ratings?.listError??'لا توجد تقييمات'):'';
+    final row=rows[index];
+    return key.startsWith('received-score-')?'★'*row.score+'☆'*(5-row.score):
+        row.comment??'بدون ملاحظات';
+  }
+  void _leaveRating(BuildContext c) {
+    _ratings?.abandon();field('rating-comment').clear();
+    if(role=='captain')Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+    else if(Navigator.of(c).canPop())Navigator.of(c).pop();
+    else _go(c,9,replace:true);
+  }
+  Future<void> _submitRating(BuildContext c)async{
+    final ratings=_ratings;
+    if(ratings==null||!ratings.canSubmit||!_currentRoute(c))return;
+    final ok=await ratings.submit(_text('rating-comment'));
+    if(!_currentRoute(c))return;
+    if(ok){_notice(c,'تم إرسال التقييم');_leaveRating(c);}
+    else _notice(c,ratings.error??'تعذر إرسال التقييم');
+  }
+
+  TripHistoryController? _controlTrips;
+  int _controlEventOffset=0;
+  static const _controlTripRows={
+    'control-03-fig-19:2208':0,'control-03-fig-19:2210':1,
+    'control-03-fig-19:2212':2,'control-03-fig-19:2214':3,'control-03-fig-19:2216':4,
+  };
+  Trip? _controlTripAt(int index){
+    final rows=_controlTrips?.rows??const <Trip>[];
+    return index>=0&&index<rows.length?rows[index]:null;
+  }
+  String _controlTripTitle(Trip trip)=>'${trip.referenceNumber} • ${_historyStatus(trip)}';
+  String _eventStatus(String status)=>switch(status){
+    'searching'=>'تم الحجز','assigned'=>'قبول الكابتن','arriving'=>'الكابتن في الطريق',
+    'arrived'=>'الوصول للراكب','inProgress'=>'بدء الرحلة','completed'=>'إنهاء الرحلة',
+    'cancelled'=>'إلغاء الرحلة','noShow'=>'بلاغ عدم حضور',_=>'حالة غير متاحة',
+  };
+  String _controlEventTime(DateTime value){
+    final utc=value.toUtc().add(const Duration(hours:3));
+    return '${utc.hour.toString().padLeft(2,'0')}:${utc.minute.toString().padLeft(2,'0')}';
+  }
+  String _controlTripText(String key){
+    final h=_controlTrips,t=h?.selected;
+    if(key=='control-trip-list-scope')return h?.canList==true?'ضمن صلاحياتك • كل الفترات':'الرحلات غير متاحة';
+    if(key=='control-trip-management-unavailable')return 'الإجراء غير متاح';
+    if(key=='control-trip-cancel-state'){
+      final x=_operatorCancel,q=x?.quoteFor(t);
+      if(x?.eligible(t)!=true)return 'الإجراء غير متاح';
+      if(q==null)return x!.busy?'جارٍ التحقق':'يتطلب سبباً';
+      return '${x!.reasons[q.reasonCode]} • ${q.fee.minorUnits==0?'دون رسوم':'الرسوم ${_money(q.fee)}'}';
+    }
+    if(key=='control-trip-proceed'){
+      final x=_operatorCancel;
+      if(x?.quoteFor(t)==null)return 'متابعة الإجراء';
+      return x!.busy?'جارٍ التحقق':x.unresolvedFor(t)?'إعادة المحاولة':'تأكيد الإلغاء';
+    }
+    if(key=='control-trip-reassign-state')return _reassign?.eligible(t)==true?'للطلبات المؤهلة':'الإجراء غير متاح';
+    if(key.startsWith('control-trip-row-')||key.startsWith('control-trip-sub-')){
+      final index=int.tryParse(key.split('-').last)??-1;
+      final trip=_controlTripAt(index),title=key.startsWith('control-trip-row-');
+      if(trip==null)return !title||index!=0?'':h?.busy==true?'جارٍ تحميل الرحلات':
+          h?.error!=null?'تعذر تحميل الرحلات':h?.canList!=true?'الرحلات غير متاحة':'لا توجد رحلات';
+      return title?_controlTripTitle(trip):'${trip.pickup.label} ← ${trip.destination.label}';
+    }
+    if(key.startsWith('control-trip-event-')){
+      final index=(int.tryParse(key.split('-').last)??-1)+_controlEventOffset;
+      final timeline=t?.timeline??const <TripStatusEvent>[];
+      if(index<0||index>=timeline.length)return '';
+      return key.startsWith('control-trip-event-time-')?_controlEventTime(timeline[index].occurredAt):
+          timeline[index].eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(timeline[index].status);
+    }
+    if(t==null)return key=='control-trip-reference'?'الرحلة غير متاحة':'—';
+    return switch(key){
+      'control-trip-reference'=>'الرحلة ${t.referenceNumber}',
+      'control-trip-status'=>_historyStatus(t),
+      'control-trip-rider'=>t.rider.displayName,
+      'control-trip-captain'=>t.captain?.displayName??'لم يُسند كابتن',
+      'control-trip-fare'=>t.finalFare==null?'تقديري • ${_money(t.quote.amount)}':'نهائي • ${_money(t.finalFare!)}',
+      'control-trip-timeline-summary'=>t.timeline.isEmpty?'لا توجد أحداث':t.timeline.last.eventKind=='assignment_released'?'تحرير الإسناد السابق':_eventStatus(t.timeline.last.status),
+      _=>'—',
+    };
+  }
+  static const _cancelRow='control-40-local-5-69-20-272',_proceed='control-40-local-5-69-20-754';
+  OperatorCancellationController? _operatorCancel;
+  Future<void> _chooseCancellation(BuildContext c,Trip t)async{
+    final x=_operatorCancel;
+    if(x==null||!x.canQuote(t)||!_currentRoute(c))return;
+    final size=MediaQuery.sizeOf(c);
+    final reason=await showMenu<String>(context:c,
+      position:RelativeRect.fromLTRB(size.width*.1,size.height*.35,size.width*.1,0),
+      items:[for(final e in x.reasons.entries)PopupMenuItem<String>(value:e.key,child:Text(e.value))]);
+    if(reason==null||!_currentRoute(c)||_controlTrips?.selected?.version!=t.version)return;
+    if(!await x.quote(t,reason)&&_currentRoute(c)){
+      _notice(c,x.error??'تعذر حساب الإلغاء');
+      await _controlTrips?.refreshSelected();
+    }
+  }
+  Future<void> _confirmCancellation(BuildContext c,Trip t)async{
+    final x=_operatorCancel;
+    if(x==null||!x.canConfirm(t)||!_currentRoute(c))return;
+    final done=await x.confirm(t);
+    if(!_currentRoute(c))return;
+    if(done){
+      _notice(c,'أُلغيت الرحلة');
+      Navigator.of(c).popUntil((route)=>route.settings.name=='/screen/3'||route.isFirst);
+      return;
+    }
+    _notice(c,x.error??'تعذر إلغاء الرحلة');
+    if(!x.unresolvedFor(t))await _controlTrips?.refreshSelected();
+  }
+  TripReassignmentController? _reassign;
+  static const _reassignRows=[
+    Rect.fromLTWH(20,132,350,65),Rect.fromLTWH(20,208,350,65),Rect.fromLTWH(20,284,350,65),
+  ];
+  static String _minutes(int seconds){
+    final n=(seconds+59)~/60;
+    return n==1?'دقيقة':n==2?'دقيقتان':n<=10?'$n دقائق':'$n دقيقة';
+  }
+  String _reassignText(String key){
+    final r=_reassign,t=r?.trip;
+    if(key=='control-reassign-reference')return t==null?'الرحلة غير متاحة':'الرحلة ${t.referenceNumber}';
+    if(key=='control-reassign-confirm'){
+      return r?.busy==true?'جارٍ التحقق':r?.unresolved==true?'إعادة المحاولة':'تأكيد إعادة التعيين';
+    }
+    final index=int.tryParse(key.split('-').last)??-1,rows=r?.rows??const <DispatchCandidate>[];
+    final name=key.startsWith('control-reassign-name-');
+    if(index<0||index>=rows.length){
+      if(!name||index!=0)return '';
+      return r?.busy==true?'جارٍ البحث عن الكباتن':r?.error!=null?'تعذر تحميل الكباتن':
+          t==null?'إعادة التعيين غير متاحة':'لا يوجد كباتن مؤهلون الآن';
+    }
+    final row=rows[index];
+    return name?row.displayName:'${_minutes(row.pickupEtaSeconds)} • '
+        '${row.rating?.toStringAsFixed(1)??'بدون تقييم'} • متاح';
+  }
+  Widget _reassignReason(Text original){
+    final r=_reassign,code=r?.reasonCode;
+    return PopupMenuButton<String>(
+      key:const ValueKey('design-field-reassign-reason'),
+      enabled:r?.canChoose==true,padding:EdgeInsets.zero,tooltip:'سبب التدخل',
+      onSelected:(value){if(!_disposed)r?.chooseReason(value);},
+      itemBuilder:(_)=>[for(final e in (r?.reasons??const <String,String>{}).entries)
+        PopupMenuItem<String>(value:e.key,child:Text(e.value))],
+      child:_replacement(original,code==null?'اختر السبب':r!.reasons[code]!),
+    );
+  }
+  Future<void> _loadReassignment(BuildContext c,Future<void> Function() read)async{
+    await read();
+    final error=_reassign?.error;
+    if(error!=null&&_currentRoute(c))_notice(c,error);
+  }
+  Future<void> _submitReassignment(BuildContext c)async{
+    final r=_reassign,h=_controlTrips;
+    if(r==null||h==null||!r.canSubmit||!_currentRoute(c))return;
+    final result=await r.submit();
+    if(!_currentRoute(c))return;
+    if(result!=null){
+      _notice(c,'أُرسل العرض إلى الكابتن البديل وبانتظار قبوله');
+      Navigator.of(c).popUntil((route)=>route.settings.name=='/screen/3'||route.isFirst);
+      return;
+    }
+    _notice(c,r.error??'تعذر إعادة التعيين');
+    if(!r.needsRefresh)return;
+    // A refusal means the trip or captain changed: show current facts only.
+    final ok=await h.refreshSelected();
+    if(!_currentRoute(c))return;
+    if(ok&&h.selected!=null&&r.open(h.selected!)){await _loadReassignment(c,r.load);}
+    else{r.close();}
+  }
+  Future<void> _openControlTrip(BuildContext c,Trip row)async{
+    final h=_controlTrips;
+    if(h==null||!h.canDetail||h.busy||!_currentRoute(c))return;
+    if(!await h.select(row)){
+      if(_currentRoute(c))_notice(c,h.error??'الرحلة غير متاحة');
+      return;
+    }
+    if(!_currentRoute(c)||h.selected==null)return;
+    try{await Navigator.of(c).pushNamed('/screen/4');}
+    finally{if(!_disposed){h.clearSelection();await h.load();}}
+  }
+  Future<void> _openControlTripSection(BuildContext c,int screen)async{
+    final h=_controlTrips;
+    if(h==null||!h.canDetail||h.busy||!_currentRoute(c))return;
+    if(!await h.refreshSelected()){
+      if(_currentRoute(c))_notice(c,h.error??'الرحلة غير متاحة');
+      return;
+    }
+    if(!_currentRoute(c)||h.selected==null)return;
+    _controlEventOffset=0;notifyListeners();
+    await Navigator.of(c).pushNamed('/screen/$screen');
+    if(_currentRoute(c)&&!_disposed)await h.refreshSelected();
+  }
+
+  int get _historyScreen=>role=='rider'?26:12;
+  int get _historyDetailScreen=>role=='rider'?9:30;
+  Trip? _historyRow(int index){
+    final rows=_history?.rows??const <Trip>[];
+    return index>=0&&index<rows.length?rows[index]:null;
+  }
+  String _historyStatus(Trip t)=>switch(t.status){
+    'searching'=>'قيد البحث','assigned'||'arriving'=>'الكابتن في الطريق',
+    'arrived'=>'وصل الكابتن','inProgress'=>'جارية','completed'=>'مكتملة','cancelled'=>'ملغاة','noShow'=>'بلاغ عدم حضور',_=>'غير متاحة',
+  };
+  String _historyTitle(Trip t)=>role=='rider'?t.destination.label:'الرحلة ${t.referenceNumber}';
+  String _historyText(String key){
+    final history=_history;
+    final parts=key.split('-');
+    if(parts.length==3&&parts[1]=='row'){
+      final index=int.tryParse(parts[2])??-1;
+      return _historyRowText(index,true);
+    }
+    if(parts.length==3&&parts[1]=='status'){
+      final index=int.tryParse(parts[2])??-1;
+      return _historyRowText(index,false);
+    }
+    final t=history?.selected;
+    if(!_historyViewing||t==null)return key=='history-reference'?'الرحلة غير متاحة':'—';
+    return switch(key){
+      'history-reference'=>'الرحلة ${t.referenceNumber}',
+      'history-pickup'=>t.pickup.label,
+      'history-destination'=>t.destination.label,
+      'history-measurement'=>t.actualDistanceMeters==null||t.actualDurationSeconds==null?'غير متاح':
+        '${(t.actualDistanceMeters!/1000).toStringAsFixed(1)} كم • ${(t.actualDurationSeconds!+59)~/60} دقيقة',
+      'history-fare'=>t.finalFare==null?'—':_money(t.finalFare!),
+      'history-commission'||'history-net'=>'غير متاح',
+      'history-report'=>'الخدمة غير متاحة',
+      _=>'—',
+    };
+  }
+  String _historyRowText(int index,bool title){
+    final t=_historyRow(index);
+    if(t==null){
+      if(!title||index!=0)return '';
+      final h=_history;
+      return h?.busy==true?'جارٍ تحميل الرحلات':h?.error!=null?'تعذر تحميل الرحلات':'لا توجد رحلات';
+    }
+    return title?_historyTitle(t):
+      t.status=='completed'&&t.finalFare!=null?'${_historyStatus(t)} • ${_money(t.finalFare!)}':_historyStatus(t);
+  }
+  int? _historyIndex(ScreenAction a){
+    return (role=='rider'?const {'rider-26-fig-19:2096':0,'rider-26-fig-19:2098':1,'rider-26-fig-19:2100':2}:
+        const {'captain-12-fig-19:2164':0,'captain-12-fig-19:2166':1,'captain-12-fig-19:2168':2})[a.id];
+  }
+  Future<void> _openHistory(BuildContext c,Trip row)async{
+    final h=_history;
+    if(h==null||h.busy||_historyViewing||!_currentRoute(c))return;
+    if(!await h.select(row)){
+      if(_currentRoute(c))_notice(c,h.error??'تعذر تحميل الرحلة');
+      return;
+    }
+    if(!_currentRoute(c)||h.selected==null)return;
+    _historyViewing=true;notifyListeners();
+    try{
+      await Navigator.of(c).pushNamed('/screen/$_historyDetailScreen');
+    }finally{
+      _historyViewing=false;
+      if(!_disposed){h.clearSelection();notifyListeners();}
+    }
+  }
+
+  Map<String,String> get _cancelReasons {
+    final configured = dependencies.riderFareQualification?.cancellationReasons ?? const <String,String>{};
+    if (configured.length > 32 || configured.entries.any((e)=>e.key.isEmpty ||
+        e.key.length > 128 || e.key.trim() != e.key || e.value.trim().isEmpty)) return const {};
+    return configured;
+  }
+
+  Widget _cancellationSelector(Text original) {
+    final booking = _cashBooking;
+    final current = booking?.cancellation;
+    final label = current == null ? (_cancelReasons.isEmpty ? 'الأسباب غير مهيأة' : 'اختر السبب')
+        : _cancelReasons[current.reasonCode] ?? 'سبب غير متاح';
+    return PopupMenuButton<String>(
+      key: const ValueKey('design-field-cancellation-reason'),
+      enabled: booking?.canRequestCancellation == true && booking?.busy == false &&
+          booking?.cancellationUnresolved == false && _cancelReasons.isNotEmpty,
+      padding: EdgeInsets.zero,
+      onSelected: (reason) { if (!_disposed && _cancelReasons.containsKey(reason)) booking?.quoteCancellation(reason); },
+      itemBuilder: (_) => _cancelReasons.entries.map((e)=>PopupMenuItem<String>(
+        value:e.key,child:Text(e.value))).toList(),
+      child: _replacement(original,label),
+    );
+  }
+
+  String _receiptText(String key) {
+    final receipt = _historyViewing?_history?.receipt:_cashBooking?.receipt;
+    if (receipt == null) return key == 'receipt-title' ? 'الإيصال غير متاح' : '—';
+    return switch(key) {
+      'receipt-title' => 'فاتورة الرحلة ${receipt.receiptNumber}',
+      'receipt-fare' => _money(receipt.fare), 'receipt-wait' => _money(receipt.waitingFee),
+      'receipt-tip' => _money(receipt.tip), 'receipt-discount' => _money(receipt.discount),
+      'receipt-paid' => _money(receipt.paid), _ => '—',
+    };
+  }
+
+  CaptainDutyController? _duty;
+  int? _confirmedDutyEntry;
+  CaptainDispatchController? _dispatch;
+  CaptainLocationPublisher? _gps;
+  bool _gpsOfferHeld=false, _gpsOfferLoading=false, _dutyChanging=false;
+
+  void _syncGps() {
+    final gps=_gps;
+    if (gps==null) return;
+    final status=_dispatch?.trip?.status;
+    final active=['assigned','arriving','arrived','inProgress'].contains(status);
+    gps.require(active || (_duty?.data?.availability=='online' && status==null));
+    gps.setMeteredTrip(status=='inProgress'?_dispatch?.trip?.id:null);
+    // Expiration is bounded by the original server offer. Do not suppress
+    // heartbeats indefinitely after the user abandons the offer screen.
+    if (_gpsOfferHeld && !_gpsOfferLoading &&
+        (_dispatch?.offer==null || _dispatch?.expired==true)) {
+      _gpsOfferHeld=false;
+      gps.release();
+    }
+  }
+
+  void _releaseGpsOffer() {
+    if (!_gpsOfferHeld) return;
+    _gpsOfferHeld=false; _gps?.release();
+  }
+
+  String? _rejectReason;
+
+  int? _captainTripScreen() => switch (_dispatch?.trip?.status) {
+    'assigned' || 'arriving' => 3,
+    'arrived' => _dispatch?.pendingKind=='start'?5:4,
+    'inProgress' => 6,
+    'completed' => 7,
+    'cancelled' || 'noShow' => 1,
+    _ => null,
+  };
+
+  bool _recovering=false;
+  Future<bool> _recoverTrip(BuildContext c) async {
+    if(!dependencies.enableTripRecovery)return true;
+    final rider=_cashBooking, captain=_dispatch;
+    if(rider?.recoveryRequired!=true&&captain?.recoveryRequired!=true)return true;
+    if(_recovering||!_currentRoute(c))return false;
+    _recovering=true;
+    try {
+      final ok=rider!=null?await rider.recover():await captain!.recover();
+      if(!_currentRoute(c))return false;
+      if(!ok) {
+        _notice(c,rider?.error??captain?.error??'تعذر التحقق من الرحلة السابقة');
+        return false;
+      }
+      final next=rider!=null?_riderTripScreen():_captainTripScreen();
+      if(next!=null) {
+        if(captain?.needsOriginalStartCode==true) {
+          _notice(c,'أعد إدخال رمز البدء الأصلي للتحقق من الطلب السابق');
+        }
+        _go(c,next,replace:true);
+        return false;
+      }
+      return true;
+    } finally {_recovering=false;}
+  }
+
+  Future<void> _openOffer(BuildContext c) async {
+    final d = _dispatch;
+    if (d == null || d.busy || !_currentRoute(c)) return;
+    if (dependencies.enableTripRecovery && !await _recoverTrip(c)) return;
+    final current = _captainTripScreen();
+    if (current != null) {
+      if (current != 1) _go(c,current);
+      else _notice(c,'الرحلة ألغيت');
+      return;
+    }
+    if (d.unresolved) {
+      _go(c,d.pendingKind == 'reject' ? 52 : 2); return;
+    }
+    if (_duty?.data == null) await _duty?.load();
+    if (!_currentRoute(c)) return;
+    if (_duty?.data?.availability != 'online') {
+      _notice(c,'تحقق من توفر الكابتن أولاً'); return;
+    }
+    final gps=_gps;
+    if (gps!=null) {
+      if (_gpsOfferLoading) return;
+      _gpsOfferLoading=true;
+      try {
+        if (!await gps.authorize() || !_currentRoute(c)) {
+          if (_currentRoute(c)) _notice(c,gps.error ?? 'اسمح بالموقع الدقيق');
+          return;
+        }
+        if (!gps.fresh) {
+          final sent=await gps.ensureFresh();
+          if (_currentRoute(c)) _notice(c,sent?'تم تحديث الموقع؛ تحقق من العروض مجددًا':gps.error ?? 'تعذر تحديث الموقع');
+          return;
+        }
+        _gpsOfferHeld=true;
+        await gps.hold();
+        if (!_currentRoute(c)) { _releaseGpsOffer(); return; }
+      } finally { _gpsOfferLoading=false; }
+    }
+    _gpsOfferLoading=true;
+    final ok = await d.loadOffer();
+    _gpsOfferLoading=false;
+    if (!_currentRoute(c)) { _releaseGpsOffer(); return; }
+    if (!ok || d.offer==null || d.expired) _releaseGpsOffer();
+    if (ok && d.offer != null && !d.expired) {
+      _rejectReason = null; _go(c,2);
+    } else {
+      _notice(c,d.error ?? 'لا توجد عروض متاحة الآن');
+    }
+  }
+
+  Future<void> _respondOffer(BuildContext c,{required bool accept}) async {
+    final d = _dispatch!;
+    if (d.busy) return;
+    if (d.unresolved && d.pendingKind != (accept ? 'accept' : 'reject')) {
+      _notice(c,'تحقق من نتيجة العملية السابقة أولاً'); return;
+    }
+    if (!accept && _rejectReason == null && !d.unresolved) {
+      _notice(c,'اختر سبب الرفض'); return;
+    }
+    if (d.expired && !d.unresolved) { _releaseGpsOffer(); _go(c,38,replace:true); return; }
+    final ok = d.unresolved
+        ? await d.retry()
+        : accept ? await d.accept() : await d.reject(_rejectReason!);
+    if (!_currentRoute(c)) return;
+    if (ok) {
+      _releaseGpsOffer();
+      _rejectReason = null;
+      if(d.error!=null)_notice(c,d.error!);
+      final next=_captainTripScreen();
+      if(next!=null&&next!=1&&d.releaseTerminal()==false) {
+        _duty?.invalidate();
+        _go(c,next,replace:true);
+      } else {
+        d.releaseTerminal();
+        _duty?.invalidate();
+        if(accept&&next==null)_go(c,38,replace:true);
+        else Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+      }
+    } else if (d.offer == null && !d.unresolved) {
+      _releaseGpsOffer();
+      _notice(c,d.error ?? 'العرض غير متاح');
+      _go(c,38,replace:true);
+    } else {
+      _notice(c,d.error ?? 'تعذر تأكيد العملية؛ أعد المحاولة');
+    }
+  }
+
+  Future<void> _captainTransition(BuildContext c,String action) async {
+    final d = _dispatch!;
+    if (d.busy) return;
+    final code = action == 'start' ? _text('trip-start-input') : null;
+    if (action == 'start' && (!d.unresolved||d.needsOriginalStartCode) && !RegExp(r'^[0-9]{6}$').hasMatch(code ?? '')) {
+      _notice(c,'أدخل رمز الرحلة المكوّن من ستة أرقام'); return;
+    }
+    if (d.unresolved && d.pendingKind != action) {
+      _notice(c,'تحقق من نتيجة العملية السابقة أولاً'); return;
+    }
+    final gps=_gps;
+    if (gps!=null && action!='cash' && !d.unresolved) {
+      if (!await gps.authorize() || !_currentRoute(c)) {
+        if (_currentRoute(c)) _notice(c,gps.error ?? 'اسمح بالموقع الدقيق');
+        return;
+      }
+      if (!await gps.ensureFresh() || !_currentRoute(c)) {
+        if (_currentRoute(c)) _notice(c,gps.error ?? 'يلزم موقع GPS حديث');
+        return;
+      }
+    }
+    final ok = d.unresolved&&!d.needsOriginalStartCode ? await d.retry() : await d.transition(action,code:code);
+    if (!_currentRoute(c)) return;
+    if (!ok) {
+      if (action == 'start' && (!d.unresolved||d.needsOriginalStartCode)) field('trip-start-input').clear();
+      _notice(c,d.error ?? 'تعذر تأكيد العملية'); return;
+    }
+    field('trip-start-input').clear();
+    if (action == 'cash' && d.cashConfirmed) {
+      final rated=_openRating(c,d.trip);
+      d.finishConfirmed();
+      _duty?.invalidate();
+      _notice(c,'تم تأكيد استلام الأجرة');
+      Navigator.of(c).pushNamedAndRemoveUntil(rated?'/screen/28':'/screen/1',(r)=>false);
+    } else {
+      if(d.error!=null)_notice(c,d.error!);
+      if(d.trip==null&&!d.unresolved){
+        _clearTracking();_duty?.invalidate();
+        Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+        return;
+      }
+      if(d.releaseTerminal()) {
+        _duty?.invalidate();
+        if(action=='noShow'){
+          _notice(c,'تم إنهاء الرحلة دون رسوم وفق البلاغ المسجل');
+          Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+        }else _go(c,1,replace:true);
+        return;
+      }
+      final next = _captainTripScreen();
+      // A definitive rejected code leaves the user on the original code
+      // field, ready for another explicitly confirmed attempt.
+      if(action=='start'&&next==4&&d.error!=null)return;
+      if (next != null) _go(c,next,replace:true);
+    }
+  }
+
+  String _dispatchText(String key) {
+    final d = _dispatch, o = d?.offer;
+    if (key == 'offer-map') return 'خريطة غير حية';
+    if (key == 'offer-title') return o == null ? 'العرض غير متاح'
+        : d!.expired ? 'انتهت مهلة العرض' : 'طلب جديد';
+    if (key == 'offer-unavailable') return 'العرض غير متاح';
+    if (o == null) return '—';
+    return switch(key) {
+      'offer-earnings' => _money(o.estimatedEarnings),
+      'offer-description' => '${o.categoryName} • ${(o.pickupDistanceMeters/1000).toStringAsFixed(1)} كم • ${(o.pickupEtaSeconds+59)~/60} دقائق',
+      'offer-pickup' => o.pickup.label,
+      'offer-destination' => o.destination.label,
+      'offer-expiry' => d!.expired ? 'انتهت المهلة' : 'صالح حتى ${o.expiresAt.toLocal().toString().substring(11,19)}',
+      _ => '—',
+    };
+  }
+
+  String _captainTripText(String key) {
+    final d = _dispatch, trip = d?.trip;
+    if (key == 'captain-trip-map') return _gps?.error != null ? 'الموقع غير متاح'
+        : _gps?.backgroundNotice ?? 'خريطة غير حية';
+    if (key == 'captain-trip-title') return trip == null ? 'الرحلة غير متاحة'
+        : d!.error != null ? 'تعذر تحديث الرحلة' : switch(trip.status) {
+          'assigned' || 'arriving' => 'اتجه إلى نقطة الالتقاء',
+          'arrived' => 'وصلت إلى نقطة الالتقاء',
+          'inProgress' => 'اتجه إلى الوجهة',
+          'completed' => 'تمت الرحلة بنجاح',
+          'cancelled' => 'ألغيت الرحلة','noShow'=>'بلاغ عدم حضور', _ => 'غير متاح',
+        };
+    if (key == 'captain-trip-unavailable') return 'غير متاح';
+    if (trip == null) return '—';
+    return switch(key) {
+      'captain-trip-rider' => trip.rider.displayName,
+      'captain-trip-pickup' => trip.pickup.label,
+      'captain-trip-destination' => trip.destination.label,
+      'captain-trip-eta' => dependencies.enableTripTracking ? (_trackingDistanceEta??'المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
+      'captain-trip-wait' => 'مدة الانتظار غير متاحة',
+      'captain-trip-remaining' => _trackingDistanceEta??'المسار غير متاح',
+      'captain-trip-fare' => trip.finalFare == null ? '—' : _money(trip.finalFare!),
+      'captain-trip-payment' => trip.paymentMethod.label,
+      'captain-trip-measurement' => trip.actualDistanceMeters == null || trip.actualDurationSeconds == null ? '—'
+          : '${(trip.actualDistanceMeters!/1000).toStringAsFixed(1)} كم • ${(trip.actualDurationSeconds!+59)~/60} دقائق',
+      'captain-trip-state' => switch(trip.status) {
+        'assigned' || 'arriving' => 'في الطريق', 'arrived' => 'انتظار',
+        'inProgress' => 'رحلة جارية', 'completed' => 'مكتملة', _ => 'غير متاح',
+      },
+      _ => '—',
+    };
+  }
+
+
+  bool _currentRoute(BuildContext context) => context.mounted &&
+      !_disposed && ModalRoute.of(context)?.isCurrent == true && !auth.busy;
+
+  int? _riderTripScreen() => switch (_cashBooking?.trip?.status) {
+    'searching' => 32,
+    'assigned' || 'arriving' => 33,
+    'arrived' => 34,
+    'inProgress' => 36,
+    'completed' => 9,
+    'cancelled' || 'noShow' => 50,
+    _ => null,
+  };
+
+  // One read at a time, only on the original participant journey screens
+  // and in the foreground. An overlay or a mutation owns its own UI state.
+  TripTrackingController? _tracking;
+  Session? _trackingSession;
+  Timer? _trackingExpiry;
+  int _trackingGeneration=0;
+  bool _trackingLoading=false,_trackingPublished=false;
+  TripRoute? _displayRoute;
+  LocationUpdate? _displayLocation;
+  TripMapFrame? _mapFrame;
+  void _clearDisplayTracking() {
+    _trackingExpiry?.cancel();_trackingPublished=false;
+    _displayRoute=null;_displayLocation=null;_mapFrame=null;
+  }
+  Trip? get _trackingTrip=>role=='rider'?_cashBooking?.trip:_dispatch?.trip;
+  bool get _trackingAllowed=>dependencies.enableTripTracking&&_pollForeground&&!auth.busy&&
+      ['assigned','arriving','arrived','inProgress'].contains(_trackingTrip?.status)&&
+      _trackingTrip?.captainId!=null&&_cashBooking?.unresolved!=true&&
+      _cashBooking?.cancellationUnresolved!=true&&_dispatch?.unresolved!=true;
+  bool _trackingScreen(int screen)=>role=='rider'?[33,34,36].contains(screen):[3,4,6].contains(screen);
+  bool _freshTime(DateTime value) {
+    final now=DateTime.now().toUtc(),time=value.toUtc();
+    return !time.isAfter(now)&&now.difference(time)<=const Duration(seconds:30);
+  }
+  TripRoute? get _verifiedRoute {
+    final t=_trackingTrip,route=_displayRoute,fix=_displayLocation;
+    if(!_trackingPublished||!_trackingAllowed||!identical(_trackingSession,auth.session)||
+        t==null||route==null||fix==null||
+        route.tripId!=t.id||route.version!=t.version||
+        !_freshTime(fix.recordedAt)||!_freshTime(route.route.calculatedAt)||
+        !fix.accuracyMeters.isFinite||fix.accuracyMeters<=0||
+        route.remainingSeconds<=0||route.remainingDistanceMeters<=0||
+        route.remainingSeconds!=route.route.durationSeconds||
+        route.remainingDistanceMeters!=route.route.distanceMeters||
+        route.route.points.length<2||route.route.points.length>10000)return null;
+    return route;
+  }
+  void _clearTracking() {
+    ++_trackingGeneration;_clearDisplayTracking();
+    final old=_tracking;_tracking=null;_trackingSession=null;
+    if(old!=null){old.removeListener(_changed);old.dispose();}
+  }
+  Future<void> _loadTracking(BuildContext c,int screen)async {
+    if(!_trackingAllowed||!_trackingScreen(screen)||!_currentRoute(c)||_trackingLoading)return;
+    if(_cashBooking?.busy==true||_cashBooking?.unresolved==true||
+        _cashBooking?.cancellationUnresolved==true||_dispatch?.busy==true||
+        _dispatch?.unresolved==true)return;
+    final trip=_trackingTrip!,session=auth.session!;
+    // Keep a still-authorized fresh frame while a serial refresh is
+    // pending. It has its own expiry and is cleared on any failed read.
+    if(_verifiedRoute==null)_clearTracking();
+    else {
+      final old=_tracking;
+      _tracking=null;
+      old?.dispose();
+    }
+    final generation=++_trackingGeneration;
+    _trackingLoading=true;
+    final reader=TripTrackingController(dependencies.sessionApi(session),auth:auth);
+    _tracking=reader;_trackingSession=session;
+    notifyListeners();
+    // Publish only after the current route/session and both responses agree.
+    try{
+      await reader.load(trip.id);
+      if(_disposed||generation!=_trackingGeneration||!_trackingAllowed||
+          !identical(session,auth.session)||!_currentRoute(c)||_trackingTrip?.id!=trip.id) {
+        if(generation==_trackingGeneration)_clearTracking();
+        return;
+      }
+      _clearDisplayTracking();
+      _displayRoute=reader.route;
+      _displayLocation=reader.location;
+      _trackingPublished=true;
+      if(_verifiedRoute!=null) {
+        final deadline=reader.location!.recordedAt.add(const Duration(seconds:30));
+        final routeDeadline=reader.route!.route.calculatedAt.add(const Duration(seconds:30));
+        final until=deadline.isBefore(routeDeadline)?deadline:routeDeadline;
+        final published=_displayRoute;
+        try {
+          _mapFrame=TripMapFrame(tripId:trip.id,version:trip.version,
+              points:published!.route.points,captain:_displayLocation!.point,
+              target:trip.status=='inProgress'?trip.destination.point:trip.pickup.point,
+              expiresAt:until,top:role=='rider'?140:150,bottom:role=='rider'?40:50);
+        } on FormatException {
+          _clearDisplayTracking();
+        }
+        _trackingExpiry=Timer(until.difference(DateTime.now().toUtc()),(){
+          if(!_disposed&&identical(_displayRoute,published)){
+            _clearDisplayTracking();notifyListeners();
+          }
+        });
+      }else{
+        _clearTracking();
+      }
+      notifyListeners();
+    }finally{_trackingLoading=false;}
+  }
+  Widget _trackingMapText(Text original,String label) {
+    final route=_verifiedRoute,fix=_displayLocation;
+    final child=_replacement(original,label);
+    if(route==null||fix==null)return child;
+    return Tooltip(message:'موقع الكابتن المؤكد: ${fix.point.latitude.toStringAsFixed(6)}, '
+        '${fix.point.longitude.toStringAsFixed(6)}؛ '
+        '${(route.remainingDistanceMeters/1000).toStringAsFixed(1)} كم متبقية. الخريطة غير حية.',
+        child:child);
+  }
+  @override
+  Widget mapSlot(BuildContext context,String key,Container original) {
+    if(key=='control-trip-map-04')return SizedBox(width:original.constraints!.maxWidth,
+      height:original.constraints!.maxHeight,child:unavailableTripMap('الخريطة الحية غير متاحة'));
+    if(key=='rider-pickup-map-20')return _pickupMapSlot(context,original);
+    if(!dependencies.enableGoogleTripMap)return original;
+    final screen=int.tryParse(key.split('-').last);
+    final frame=_mapFrame;
+    // The original map rectangle is the only replacement; all other
+    // artwork, controls and hitboxes remain untouched.
+    Widget content=unavailableTripMap('الموقع أو المسار غير متاح');
+    if(screen!=null&&_trackingScreen(screen)&&_currentRoute(context)&&
+        _verifiedRoute!=null&&frame!=null&&frame.fresh&&frame.version==_trackingTrip?.version) {
+      content=dependencies.tripMapBuilder?.call(frame)??GoogleTripMap(key:ValueKey(frame.tripId),frame:frame);
+    }
+    return SizedBox(width:original.constraints!.maxWidth,height:original.constraints!.maxHeight,
+        child:content);
+  }
+
+  String? get _trackingEta {
+    final route=_verifiedRoute;
+    return route==null?null:'${(route.remainingSeconds+59)~/60} دقائق';
+  }
+  String? get _trackingDistanceEta {
+    final route=_verifiedRoute;
+    return route==null?null:'${(route.remainingDistanceMeters/1000).toStringAsFixed(1)} كم • ${(route.remainingSeconds+59)~/60} دقائق';
+  }
+
+  final _pollRoutes=<BuildContext,int>{};
+  Timer? _tripPollTimer;
+  bool _pollForeground=false,_polling=false;
+  int _pollEpoch=0;
+
+  void _scheduleTripPoll({bool immediately=false}) {
+    _tripPollTimer?.cancel();_tripPollTimer=null;
+    final interval=dependencies.tripPollInterval;
+    if(_disposed||!_pollForeground||interval==null||_pollRoutes.isEmpty)return;
+    final epoch=_pollEpoch;
+    _tripPollTimer=Timer(immediately?Duration.zero:interval,() async {
+      try {
+        await _pollTrip();
+      } finally {
+        if(!_disposed&&epoch==_pollEpoch&&_pollForeground) {
+          _scheduleTripPoll();
+        }
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if(_disposed||dependencies.tripPollInterval==null)return;
+    _pollForeground=state==AppLifecycleState.resumed;
+    ++_pollEpoch;
+    if(!_pollForeground){
+      _clearTracking();
+      // During the first native permission dialog no map/anchor is
+      // visible yet. Do not invalidate the pending authorization reply.
+      if(_pickupAnchor!=null||_pickupMoving)_clearPickupMap();
+      if(!_disposed)notifyListeners();
+    }
+    _tripPollTimer?.cancel();_tripPollTimer=null;
+    if(!_pollForeground)return;
+    // A lifecycle callback can precede restoration of the Navigator's
+    // current route. Resolve the route after the first resumed frame.
+    final epoch=_pollEpoch;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!_disposed&&_pollForeground&&epoch==_pollEpoch) {
+        _scheduleTripPoll(immediately:true);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _pollTrip() async {
+    if(_disposed||!_pollForeground||_polling||_recovering||auth.busy)return;
+    _pollRoutes.removeWhere((c,_)=>!c.mounted);
+    if(_pollRoutes.isEmpty) {
+      _tripPollTimer?.cancel();_tripPollTimer=null;return;
+    }
+    MapEntry<BuildContext,int>? active;
+    for(final entry in _pollRoutes.entries) {
+      if(_currentRoute(entry.key)){active=entry;break;}
+    }
+    final session=auth.session;
+    if(active==null||session==null)return;
+    final c=active.key,screen=active.value,generation=_pollEpoch;
+    if(_historyViewing&&screen==_historyDetailScreen)return;
+    bool current()=>_pollForeground&&generation==_pollEpoch&&
+        _currentRoute(c)&&identical(auth.session,session);
+    _polling=true;
+    try {
+      final rider=_cashBooking,captain=_dispatch;
+      if(rider!=null) {
+        final trip=rider.trip;
+        if(trip==null||rider.busy||rider.unresolved||rider.cancellationUnresolved||rider.recoveryRequired)return;
+        bool move() {
+          final next=_riderTripScreen();
+          // R35 is the original start-code screen for the arrived state.
+          if(next!=null&&next!=screen&&!(screen==35&&next==34)&&current()) {
+            _go(c,next,replace:true);return true;
+          }
+          return false;
+        }
+        if(move())return;
+        if(!['completed','cancelled','noShow'].contains(trip.status)||
+            (trip.status=='completed'&&trip.paymentStatus=='pending')) {
+          final refreshed=await rider.refresh();
+          if(current()) {
+            if(refreshed&&!move())await _loadTracking(c,screen);
+            else if(!refreshed){_clearTracking();notifyListeners();}
+          }
+        }
+      } else if(captain!=null) {
+        if((captain.trip==null&&!captain.assignmentReconciliationRequired)||captain.busy||captain.unresolved||captain.recoveryRequired)return;
+        bool move() {
+          if(!current())return false;
+          final trip=captain.trip;
+          if(trip==null)return false;
+          if(['cancelled','noShow'].contains(trip.status)||(trip.status=='completed'&&trip.paymentStatus=='succeeded')) {
+            if(!captain.releaseTerminal())return false;
+            field('trip-start-input').clear();
+            _duty?.invalidate();
+            _go(c,1,replace:true);return true;
+          }
+          final next=_captainTripScreen();
+          if(next!=null&&next!=screen&&!(screen==5&&next==4)) {
+            _go(c,next,replace:true);return true;
+          }
+          return false;
+        }
+        if(move())return;
+        final refreshed=await captain.refreshTrip();
+        if(current()) {
+          if(refreshed&&captain.trip==null){
+            _clearTracking();_duty?.invalidate();
+            field('trip-start-input').clear();
+            _notice(c,captain.error??'تم تحديث الرحلات المسندة');
+            Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+          }else if(refreshed&&!move())await _loadTracking(c,screen);
+          else if(!refreshed){_clearTracking();notifyListeners();}
+        }
+      }
+    } finally {_polling=false;}
+  }
+
+  Future<void> _refreshTrip(BuildContext context, int screen) async {
+    final controller = _cashBooking;
+    if (controller == null || controller.busy || !_currentRoute(context)) return;
+    if (await controller.refresh() && _currentRoute(context)) {
+      final next = _riderTripScreen();
+      if (next != null && next != screen && !(screen==35&&next==34)) _go(context, next, replace: true);
+      else await _loadTracking(context,screen);
+    } else if (_currentRoute(context)) {
+      _clearTracking();notifyListeners();
+      _notice(context, controller.error ?? 'تعذر تحديث الرحلة');
+    }
+  }
+
+  Future<void> _loadDuty(BuildContext context, int screen) async {
+    final duty = _duty;
+    if (duty == null || duty.busy) return;
+    if (await duty.load() && _currentRoute(context)) {
+      final state = duty.data?.availability;
+      if (screen == 1 && state == 'offline') {
+        _confirmedDutyEntry = 21; _go(context, 21, replace: true);
+      }
+      if (screen == 21 && state == 'online') {
+        _confirmedDutyEntry = 1; _go(context, 1, replace: true);
+      }
+    }
+  }
+
+  Future<void> _setDuty(BuildContext context, bool online) async {
+    final duty = _duty;
+    if (duty == null || duty.busy || _dutyChanging) return;
+    if(dependencies.enableTripRecovery && !await _recoverTrip(context))return;
+    _dutyChanging=true;
+    final gps=_gps;
+    try {
+      if (gps!=null) {
+        if (online && (!await gps.authorize() || !_currentRoute(context))) {
+          if (_currentRoute(context)) _notice(context,gps.error ?? 'اسمح بالموقع الدقيق');
+          return;
+        }
+        _gpsOfferHeld=false;
+        await gps.hold();
+      }
+      // GPS heartbeats change the server composite duty revision.
+      if ((gps!=null || duty.data == null) && !await duty.load()) {
+        if (_currentRoute(context)) _notice(context, duty.error ?? 'تعذر تحميل الحالة');
+        return;
+      }
+      if (!_currentRoute(context)) return;
+      if (await duty.setOnline(online) && _currentRoute(context)) {
+        _confirmedDutyEntry = online ? 1 : 21;
+        _go(context, _confirmedDutyEntry!, replace: true);
+      } else if (_currentRoute(context)) {
+        _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
+      }
+    } finally {
+      _dutyChanging=false;
+      _syncGps(); gps?.release();
+    }
+  }
+
+  String _riderTripText(String key) {
+    final booking = _cashBooking;
+    final trip = _historyViewing?_history?.selected:booking?.trip;
+    if (key == 'trip-map') return 'خريطة غير حية';
+    if (key == 'trip-cancel-fee') {
+      if (booking?.busy == true) return 'جارٍ التحقق من الرسوم';
+      final q = booking?.cancellation;
+      if (q == null) return booking?.error ?? 'اختر السبب للتحقق';
+      if (booking?.cancellationUnresolved == true) return 'نتيجة الإلغاء قيد التحقق';
+      if (!q.canCancel) return 'الإلغاء غير مسموح';
+      if (booking?.canConfirmCancellation != true) return 'انتهت صلاحية العرض';
+      return _money(q.fee);
+    }
+    if (key == 'trip-cancel-title') return trip?.status == 'noShow' ? 'بلاغ عدم حضور' : trip?.status == 'cancelled' ? 'ألغيت الرحلة' : 'الإلغاء غير مؤكد';
+    if (key == 'trip-cancel-info') return trip?.status == 'noShow' ? 'أُنهي الحجز بناءً على بلاغ؛ دون رسوم' : trip?.status == 'cancelled' ? 'تم إلغاء الحجز وفق نتيجة الخادم' : 'تعذر التحقق من الإلغاء';
+
+    if (key == 'trip-status') {
+      if (trip == null) return 'الرحلة غير متاحة';
+      if (!_historyViewing&&booking?.error != null) return 'تعذر تحديث الحالة';
+      return switch (trip.status) {
+        'searching' => 'جاري البحث عن كابتن',
+        'assigned' || 'arriving' => 'الكابتن في الطريق',
+        'arrived' => 'وصل الكابتن',
+        'inProgress' => 'الرحلة جارية',
+        'completed' => 'مكتملة',
+        'cancelled' => 'ألغيت الرحلة','noShow'=>'بلاغ عدم حضور',
+        _ => 'حالة غير متاحة',
+      };
+    }
+    if (key == 'trip-refresh') return 'تحديث الحالة';
+    if (key == 'trip-code') return booking?.code?.code ?? '—';
+    if (trip == null) return '—';
+    final vehicle = trip.vehicle;
+    return switch (key) {
+      'trip-quote' => '${trip.quote.categoryName} • ${_money(trip.quote.amount)}',
+      'trip-pickup' => trip.pickup.label,
+      'trip-destination' => trip.destination.label,
+      'trip-captain' => trip.captain?.displayName ?? '—',
+      'trip-vehicle' => vehicle == null ? '—' : '${vehicle.make} ${vehicle.model} • ${vehicle.plate}',
+      'trip-pickup-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-dropoff-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
+      'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
+      'trip-total' => _historyViewing&&trip.finalFare==null?'—':_money(trip.finalFare ?? trip.quote.amount),
+      'trip-info' => _historyViewing?'عرض سجل الرحلة':booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
+      'trip-unavailable-action' => 'الخدمة غير متاحة',
+      _ => '—',
+    };
+  }
+
+  String _dutyText(String key) {
+    final data = _duty?.data;
+    return switch (key) {
+      'duty-status' => switch (data?.availability) {
+        'online' => 'متاح الآن', 'offline' => 'غير متصل',
+        'busy' => 'مشغول', 'break' => 'استراحة', _ => 'الحالة غير متاحة',
+      },
+      'duty-description' => _gps?.error != null ? _gps!.error! : data == null ? 'تعذر التحقق من حالة الكابتن'
+          : data.availability == 'online' ? 'أنت متصل' : 'الحالة مؤكدة من الخادم',
+      'duty-offers' => _gps!=null && !_gps!.fresh ? 'تحقق من الموقع لاستقبال الطلبات' :
+          _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : 'اضغط للتحقق من العروض',
+      'duty-map' => 'خريطة غير حية',
+      _ => '—',
+    };
+  }
+
+  CashEarningsController? _cashEarnings;
+
+  String _cashEarningsText(String key) {
+    final controller = _cashEarnings;
+    final data = controller?.data;
+    if (key == 'earnings-period') {
+      if (controller?.busy == true) return 'جارٍ تحميل الأرباح';
+      if (data == null) return 'الأرباح غير متاحة';
+      final from = CashEarningsController.dayKey(CashEarningsController.yemenTime(data.from));
+      final to = CashEarningsController.dayKey(CashEarningsController.yemenTime(
+          data.to.subtract(const Duration(microseconds: 1))));
+      return '$from — $to';
+    }
+    if (data == null) return key == 'earnings-net' ? 'غير متاح' : '';
+    if (key.startsWith('earnings-day-')) {
+      final index = int.tryParse(key.split('-').last);
+      final days = controller!.chartDays;
+      return index != null && index >= 0 && index < days.length
+          ? days[index].day.substring(8) : '';
+    }
+    return switch (key) {
+      'earnings-net' => _money(data.net),
+      'earnings-net-change' => data.netChangeBasisPoints == null
+          ? 'صافي بعد العمولة' : _change(data.netChangeBasisPoints!),
+      'earnings-trips' => data.trips.toString(),
+      'earnings-trips-change' => data.tripsChangeBasisPoints == null
+          ? 'رحلات محصلة' : _change(data.tripsChangeBasisPoints!),
+      'earnings-hours' => '${data.onlineMinutes ~/ 60}:${(data.onlineMinutes % 60).toString().padLeft(2, '0')}',
+      'earnings-hours-period' => 'الوقت المرصود',
+      'earnings-chart-title' => 'صافي آخر 7 أيام',
+      _ => '',
+    };
+  }
+
+  @override
+  double? metric(String key) {
+    if (!key.startsWith('earnings-bar-')) return null;
+    final index = int.tryParse(key.split('-').last);
+    return index == null ? null : _cashEarnings?.chartRatio(index);
+  }
+
+  WalletReadController? _wallet;
+  int get _walletScreen => role == 'rider' ? 7 : 9;
+  int get _walletHistoryScreen => role == 'rider' ? 24 : 48;
+
+  String _walletText(String key) {
+    final controller = _wallet;
+    if (controller == null || !controller.canRead) {
+      return key == 'wallet-available' ? 'غير متاح' : '';
+    }
+    if (key == 'wallet-available') {
+      final balance = controller.wallet;
+      return balance != null ? _money(balance.available)
+          : controller.busy ? 'جارٍ التحميل' : 'غير متاح';
+    }
+    if (key == 'wallet-status') {
+      if (controller.busy) return 'جارٍ التحميل';
+      if (controller.wallet == null) return 'تعذر جلب الرصيد';
+      return 'محجوز: ${_money(controller.wallet!.held)}';
+    }
+    final parts = key.split('-');
+    final index = int.tryParse(parts.last);
+    if (index == null || index < 0 || index >= 4) return '';
+    if (index >= controller.entries.length) {
+      if (index == 0 && parts[1] == 'label') {
+        return controller.busy ? 'جارٍ التحميل' :
+          controller.error != null ? 'تعذر جلب السجل' : 'لا توجد حركات';
+      }
+      return '';
+    }
+    final entry = controller.entries[index];
+    if (parts[1] == 'amount') {
+      return '${entry.direction == 'credit' ? '+' : '−'} ${_money(entry.amount)}';
+    }
+    return switch (entry.kind) {
+      'funding' => 'شحن مؤكد',
+      'transfer' => 'تحويل الرصيد',
+      'hold' => 'حجز الرصيد',
+      'release' => 'فك حجز الرصيد',
+      _ => '',
+    };
+  }
+
+  NoticeInboxController? _inbox;
+  NoticeInboxSlots? _inboxSlots;
+  VehicleCategoryController? _categories;
+  Session? _readSession;
+  int _noticeOffset = 0;
+  int _categoryGeneration = 0;
+  bool _categoryComplete = false;
+  bool _categoryLoading = false;
+
+  int get _inboxScreen => role == 'rider' ? 58 : 19;
+  bool get _readSessionCurrent => !_disposed && !auth.busy && !auth.restoring &&
+      _readSession != null && identical(auth.session, _readSession) &&
+      _readSession!.role == role &&
+      _readSession!.expiresAt.isAfter(DateTime.now().toUtc());
+
+  void _syncReadSessions() {
+    if (_disposed) return;
+    final next = auth.busy || auth.restoring ? null : auth.session;
+    if (identical(next, _readSession)) return;
+    _fields['rating-comment']?.clear();
+    _readSession = next;
+    _noticeOffset = 0;
+    ++_categoryGeneration;
+    _categoryComplete = false;
+    _categoryLoading = false;
+    // Cancel old stream subscription before admitting the completed snapshot.
+    _inbox?.suspendSession();
+    _categories?.suspendSession();
+    if (next != null && next.role == role && next.expiresAt.isAfter(DateTime.now().toUtc())) {
+      _inbox?.resumeSession(next);
+      _categories?.resumeSession(next);
+    }
+  }
+
+  void _resetCategories() {
+    ++_categoryGeneration;
+    _categoryComplete = false;
+    _categoryLoading = false;
+    _categories?.reset();
+  }
+
+  Future<void> _loadCategories() async {
+    final controller = _categories;
+    if (controller == null) return;
+    _resetCategories();
+    if (!_readSessionCurrent || !controller.canList) return;
+    final generation = _categoryGeneration;
+    _categoryLoading = true;
+    notifyListeners();
+    try {
+      await controller.load();
+      // The original rows identify explicit category IDs, not ordering.
+      // Inspect every page before publishing; fail closed on a bounded result.
+      for (var pages = 1; controller.hasMore && pages < 20; pages++) {
+        if (!_readSessionCurrent || generation != _categoryGeneration) return;
+        await controller.load(more: true);
+      }
+      if (!_readSessionCurrent || generation != _categoryGeneration) return;
+      _categoryComplete = controller.loaded && controller.error == null && !controller.hasMore;
+    } finally {
+      if (!_disposed && generation == _categoryGeneration) {
+        _categoryLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  VehicleCategory? _categoryAt(int index) {
+    final scope = dependencies.controlPricingScope;
+    final controller = _categories;
+    if (!_readSessionCurrent || !_categoryComplete || _categoryLoading ||
+        scope == null || !scope.valid || controller == null || !controller.canList ||
+        controller.busy || controller.error != null || index < 0 || index > 2) return null;
+    final id = scope.categoryIds[index];
+    return controller.items.where((x) => x.id.toLowerCase() == id).firstOrNull;
+  }
+
+  String _categoryText(String key) {
+    if (key == 'category-save') return 'التعديل غير متاح';
+    if (key == 'category-expired-count' || key.startsWith('category-count-')) {
+      // Catalog counts are not registered vehicle or document counts.
+      return 'العدد غير متاح';
+    }
+    if (key.startsWith('category-name-')) {
+      final i = int.parse(key.split('-').last);
+      if (_categoryLoading) return 'جارٍ التحميل';
+      return _categoryAt(i)?.name ?? 'غير متاح';
+    }
+    final item = _readSessionCurrent && _categoryComplete ? _categories?.selected : null;
+    if (item == null) return 'غير متاح';
+    return switch (key) {
+      'category-name' => item.name,
+      'category-seats' => item.seats.toString(),
+      'category-status' => item.enabled ? 'مفعلة' : 'متوقفة',
+      'category-requirements' => item.vehicleRequirements ?? 'غير محددة',
+      _ => '—',
+    };
+  }
+
+  ControlPricingController? _controlPricing;
+  static const _pricingLabels = ['اقتصادي', 'تاكسي', 'عائلي'];
+
+  String _controlPricingText(String key) {
+    final pricing = _controlPricing;
+    if (key == 'control-pricing-save' || key == 'control-pricing-commission') {
+      return 'التعديل غير متاح';
+    }
+    if (pricing == null || !pricing.canRead) return 'غير متاح';
+    if (pricing.busy) return 'جارٍ التحميل';
+    if (pricing.error != null) return 'تعذر التحميل';
+    if (key.startsWith('control-pricing-base-')) {
+      final index = int.parse(key.split('-').last);
+      final rule = pricing.ruleAt(index);
+      return rule == null ? 'غير متاح' : 'سعر البداية ${_money(rule.baseFare)}';
+    }
+    if (key == 'control-pricing-waiting' || key == 'control-pricing-peak') {
+      final rows = [for (var i = 0; i < 3; i++) pricing.ruleAt(i)];
+      if (rows.any((r) => r == null)) return 'غير متاح';
+      if (key == 'control-pricing-waiting') {
+        final values = rows.map((r) => r!.waitingPerMinute.minorUnits).toSet();
+        return values.length == 1 ? '${_money(rows.first!.waitingPerMinute)} / دقيقة' : 'حسب الفئة';
+      }
+      final values = rows.map((r) => r!.peakMultiplierBasisPoints).toSet();
+      return values.length == 1 ? _pricingMultiplier(values.single) : 'حسب الفئة';
+    }
+    final rule = pricing.selected;
+    if (rule == null) return '—';
+    return switch (key) {
+      'control-pricing-category' => _pricingLabels[pricing.selectedIndex!],
+      'control-pricing-detail-base' => _money(rule.baseFare),
+      'control-pricing-detail-km' => _money(rule.perKm),
+      'control-pricing-detail-minute' => _money(rule.perMinute),
+      'control-pricing-detail-minimum' => _money(rule.minimumFare),
+      'control-pricing-detail-peak' => _pricingMultiplier(rule.peakMultiplierBasisPoints),
+      _ => '—',
+    };
+  }
+
+  String _pricingMultiplier(int basisPoints) =>
+      (basisPoints / 10000).toStringAsFixed(4).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+
+  ReportingController? _reporting;
+  Session? _reportSession;
+  int? _reportScreen;
+
+  void _syncReportSession() {
+    if (_disposed) return;
+    final session = auth.busy ? null : auth.session;
+    if (!identical(_reportSession, session)) {
+      _reportSession = session;
+      _reporting?.bindSession(session);
+    }
+  }
+
+  bool get _dashboardAllowed => _reporting != null && !auth.busy &&
+    auth.session?.role == 'control' &&
+    (auth.session?.permissions.contains('adm-01.getDashboard') ?? false);
+
+  Future<void> _loadDashboard(BuildContext c) async {
+    if (!_dashboardAllowed || !c.mounted || ModalRoute.of(c)?.settings.name != '/screen/1') return;
+    _reportScreen = 1;
+    final reporting = _reporting!;
+    await reporting.loadDashboard();
+    if (c.mounted && ModalRoute.of(c)?.isCurrent == true && _dashboardAllowed) {
+      final error = reporting.overviewError('getDashboard');
+      if (error != null) _notice(c, error);
+    }
+  }
+
+  String _money(Money amount) {
+    if (amount.currency != 'YER') return '—';
+    final units = amount.minorUnits;
+    final sign = units < 0 ? '-' : '';
+    final absolute = units.abs();
+    return '$sign${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')} ر.ي';
+  }
+
+  String _change(int basisPoints) {
+    final value = basisPoints / 100;
+    return '${value > 0 ? '+' : ''}${value.toStringAsFixed(2)}%';
+  }
+
+  // These exact existing text slots belong to control-01. Preserve original
+  // geometry/typography and do not infer a count or render static samples.
+  String? _dashboardText(String? slot) {
+    if (_reportScreen != 1 || !_dashboardAllowed) return null;
+    final d = _reporting?.dashboard;
+    if (slot == 'صنعاء • التحديث الآن') {
+      if (_reporting!.overviewBusy('getDashboard')) return 'جارٍ تحميل البيانات';
+      if (d == null) return 'اضغط للتحديث';
+      final local = d.generatedAt.toLocal();
+      return '${d.cityName} • ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    }
+    if (d == null) return null;
+    return switch (slot) {
+      '1,284' => d.todayTrips.toString(),
+      '↑ 14%' => _change(d.tripChangeBasisPoints),
+      '1.8M' => _money(d.todayRevenue),
+      '↑ 9%' => _change(d.revenueChangeBasisPoints),
+      '386' => d.availableCaptains.toString(),
+      'متصل الآن' => 'متاح الآن',
+      '24' => d.pendingTrips.toString(),
+      'تحتاج متابعة' => 'رحلات معلقة',
+      '3 تنبيهات تحتاج إجراء' => '${d.openAlerts} تنبيهات تحتاج إجراء',
+      '12 قيد المراجعة' => '${d.pendingCaptainReviews} قيد المراجعة',
+      _ => null,
+    };
+  }
   final _fields = <String, TextEditingController>{};
   TextEditingController field(String id) =>
       _fields.putIfAbsent(id, TextEditingController.new);
@@ -52,6 +1603,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   void _changed() {
     if (_disposed) return;
+    _syncGps();
+    if(_tracking!=null&&(!_trackingAllowed||!identical(_trackingSession,auth.session)||
+        _tracking?.tripId!=_trackingTrip?.id))_clearTracking();
     final actor = auth.session?.actorId;
     if (_actor != actor) {
       _epoch++;
@@ -102,6 +1656,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
       hintText: hint ?? '',
       hintStyle: original.style,
     ),
+    onChanged: key == 'query' && _fare != null ? (value) {
+      _clearFare();
+      locations.queryChanged(value);
+    } : null,
     onSubmitted: key == 'query' ? (_) => _submitSearch?.call() : null,
   );
 
@@ -121,6 +1679,87 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Widget value(String key, Text original) {
+    if (key == 'trip-start-input') {
+      return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
+          enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
+    }
+    if(key=='control-reassign-reason')return _reassignReason(original);
+    if(key.startsWith('control-reassign-'))return _replacement(original,_reassignText(key));
+    if(key.startsWith('control-trip-'))return _replacement(original,_controlTripText(key));
+    if(key.startsWith('no-show-')){
+      final d=_dispatch;
+      return _replacement(original,switch(key){
+        'no-show-title'=>'بلاغ عدم حضور الراكب',
+        'no-show-wait'=>'يتحقق الخادم',
+        'no-show-reason'=>'بلاغ الكابتن',
+        'no-show-fee'=>'دون رسوم',
+        'no-show-confirm'=>d?.busy==true?'جارٍ التحقق':d?.unresolved==true?'إعادة المحاولة':'تأكيد البلاغ',
+        _=>'غير متاح',
+      });
+    }
+    if(key=='rating-stars')return _stars(original);
+    if(key=='rating-comment')return _input(key,original,length:1000,hint:'اختياري',
+        enabled:_ratings?.trip!=null&&_ratings?.busy!=true&&_ratings?.locked!=true);
+    if(key=='rating-send')return _replacement(original,_ratings?.busy==true?'جارٍ الإرسال':
+        _ratings?.locked==true?'إعادة المحاولة':'إرسال التقييم');
+    if(key.startsWith('received-'))return _replacement(original,_receivedText(key));
+    if(key=='performance-unavailable')return _replacement(original,'غير متاح');
+    if(key.startsWith('history-'))return _replacement(original,_historyText(key));
+    if(key.startsWith('pickup-')) {
+      final candidate=_devicePickup?.candidate;
+      final text=_replacement(original,_pickupText(key));
+      // Full canonical address remains accessible even if the original title
+      // slot is shorter than the provider address.
+      return key=='pickup-title'&&candidate!=null
+          ? Tooltip(message:candidate.formattedAddress,child:text):text;
+    }
+    if (key.startsWith('offer-')) return _replacement(original,_dispatchText(key));
+    if(key=='trip-map')return _trackingMapText(original,_riderTripText(key));
+    if(key=='captain-trip-map')return _trackingMapText(original,_captainTripText(key));
+    if (key.startsWith('captain-trip-')) return _replacement(original,_captainTripText(key));
+    if (key == 'trip-cancel-reason') return _cancellationSelector(original);
+    if (key.startsWith('receipt-')) return _replacement(original,_receiptText(key));
+    if (key.startsWith('trip-')) return _replacement(original, _riderTripText(key));
+    if (key.startsWith('duty-')) return _replacement(original, _dutyText(key));
+    if (key.startsWith('cash-payment-')) {
+      final available = _cashBooking?.cash != null;
+      return _replacement(original, switch (key) {
+        'cash-payment-name' => available ? _cashBooking!.cash!.label : 'النقد غير متاح',
+        'cash-payment-description' => available ? 'الدفع للكابتن' : 'تعذر التحقق من طريقة الدفع',
+        _ => 'غير متاح',
+      });
+    }
+    if (key.startsWith('earnings-')) return _replacement(original, _cashEarningsText(key));
+    if (key.startsWith('wallet-')) return _replacement(original, _walletText(key));
+    if (key.startsWith('inbox-')) {
+      if (!_readSessionCurrent) {
+        return _replacement(original, key.endsWith('-1-title') ? 'الإشعارات غير متاحة' : '');
+      }
+      return _replacement(original, _inboxSlots?.textFor(key, offset: _noticeOffset) ?? '');
+    }
+    if (key.startsWith('category-')) return _replacement(original, _categoryText(key));
+    if (key.startsWith('control-pricing-')) return _replacement(original, _controlPricingText(key));
+    if (key.startsWith('fare-')) {
+      final slots = _fareSlots;
+      if (key == 'fare-empty-title' || key == 'fare-empty-description') {
+        final noVehicles = !_fareLoading && slots?.showNoVehicles == true;
+        if (noVehicles) return _replacement(original, original.data ?? '—');
+        final title = _fareLoading ? 'جارٍ البحث' : 'تعذر جلب العروض';
+        return _replacement(original, key == 'fare-empty-title'
+          ? title : 'أعد المحاولة بعد التحقق من الموقع والخدمة');
+      }
+      final parts = key.split('-');
+      final screen = int.tryParse(parts.last);
+      final text = switch (key) {
+        'fare-pickup' => _farePickup?.label ?? '—',
+        'fare-destination' => _fareDestination?.label ?? '—',
+        'fare-payment' => _cashBooking == null ? 'الدفع غير متاح' : _cashBooking!.cashConfirmed ? _cashBooking!.cash!.label : 'اختر طريقة الدفع',
+        _ when screen != null && parts[1] == 'price' => slots?.priceText(screen) ?? '—',
+        _ when screen != null && parts[1] == 'eta' => slots?.etaText(screen) ?? '—',
+        _ => '—',
+      };
+      return _replacement(original, text);
+    }
     switch (key) {
       case 'phone':
         return _input(
@@ -229,6 +1868,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
       case 'dashboard-chart-label':
         return _replacement(original, 'الأداء — غير متاح');
       case 'unavailable':
+        return _replacement(original, _dashboardText(original.data) ?? '—');
       case 'current-location':
       case 'recent-0':
       case 'recent-1':
@@ -402,6 +2042,96 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   void enter(BuildContext context, int screen) {
+    if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
+    if(role=='control'&&screen==5&&_reassign!=null){
+      final selected=_controlTrips?.selected;
+      if(selected!=null&&_reassign!.open(selected)){unawaited(_loadReassignment(context,_reassign!.load));}
+      else{_reassign!.close();}
+    }
+    if(_history!=null&&screen==_historyScreen)unawaited(_history!.load());
+    if(role=='captain'&&screen==50&&_ratings!=null)unawaited(_ratings!.loadReceived());
+    if(screen!=20&&role=='rider'&&_pickupSession!=null) {
+      _devicePickup?.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
+    }
+    if(dependencies.enableTripTracking) {
+      _clearTracking();
+      if(_trackingScreen(screen))unawaited(_loadTracking(context,screen));
+    }
+    if(dependencies.tripPollInterval!=null &&
+        ((role=='rider'&&[32,33,34,35,36,9].contains(screen))||
+         (role=='captain'&&[3,4,5,6,7].contains(screen)))) {
+      _pollRoutes[context]=screen;
+      _pollRoutes.removeWhere((c,_)=>!c.mounted);
+      if(_tripPollTimer==null)_scheduleTripPoll();
+    }
+    if(dependencies.enableTripRecovery &&
+        ((role=='rider'&&screen==2&&_cashBooking?.recoveryRequired==true)||
+         (role=='captain'&&[1,21,53].contains(screen)&&_dispatch?.recoveryRequired==true))) {
+      _recoverTrip(context).then((ok){
+        if(ok&&_currentRoute(context)&&_duty!=null&&[1,21].contains(screen))_loadDuty(context,screen);
+      });
+    } else if (_duty != null && [1,21].contains(screen)) {
+      final alreadyConfirmed = _confirmedDutyEntry == screen && _duty!.data != null;
+      _confirmedDutyEntry = null;
+      if (!alreadyConfirmed) _loadDuty(context, screen);
+    }
+    if(_gps!=null&&[3,4,5,6].contains(screen)&&
+        _dispatch?.trip!=null&&!_gps!.authorized) {
+      unawaited(_gps!.authorize());
+    }
+    if(role=='rider'&&screen==20&&_devicePickup!=null&&
+        identical(_pickupSession,auth.session)) {
+      unawaited(_capturePickup(context));
+    }
+    if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
+    if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();
+    if (role == 'captain' && screen == 5 && _dispatch?.pendingKind != 'start') {
+      field('trip-start-input').clear();
+    }
+
+
+    if (_cashEarnings != null) {
+      if (screen == 8) {
+        _cashEarnings!.load();
+      } else {
+        _cashEarnings!.reset();
+      }
+    }
+    if (_wallet != null) {
+      if (screen == _walletScreen) {
+        _wallet!.loadWallet();
+      } else if (screen == _walletHistoryScreen) {
+        _wallet!.loadHistory();
+      } else {
+        _wallet!.reset();
+      }
+    }
+    if (_inbox != null) {
+      _noticeOffset = 0;
+      _inbox!.reset();
+      if (screen == _inboxScreen && _readSessionCurrent) _inbox!.load();
+    }
+    if (_categories != null) {
+      if (screen == 11) {
+        _loadCategories();
+      } else if (screen != 59) {
+        _resetCategories();
+      }
+    }
+    if (role == 'control' && _controlPricing != null) {
+      if (screen == 13) {
+        _controlPricing!.load();
+      } else if (screen != 30) {
+        _controlPricing!.reset();
+      }
+    }
+    if (_reporting != null) {
+      if (_reportScreen != screen) {
+        _reportScreen = screen;
+        _reporting!.reset();
+      }
+      if (screen == 1 && _dashboardAllowed) _loadDashboard(context);
+    }
     if (auth.session == null) return;
     if (role == 'rider') {
       if (screen == 8 || screen == 13)
@@ -522,8 +2252,150 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   List<ScreenAction> actions(ScreenSpec screen) {
+    if (_wallet != null && screen.number == _walletHistoryScreen) {
+      // Preview transaction cards must never open a sample receipt or trip.
+      return screen.actions.where((a) => a.target == null).toList();
+    }
+    if (_inboxSlots != null && screen.number == _inboxScreen) {
+      if (!_readSessionCurrent) {
+        return screen.actions.where((a) => !_inboxSlots!.handlesAction(a.id)).toList();
+      }
+      return _inboxSlots!.actionsFor(screen, offset: _noticeOffset);
+    }
+    if (role == 'control' && screen.number == 11) {
+      const rows = {
+        'control-11-fig-32:2832': 0,
+        'control-11-fig-32:2834': 1,
+        'control-11-fig-32:2836': 2,
+      };
+      final result = <ScreenAction>[];
+      for (final a in screen.actions) {
+        final index = rows[a.id];
+        if (index != null) {
+          final category = _categoryAt(index);
+          if (category != null) {
+            result.add(ScreenAction(a.id, category.name, a.rect, null, visible: a.visible));
+          }
+        } else if (a.target == null) {
+          result.add(a);
+        }
+      }
+      return result;
+    }
     final list = [...screen.actions];
+    if(role=='control'&&[3,4,5,40,62,69].contains(screen.number)){
+      final h=_controlTrips;
+      if(screen.number==3){
+        return list.expand<ScreenAction>((a){
+          if(a.target==null)return [a];
+          final index=_controlTripRows[a.id],trip=index==null?null:_controlTripAt(index);
+          if(trip==null||h?.canDetail!=true||h?.busy==true)return <ScreenAction>[];
+          return [ScreenAction(a.id,_controlTripTitle(trip),a.rect,4,visible:a.visible)];
+        }).toList();
+      }
+      if(screen.number==40&&h?.selected!=null&&h?.busy!=true){
+        final x=_operatorCancel,t=h!.selected,quoted=x?.quoteFor(t)!=null;
+        return [for(final a in list)
+          if(a.target==null||a.target==5&&!quoted&&_reassign?.eligible(t)==true)a
+          else if(a.id==_cancelRow&&x?.canQuote(t)==true)ScreenAction(a.id,'إلغاء الرحلة',a.rect,a.target)
+          else if(a.id==_proceed&&quoted&&x?.canConfirm(t)==true)
+            ScreenAction(a.id,_controlTripText('control-trip-proceed'),a.rect,a.target)
+          else if(a.target==69&&a.id!=_cancelRow&&(a.id!=_proceed||!quoted))a];
+      }
+      if(screen.number==4||screen.number==40){
+        return list.where((a)=>a.target==null||(h?.selected!=null&&h?.busy!=true&&
+            (a.target==69||screen.number==4&&a.target==40))).toList();
+      }
+      if(screen.number==5){
+        final r=_reassign;
+        return [
+          for(final a in list)
+            if(a.target==null||r?.canSubmit==true)
+              a.target==null?a:ScreenAction(a.id,_reassignText('control-reassign-confirm'),a.rect,a.target),
+          // The original candidate rows become selectable; nothing is drawn
+          // except the registry's existing selection outline.
+          if(r?.canChoose==true)
+            for(final (index,row) in r!.rows.indexed)
+              ScreenAction('control-05-candidate-$index',
+                r.captainId==row.captainId?'${row.displayName}، محدد':row.displayName,
+                _reassignRows[index],5,selection:'candidate-${r.epoch}'),
+        ];
+      }
+      return list.where((a)=>a.target==null).toList();
+    }
+
+    if(_ratings!=null&&screen.number==_ratingScreen){
+      return list.where((a)=>a.target==null?_ratings?.busy!=true:_ratings?.canSubmit==true).toList();
+    }
+
+    if(_history!=null&&screen.number==_historyScreen){
+      return list.where((a)=>a.target==null||(_history?.busy!=true&&
+          _historyIndex(a)!=null&&_historyRow(_historyIndex(a)!)!=null)).map((a){
+        final index=_historyIndex(a),row=index==null?null:_historyRow(index);
+        return row==null?a:ScreenAction(a.id,_historyTitle(row),a.rect,a.target,visible:a.visible);
+      }).toList();
+    }
+    if(_historyViewing&&screen.number==_historyDetailScreen){
+      return list.where((a)=>a.target==null||
+          (role=='rider'&&a.target==56&&_history?.canReceipt==true)||
+          (role=='rider'&&a.target==37&&_ratings?.eligible(_history?.selected)==true)).toList();
+    }
+    if (role == 'captain' && _dispatch != null) {
+      if (screen.number == 1) {
+        return list.map((a)=>a.target == 2
+            ? ScreenAction(a.id,'التحقق من الطلبات',a.rect,a.target,visible:a.visible) : a).toList();
+      }
+      if (screen.number == 2) {
+        if (_dispatch!.offer == null && !_dispatch!.unresolved) return [];
+        return list.where((a)=>!_dispatch!.unresolved ||
+            (_dispatch!.pendingKind == 'accept' && a.target == 3)).toList();
+      }
+      if(screen.number==31){
+        final d=_dispatch!;
+        return list.where((a)=>a.target==null
+          ? !d.busy&&!d.unresolved
+          : dependencies.enableReportedNoShow&&d.trip?.status=='arrived'&&!d.busy&&
+            (!d.unresolved||d.pendingKind=='noShow')).toList();
+      }
+      if (screen.number == 52 && _dispatch!.unresolved) {
+        return list.where((a)=>a.target == 1).toList();
+      }
+      if ([3,4,5,6,7].contains(screen.number)) {
+        if (_dispatch!.trip == null) return [];
+        return list.where((a)=>a.id!='captain-04-fig-32:2698'||
+            (dependencies.enableReportedNoShow&&_dispatch!.trip?.status=='arrived'&&
+              !_dispatch!.busy&&(!_dispatch!.unresolved||_dispatch!.pendingKind=='noShow'))).toList();
+      }
+    }
+
+    if (role == 'rider' && [32,33,34,35,36,9,50].contains(screen.number)) {
+      if (_cashBooking?.trip == null) {
+        return list.where((a) => a.target == null).toList();
+      }
+      if ([32,33,35,36].contains(screen.number)) {
+        final target = switch (screen.number) {32 => 33, 33 => 34, 35 => 36, _ => 37};
+        return list.where((a) => a.target == target || a.target == null ||
+            (a.target == 38 && _cashBooking!.canRequestCancellation && _cancelReasons.isNotEmpty))
+            .map((a) => a.target == target
+                ? ScreenAction(a.id, 'تحديث حالة الرحلة', a.rect, a.target, visible: a.visible)
+                : a).toList();
+      }
+      if (screen.number == 34) return list.where((a) => a.target == 35).toList();
+      if (screen.number == 9) return list.where((a) => a.target == null ||
+          (a.target == 56 && _cashBooking!.trip?.status == 'completed')||
+          (a.target==37&&_ratings?.eligible(_cashBooking?.trip)==true)).toList();
+    }
+
     if (role == 'rider') {
+      if(_devicePickup!=null&&screen.number==20) {
+        if(_devicePickup!.busy||_pickupMoving)return [];
+        return list.map((a)=>ScreenAction(a.id,_pickupText('pickup-confirm'),a.rect,a.target,visible:a.visible)).toList();
+      }
+      if(_devicePickup!=null&&screen.number==30) {
+        return list.map((a)=>ScreenAction(a.id,'تحديد الموقع',a.rect,a.target,visible:a.visible)).toList();
+      }
+      if (screen.number == 38) return list.where((a)=>_cashBooking?.cancellationUnresolved != true || a.target == 50).toList();
+      if (screen.number == 56) return list.where((a)=>a.id == 'rider-56-fig-32:2662').toList();
       if (screen.number == 3) {
         // The real editable Figma text slot receives keyboard input.
         list.removeWhere((a) => a.target == 29);
@@ -609,6 +2481,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
       ]);
     }
     if (role == 'control' && screen.number == 1) {
+      if (_dashboardAllowed) {
+        list.add(const ScreenAction('design-dashboard-refresh', 'تحديث لوحة العمليات',
+          Rect.fromLTWH(20, 98, 350, 14), null));
+      }
       list.add(
         const ScreenAction(
           'design-logout',
@@ -658,11 +2534,79 @@ final class OriginalDesignRuntime extends DesignRuntime {
         ],
       ),
     );
-    if (yes == true) await auth.logout();
+    if (yes == true) {
+      _reportSession = null;
+      _reporting?.bindSession(null);
+      await auth.logout();
+    }
   }
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(role=='control'&&screen==5){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        final r=_reassign;
+        if(r!=null)await _loadReassignment(c,velocity<0?r.next:r.previous);
+      }
+      return;
+    }
+    if(role=='control'&&[3,69].contains(screen)){
+      final h=_controlTrips;
+      if(h!=null&&velocity.abs()>=100&&_currentRoute(c)){
+        if(screen==3){if(velocity<0)await h.next();else await h.previous();}
+        else{
+          final count=h.selected?.timeline.length??0;
+          if(velocity<0&&_controlEventOffset+5<count)_controlEventOffset+=5;
+          if(velocity>0)_controlEventOffset=(_controlEventOffset-5).clamp(0,count);
+          notifyListeners();
+        }
+      }
+      return;
+    }
+
+    if(role=='captain'&&screen==50&&_ratings!=null){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        if(velocity<0)await _ratings!.next();else await _ratings!.previous();
+      }
+      return;
+    }
+
+    if(_history!=null&&screen==_historyScreen){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        if(velocity<0)await _history!.next();
+        else await _history!.previous();
+      }
+      return;
+    }
+    if (_wallet != null && screen == _walletHistoryScreen) {
+      if (velocity.abs() < 100 || ModalRoute.of(c)?.isCurrent != true) return;
+      if (velocity < 0) {
+        await _wallet!.nextPage();
+      } else {
+        await _wallet!.previousPage();
+      }
+      return;
+    }
+    final inbox = _inbox;
+    if (inbox != null && screen == _inboxScreen) {
+      if (!_readSessionCurrent || velocity.abs() < 100 || inbox.busy ||
+          ModalRoute.of(c)?.isCurrent != true) return;
+      final session = _readSession;
+      if (velocity < 0) {
+        if (_noticeOffset + NoticeInboxSlots.pageSize >= inbox.items.length && inbox.hasMore) {
+          await inbox.load(more: true);
+        }
+        if (!_readSessionCurrent || !identical(session, _readSession) ||
+            !c.mounted || ModalRoute.of(c)?.isCurrent != true) return;
+        if (_noticeOffset + NoticeInboxSlots.pageSize < inbox.items.length) {
+          _noticeOffset += NoticeInboxSlots.pageSize;
+        }
+      } else {
+        _noticeOffset = (_noticeOffset - NoticeInboxSlots.pageSize).clamp(0, inbox.items.length);
+      }
+      if (!_disposed) notifyListeners();
+      return;
+    }
     if (role != 'rider' || velocity.abs() < 100) return;
     if (screen == 21) {
       if (velocity < 0) {
@@ -766,6 +2710,168 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
     }
+    if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if(role=='control'&&[3,4,5,40,62,69].contains(screen)){
+      if(t==null)return false;
+      final h=_controlTrips;
+      if(screen==3){
+        final index=_controlTripRows[action.id],row=index==null?null:_controlTripAt(index);
+        if(row!=null&&action.label==_controlTripTitle(row))await _openControlTrip(c,row);
+      }else if(screen==5){
+        final r=_reassign;
+        if(r==null)return true;
+        if(action.selection!=null){
+          final index=int.tryParse(action.id.split('-').last)??-1;
+          if(!r.canChoose||index<0||index>=r.rows.length||action.selection!='candidate-${r.epoch}')return true;
+          r.choose(r.rows[index]);
+          return false;
+        }
+        await _submitReassignment(c);
+      }else if(screen==40&&action.id==_cancelRow){
+        final trip=h?.selected;
+        if(trip!=null)await _chooseCancellation(c,trip);
+      }else if(screen==40&&action.id==_proceed&&_operatorCancel?.quoteFor(h?.selected)!=null){
+        await _confirmCancellation(c,h!.selected!);
+      }else if(h?.selected!=null&&([4,40].contains(screen))&&
+          (t==69||screen==4&&t==40||screen==40&&t==5&&_reassign?.eligible(h?.selected)==true)){
+        await _openControlTripSection(c,t);
+      }
+      return true;
+    }
+    if (_wallet != null) {
+      if (screen == _walletScreen) {
+        final historyAction = role == 'rider' ? 'rider-07-fig-19:2016' : 'captain-09-fig-32:2706';
+        if (action.id == historyAction && _wallet!.canRead) return false;
+        if (t == null) { _wallet!.reset(); return false; }
+        _notice(c, 'هذه العملية المالية غير متاحة بعد');
+        return true;
+      }
+      if (screen == _walletHistoryScreen) {
+        if (t == null) {
+          // Returning to the existing balance screen must refresh, not display
+          // a history snapshot as a balance.
+          _wallet!.loadWallet();
+          return false;
+        }
+        return true;
+      }
+      if (role == 'rider' && screen == 31 && action.id == 'rider-31-fig-19:1992') return false;
+      if (role == 'captain' && screen == 8 && action.id == 'captain-08-local-2-9-190-677') return false;
+    }
+    if (_inboxSlots != null) {
+      if (screen == _inboxScreen) {
+        if (_inboxSlots!.handlesAction(action.id)) {
+          final item = _inboxSlots!.noticeForAction(action.id, offset: _noticeOffset);
+          if (_readSessionCurrent && item != null && action.label == item.title &&
+              ModalRoute.of(c)?.isCurrent == true) {
+            final session = _readSession;
+            final ok = await _inbox!.markRead(item.id);
+            if (_readSessionCurrent && identical(session, _readSession) && c.mounted &&
+                ModalRoute.of(c)?.isCurrent == true) {
+              _noticeOffset = 0;
+              notifyListeners();
+              if (!ok && _inbox!.error != null) _notice(c, _inbox!.error!);
+            }
+          }
+          return true;
+        }
+        if (t == null) {
+          _noticeOffset = 0;
+          _inbox!.reset();
+          return false;
+        }
+        return true;
+      }
+      if ((role == 'rider' && screen == 2 && action.id == 'rider-02-fig-32:2538') ||
+          (role == 'captain' && screen == 15 && action.id == 'captain-15-fig-32:2712') ||
+          (role == 'captain' && screen == 53 && action.id == 'captain-53-fig-32:2688') ||
+          (role == 'captain' && screen == 1 && action.id == 'captain-01-fig-32:2672')) return false;
+    }
+    if (role == 'control') {
+      if (screen == 26 && action.id == 'control-26-fig-19:2368') return false;
+      if (screen == 6 && action.id == 'control-06-fig-19:2238') return false;
+      if (screen == 11) {
+        final index = const {
+          'control-11-fig-32:2832': 0,
+          'control-11-fig-32:2834': 1,
+          'control-11-fig-32:2836': 2,
+        }[action.id];
+        if (index != null) {
+          final category = _categoryAt(index);
+          if (category != null && action.label == category.name &&
+              _categories?.select(category.id) == true) _go(c, 59);
+          return true;
+        }
+        if (t == null) { _resetCategories(); return false; }
+        return true;
+      }
+      if (screen == 59 && t != null) {
+        _notice(c, 'عرض فقط؛ تعديل الفئة غير متاح بعد');
+        return true;
+      }
+      if (screen == 1 && action.id == 'control-01-fig-19:2431') return false;
+      if (screen == 26 && action.id == 'control-26-fig-19:2374') return false;
+      if (screen == 13 && t != null) {
+        final index = const {
+          'control-13-fig-19:2272': 0,
+          'control-13-fig-19:2274': 1,
+          'control-13-fig-19:2276': 2,
+        }[action.id];
+        if (index != null && _controlPricing?.select(index) == true) {
+          _go(c, 30);
+        } else {
+          _notice(c, 'هذه البيانات أو التعديلات غير متاحة بعد');
+        }
+        return true;
+      }
+      if (screen == 30 && t != null) {
+        _notice(c, 'عرض فقط؛ تعديل التسعير غير متاح بعد');
+        return true;
+      }
+    }
+    if(_ratings!=null){
+      if(screen==_ratingScreen){
+        if(t==null){_leaveRating(c);return true;}
+        await _submitRating(c);return true;
+      }
+      if(role=='rider'&&screen==9&&t==37){
+        if(_openRating(c,_ratingCandidate))_go(c,37);
+        return true;
+      }
+      if(role=='captain'&&((screen==53&&t==11)||(screen==11&&t==50)))return false;
+    }
+    if(_history!=null){
+      if((role=='rider'&&screen==31&&t==26)||
+          (role=='captain'&&[53,15].contains(screen)&&t==12)){
+        // History is read-only and has an independent session fence.
+        // Do not drop this navigation while startup recovery is in flight.
+        // The actual journey controller remains untouched and continues to
+        // gate every subsequent booking/offer mutation.
+        return false;
+      }
+      if(screen==_historyScreen){
+        if(t==null){_history!.reset();return false;}
+        final index=_historyIndex(action);
+        final row=index==null?null:_historyRow(index);
+        if(row!=null&&action.label==_historyTitle(row))await _openHistory(c,row);
+        return true;
+      }
+      if(_historyViewing&&screen==_historyDetailScreen){
+        if(t==null)return false;
+        if(role=='rider'&&t==56&&_history!.canReceipt){
+          final ok=await _history!.loadReceipt();
+          if(_currentRoute(c)){
+            if(ok)_go(c,56);
+            else _notice(c,_history!.error??'الإيصال غير متاح');
+          }
+        }else _notice(c,'الخدمة غير متاحة');
+        return true;
+      }
+    }
+    if (action.id == 'design-dashboard-refresh') {
+      await _loadDashboard(c);
+      return true;
+    }
     if (action.id == 'design-logout') {
       await _confirmLogout(c);
       return true;
@@ -775,6 +2881,25 @@ final class OriginalDesignRuntime extends DesignRuntime {
       return true;
     }
     if (role == 'rider') {
+      final device=_devicePickup;
+      if(device!=null&&((screen==3&&t==20&&_editor==null)||
+          (screen==2&&t==30)||(screen==30&&t==2))) {
+        await _beginDevicePickup(c);return true;
+      }
+      if(device!=null&&screen==20) {
+        if(device.busy||_pickupMoving)return true;
+        if(!identical(_pickupSession,auth.session)) {
+          device.clear();_notice(c,'أعد تحديد نقطة الانطلاق');return true;
+        }
+        final displayed=device.candidate;
+        if(displayed==null) {await _capturePickup(c);return true;}
+        if(!device.confirm(displayed)){_notice(c,'تعذر تأكيد الموقع');return true;}
+        final destination=_pickupDestination;
+        _pickupDestination=null;_pickupSession=null;_clearPickupMap();
+        if(destination!=null)await _loadFare(c,destination,replace:true);
+        else _go(c,3,replace:true);
+        return true;
+      }
       if (screen == 13 && t == 8) {
         await _saveProfile(c, 8);
         return true;
@@ -788,6 +2913,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
       }
       if (screen == 3 && t == null && _editor != null) {
         return false;
+      }
+      if(device!=null&&((screen==3&&t==null&&_editor==null)||(screen==2&&t==3))) {
+        device.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
       }
       if (screen == 3 && t == 29) {
         await _search(c);
@@ -804,8 +2932,135 @@ final class OriginalDesignRuntime extends DesignRuntime {
           Navigator.of(
             c,
           ).popUntil((r) => r.settings.name == '/screen/$_editor' || r.isFirst);
+        } else if (_fare != null) {
+          await _loadFare(c, selected);
         } else {
           _notice(c, 'تم تحديد الوجهة، الحجز غير متاح بعد');
+        }
+        return true;
+      }
+      if (_cashBooking != null && screen == 22) {
+        if (action.id == 'rider-22-local-2-None-20-115') {
+          if (_cashBooking!.cash == null) _notice(c, 'الدفع النقدي غير متاح');
+          return true;
+        }
+        if (action.id == 'rider-22-local-4-None-20-754') {
+          if (_cashBooking!.confirmCash()) Navigator.of(c).pop();
+          else _notice(c, 'تعذر التحقق من طريقة الدفع');
+          return true;
+        }
+        if (action.id == 'rider-22-fig-19:2463') return false;
+        _notice(c, 'هذه الطريقة غير متاحة'); return true;
+      }
+      if (_cashBooking != null && screen == 38) {
+        final booking = _cashBooking!;
+        if (t == 50) {
+          if (!booking.cancellationUnresolved && !booking.canConfirmCancellation) {
+            _notice(c,'اختر السبب وانتظر عرض رسوم صالح'); return true;
+          }
+          final ok = await booking.cancel();
+          if (_currentRoute(c)) {
+            if (ok && booking.trip?.status == 'cancelled') _go(c,50,replace:true);
+            else if(ok && !booking.cancellationUnresolved && !booking.canRequestCancellation) {
+              final next=_riderTripScreen();
+              if(next!=null)_go(c,next,replace:true);
+            } else _notice(c,booking.error ?? 'تعذر تأكيد الإلغاء');
+          }
+          return true;
+        }
+        if (t == null && !booking.cancellationUnresolved) { booking.resetCancellation(); return false; }
+        return true;
+      }
+      if (_cashBooking != null && screen == 56) return action.id != 'rider-56-fig-32:2662';
+      if (_cashBooking != null && [32,33,34,35,36,9,50].contains(screen)) {
+        if (screen == 50 && t == 2 && ['cancelled','noShow'].contains(_cashBooking!.trip?.status)) {
+          Navigator.of(c).pushNamedAndRemoveUntil('/screen/2',(r)=>false); return true;
+        }
+        if (_cashBooking!.cancellationUnresolved) { _go(c,38); return true; }
+        if ([32,33].contains(screen) && t == 38 && _cashBooking!.canRequestCancellation && _cancelReasons.isNotEmpty) {
+          _cashBooking!.resetCancellation(); _go(c,38); return true;
+        }
+        if (screen == 9 && t == 56 && _cashBooking!.trip?.status == 'completed') {
+          final ok = await _cashBooking!.loadReceipt();
+          if (_currentRoute(c)) {
+            if (ok) _go(c,56);
+            else _notice(c,_cashBooking!.error ?? 'الإيصال غير متاح');
+          }
+          return true;
+        }
+        if (screen == 34 && t == 35 && _cashBooking!.trip?.status == 'arrived') {
+          _go(c, 35); return true;
+        }
+        if (screen == 35 && t == null) { _go(c, 34, replace: true); return true; }
+        if ([32,33,35,36].contains(screen) && [33,34,36,37].contains(t)) {
+          await _refreshTrip(c, screen); return true;
+        }
+        if (screen == 9 && t == null) return false;
+        _notice(c, 'هذا الإجراء غير متاح بعد'); return true;
+      }
+      if (_fareSlots != null && [4, 5, 6].contains(screen)) {
+        if (t == null) {
+          if (_cashBooking?.unresolved == true) {
+            _notice(c, 'أعد تأكيد الحجز للتحقق من نتيجة الطلب'); return true;
+          }
+          _clearFare(); return false;
+        }
+        if (_cashBooking != null && t == 22) {
+          if (_cashBooking!.unresolved) {
+            _notice(c, 'تحقق من نتيجة الحجز السابق أولاً'); return true;
+          }
+          _go(c, 22); return true;
+        }
+        if (_cashBooking != null && t == 32) {
+          final booking = _cashBooking!;
+          bool success = false;
+          if (booking.unresolved) {
+            success = await booking.retryBooking();
+          } else {
+            final quote = _fareSlots!.quoteForScreen(screen);
+            final pickup = _farePickup, destination = _fareDestination;
+            if (quote == null || pickup == null || destination == null) {
+              _notice(c, 'انتهت صلاحية العرض'); return true;
+            }
+            if (!booking.cashConfirmed) {
+              _go(c, 22); return true;
+            }
+            success = await booking.book(quote,pickup,destination);
+          }
+          if (_currentRoute(c)) {
+            final next = _riderTripScreen();
+            if (success && next != null) {
+              _devicePickup?.clear();
+              _clearFare(); _go(c, next, replace: true);
+            } else {
+              _notice(c, booking.error ?? 'تعذر تأكيد الحجز');
+            }
+          }
+          return true;
+        }
+        if ([4, 5, 6].contains(t)) {
+          if (_cashBooking?.unresolved == true) {
+            _notice(c, 'تحقق من نتيجة الحجز أولاً'); return true;
+          }
+          if (_fareSlots!.selectScreen(t!)) {
+            _go(c, t, replace: true);
+          } else {
+            _notice(c, 'العرض غير متاح أو انتهت صلاحيته');
+          }
+          return true;
+        }
+        // No payment or booking call until TRP/FIN acceptance.
+        _notice(c, 'الحجز والدفع غير متاحين بعد');
+        return true;
+      }
+      if (_fareSlots != null && screen == 42) {
+        if (t == null) { _clearFare(); return false; }
+        if (t == 32 && _fareDestination != null) {
+          await _loadFare(c, _fareDestination!, replace: true);
+        } else if(t==20&&_devicePickup!=null&&_fareDestination!=null) {
+          await _beginDevicePickup(c,destination:_fareDestination);
+        } else {
+          _notice(c, 'تغيير نقطة الانطلاق يتطلب تحديد الموقع');
         }
         return true;
       }
@@ -861,6 +3116,65 @@ final class OriginalDesignRuntime extends DesignRuntime {
       if (t == null) return false;
       if ([2, 3, 8, 10, 13, 21, 31, 47, 51].contains(t)) return false;
     } else if (role == 'captain') {
+      if (_dispatch != null) {
+        final d = _dispatch!;
+        if (screen == 53 && t == 1) { _go(c,1,replace:true); return true; }
+
+        if (screen == 1 && t == 2) { await _openOffer(c); return true; }
+        if (screen == 2 && t == 3) { await _respondOffer(c,accept:true); return true; }
+        if (screen == 2 && t == 52) {
+          if (d.expired && !d.unresolved) _go(c,38,replace:true);
+          else if (d.offer != null && !d.unresolved) { _rejectReason = null; _go(c,52); }
+          return true;
+        }
+        if (screen == 52) {
+          if (t == 1) { await _respondOffer(c,accept:false); return true; }
+          final reason = const {
+            'captain-52-local-2-None-20-120':'distance_too_far',
+            'captain-52-local-3-None-20-196':'unavailable',
+            'captain-52-local-4-None-20-272':'other',
+          }[action.id];
+          if (reason != null && !d.unresolved) { _rejectReason = reason; return false; }
+          if (t == null && !d.unresolved) return false;
+          return true;
+        }
+        if (screen == 38) {
+          Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false); return true;
+        }
+        if (screen == 3 && t == 4) { await _captainTransition(c,'arrive'); return true; }
+        if(screen==4&&t==31&&dependencies.enableReportedNoShow&&
+            d.trip?.status=='arrived'&&!d.busy&&(!d.unresolved||d.pendingKind=='noShow')){
+          _go(c,31);return true;
+        }
+        if(screen==31){
+          if(t==null&&!d.busy&&!d.unresolved)return false;
+          if(t==1&&dependencies.enableReportedNoShow&&d.trip?.status=='arrived')
+            await _captainTransition(c,'noShow');
+          return true;
+        }
+        if (screen == 4 && t == 5 && d.trip?.status == 'arrived' && !d.unresolved) {
+          _go(c,5,replace:true); return true;
+        }
+        if (screen == 5 && t == 6) { await _captainTransition(c,'start'); return true; }
+        if (screen == 5 && t == null && !d.unresolved) {
+          field('trip-start-input').clear(); _go(c,4,replace:true); return true;
+        }
+        if (screen == 6 && t == 7) { await _captainTransition(c,'complete'); return true; }
+        if (screen == 7 && t == 28) { await _captainTransition(c,'cash'); return true; }
+        if ([2,3,4,5,6,7,52].contains(screen)) {
+          _notice(c,'هذا الإجراء غير متاح'); return true;
+        }
+        if ([1,21].contains(screen) && (d.unresolved || d.trip != null) && [21,1].contains(t)) {
+          _notice(c,'تحقق من الرحلة الحالية أولاً'); return true;
+        }
+      }
+      if (_duty != null && screen == 1 && t == 21) {
+        await _setDuty(c, false); return true;
+      }
+      if (_duty != null && screen == 21 && t == 1) {
+        await _setDuty(c, true); return true;
+      }
+      if (_duty != null && [1,21].contains(screen) && t == 8) return false;
       if (screen == 45 && t == 15) {
         await _saveProfile(c, 15);
         return true;
@@ -911,6 +3225,46 @@ final class OriginalDesignRuntime extends DesignRuntime {
   @override
   void dispose() {
     _disposed = true;
+    ++_pollEpoch;_tripPollTimer?.cancel();_pollRoutes.clear();
+    _clearTracking();
+    if(dependencies.tripPollInterval!=null)WidgetsBinding.instance.removeObserver(this);
+    auth.removeListener(_syncFareSession);
+    _fare?.removeListener(_changed);
+    _fare?.dispose();
+    _devicePickup?.removeListener(_changed);
+    _devicePickup?.dispose();
+    _controlPricing?.removeListener(_changed);
+    _controlPricing?.dispose();
+    _cashBooking?.removeListener(_changed);
+    _cashBooking?.dispose();
+    _ratings?.removeListener(_changed);
+    _ratings?.dispose();
+    _operatorCancel?.removeListener(_changed);
+    _operatorCancel?.dispose();
+    _reassign?.removeListener(_changed);
+    _reassign?.dispose();
+    _controlTrips?.removeListener(_changed);
+    _controlTrips?.dispose();
+    _history?.removeListener(_changed);
+    _history?.dispose();
+    _gps?.removeListener(_changed);
+    _gps?.dispose();
+    _dispatch?.removeListener(_changed);
+    _dispatch?.dispose();
+    _duty?.removeListener(_changed);
+    _duty?.dispose();
+    _cashEarnings?.removeListener(_changed);
+    _cashEarnings?.dispose();
+    _wallet?.removeListener(_changed);
+    _wallet?.dispose();
+    auth.removeListener(_syncReadSessions);
+    _inbox?.removeListener(_changed);
+    _inbox?.dispose();
+    _categories?.removeListener(_changed);
+    _categories?.dispose();
+    auth.removeListener(_syncReportSession);
+    _reporting?.removeListener(_changed);
+    _reporting?.dispose();
     for (final c in [auth, profile, places, locations]) {
       c.removeListener(_changed);
     }

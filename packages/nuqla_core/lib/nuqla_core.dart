@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 /// Runtime adapter for the original generated design, not a replacement screen.
 abstract class DesignRuntime extends ChangeNotifier {
   Widget value(String key, Text original);
+  double? metric(String key) => null;
+  Widget mapSlot(BuildContext context,String key,Container original)=>original;
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
   void longPress(BuildContext context, int screen, ScreenAction action) {}
@@ -48,6 +50,51 @@ class DesignText extends StatelessWidget {
     );
     final runtime = _DesignScope.of(context);
     return runtime == null ? original : runtime.value(binding, original);
+  }
+}
+
+/// The exact original map artwork remains the preview child. A runtime
+/// may replace only that existing map rectangle with real geography.
+class DesignMapSlot extends StatelessWidget {
+  const DesignMapSlot(this.binding,{super.key,required this.child});
+  final String binding;
+  final Container child;
+  @override
+  Widget build(BuildContext context)=>
+      _DesignScope.of(context)?.mapSlot(context,binding,child)??child;
+}
+
+/// A numeric binding on an original chart bar. In review mode the exact
+/// original Container is returned. Runtime preserves the original width,
+/// color, radius and bottom baseline while using the actual measured height.
+class DesignMetricBar extends StatelessWidget {
+  const DesignMetricBar(this.binding, this.previewHeight, {super.key, required this.child});
+  final String binding;
+  final double previewHeight;
+  final Container child;
+
+  @override
+  Widget build(BuildContext context) {
+    final runtime = _DesignScope.of(context);
+    if (runtime == null) return child;
+    final ratio = runtime.metric(binding);
+    final width = child.constraints!.maxWidth;
+    final height = ratio == null || !ratio.isFinite
+        ? 0.0 : ratio.clamp(0.0, 1.0).toDouble() * 105.0;
+    return SizedBox(
+      width: width,
+      height: previewHeight,
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minHeight: height,
+        maxHeight: height,
+        child: DecoratedBox(
+          key: ValueKey(binding),
+          decoration: child.decoration!,
+          child: SizedBox(width: width, height: height),
+        ),
+      ),
+    );
   }
 }
 

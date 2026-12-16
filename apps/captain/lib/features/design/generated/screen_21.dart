@@ -147,8 +147,8 @@ class CaptainScreen21 extends StatelessWidget {
                 child: SizedBox(
                   width: 302,
                   height: 32,
-                  child: Text(
-                    "الحالة غير متصل",
+                  child: DesignText(
+                    "duty-status", "الحالة غير متصل",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -210,8 +210,8 @@ class CaptainScreen21 extends StatelessWidget {
                         child: SizedBox(
                           width: 246,
                           height: 15,
-                          child: Text(
-                            "استقبال الطلبات",
+                          child: DesignText(
+                            "duty-description", "استقبال الطلبات",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

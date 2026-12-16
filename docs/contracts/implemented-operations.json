@@ -14,5 +14,14 @@
   "updatePlace",
   "deletePlace",
   "searchLocations",
-  "reverseGeocode"
+  "reverseGeocode",
+  "listPricing",
+  "listCategories",
+  "listNotifications",
+  "readNotification",
+  "getWallet",
+  "listLedgerEntries",
+  "listPaymentMethods",
+  "confirmCashReceipt",
+  "getTrip"
 ]
