@@ -24,6 +24,7 @@ import '../trips/rider_cash_booking_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../device_location/captain_location_publisher.dart';
+import '../device_location/rider_device_pickup.dart';
 
 /// Binds existing Figma-generated screens to actual use cases. The generated
 /// geometry and the preview navigation registry remain the source of truth.
@@ -43,6 +44,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _fareSession = auth.session;
       controller.addListener(_changed);
       auth.addListener(_syncFareSession);
+    }
+    if(role=='rider'&&fareConfig!=null&&dependencies.pickupSource!=null&&dependencies.pickupPolicy!=null) {
+      _devicePickup=RiderDevicePickup(auth,dependencies.sessionApi,
+          dependencies.pickupSource!,dependencies.pickupPolicy!);
+      _devicePickup!.addListener(_changed);
     }
     if (role == 'rider' && dependencies.enableCashCycle && (fareConfig != null || dependencies.enableTripRecovery)) {
       _cashBooking = RiderCashBookingController(dependencies.api, auth, journal:dependencies.bookingJournal, cancellationJournal:dependencies.cancellationJournal,
@@ -112,6 +118,43 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   late final PlacesController places;
   late final LocationSearchController locations;
   RiderFareSlots? _fareSlots;
+  RiderDevicePickup? _devicePickup;
+  Address? _pickupDestination;
+  Session? _pickupSession;
+
+  Future<void> _beginDevicePickup(BuildContext c,{Address? destination})async {
+    final device=_devicePickup,session=auth.session;
+    if(device==null||session==null||device.busy||!_currentRoute(c))return;
+    if(dependencies.enableTripRecovery&&!await _recoverTrip(c))return;
+    if(_cashBooking?.unresolved==true||_cashBooking?.cancellationUnresolved==true) {
+      _notice(c,'تحقق من نتيجة الطلب السابق أولاً');return;
+    }
+    final trip=_cashBooking?.trip;
+    if(trip!=null&&!['completed','cancelled'].contains(trip.status)) {
+      final next=_riderTripScreen();if(next!=null)_go(c,next,replace:true);return;
+    }
+    if(!_currentRoute(c)||!identical(auth.session,session))return;
+    device.clear();_clearFare();
+    _pickupDestination=destination;_pickupSession=session;
+    _go(c,20);
+  }
+
+  String _pickupText(String key) {
+    final device=_devicePickup,candidate=device?.candidate;
+    if(key=='pickup-map')return 'خريطة غير حية';
+    if(device==null)return key=='pickup-title'?'تحديد الموقع غير متاح':'—';
+    return switch(key) {
+      'pickup-title'=>candidate?.label??(device.busy?'جارٍ تحديد الموقع':'حدد موقع الانطلاق'),
+      'pickup-detail'=>candidate==null?(device.error??'تحقق من الموقع الدقيق'):
+          '${candidate.point.latitude.toStringAsFixed(6)}, ${candidate.point.longitude.toStringAsFixed(6)}',
+      'pickup-confirm'=>device.busy?'جارٍ التحقق':candidate==null?'إعادة المحاولة':'تأكيد الموقع',
+      'pickup-settings-title'=>'خدمات الموقع',
+      'pickup-settings-info'=>'تحقق من إذن الموقع الدقيق',
+      'pickup-settings-action'=>'تحديد الموقع',
+      _=>'—',
+    };
+  }
+
   Session? _fareSession;
   Address? _farePickup, _fareDestination;
   int _fareGeneration = 0;
@@ -131,6 +174,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final session = auth.busy ? null : auth.session;
     if (!identical(session, _fareSession)) {
       _fareSession = session;
+      _pickupDestination=null;_pickupSession=null;
       _clearFare();
     }
   }
@@ -160,10 +204,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _fareDestination = destination;
     _fareLoading = true;
     try {
-      final pickup = await config.confirmedPickup(session);
+      final pickup = _devicePickup!=null?_devicePickup!.confirmed(session):await config.confirmedPickup(session);
       if (!_fareCurrent(c, generation, session)) return;
       if (pickup == null || pickup.id == destination.id || pickup.point == destination.point) {
-        _notice(c, 'حدد نقطة انطلاق مختلفة أولاً');
+        if(_devicePickup!=null) {
+          _fareLoading=false;
+          await _beginDevicePickup(c,destination:destination);
+        } else _notice(c, 'حدد نقطة انطلاق مختلفة أولاً');
         return;
       }
       _farePickup = pickup;
@@ -1108,6 +1155,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key.startsWith('pickup-')) {
+      final candidate=_devicePickup?.candidate;
+      final text=_replacement(original,_pickupText(key));
+      // Full canonical address remains accessible even if the original title
+      // slot is shorter than the provider address.
+      return key=='pickup-title'&&candidate!=null
+          ? Tooltip(message:candidate.formattedAddress,child:text):text;
+    }
     if (key.startsWith('offer-')) return _replacement(original,_dispatchText(key));
     if (key.startsWith('captain-trip-')) return _replacement(original,_captainTripText(key));
     if (key == 'trip-cancel-reason') return _cancellationSelector(original);
@@ -1457,6 +1512,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         _dispatch?.trip!=null&&!_gps!.authorized) {
       unawaited(_gps!.authorize());
     }
+    if(role=='rider'&&screen==20&&_devicePickup!=null&&
+        identical(_pickupSession,auth.session)) {
+      unawaited(_devicePickup!.capture());
+    }
     if (_cashBooking != null && screen == 22) _cashBooking!.loadCash();
     if (_cashBooking != null && screen == 35) _cashBooking!.loadCode();
     if (role == 'captain' && screen == 5 && _dispatch?.pendingKind != 'start') {
@@ -1694,6 +1753,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
 
     if (role == 'rider') {
+      if(_devicePickup!=null&&screen.number==20) {
+        if(_devicePickup!.busy)return [];
+        return list.map((a)=>ScreenAction(a.id,_pickupText('pickup-confirm'),a.rect,a.target,visible:a.visible)).toList();
+      }
+      if(_devicePickup!=null&&screen.number==30) {
+        return list.map((a)=>ScreenAction(a.id,'تحديد الموقع',a.rect,a.target,visible:a.visible)).toList();
+      }
       if (screen.number == 38) return list.where((a)=>_cashBooking?.cancellationUnresolved != true || a.target == 50).toList();
       if (screen.number == 56) return list.where((a)=>a.id == 'rider-56-fig-32:2662').toList();
       if (screen.number == 3) {
@@ -2079,6 +2145,25 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if (role == 'rider') {
+      final device=_devicePickup;
+      if(device!=null&&((screen==3&&t==20&&_editor==null)||
+          (screen==2&&t==30)||(screen==30&&t==2))) {
+        await _beginDevicePickup(c);return true;
+      }
+      if(device!=null&&screen==20) {
+        if(device.busy)return true;
+        if(!identical(_pickupSession,auth.session)) {
+          device.clear();_notice(c,'أعد تحديد نقطة الانطلاق');return true;
+        }
+        final displayed=device.candidate;
+        if(displayed==null) {await device.capture();return true;}
+        if(!device.confirm(displayed)){_notice(c,'تعذر تأكيد الموقع');return true;}
+        final destination=_pickupDestination;
+        _pickupDestination=null;_pickupSession=null;
+        if(destination!=null)await _loadFare(c,destination,replace:true);
+        else _go(c,3,replace:true);
+        return true;
+      }
       if (screen == 13 && t == 8) {
         await _saveProfile(c, 8);
         return true;
@@ -2092,6 +2177,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if (screen == 3 && t == null && _editor != null) {
         return false;
+      }
+      if(device!=null&&((screen==3&&t==null&&_editor==null)||(screen==2&&t==3))) {
+        device.clear();_pickupDestination=null;_pickupSession=null;
       }
       if (screen == 3 && t == 29) {
         await _search(c);
@@ -2206,6 +2294,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           if (_currentRoute(c)) {
             final next = _riderTripScreen();
             if (success && next != null) {
+              _devicePickup?.clear();
               _clearFare(); _go(c, next, replace: true);
             } else {
               _notice(c, booking.error ?? 'تعذر تأكيد الحجز');
@@ -2232,6 +2321,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if (t == null) { _clearFare(); return false; }
         if (t == 32 && _fareDestination != null) {
           await _loadFare(c, _fareDestination!, replace: true);
+        } else if(t==20&&_devicePickup!=null&&_fareDestination!=null) {
+          await _beginDevicePickup(c,destination:_fareDestination);
         } else {
           _notice(c, 'تغيير نقطة الانطلاق يتطلب تحديد الموقع');
         }
@@ -2393,6 +2484,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     auth.removeListener(_syncFareSession);
     _fare?.removeListener(_changed);
     _fare?.dispose();
+    _devicePickup?.removeListener(_changed);
+    _devicePickup?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
     _cashBooking?.removeListener(_changed);

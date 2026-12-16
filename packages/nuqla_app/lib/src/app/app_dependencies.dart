@@ -7,6 +7,8 @@ import '../authentication/domain/session_vault.dart';
 import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
 import '../device_location/captain_location_publisher.dart';
+import '../device_location/rider_device_pickup.dart';
+export '../device_location/rider_device_pickup.dart' show RiderPickupPolicy;
 import '../trips/trip_recovery.dart';
 export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
 export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, BackgroundTripLocationSource, CaptainLocationPolicy;
@@ -28,7 +30,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), this.riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -43,6 +45,28 @@ final class AppDependencies {
     _transport = TimeoutClient(transport ?? http.Client());
     _repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
+    this.riderFareQualification=riderFareQualification;
+    if(role=='rider'&&enableCashCycle) {
+      final nativeEnabled=const bool.fromEnvironment('NUQLA_RIDER_GPS');
+      if(riderLocationSource!=null||riderPickupPolicy!=null) {
+        if(riderLocationSource==null||riderPickupPolicy==null||riderFareQualification==null)
+          throw ArgumentError('Pickup source, policy and fare category configuration required');
+        pickupSource=riderLocationSource;pickupPolicy=riderPickupPolicy;
+      } else if(nativeEnabled&&!kIsWeb&&defaultTargetPlatform==TargetPlatform.android) {
+        pickupSource=const AndroidRiderLocationSource();
+        pickupPolicy=RiderPickupPolicy(
+          maximumAge:const Duration(seconds:int.fromEnvironment('NUQLA_RIDER_GPS_MAX_AGE_SECONDS')),
+          confirmationLifetime:const Duration(seconds:int.fromEnvironment('NUQLA_RIDER_PICKUP_LIFETIME_SECONDS')),
+          maximumAccuracyMeters:(const int.fromEnvironment('NUQLA_RIDER_GPS_MAX_ACCURACY_METERS')).toDouble(),
+          maximumSnapMeters:(const int.fromEnvironment('NUQLA_RIDER_PICKUP_MAX_SNAP_METERS')).toDouble());
+        this.riderFareQualification??=RiderFareQualification(
+          economyCategoryId:const String.fromEnvironment('NUQLA_ECONOMY_CATEGORY_ID'),
+          taxiCategoryId:const String.fromEnvironment('NUQLA_TAXI_CATEGORY_ID'),
+          familyCategoryId:const String.fromEnvironment('NUQLA_FAMILY_CATEGORY_ID'),
+          confirmedPickup:(_)async=>null);
+      }
+    }
+
     if(enableTripRecovery && enableCashCycle && role=='rider') {
       this.bookingJournal=bookingJournal??SecureBookingJournal(uri);
       this.cancellationJournal=cancellationJournal??SecureCancellationJournal(uri);
@@ -85,7 +109,9 @@ final class AppDependencies {
   CaptainCommandJournal? captainCommandJournal;
   DeviceLocationSource? locationSource;
   CaptainLocationPolicy? locationPolicy;
-  final RiderFareQualification? riderFareQualification;
+  RiderFareQualification? riderFareQualification;
+  DeviceLocationSource? pickupSource;
+  RiderPickupPolicy? pickupPolicy;
   final ControlPricingScope? controlPricingScope;
   NuqlaClient sessionApi(Session session) => NuqlaClient(baseUri:api.baseUri,transport:_transport,
       accessToken:() async=>!auth.busy && identical(auth.session,session)?session.accessToken:null);

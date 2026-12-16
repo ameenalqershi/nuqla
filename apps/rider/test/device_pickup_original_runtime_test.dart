@@ -1,0 +1,123 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_app/src/device_location/rider_device_pickup.dart';
+import 'package:nuqla_rider/navigation_registry.dart';
+import 'original_runtime_test.dart' show MemoryVault,actor,session,address,jsonResponse,tapKey;
+
+final class FakePickup implements DeviceLocationSource {
+  bool allowed=false,stale=false;
+  double accuracy=5;
+  int reads=0,permissions=0,cancels=0;
+  @override
+  Future<bool> authorize()async{permissions++;return allowed;}
+  @override
+  Future<LocationUpdate> read()async{
+    reads++;
+    final time=DateTime.now().toUtc().subtract(Duration(seconds:stale?60:1));
+    final stamp=DateTime.fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch,isUtc:true);
+    return LocationUpdate(point:const GeoPoint(latitude:15.34,longitude:44.21),
+      recordedAt:stamp,accuracyMeters:accuracy,sequence:stamp.millisecondsSinceEpoch);
+  }
+  @override
+  Future<void> cancel()async{cancels++;}
+}
+RiderPickupPolicy get policy=>RiderPickupPolicy(maximumAge:const Duration(seconds:15),
+  maximumAccuracyMeters:10,maximumSnapMeters:50,confirmationLifetime:const Duration(minutes:2));
+
+void main(){
+  testWidgets('native rider bridge preserves observed coordinates and timestamp', (tester)async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<String>[];
+    messenger.setMockMethodCallHandler(AndroidRiderLocationSource.channel,(call)async{
+      calls.add(call.method);
+      if(call.method=='authorize')return true;
+      if(call.method=='read')return {'latitude':15.34,'longitude':44.21,'accuracy':4.0,'timeMillis':1780000000000};
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(AndroidRiderLocationSource.channel,null));
+    const source=AndroidRiderLocationSource();
+    expect(await source.authorize(),isTrue);
+    final fix=await source.read();
+    expect(fix.point.latitude,15.34);expect(fix.accuracyMeters,4);
+    expect(fix.recordedAt.millisecondsSinceEpoch,fix.sequence);
+    await source.cancel();expect(calls,['authorize','read','cancel']);
+  });
+  testWidgets('original destination and R20 use real GPS, reject denied/stale/far fixes and quote only after confirmation',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    const economy='55555555-5555-4555-8555-555555555555';
+    const taxi='66666666-6666-4666-8666-666666666666';
+    const family='77777777-7777-4777-8777-777777777777';
+    const pickup=Address(id:'88888888-8888-4888-8888-888888888888',
+      label:'عنوان انطلاق فعلي',formattedAddress:'عنوان انطلاق فعلي، صنعاء',
+      point:GeoPoint(latitude:15.3401,longitude:44.2101));
+    const distant=Address(id:'99999999-9999-4999-8999-999999999999',
+      label:'عنوان بعيد',formattedAddress:'عنوان بعيد',point:GeoPoint(latitude:15.6,longitude:44.5));
+    final now=DateTime.now().toUtc();
+    final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      categoryId:economy,categoryName:'اقتصادي',seats:4,
+      amount:const Money(minorUnits:490,currency:'YER'),
+      distanceMeters:1500,durationSeconds:90,pickupEtaMinSeconds:45,
+      pickupEtaMaxSeconds:60,available:true,expiresAt:now.add(const Duration(minutes:5)),tariffVersion:1);
+    final gps=FakePickup();
+    var reverse=0,fares=0,far=true;
+    final deps=AppDependencies(role:'rider',enableCashCycle:true,
+      riderLocationSource:gps,riderPickupPolicy:policy,
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      riderFareQualification:RiderFareQualification(economyCategoryId:economy,
+        taxiCategoryId:taxi,familyCategoryId:family,confirmedPickup:(_)async{
+          throw StateError('Device capture must not fall back to a supplied pickup');
+        }),
+      transport:MockClient((r)async{
+        expect(r.headers['authorization'],'Bearer access-token-verified');
+        switch(r.url.path){
+          case '/api/v1/me/places':return jsonResponse({'items':[]});
+          case '/api/v1/locations/search':return jsonResponse(AddressPage(items:[address]).toJson());
+          case '/api/v1/locations/reverse':
+            reverse++;expect(r.method,'POST');
+            expect(jsonDecode(r.body),const GeoPoint(latitude:15.34,longitude:44.21).toJson());
+            return jsonResponse((far?distant:pickup).toJson());
+          case '/api/v1/fare-quotes/options':
+            fares++;expect(jsonDecode(r.body),FareRequest(pickup:pickup,destination:address).toJson());
+            return jsonResponse(FareOptions(quotes:[quote]).toJson());
+          default:throw StateError('Unexpected request ${r.url.path}');
+        }
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:2,dependencies:deps));
+    await tester.pumpAndSettle();
+    await tapKey(tester,'rider-02-fig-19:1982');
+    await tester.enterText(find.byKey(const ValueKey('design-field-query')),'صنعاء');
+    await tapKey(tester,'design-search-submit');
+    await tapKey(tester,'rider-29-fig-19:2046');
+    expect(find.byKey(const ValueKey('screen-20')),findsOneWidget);
+    expect(gps.permissions,1);expect(gps.reads,0);expect(fares,0);
+    gps.allowed=true;gps.stale=true;
+    await tapKey(tester,'rider-20-fig-19:2038');
+    expect(reverse,0);expect(fares,0);
+    gps.stale=false;gps.accuracy=80;
+    await tapKey(tester,'rider-20-fig-19:2038');
+    expect(reverse,0);expect(fares,0);
+    gps.accuracy=5;
+    await tapKey(tester,'rider-20-fig-19:2038');
+    expect(reverse,1);expect(fares,0);
+    expect(find.text('عنوان بعيد'),findsNothing);
+    far=false;
+    await tapKey(tester,'rider-20-fig-19:2038');
+    expect(reverse,2);expect(fares,0);
+    expect(find.text('عنوان انطلاق فعلي'),findsOneWidget);
+    expect(find.text('15.340100, 44.210100'),findsOneWidget);
+    expect(find.text('تأكيد الموقع'),findsOneWidget);
+    await tapKey(tester,'rider-20-fig-19:2038');
+    expect(fares,1);expect(find.byKey(const ValueKey('screen-4')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
