@@ -183,6 +183,7 @@
       "issue": 13,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        ".github/workflows/ci.yml",
         "apps/captain/android/app/src/main/AndroidManifest.xml",
         "apps/captain/android/app/src/main/kotlin/com/nuqla/nuqla_captain/MainActivity.kt",
         "apps/captain/lib/features/design/generated/screen_03.dart",
