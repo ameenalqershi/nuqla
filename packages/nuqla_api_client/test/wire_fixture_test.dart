@@ -196,6 +196,7 @@ Map<String,dynamic> roundTrip(String name, Map<String,dynamic> value) => switch(
   'DemandForecast' => DemandForecast.fromJson(value).toJson(),
   'ServiceStatus' => ServiceStatus.fromJson(value).toJson(),
   'AuditDetail' => AuditDetail.fromJson(value).toJson(),
+  'PushDeviceInput' => PushDeviceInput.fromJson(value).toJson(),
   'StaffRolePage' => StaffRolePage.fromJson(value).toJson(),
   'TripStatusEventPage' => TripStatusEventPage.fromJson(value).toJson(),
   'OperationsDashboard' => OperationsDashboard.fromJson(value).toJson(),

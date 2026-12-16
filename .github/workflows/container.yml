@@ -1,0 +1,23 @@
+name: Server container
+on:
+  pull_request:
+    paths: ['backend/**', 'docs/contracts/**', 'infra/docker/**', '.github/workflows/container.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the production compose file
+        working-directory: infra/docker
+        run: |
+          sed -e 's/^NUQLA_API_DOMAIN=$/NUQLA_API_DOMAIN=api.example.invalid/' -e 's/^NUQLA_POSTGRES_PASSWORD=$/NUQLA_POSTGRES_PASSWORD=ci-only/' .env.example > .env
+          docker compose -f compose.production.yaml config --quiet
+      - run: docker build -f backend/Dockerfile -t nuqla-api .
+      - name: The image starts as an unprivileged user and answers
+        run: |
+          test "$(docker run --rm --entrypoint id nuqla-api -u)" != 0
+          docker run -d --name api -p 127.0.0.1:18080:8080 nuqla-api
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/api/v1/health && exit 0; sleep 1; done
+          docker logs api; exit 1

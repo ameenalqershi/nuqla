@@ -884,6 +884,9 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/expenses/summary', authenticated: true, query: {if (from != null) "from": from.toUtc().toIso8601String(), if (to != null) "to": to.toUtc().toIso8601String()});
     return ExpenseSummary.fromJson(result!);
   }
+  Future<void> registerPushDevice({required PushDeviceInput body}) async {
+    await _send('PUT', '/api/v1/notifications/devices/current', authenticated: true, body: body.toJson());
+  }
   Future<Incident> assignIncident({required IncidentAssignment body, required String id, required String idempotencyKey, required String ifMatch}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");

@@ -24,7 +24,8 @@ namespace Nuqla.Api.Composition;
 /// <summary>One real, explicitly configured host composition for the bounded
 /// cash lifecycle. Default Program still exposes only its qualified manifest.
 /// No seed data, permissive evidence, default commercial values or fake map
-/// provider. The current development SMS adapter cannot support production.</summary>
+/// provider. Outside Development and Testing the host starts only with real
+/// providers, stable keys and the owner's explicit approval.</summary>
 public sealed record CashCycleComposition(bool Trips,bool Finance)
 {
     public static CashCycleComposition Configure(WebApplicationBuilder builder)
@@ -36,7 +37,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         var financial=finance.GetValue<bool?>("Enabled")??false;
         if(!trips&&!financial)return new(false,false);
         if(!builder.Environment.IsDevelopment()&&!builder.Environment.IsEnvironment("Testing"))
-            throw new InvalidOperationException("Cash qualification host requires Development or Testing; production identity and provider gates are not approved.");
+            RequireProduction(builder,cycle);
         if(string.IsNullOrWhiteSpace(configuration.GetConnectionString("Nuqla")))
             throw new InvalidOperationException("Explicit Nuqla database configuration required.");
         if(builder.Environment.IsDevelopment()&&
@@ -55,6 +56,19 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 Required<int>(finance,"MaximumSettlementTrips")),Seconds(finance,"ApprovalLifetimeSeconds"));
         }
         return new(trips,financial);
+    }
+
+    private static void RequireProduction(WebApplicationBuilder builder,IConfigurationSection cycle)
+    {
+        var c=builder.Configuration;
+        var missing=new List<string>();
+        if(cycle.GetValue<bool?>("ProductionApproved")!=true)missing.Add("CashCycle:ProductionApproved");
+        if(string.IsNullOrWhiteSpace(c["Sms:Provider"])||c["Sms:Provider"]=="Development")missing.Add("Sms:Provider");
+        if(System.Text.Encoding.UTF8.GetByteCount(c["Identity:OtpHashKey"]??"")<32)missing.Add("Identity:OtpHashKey");
+        // Lost protection keys would silently lock every administrator out.
+        if(c["Identity:KeyDirectory"] is not {Length:>0} keys||!Path.IsPathFullyQualified(keys))missing.Add("Identity:KeyDirectory");
+        if(string.IsNullOrWhiteSpace(c["AllowedHosts"])||c["AllowedHosts"]!.Contains('*'))missing.Add("AllowedHosts");
+        if(missing.Count>0)throw new InvalidOperationException("Production is not ready. Set: "+string.Join(", ",missing));
     }
 
     private static void RegisterTrips(WebApplicationBuilder builder,IConfigurationSection c)

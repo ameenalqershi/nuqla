@@ -1,0 +1,9 @@
+**
+!backend/src
+!backend/*.props
+!backend/*.targets
+!backend/global.json
+!docs/contracts
+**/bin
+**/obj
+**/.env*

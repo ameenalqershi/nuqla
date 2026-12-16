@@ -1,0 +1,65 @@
+# Single-server deployment. Copy .env.example to .env, fill it in, then follow docs/KEYS.ar.md.
+name: nuqla
+x-api: &api
+  build:
+    context: ../..
+    dockerfile: backend/Dockerfile
+  image: nuqla-api
+  env_file: [policy.env, .env]
+  environment: &environment
+    ASPNETCORE_ENVIRONMENT: Production
+    # Only Caddy can reach this container, so its forwarded client address is trusted.
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    ConnectionStrings__Nuqla: Host=postgres;Database=nuqla;Username=nuqla;Password=${NUQLA_POSTGRES_PASSWORD:?Set NUQLA_POSTGRES_PASSWORD}
+    Identity__KeyDirectory: /var/lib/nuqla/keys
+    AllowedHosts: ${NUQLA_API_DOMAIN:?Set NUQLA_API_DOMAIN}
+    MalwareScanner__Host: clamav
+    Push__FirebaseServiceAccountFile: /run/nuqla/firebase-service-account.json
+  volumes:
+    - keys:/var/lib/nuqla/keys
+    - ${NUQLA_FIREBASE_SERVICE_ACCOUNT:-/dev/null}:/run/nuqla/firebase-service-account.json:ro
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nuqla
+      POSTGRES_PASSWORD: ${NUQLA_POSTGRES_PASSWORD:?Set NUQLA_POSTGRES_PASSWORD}
+      POSTGRES_DB: nuqla
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuqla -d nuqla"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [signatures:/var/lib/clamav]
+  migrate:
+    <<: *api
+    command: ["--migrate"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    <<: *api
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      NUQLA_API_DOMAIN: ${NUQLA_API_DOMAIN:?Set NUQLA_API_DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on: [api]
+volumes:
+  database:
+  keys:
+  signatures:
+  certificates:

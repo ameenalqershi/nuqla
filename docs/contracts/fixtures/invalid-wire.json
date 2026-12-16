@@ -43240,6 +43240,69 @@
     }
   },
   {
+    "name": "PushDeviceInput",
+    "variant": "missing token",
+    "value": {
+      "platform": "android"
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "null token",
+    "value": {
+      "token": null,
+      "platform": "android"
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "missing platform",
+    "value": {
+      "token": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "null platform",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": null
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "unknown member",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": "android",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "token wrong type",
+    "value": {
+      "token": false,
+      "platform": "android"
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "platform wrong type",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": false
+    }
+  },
+  {
+    "name": "PushDeviceInput",
+    "variant": "platform enum",
+    "value": {
+      "token": "اختبار NUQLA",
+      "platform": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "StaffRolePage",
     "variant": "missing items",
     "value": {}

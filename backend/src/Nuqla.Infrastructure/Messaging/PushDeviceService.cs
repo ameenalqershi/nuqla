@@ -1,0 +1,29 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
+
+namespace Nuqla.Infrastructure.Messaging;
+
+public sealed class PushDeviceService(DbContext db, IUnitOfWork work, TimeProvider clock)
+{
+    public async Task RegisterAsync(AuthenticatedActor actor, PushDeviceInput request, CancellationToken ct)
+    {
+        if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
+        if (!PushDevice.ValidToken(request.Token)) throw AppFault.Invalid("معرّف الجهاز غير صالح");
+        // One phone changing accounts must not race with itself.
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(request.Token)));
+        await using var tx = await work.BeginAsync("push-device:" + digest, ct);
+        var now = clock.GetUtcNow();
+        var family = await db.Set<LoginSession>().AsNoTracking().Where(s => s.Id == actor.SessionId && s.ActorId == actor.Id &&
+            s.RevokedAt == null).Select(s => (Guid?)s.FamilyId).SingleOrDefaultAsync(ct) ?? throw AppFault.Forbidden();
+        var device = await db.Set<PushDevice>().SingleOrDefaultAsync(d => d.Token == request.Token, ct);
+        if (device is null) db.Add(new PushDevice(actor.Id, family, request.Token, request.Platform, now));
+        else device.Bind(actor.Id, family, request.Platform, now);
+        await tx.CommitAsync(ct);
+    }
+}

@@ -100,6 +100,15 @@ public static class SupportConfiguration
         attachments.HasIndex(x => new { x.TicketId, x.Id });
         attachments.HasOne<SupportTicket>().WithMany().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Restrict);
 
+        var devices = model.Entity<PushDevice>();
+        devices.ToTable("push_devices", schema, t =>
+            t.HasCheckConstraint("ck_push_device_platform", "\"Platform\" IN ('android','ios')"));
+        devices.HasKey(x => x.Id);
+        devices.Property(x => x.Id).ValueGeneratedNever();
+        devices.Property(x => x.Token).HasMaxLength(2048).IsRequired();
+        devices.Property(x => x.Platform).HasMaxLength(16).IsRequired();
+        devices.HasIndex(x => x.Token).IsUnique();
+        devices.HasIndex(x => new { x.ActorId, x.UpdatedAt });
     }
 
     private static string Encode(List<TicketMessage> messages) => JsonSerializer.Serialize(messages);

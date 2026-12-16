@@ -14,7 +14,8 @@ Run `dotnet run --project backend/src/Nuqla.Api -- --migrate`, then
 Development SMS writes a private JSON file named after the returned challenge ID;
 read its `code` to test the OTP screen. It is never exposed by an HTTP route.
 Remove expired test messages after testing. Production refuses the experimental
-sender; configure a real IOtpSender implementation before production launch.
+sender; `Sms__Provider=Twilio` selects the real one. Every production key is
+described in `docs/KEYS.ar.md`.
 
 Provision an administrator explicitly using `Bootstrap__Email`,
 `Bootstrap__Password` (14+ characters), and `Bootstrap__TotpSecret` (base32,
