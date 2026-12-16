@@ -13,7 +13,7 @@
     },
     {
       "issue": 5,
-      "agent": "nuqla-owner-takeover-01",
+      "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
         "backend/src/Nuqla.Application/Authorization",
         "backend/src/Nuqla.Domain/Authorization",
@@ -23,8 +23,8 @@
         "backend/tests/Nuqla.UnitTests/Authorization"
       ],
       "claimedAt": "2026-12-14T21:48:07.057Z",
-      "recoveredFrom": "id02-agent2-20261215-0027",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/1#issuecomment-7715963453"
+      "recoveredFrom": "nuqla-owner-takeover-01",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/8#issuecomment-7782726671"
     },
     {
       "issue": 6,
