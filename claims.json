@@ -164,13 +164,18 @@
       "issue": 12,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_02.dart",
+        "apps/captain/lib/features/design/generated/screen_38.dart",
+        "apps/captain/lib/features/design/generated/screen_52.dart",
+        "apps/captain/test/dispatch_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Dispatch",
         "backend/src/Nuqla.Application/Dispatch",
         "backend/src/Nuqla.Domain/Dispatch",
         "backend/src/Nuqla.Infrastructure/Dispatch",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/DispatchConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Dispatch",
-        "backend/tests/Nuqla.UnitTests/Dispatch"
+        "backend/tests/Nuqla.UnitTests/Dispatch",
+        "packages/nuqla_app/lib/src/dispatch"
       ],
       "claimedAt": "2026-12-14T01:52:31.478Z"
     },
