@@ -236,13 +236,18 @@
       "issue": 18,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_08.dart",
+        "apps/captain/test/cash_earnings_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Finance",
         "backend/src/Nuqla.Application/Finance",
         "backend/src/Nuqla.Domain/Finance",
         "backend/src/Nuqla.Infrastructure/Finance",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FinanceConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Finance",
-        "backend/tests/Nuqla.UnitTests/Finance"
+        "backend/tests/Nuqla.UnitTests/Finance",
+        "packages/nuqla_app/lib/src/finance",
+        "packages/nuqla_core/lib/nuqla_core.dart",
+        "tools/verify-original-design.mjs"
       ],
       "claimedAt": "2026-12-16T00:00:48.908Z"
     },
