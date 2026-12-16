@@ -34,6 +34,10 @@ public static class MessagingComposition
         }
     }
 
+    /// <summary>Trip events reach the inbox of both parties, and their phones when push is on.</summary>
+    public static void AddTripNotices(this IServiceCollection services) =>
+        services.ConfigureDbContext<NuqlaDbContext>(o => o.AddInterceptors(new TripNoticeInterceptor()));
+
     /// <summary>Off unless Push:Enabled. Then the Firebase service account must be valid.</summary>
     public static bool AddPush(this WebApplicationBuilder builder)
     {

@@ -59,7 +59,7 @@ public sealed class NoticePushConsumer(INoticePushStore store, ISupportPushProvi
         // Classification is not persisted on the notice. Fail closed for every
         // broadcast push when marketing consent is absent; inbox remains private.
         // A push delayed by an outage is stale; the inbox still has the notice.
-        if (eligibility is null || !eligibility.PushEnabled || clock.GetUtcNow() - notice.CreatedAt > TimeSpan.FromDays(1) ||
+        if (eligibility is null || !eligibility.PushEnabled || clock.GetUtcNow() - notice.CreatedAt > notice.PushLifetime ||
             (notice.Kind == "broadcast" && !eligibility.MarketingEnabled))
         {
             await store.CompleteAsync(eventId, clock.GetUtcNow(), ct);

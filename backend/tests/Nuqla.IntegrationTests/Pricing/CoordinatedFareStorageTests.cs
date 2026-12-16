@@ -186,6 +186,12 @@ public sealed class CoordinatedFareStorageTests
         var options = new DbContextOptionsBuilder<NuqlaDbContext>();
         NuqlaDbContext.Configure(options, cs.ConnectionString);
         NuqlaDbContext Context() => new(options.Options);
+        async Task<string[]> Notices(Guid to,Guid trip)
+        {
+            await using var db=Context();
+            var titles=await db.Set<Nuqla.Domain.Support.RecipientNotice>().Where(n=>n.RecipientId==to&&n.ResourceId==trip).Select(n=>n.Title).ToListAsync();
+            return titles.Order(StringComparer.Ordinal).ToArray();
+        }
         var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
         var clock = new TestClock { Now = now };
         var rider = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
@@ -287,6 +293,7 @@ public sealed class CoordinatedFareStorageTests
             }
             builder.Configuration.AddInMemoryCollection(configuration);
             builder.AddNuqla();
+            Nuqla.Api.Messaging.MessagingComposition.AddTripNotices(builder.Services);
             builder.Services.AddFleetCatalog();
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
@@ -1148,6 +1155,11 @@ public sealed class CoordinatedFareStorageTests
                         Assert.Equal("changed",final.CancellationReasonCode);
                     }
                 Assert.Null((await new EfFleetDutyStore(verify).ReadAsync(replacementId,default)).Snapshot.AssignedTrip);
+                // Both parties learn of each step once, replays included.
+                Assert.Equal(["أُلغيت الرحلة","تم العثور على كابتن","تم العثور على كابتن","نبحث عن كابتن آخر"],await Notices(rider.Id,assignment.Id));
+                var requests=await verify.Set<DispatchOffer>().CountAsync(o=>o.TripId==assignment.Id&&o.CaptainId==frozen.CaptainId);
+                Assert.Equal(Enumerable.Repeat("طلب رحلة جديد",requests).Append("لم تعد الرحلة لديك").ToArray(),await Notices(frozen.CaptainId,assignment.Id));
+                Assert.Equal(["أُلغيت الرحلة","طلب رحلة جديد"],await Notices(replacementId,assignment.Id));
                 return;
             }
             // Cancel the assigned trip, then book a third category and reject
@@ -1311,6 +1323,7 @@ public sealed class CoordinatedFareStorageTests
                 using(var noTracking=await Tracking(fourth.Id,"location",token))
                     Assert.Equal(HttpStatusCode.NotFound,noTracking.StatusCode);
                 Assert.Empty(await verify.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
+                Assert.Equal(["أُغلقت الرحلة","تم العثور على كابتن","وصل الكابتن"],await Notices(rider.Id,fourth.Id));
                 return;
             }
             using(var codeDenied=await StartCode(captainToken))Assert.Equal(HttpStatusCode.Forbidden,codeDenied.StatusCode);
@@ -1541,6 +1554,10 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(HttpStatusCode.TooManyRequests, denied.StatusCode);
             Assert.Equal(calls, io.RouteCalls);
             Assert.Equal(policyCalls, policy.Calls);
+            Assert.Equal(["انتهت الرحلة","تم العثور على كابتن","وصل الكابتن"],await Notices(rider.Id,fourth.Id));
+            // The rider cancelled that trip, so only its captain is told.
+            Assert.Equal(["تم العثور على كابتن"],await Notices(rider.Id,assignment.Id));
+            Assert.Contains("أُلغيت الرحلة",await Notices(assignment.Captain!.Id,assignment.Id));
         }
         finally
         {
