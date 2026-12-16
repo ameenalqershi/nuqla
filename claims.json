@@ -232,9 +232,14 @@
       "issue": 14,
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_12.dart",
+        "apps/captain/lib/features/design/generated/screen_30.dart",
+        "apps/captain/test/trip_history_original_runtime_test.dart",
+        "apps/rider/lib/features/design/generated/screen_26.dart",
         "apps/rider/lib/features/design/generated/screen_38.dart",
         "apps/rider/lib/features/design/generated/screen_56.dart",
-        "apps/rider/test/cancellation_receipt_original_runtime_test.dart"
+        "apps/rider/test/cancellation_receipt_original_runtime_test.dart",
+        "apps/rider/test/trip_history_original_runtime_test.dart"
       ],
       "claimedAt": "2026-12-16T03:03:04.520Z"
     },
