@@ -458,6 +458,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/Reporting/LiveReportsHttpTests.cs",
         "backend/tests/Nuqla.IntegrationTests/RouteRegistrationTests.cs",
         "backend/tests/Nuqla.IntegrationTests/SelectiveActivationTests.cs",
         "backend/tests/Nuqla.IntegrationTests/SerialSchemaMigrationTests.cs",
