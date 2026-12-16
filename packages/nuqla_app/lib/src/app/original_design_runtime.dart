@@ -22,6 +22,7 @@ import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
+import '../trips/trip_history_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../device_location/captain_location_publisher.dart';
@@ -101,6 +102,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _categories = VehicleCategoryController(dependencies.api, sessionChanges: dependencies.sessionChanges);
       _categories!.suspendSession();
       _categories!.addListener(_changed);
+    }
+    if(dependencies.enableTripHistory&&['rider','captain'].contains(role)) {
+      _history=TripHistoryController(auth,dependencies.sessionApi,role);
+      _history!.addListener(_changed);
     }
     auth.addListener(_syncReadSessions);
     _syncReadSessions();
@@ -296,6 +301,75 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   RiderCashBookingController? _cashBooking;
+  TripHistoryController? _history;
+  bool _historyViewing=false;
+  int get _historyScreen=>role=='rider'?26:12;
+  int get _historyDetailScreen=>role=='rider'?9:30;
+  Trip? _historyRow(int index){
+    final rows=_history?.rows??const <Trip>[];
+    return index>=0&&index<rows.length?rows[index]:null;
+  }
+  String _historyStatus(Trip t)=>switch(t.status){
+    'searching'=>'قيد البحث','assigned'||'arriving'=>'الكابتن في الطريق',
+    'arrived'=>'وصل الكابتن','inProgress'=>'جارية','completed'=>'مكتملة','cancelled'=>'ملغاة',_=>'غير متاحة',
+  };
+  String _historyTitle(Trip t)=>role=='rider'?t.destination.label:'الرحلة ${t.referenceNumber}';
+  String _historyText(String key){
+    final history=_history;
+    final parts=key.split('-');
+    if(parts.length==3&&parts[1]=='row'){
+      final index=int.tryParse(parts[2])??-1;
+      return _historyRowText(index,true);
+    }
+    if(parts.length==3&&parts[1]=='status'){
+      final index=int.tryParse(parts[2])??-1;
+      return _historyRowText(index,false);
+    }
+    final t=history?.selected;
+    if(!_historyViewing||t==null)return key=='history-reference'?'الرحلة غير متاحة':'—';
+    return switch(key){
+      'history-reference'=>'الرحلة ${t.referenceNumber}',
+      'history-pickup'=>t.pickup.label,
+      'history-destination'=>t.destination.label,
+      'history-measurement'=>t.actualDistanceMeters==null||t.actualDurationSeconds==null?'غير متاح':
+        '${(t.actualDistanceMeters!/1000).toStringAsFixed(1)} كم • ${(t.actualDurationSeconds!+59)~/60} دقيقة',
+      'history-fare'=>t.finalFare==null?'—':_money(t.finalFare!),
+      'history-commission'||'history-net'=>'غير متاح',
+      'history-report'=>'الخدمة غير متاحة',
+      _=>'—',
+    };
+  }
+  String _historyRowText(int index,bool title){
+    final t=_historyRow(index);
+    if(t==null){
+      if(!title||index!=0)return '';
+      final h=_history;
+      return h?.busy==true?'جارٍ تحميل الرحلات':h?.error!=null?'تعذر تحميل الرحلات':'لا توجد رحلات';
+    }
+    return title?_historyTitle(t):
+      t.status=='completed'&&t.finalFare!=null?'${_historyStatus(t)} • ${_money(t.finalFare!)}':_historyStatus(t);
+  }
+  int? _historyIndex(ScreenAction a){
+    return (role=='rider'?const {'rider-26-fig-19:2096':0,'rider-26-fig-19:2098':1,'rider-26-fig-19:2100':2}:
+        const {'captain-12-fig-19:2164':0,'captain-12-fig-19:2166':1,'captain-12-fig-19:2168':2})[a.id];
+  }
+  Future<void> _openHistory(BuildContext c,Trip row)async{
+    final h=_history;
+    if(h==null||h.busy||_historyViewing||!_currentRoute(c))return;
+    if(!await h.select(row)){
+      if(_currentRoute(c))_notice(c,h.error??'تعذر تحميل الرحلة');
+      return;
+    }
+    if(!_currentRoute(c)||h.selected==null)return;
+    _historyViewing=true;notifyListeners();
+    try{
+      await Navigator.of(c).pushNamed('/screen/$_historyDetailScreen');
+    }finally{
+      _historyViewing=false;
+      if(!_disposed){h.clearSelection();notifyListeners();}
+    }
+  }
+
   Map<String,String> get _cancelReasons {
     final configured = dependencies.riderFareQualification?.cancellationReasons ?? const <String,String>{};
     if (configured.length > 32 || configured.entries.any((e)=>e.key.isEmpty ||
@@ -321,7 +395,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   String _receiptText(String key) {
-    final receipt = _cashBooking?.receipt;
+    final receipt = _historyViewing?_history?.receipt:_cashBooking?.receipt;
     if (receipt == null) return key == 'receipt-title' ? 'الإيصال غير متاح' : '—';
     return switch(key) {
       'receipt-title' => 'فاتورة الرحلة ${receipt.receiptNumber}',
@@ -782,6 +856,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final session=auth.session;
     if(active==null||session==null)return;
     final c=active.key,screen=active.value,generation=_pollEpoch;
+    if(_historyViewing&&screen==_historyDetailScreen)return;
     bool current()=>_pollForeground&&generation==_pollEpoch&&
         _currentRoute(c)&&identical(auth.session,session);
     _polling=true;
@@ -897,7 +972,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   String _riderTripText(String key) {
     final booking = _cashBooking;
-    final trip = booking?.trip;
+    final trip = _historyViewing?_history?.selected:booking?.trip;
     if (key == 'trip-map') return 'خريطة غير حية';
     if (key == 'trip-cancel-fee') {
       if (booking?.busy == true) return 'جارٍ التحقق من الرسوم';
@@ -913,7 +988,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
     if (key == 'trip-status') {
       if (trip == null) return 'الرحلة غير متاحة';
-      if (booking?.error != null) return 'تعذر تحديث الحالة';
+      if (!_historyViewing&&booking?.error != null) return 'تعذر تحديث الحالة';
       return switch (trip.status) {
         'searching' => 'جاري البحث عن كابتن',
         'assigned' || 'arriving' => 'الكابتن في الطريق',
@@ -937,8 +1012,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'trip-pickup-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
       'trip-dropoff-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
       'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
-      'trip-total' => _money(trip.finalFare ?? trip.quote.amount),
-      'trip-info' => booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
+      'trip-total' => _historyViewing&&trip.finalFare==null?'—':_money(trip.finalFare ?? trip.quote.amount),
+      'trip-info' => _historyViewing?'عرض سجل الرحلة':booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
       'trip-unavailable-action' => 'الخدمة غير متاحة',
       _ => '—',
     };
@@ -1353,6 +1428,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key.startsWith('history-'))return _replacement(original,_historyText(key));
     if(key.startsWith('pickup-')) {
       final candidate=_devicePickup?.candidate;
       final text=_replacement(original,_pickupText(key));
@@ -1690,6 +1766,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    if(_history!=null&&screen==_historyScreen)unawaited(_history!.load());
     if(screen!=20&&role=='rider'&&_pickupSession!=null) {
       _devicePickup?.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
     }
@@ -1923,6 +2000,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return result;
     }
     final list = [...screen.actions];
+    if(_history!=null&&screen.number==_historyScreen){
+      return list.where((a)=>a.target==null||(_history?.busy!=true&&
+          _historyIndex(a)!=null&&_historyRow(_historyIndex(a)!)!=null)).map((a){
+        final index=_historyIndex(a),row=index==null?null:_historyRow(index);
+        return row==null?a:ScreenAction(a.id,_historyTitle(row),a.rect,a.target,visible:a.visible);
+      }).toList();
+    }
+    if(_historyViewing&&screen.number==_historyDetailScreen){
+      return list.where((a)=>a.target==null||
+          (role=='rider'&&a.target==56&&_history?.canReceipt==true)).toList();
+    }
     if (role == 'captain' && _dispatch != null) {
       if (screen.number == 1) {
         return list.map((a)=>a.target == 2
@@ -2116,6 +2204,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(_history!=null&&screen==_historyScreen){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        if(velocity<0)await _history!.next();
+        else await _history!.previous();
+      }
+      return;
+    }
     if (_wallet != null && screen == _walletHistoryScreen) {
       if (velocity.abs() < 100 || ModalRoute.of(c)?.isCurrent != true) return;
       if (velocity < 0) {
@@ -2336,6 +2431,31 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if (screen == 30 && t != null) {
         _notice(c, 'عرض فقط؛ تعديل التسعير غير متاح بعد');
+        return true;
+      }
+    }
+    if(_history!=null){
+      if((role=='rider'&&screen==31&&t==26)||
+          (role=='captain'&&[53,15].contains(screen)&&t==12)){
+        if(dependencies.enableTripRecovery&&!await _recoverTrip(c))return true;
+        return false;
+      }
+      if(screen==_historyScreen){
+        if(t==null){_history!.reset();return false;}
+        final index=_historyIndex(action);
+        final row=index==null?null:_historyRow(index);
+        if(row!=null&&action.label==_historyTitle(row))await _openHistory(c,row);
+        return true;
+      }
+      if(_historyViewing&&screen==_historyDetailScreen){
+        if(t==null)return false;
+        if(role=='rider'&&t==56&&_history!.canReceipt){
+          final ok=await _history!.loadReceipt();
+          if(_currentRoute(c)){
+            if(ok)_go(c,56);
+            else _notice(c,_history!.error??'الإيصال غير متاح');
+          }
+        }else _notice(c,'الخدمة غير متاحة');
         return true;
       }
     }
@@ -2698,6 +2818,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _controlPricing?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
+    _history?.removeListener(_changed);
+    _history?.dispose();
     _gps?.removeListener(_changed);
     _gps?.dispose();
     _dispatch?.removeListener(_changed);
