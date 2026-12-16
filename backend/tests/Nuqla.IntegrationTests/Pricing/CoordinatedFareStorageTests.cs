@@ -824,7 +824,7 @@ public sealed class CoordinatedFareStorageTests
                 await using(var create=Context())
                 await using(var tx=await new EfUnitOfWork(create).BeginAsync(FleetTransaction.LockKey,default))
                 {
-                    var account=new UserAccount(applicant,IdentityTestHost.Phone(),"captain",clock.Now);
+                    var account=new UserAccount(applicant,IdentityTestHost.Phone(),"captain",clock.Now.AddSeconds(1));
                     account.UpdateProfile("Pending applicant",null,null);
                     create.Add(account);
                     await create.SaveChangesAsync();
