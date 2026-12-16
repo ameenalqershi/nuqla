@@ -28,16 +28,13 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
         db.ChangeTracker.Clear();
         var facts=await trips.ReadDispatchableAsync(tripId,ct);
         if(facts is null)return new(0,0,null);
-        var old=await db.Set<DispatchOffer>().AsNoTracking().Where(o=>o.TripId==tripId &&
-            o.TripVersion==facts.Version).Select(o=>o.CaptainId).ToListAsync(ct);
-        if(old.Count>=policy.MaximumOffersPerRevision)return new(0,0,null);
+        var old=await History(tripId,facts.Version,ct);
         var page=await fleet.FindCandidatesWithEvidenceAsync(new EfUnitOfWork(db),facts.CategoryId,
             facts.Passengers,after,policy.Issuance.ScanLimit,policy.Issuance.PresenceLimit,ct);
         var issued=0;var skipped=0;
         foreach(var candidate in page.Candidates)
         {
-            if(old.Contains(candidate.CaptainId)||candidate.CaptainId==facts.RiderId){skipped++;continue;}
-            if(old.Count+issued>=policy.MaximumOffersPerRevision)return new(issued,skipped,null);
+            if(candidate.CaptainId==facts.RiderId || !CanIssue(old,candidate,out _)){skipped++;continue;}
             // No business transaction is held over Maps/provider calls.
             var estimate=await geography.GetPickupEstimateAsync(candidate.CaptainId,facts.CanonicalPickup,ct);
             if(estimate is null){skipped++;continue;}
@@ -46,12 +43,9 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
                 await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),ct);
                 var current=await trips.ReadDispatchableAsync(tripId,ct);
                 if(current is null || current.Version!=facts.Version)return new(issued,skipped,null);
-                var history=await db.Set<DispatchOffer>().AsNoTracking()
-                    .Where(o=>o.TripId==tripId&&o.TripVersion==facts.Version)
-                    .Select(o=>o.CaptainId).ToListAsync(ct);
-                if(history.Count>=policy.MaximumOffersPerRevision)return new(issued,skipped,null);
-                if(history.Contains(candidate.CaptainId)){skipped++;continue;}
-                await issuance.StageIssueAsync(tripId,facts.Version,candidate,estimate,after,policy.Issuance,ct);
+                var history=await History(tripId,facts.Version,ct);
+                if(!CanIssue(history,candidate,out var previousId)){skipped++;continue;}
+                await issuance.StageIssueAsync(tripId,facts.Version,candidate,estimate,after,policy.Issuance,ct,previousId);
                 await tx.CommitAsync(ct);
                 issued++;
             }
@@ -59,6 +53,21 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
             finally{db.ChangeTracker.Clear();}
         }
         return new(issued,skipped,page.NextCursor);
+    }
+
+    private Task<List<DispatchOffer>> History(Guid tripId,long version,CancellationToken ct)=>
+        db.Set<DispatchOffer>().AsNoTracking().Where(o=>o.TripId==tripId&&o.TripVersion==version).ToListAsync(ct);
+    private bool CanIssue(List<DispatchOffer> history,FleetCandidate candidate,out Guid? previousId)
+    {
+        previousId=null;
+        var own=history.Where(o=>o.CaptainId==candidate.CaptainId).ToArray();
+        if(own.Length==0)return history.Select(o=>o.CaptainId).Distinct().Count()<policy.MaximumOffersPerRevision;
+        if(own.Length>policy.MaximumRenewalsPerCaptain||own.Any(o=>o.State is DispatchOfferState.Accepted or DispatchOfferState.Rejected or DispatchOfferState.Expired))
+            return false;
+        var pending=own.SingleOrDefault(o=>o.State==DispatchOfferState.Pending);
+        if(pending is null||pending.VehicleId!=candidate.VehicleId||pending.DutyVersion>=candidate.DutyVersion||
+            !pending.IsAvailableTo(candidate.CaptainId,clock.GetUtcNow()))return false;
+        previousId=pending.Id;return true;
     }
 
     // Maintenance uses the same trip->sorted offers lock order as acceptance

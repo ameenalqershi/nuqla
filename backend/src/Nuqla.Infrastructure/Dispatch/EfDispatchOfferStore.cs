@@ -24,6 +24,28 @@ public sealed class EfDispatchOfferStore(DbContext db) : IDispatchOfferStore
         db.Add(offer);
     }
 
+    public async Task StageReplacementAsync(Guid previousId,DispatchOffer offer,DateTimeOffset now,CancellationToken ct)
+    {
+        await RequireTripLockAsync(offer.TripId,ct);
+        var previous=await db.Set<DispatchOffer>().SingleOrDefaultAsync(x=>x.Id==previousId &&
+            x.TripId==offer.TripId && x.CaptainId==offer.CaptainId,ct)??throw AppFault.Missing();
+        if(offer.State!=DispatchOfferState.Pending||offer.Version!=1||offer.PickupCalculatedAt is null||
+            !previous.IsAvailableTo(offer.CaptainId,now)||previous.ExpiresAt<offer.ExpiresAt||
+            previous.DutyVersion>=offer.DutyVersion||previous.VehicleId!=offer.VehicleId||
+            previous.CategoryVersion!=offer.CategoryVersion||
+            !previous.MatchesTrip(offer.TripId,offer.RiderId,offer.TripVersion,offer.CategoryId,offer.Passengers,offer.Pickup)||
+            await db.Set<DispatchOffer>().AnyAsync(x=>x.TripId==offer.TripId&&x.TripVersion==offer.TripVersion&&
+                (x.State==DispatchOfferState.Accepted||(x.Id!=previousId&&x.CaptainId==offer.CaptainId&&x.State==DispatchOfferState.Pending)),ct))
+            throw new AppFault(409,"state_conflict","لا يمكن تجديد العرض");
+        // Flush only this supersession before inserting the new row, because
+        // PostgreSQL's partial unique index forbids two pending offers. The
+        // caller still owns the transaction; rollback undoes both writes.
+        if(db.ChangeTracker.HasChanges())throw new InvalidOperationException("Replacement requires a clean staged context.");
+        previous.Supersede(previous.Version,now);
+        await db.SaveChangesAsync(ct);
+        db.Add(offer);
+    }
+
     public Task<DispatchOffer?> ReadOwnedAsync(Guid captainId, Guid offerId, CancellationToken ct) =>
         db.Set<DispatchOffer>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == offerId && x.CaptainId == captainId, ct);

@@ -281,9 +281,9 @@ public sealed class CoordinatedFareStorageTests
             builder.Services.AddPreStartCancellation(new PreStartCancellationPolicy(Guid.NewGuid(),1,
                 TimeSpan.FromMinutes(1),limits.PresenceLimit,["changed"]));
             builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
-                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2));
+                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1));
             Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
-                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2)));
+                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
             await using var app = builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
@@ -551,7 +551,44 @@ public sealed class CoordinatedFareStorageTests
             }
             Assert.Equal(2,await verify.Set<TripLifecycle>().CountAsync());
             Assert.Equal(1,(await Sweep(nextTrip.Id)).Issued);
-            var nextOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==nextTrip.Id);
+            var originalOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==nextTrip.Id);
+            // Presence version and accepted GPS sequence advance while the
+            // offer is pending. Old evidence must not be accepted; bounded
+            // renewal must not extend the original deadline.
+            await using(var update=Context())
+            {
+                await using var tx=await new EfUnitOfWork(update).BeginAsync(FleetTransaction.LockKey,default);
+                var dutyStore=new EfFleetDutyStore(update);
+                var duty=await dutyStore.LoadAsync(originalOffer.CaptainId,default);
+                duty.Heartbeat(duty.Snapshot.Version,clock.GetUtcNow());
+                await dutyStore.StageAsync(duty,originalOffer.DutyVersion,default);
+                await update.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(originalOffer.CaptainId)},0))");
+                await new TrackingRepository(update).StoreLatestAsync(originalOffer.CaptainId,new(point,now,5,2),default);
+                await tx.CommitAsync(default);
+            }
+            using(var hidden=await Offers(captainToken))
+            {
+                hidden.EnsureSuccessStatusCode();
+                Assert.Empty(wire.Decode<TripOfferPage>(await hidden.Content.ReadAsStringAsync()).Items);
+            }
+            using(var obsolete=await RespondOffer(originalOffer.Id,"accept",captainToken,Guid.NewGuid().ToString("N")))
+                Assert.Equal(HttpStatusCode.Conflict,obsolete.StatusCode);
+            var renewals=await Task.WhenAll(Sweep(nextTrip.Id),Sweep(nextTrip.Id));
+            Assert.Equal(1,renewals.Sum(x=>x.Issued));
+            var renewedRows=await verify.Set<DispatchOffer>().AsNoTracking().Where(o=>o.TripId==nextTrip.Id).ToListAsync();
+            Assert.Equal(2,renewedRows.Count);
+            Assert.Equal(DispatchOfferState.Superseded,renewedRows.Single(o=>o.Id==originalOffer.Id).State);
+            var nextOffer=Assert.Single(renewedRows,o=>o.State==DispatchOfferState.Pending);
+            Assert.NotEqual(originalOffer.Id,nextOffer.Id);
+            Assert.Equal(originalOffer.ExpiresAt,nextOffer.ExpiresAt);
+            Assert.Equal(originalOffer.DutyVersion+1,nextOffer.DutyVersion);
+            Assert.Equal(0,(await Sweep(nextTrip.Id)).Issued);
+            using(var updated=await Offers(captainToken))
+            {
+                updated.EnsureSuccessStatusCode();
+                Assert.Equal(nextOffer.Id,Assert.Single(wire.Decode<TripOfferPage>(await updated.Content.ReadAsStringAsync()).Items).Id);
+            }
             var acceptKey=Guid.NewGuid().ToString("N");
             using(var stale=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey,2))
                 Assert.Equal(HttpStatusCode.PreconditionFailed,stale.StatusCode);
