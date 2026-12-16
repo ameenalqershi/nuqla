@@ -29,6 +29,11 @@ final class CaptainDutyController extends ChangeNotifier {
       notifyListeners();
     }
   }
+  void invalidate() {
+    if (_disposed) return;
+    ++_epoch; _data = null; busy = false; error = null;
+    notifyListeners();
+  }
   Future<bool> load() => _run(api.getCaptain);
   Future<bool> setOnline(bool online) async {
     final current = data;
