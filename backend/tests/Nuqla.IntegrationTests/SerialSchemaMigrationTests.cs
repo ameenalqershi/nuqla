@@ -322,7 +322,9 @@ public sealed class SerialSchemaMigrationTests
                 m => m.EndsWith("_TripCashConfirmationStorage", StringComparison.Ordinal));
             var presentationMigration = Assert.Single(db.Database.GetMigrations(),
                 m => m.EndsWith("_FareQuotePresentationStorage", StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration),
+            var dutyHistoryMigration = Assert.Single(db.Database.GetMigrations(),
+                m => m.EndsWith("_FleetDutyHistoryStorage", StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
@@ -429,6 +431,7 @@ public sealed class SerialSchemaMigrationTests
               AND schemaname NOT LIKE 'pg_%'
               AND NOT (schemaname = 'foundation' AND tablename = '__ef_migrations')
               AND NOT (schemaname = 'pricing' AND tablename = 'fare_quote_presentation')
+              AND NOT (schemaname = 'fleet' AND tablename = 'duty_observations')
             ORDER BY schemaname, tablename
             """, conn))
         {

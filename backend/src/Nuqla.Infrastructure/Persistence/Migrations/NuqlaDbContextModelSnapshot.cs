@@ -1997,6 +1997,38 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.DutyObservation", b =>
+                {
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("Baseline")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeat")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("CaptainId", "Version");
+
+                    b.HasIndex("CaptainId", "ObservedAt", "Version");
+
+                    b.ToTable("duty_observations", "fleet", t =>
+                        {
+                            t.HasCheckConstraint("ck_duty_observation_shape", "\"Version\" > 0 AND \"State\" IN ('Offline','Online','Busy','Break')\nAND ((\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL))");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Infrastructure.Fleet.FleetDutyRecord", b =>
                 {
                     b.Property<Guid>("CaptainId")
@@ -2563,6 +2595,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("ToOwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Infrastructure.Fleet.DutyObservation", b =>
+                {
+                    b.HasOne("Nuqla.Infrastructure.Fleet.FleetDutyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

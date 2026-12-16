@@ -28,3 +28,22 @@ public static class FleetDutyConfiguration
         b.HasIndex(x => x.AssignedTrip).IsUnique().HasFilter("\"AssignedTrip\" IS NOT NULL");
     }
 }
+
+public sealed class DutyObservationConfiguration : IEntityTypeConfiguration<DutyObservation>
+{
+    public void Configure(EntityTypeBuilder<DutyObservation> b)
+    {
+        b.ToTable("duty_observations","fleet",t=>
+        {
+            t.HasCheckConstraint("ck_duty_observation_shape","""
+                "Version" > 0 AND "State" IN ('Offline','Online','Busy','Break')
+                AND (("State" = 'Offline') = ("LastHeartbeat" IS NULL))
+                """);
+        });
+        b.HasKey(x=>new{x.CaptainId,x.Version});
+        b.Property(x=>x.Version).ValueGeneratedNever();
+        b.Property(x=>x.State).HasConversion<string>().HasMaxLength(16);
+        b.HasIndex(x=>new{x.CaptainId,x.ObservedAt,x.Version});
+        b.HasOne<FleetDutyRecord>().WithMany().HasForeignKey(x=>x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
