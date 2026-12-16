@@ -284,6 +284,7 @@
       "agent": "nuqla-owner-resume-20261216",
       "paths": [
         "apps/control/test/original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Composition/CashCycleComposition.cs",
         "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
         "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Reporting",
@@ -306,9 +307,7 @@
         "tools/finalize-screen-contracts.mjs",
         "tools/verify-contracts.mjs"
       ],
-      "claimedAt": "2026-12-13T04:39:54.411Z",
-      "recoveredFrom": "nuqla-owner-takeover-01",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/21#issuecomment-7751725533"
+      "claimedAt": "2026-12-13T04:39:54.411Z"
     },
     {
       "issue": 29,
