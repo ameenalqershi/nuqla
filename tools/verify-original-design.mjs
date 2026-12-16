@@ -26,10 +26,11 @@ function canonical(source, file) {
   } else {
     assert.doesNotMatch(source,/DesignMapSlot\(/,'Unapproved map slot');
   }
-  if (file === 'apps/captain/lib/features/design/generated/screen_08.dart') {
+  if (['apps/captain/lib/features/design/generated/screen_08.dart','apps/captain/lib/features/design/generated/screen_11.dart'].includes(file)) {
     const seen = new Set();
-    source = source.replace(/DesignMetricBar\("earnings-bar-([0-6])", ([0-9.]+), child: (Container\(\n\s*width: 34\.29,\n\s*height: ([0-9.]+),\n\s*decoration: BoxDecoration\(\n\s*color: const Color\(0x[A-F0-9]+\),\n\s*borderRadius: BorderRadius\.circular\(7\),\n\s*\),\n\s*\))\)/g,
-      (_, index, declared, original, height) => {
+    source = source.replace(/DesignMetricBar\("(earnings|performance)-bar-([0-6])", ([0-9.]+), child: (Container\(\n\s*width: 34\.29,\n\s*height: ([0-9.]+),\n\s*decoration: BoxDecoration\(\n\s*color: const Color\(0x[A-F0-9]+\),\n\s*borderRadius: BorderRadius\.circular\(7\),\n\s*\),\n\s*\))\)/g,
+      (_, kind, index, declared, original, height) => {
+        assert.equal(kind,file.endsWith("screen_08.dart")?"earnings":"performance","Invalid metric binding");
         assert.equal(declared, height, 'Metric preview height changed');
         assert.ok(!seen.has(index), 'Duplicate original metric binding');
         seen.add(index);

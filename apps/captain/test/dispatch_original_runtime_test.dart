@@ -34,7 +34,8 @@ class DispatchFixture {
   bool wrongCode=false;
   bool rejected=false;
   bool assigned=false;
-  bool collected=false;
+  bool collected=false,ratingsEnabled=false;
+  final ratingKeys=<String>[];
   late final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       categoryId:categoryId,categoryName:'فئة فعلية',seats:4,
       amount:const Money(minorUnits:167500,currency:'YER'),
@@ -62,7 +63,7 @@ class DispatchFixture {
     jsonEncode(Problem(typeValue:'https://api.test/errors/$code',title:title,status:status,
       code:code,traceId:'test-trace').toJson()),status,
     headers:{'content-type':'application/problem+json; charset=utf-8'});
-  late final deps=AppDependencies(role:'captain',enableCashCycle:true,
+  late final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRatings:ratingsEnabled,
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     transport:MockClient((r) async {
       requests.add(r);
@@ -112,6 +113,16 @@ class DispatchFixture {
               return jsonResponse(trip('completed',5).toJson());
           }
           throw StateError('Unexpected transition');
+        case '/api/v1/trips/$tripId/rating':
+          expect(r.method,'POST');expect(collected,isTrue);
+          expect(jsonDecode(r.body),{'score':3});
+          ratingKeys.add(r.headers['idempotency-key']!);
+          return jsonResponse(RatingReceipt(tripId:tripId,score:3).toJson());
+        case '/api/v1/captains/me/ratings':
+          expect(r.method,'GET');expect(r.url.queryParameters['limit'],'3');
+          return jsonResponse(ReceivedRatingPage(items:[ReceivedRating(
+            id:'99999999-9999-4999-8999-999999999999',tripId:tripId,
+            score:2,createdAt:now,comment:'ملاحظة فعلية')]).toJson());
         case '/api/v1/trips/$tripId/cash-confirmation':
           expect(r.method,'POST');expect(r.headers['if-match'],'"5"');
           cashCalls++;collected=true;
@@ -209,6 +220,54 @@ void main() {
     expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
     expect(f.cashCalls,1);expect(f.collected,isTrue);
     expect(f.actions,['arrive','start','start','complete']);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('captain rates only after actual cash confirmation in C28',
+      (tester)async{
+    final f=DispatchFixture()..ratingsEnabled=true..loseAccept=false;
+    await f.start(tester);
+    await tapKey(tester,'captain-01-local-5-2-125-144');
+    await tapKey(tester,'captain-02-fig-19:2128');
+    await tapKey(tester,'captain-03-fig-19:2132');
+    await tapKey(tester,'captain-04-fig-19:2134');
+    await tester.enterText(find.byKey(const ValueKey('design-field-trip-start-input')),'628194');
+    await tapKey(tester,'captain-05-fig-19:2136');
+    await tapKey(tester,'captain-06-fig-19:2138');
+    expect(f.ratingKeys,isEmpty);expect(f.collected,isFalse);
+    await tapKey(tester,'captain-07-fig-19:2140');
+    expect(f.collected,isTrue);expect(find.byKey(const ValueKey('screen-28')),findsOneWidget);
+    expect(find.byKey(const ValueKey('captain-28-fig-19:2142')),findsNothing);
+    await tapKey(tester,'rating-star-3');
+    await tapKey(tester,'captain-28-fig-19:2142');
+    expect(f.ratingKeys,hasLength(1));
+    expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('C50 uses real received ratings and no fictitious performance metrics',
+      (tester)async{
+    final f=DispatchFixture()..ratingsEnabled=true;
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));addTearDown(f.deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,
+      start:44,home:53,dependencies:f.deps));
+    await tester.pumpAndSettle();
+    await tapKey(tester,'captain-53-fig-32:2684');
+    expect(find.byKey(const ValueKey('screen-11')),findsOneWidget);
+    expect(find.text('4.92'),findsNothing);
+    expect(find.text('94%'),findsNothing);
+    await tapKey(tester,'captain-11-fig-32:2714');
+    for(var i=0;i<60&&find.text('ملاحظة فعلية').evaluate().isEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump(const Duration(milliseconds:20));
+    }
+    expect(find.byKey(const ValueKey('screen-50')),findsOneWidget);
+    expect(find.text('★★☆☆☆'),findsOneWidget);
+    expect(find.text('ملاحظة فعلية'),findsOneWidget);
+    expect(find.text('رحلة ممتازة'),findsNothing);
+    expect(find.text('قيادة جيدة'),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

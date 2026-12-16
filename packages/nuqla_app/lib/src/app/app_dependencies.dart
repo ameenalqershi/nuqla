@@ -32,7 +32,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY')}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = false, this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), this.tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), this.pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS')}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -41,6 +41,9 @@ final class AppDependencies {
       throw ArgumentError('Trip polling requires cash recovery and a bounded 5–60 second interval');
     }
     this.tripPollInterval=poll;
+    if(enableTripRatings&&(!enableCashCycle||!['rider','captain'].contains(role))) {
+      throw ArgumentError('Trip ratings require the participant cash cycle');
+    }
     if(enableTripHistory&&(!enableTripRecovery||!enableCashCycle||
         !['rider','captain'].contains(role))) {
       throw ArgumentError('Trip history requires the owned cash recovery composition');
@@ -123,6 +126,7 @@ final class AppDependencies {
   final bool enableTripRecovery;
   final bool enableTripTracking;
   final bool enableTripHistory;
+  final bool enableTripRatings;
   final bool enableGoogleTripMap;
   final Widget Function(TripMapFrame)? tripMapBuilder;
   final bool enableGooglePickupMap;

@@ -23,6 +23,7 @@ import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
+import '../trips/trip_rating_controller.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../device_location/captain_location_publisher.dart';
@@ -102,6 +103,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _categories = VehicleCategoryController(dependencies.api, sessionChanges: dependencies.sessionChanges);
       _categories!.suspendSession();
       _categories!.addListener(_changed);
+    }
+    if(dependencies.enableTripRatings&&['rider','captain'].contains(role)) {
+      _ratings=TripRatingController(auth,dependencies.sessionApi,role);
+      _ratings!.addListener(_changed);
     }
     if(dependencies.enableTripHistory&&['rider','captain'].contains(role)) {
       _history=TripHistoryController(auth,dependencies.sessionApi,role);
@@ -303,6 +308,51 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   RiderCashBookingController? _cashBooking;
   TripHistoryController? _history;
   bool _historyViewing=false;
+  TripRatingController? _ratings;
+  int get _ratingScreen=>role=='rider'?37:28;
+  Trip? get _ratingCandidate=>_historyViewing?_history?.selected:_cashBooking?.trip;
+  bool _openRating(BuildContext c,Trip? trip) {
+    final ratings=_ratings;
+    if(ratings==null||trip==null||!ratings.eligible(trip)||!_currentRoute(c))return false;
+    if(ratings.trip?.id!=trip.id)field('rating-comment').clear();
+    return ratings.open(trip);
+  }
+  Widget _stars(Text original) {
+    final ratings=_ratings;
+    if(ratings==null||ratings.trip==null)return _replacement(original,'☆☆☆☆☆');
+    return Row(mainAxisAlignment:MainAxisAlignment.end,textDirection:TextDirection.ltr,
+        children:[for(var n=1;n<=5;n++)
+          Semantics(button:true,selected:ratings.score==n,label:'$n من 5',
+            child:GestureDetector(key:ValueKey('rating-star-$n'),
+              onTap:ratings.busy||ratings.locked?null:()=>ratings.choose(n),
+              child:Text(n<=ratings.score?'★':'☆',style:original.style,
+                textDirection:TextDirection.ltr,textHeightBehavior:original.textHeightBehavior)))]);
+  }
+  String _receivedText(String key) {
+    final ratings=_ratings;
+    final index=int.tryParse(key.split('-').last)??-1;
+    final rows=ratings?.rows??const <ReceivedRating>[];
+    if(index<0||index>=rows.length)return key.startsWith('received-score-')?'—':
+        index==0?(ratings?.listBusy==true?'جارٍ التحميل':ratings?.listError??'لا توجد تقييمات'):'';
+    final row=rows[index];
+    return key.startsWith('received-score-')?'★'*row.score+'☆'*(5-row.score):
+        row.comment??'بدون ملاحظات';
+  }
+  void _leaveRating(BuildContext c) {
+    _ratings?.abandon();field('rating-comment').clear();
+    if(role=='captain')Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+    else if(Navigator.of(c).canPop())Navigator.of(c).pop();
+    else _go(c,9,replace:true);
+  }
+  Future<void> _submitRating(BuildContext c)async{
+    final ratings=_ratings;
+    if(ratings==null||!ratings.canSubmit||!_currentRoute(c))return;
+    final ok=await ratings.submit(_text('rating-comment'));
+    if(!_currentRoute(c))return;
+    if(ok){_notice(c,'تم إرسال التقييم');_leaveRating(c);}
+    else _notice(c,ratings.error??'تعذر إرسال التقييم');
+  }
+
   int get _historyScreen=>role=='rider'?26:12;
   int get _historyDetailScreen=>role=='rider'?9:30;
   Trip? _historyRow(int index){
@@ -584,10 +634,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     field('trip-start-input').clear();
     if (action == 'cash' && d.cashConfirmed) {
+      final rated=_openRating(c,d.trip);
       d.finishConfirmed();
       _duty?.invalidate();
       _notice(c,'تم تأكيد استلام الأجرة');
-      Navigator.of(c).pushNamedAndRemoveUntil('/screen/1',(r)=>false);
+      Navigator.of(c).pushNamedAndRemoveUntil(rated?'/screen/28':'/screen/1',(r)=>false);
     } else {
       if(d.error!=null)_notice(c,d.error!);
       if(d.releaseTerminal()) {
@@ -1137,6 +1188,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (_disposed) return;
     final next = auth.busy || auth.restoring ? null : auth.session;
     if (identical(next, _readSession)) return;
+    _fields['rating-comment']?.clear();
     _readSession = next;
     _noticeOffset = 0;
     ++_categoryGeneration;
@@ -1428,6 +1480,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _input(key,original,secret:true,digits:true,length:6,keyboard:TextInputType.number,
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
+    if(key=='rating-stars')return _stars(original);
+    if(key=='rating-comment')return _input(key,original,length:1000,hint:'اختياري',
+        enabled:_ratings?.trip!=null&&_ratings?.busy!=true&&_ratings?.locked!=true);
+    if(key=='rating-send')return _replacement(original,_ratings?.busy==true?'جارٍ الإرسال':
+        _ratings?.locked==true?'إعادة المحاولة':'إرسال التقييم');
+    if(key.startsWith('received-'))return _replacement(original,_receivedText(key));
+    if(key=='performance-unavailable')return _replacement(original,'غير متاح');
     if(key.startsWith('history-'))return _replacement(original,_historyText(key));
     if(key.startsWith('pickup-')) {
       final candidate=_devicePickup?.candidate;
@@ -1767,6 +1826,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     if(_history!=null&&screen==_historyScreen)unawaited(_history!.load());
+    if(role=='captain'&&screen==50&&_ratings!=null)unawaited(_ratings!.loadReceived());
     if(screen!=20&&role=='rider'&&_pickupSession!=null) {
       _devicePickup?.clear();_pickupDestination=null;_pickupSession=null;_clearPickupMap();
     }
@@ -2000,6 +2060,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return result;
     }
     final list = [...screen.actions];
+    if(_ratings!=null&&screen.number==_ratingScreen){
+      return list.where((a)=>a.target==null?_ratings?.busy!=true:_ratings?.canSubmit==true).toList();
+    }
+
     if(_history!=null&&screen.number==_historyScreen){
       return list.where((a)=>a.target==null||(_history?.busy!=true&&
           _historyIndex(a)!=null&&_historyRow(_historyIndex(a)!)!=null)).map((a){
@@ -2009,7 +2073,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(_historyViewing&&screen.number==_historyDetailScreen){
       return list.where((a)=>a.target==null||
-          (role=='rider'&&a.target==56&&_history?.canReceipt==true)).toList();
+          (role=='rider'&&a.target==56&&_history?.canReceipt==true)||
+          (role=='rider'&&a.target==37&&_ratings?.eligible(_history?.selected)==true)).toList();
     }
     if (role == 'captain' && _dispatch != null) {
       if (screen.number == 1) {
@@ -2044,7 +2109,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if (screen.number == 34) return list.where((a) => a.target == 35).toList();
       if (screen.number == 9) return list.where((a) => a.target == null ||
-          (a.target == 56 && _cashBooking!.trip?.status == 'completed')).toList();
+          (a.target == 56 && _cashBooking!.trip?.status == 'completed')||
+          (a.target==37&&_ratings?.eligible(_cashBooking?.trip)==true)).toList();
     }
 
     if (role == 'rider') {
@@ -2204,6 +2270,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if(role=='captain'&&screen==50&&_ratings!=null){
+      if(velocity.abs()>=100&&_currentRoute(c)){
+        if(velocity<0)await _ratings!.next();else await _ratings!.previous();
+      }
+      return;
+    }
+
     if(_history!=null&&screen==_historyScreen){
       if(velocity.abs()>=100&&_currentRoute(c)){
         if(velocity<0)await _history!.next();
@@ -2433,6 +2506,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         _notice(c, 'عرض فقط؛ تعديل التسعير غير متاح بعد');
         return true;
       }
+    }
+    if(_ratings!=null){
+      if(screen==_ratingScreen){
+        if(t==null){_leaveRating(c);return true;}
+        await _submitRating(c);return true;
+      }
+      if(role=='rider'&&screen==9&&t==37){
+        if(_openRating(c,_ratingCandidate))_go(c,37);
+        return true;
+      }
+      if(role=='captain'&&((screen==53&&t==11)||(screen==11&&t==50)))return false;
     }
     if(_history!=null){
       if((role=='rider'&&screen==31&&t==26)||
@@ -2821,6 +2905,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _controlPricing?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
+    _ratings?.removeListener(_changed);
+    _ratings?.dispose();
     _history?.removeListener(_changed);
     _history?.dispose();
     _gps?.removeListener(_changed);

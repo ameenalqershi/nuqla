@@ -26,7 +26,8 @@ class CashFixture {
   int quoteCalls=0;
   int receipts=0;
   bool receiptAvailable=false;
-  bool completion=false;
+  bool completion=false,ratingsEnabled=false;
+  final ratingKeys=<String>[],ratingBodies=<String>[];
   late final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     categoryId:economy,categoryName:'اقتصادي',seats:4,
     amount:const Money(minorUnits:490,currency:'YER'),
@@ -45,7 +46,7 @@ class CashFixture {
     finalFare:status=='completed'?const Money(minorUnits:133750,currency:'YER'):null,
     completedAt:status=='completed'?now:null,
     cancellationReasonCode:status=='cancelled'?'changed':null);
-  late final deps=AppDependencies(role:'rider',enableCashCycle:true,
+  late final deps=AppDependencies(role:'rider',enableCashCycle:true,enableTripRatings:ratingsEnabled,
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     riderFareQualification:RiderFareQualification(economyCategoryId:economy,taxiCategoryId:taxi,
       familyCategoryId:family,confirmedPickup:(_) async=>pickup,
@@ -74,6 +75,12 @@ class CashFixture {
           cancelKeys.add(r.headers['idempotency-key']!);cancelBodies.add(r.body);
           if(cancelKeys.length==1)return http.Response('temporary',503);
           return jsonResponse(trip('cancelled',2).toJson());
+        case '/api/v1/trips/$tripId/rating':
+          expect(r.method,'POST');
+          ratingKeys.add(r.headers['idempotency-key']!);ratingBodies.add(r.body);
+          expect(jsonDecode(r.body),{'score':4,'comment':'رحلة جيدة'});
+          if(ratingKeys.length==1)return http.Response('lost reply',503);
+          return jsonResponse(RatingReceipt(tripId:tripId,score:4).toJson());
         case '/api/v1/trips/$tripId/receipt':
           expect(r.method,'GET');receipts++;
           if(!receiptAvailable)return http.Response('unavailable',409);
@@ -148,6 +155,32 @@ void main() {
     expect(find.text('YER 1,250'),findsNothing);
     expect(f.receipts,2);
     expect(find.byKey(const ValueKey('rider-56-local-1-None-20-754')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original R37 explicit stars and comment retry exactly once after ambiguous reply',
+      (tester)async{
+    final f=CashFixture()..completion=true..ratingsEnabled=true;
+    await f.book(tester);
+    await tapKey(tester,'rider-32-fig-19:2080');
+    await tapKey(tester,'rider-09-local-3-37-195-675');
+    expect(find.byKey(const ValueKey('screen-37')),findsOneWidget);
+    expect(find.byKey(const ValueKey('rider-37-fig-19:2090')),findsNothing);
+    expect(f.ratingKeys,isEmpty);
+    await tapKey(tester,'rating-star-4');
+    final input=find.byKey(const ValueKey('design-field-rating-comment'));
+    await tester.enterText(input,'رحلة جيدة');
+    await tapKey(tester,'rider-37-fig-19:2090');
+    expect(find.byKey(const ValueKey('screen-37')),findsOneWidget);
+    expect(tester.widget<TextField>(input).enabled,isFalse);
+    expect(f.ratingKeys,hasLength(1));
+    await tapKey(tester,'rating-star-5');
+    await tapKey(tester,'rider-37-fig-19:2090');
+    expect(f.ratingKeys,hasLength(2));expect(f.ratingKeys[0],f.ratingKeys[1]);
+    expect(f.ratingBodies[0],f.ratingBodies[1]);
+    expect(find.byKey(const ValueKey('screen-9')),findsOneWidget);
+    expect(find.byKey(const ValueKey('rider-09-local-3-37-195-675')),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
