@@ -333,7 +333,7 @@
     },
     {
       "issue": 20,
-      "agent": "nuqla-owner-resume-20261216",
+      "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_19.dart",
         "apps/captain/test/inbox_original_widget_test.dart",
@@ -356,8 +356,8 @@
         "packages/nuqla_app/test/support_ticket_reader_test.dart"
       ],
       "claimedAt": "2026-12-13T03:53:29.176Z",
-      "recoveredFrom": "eng02-support-agent-20261213-0652",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/20#issuecomment-7752503402"
+      "recoveredFrom": "nuqla-owner-resume-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/20#issuecomment-7784235478"
     },
     {
       "issue": 21,
