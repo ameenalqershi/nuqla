@@ -28,6 +28,18 @@ public sealed class DutyHistoryReader(NuqlaDbContext db,TimeProvider clock)
         from=Persisted(from);to=Persisted(to);
         if(from>=to)throw new ArgumentException("Historical interval below storage precision.");
         await using var tx=await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,ct);
+        return await ReadUnderFleetLockAsync(captain,from,to,presenceLimit,ct);
+    }
+
+    internal async Task<Result> ReadUnderFleetLockAsync(Guid captain,DateTimeOffset from,DateTimeOffset to,
+        TimeSpan presenceLimit,CancellationToken ct)
+    {
+        await new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct);
+        if(captain==Guid.Empty||from>=to||to>clock.GetUtcNow()||to-from>TimeSpan.FromDays(31)||
+            presenceLimit<=TimeSpan.Zero||presenceLimit>TimeSpan.FromHours(1))
+            throw new ArgumentException("Bounded historical interval and explicit presence policy required.");
+        from=Persisted(from);to=Persisted(to);
+        if(from>=to)throw new ArgumentException("Historical interval below storage precision.");
         var first=await db.Set<DutyObservation>().Where(e=>e.CaptainId==captain && e.ObservedAt<=to)
             .MinAsync(e=>(DateTimeOffset?)e.ObservedAt,ct);
         if(first is null)return new(from,to,null,0);

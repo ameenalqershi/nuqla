@@ -21,6 +21,10 @@ using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
 using Nuqla.Domain.Wallets;
 using Nuqla.Domain.Finance;
+using Nuqla.Domain.Fleet;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Application.Finance;
+using Nuqla.Infrastructure.Finance;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Payments;
 
@@ -28,6 +32,8 @@ namespace Nuqla.IntegrationTests.Trips;
 
 public sealed class CashConfirmationHttpTests
 {
+    private sealed class ReportingClock(DateTimeOffset now):TimeProvider
+    { public override DateTimeOffset GetUtcNow()=>now; }
     private sealed class Approval(ApprovedPayment proof):IPaymentAuthority
     {
         public Task<ApprovedPayment?> ReadApprovedAsync(AuthenticatedActor actor,PaymentKind kind,Guid referenceId,CancellationToken ct)
@@ -183,6 +189,13 @@ public sealed class CashConfirmationHttpTests
                 var payment=new PaymentService(db,TimeProvider.System,new Approval(proof),new NoVerifier());
                 Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>payment.ReserveAsync(actor,PaymentKind.Fare,proof.ReferenceId,default))).Status);
             }
+            // Actual first persisted duty observation, not a fabricated
+            // backdated shift. The reporting period begins at its known time.
+            var duty=new CaptainDuty(c.ActorId);
+            duty.GoOnline(1,true,new FleetVehicle(Guid.NewGuid(),c.ActorId,category,4,VehicleApproval.Approved),
+                DateTimeOffset.UtcNow);
+            setup.Add(new FleetDutyRecord(duty));await setup.SaveChangesAsync();
+            var baseline=await setup.Set<DutyObservation>().AsNoTracking().SingleAsync(x=>x.CaptainId==c.ActorId);
             var responses=await Task.WhenAll(Confirm(captain,cash.Id,5,key),Confirm(captain,cash.Id,5,key));
             Assert.All(responses,x=>Assert.Equal(HttpStatusCode.OK,x.StatusCode));
             var first=await responses[0].Content.ReadFromJsonAsync<TripCashConfirmation>();
@@ -243,6 +256,28 @@ public sealed class CashConfirmationHttpTests
                 Assert.Equal(660m,summary.AttestedGrossMinor);
                 Assert.Equal(83m,summary.RecordedCommissionMinor);
                 Assert.Equal(577m,summary.NetAfterCommissionMinor);
+                var reportClock=new ReportingClock(DateTimeOffset.UtcNow.AddMinutes(4));
+                var earnings=new CashEarningsService(check,reportClock,
+                    new CashEarningsPolicy(Guid.NewGuid(),1,7,TimeSpan.FromMinutes(3)));
+                var history=await earnings.ReadAsync(captainActor,baseline.ObservedAt,reportClock.GetUtcNow(),default);
+                Assert.Equal(new Money(660,"YER"),history.Gross);
+                Assert.Equal(new Money(83,"YER"),history.Commission);
+                Assert.Equal(new Money(577,"YER"),history.Net);
+                Assert.Equal(1,history.Trips);
+                Assert.Equal(577,history.Daily.Sum(x=>x.Amount.MinorUnits));
+                Assert.Equal(1,history.Daily.Sum(x=>x.Trips));
+                var expectedSeconds=(baseline.LastHeartbeat!.Value.AddMinutes(3)-baseline.ObservedAt).TotalSeconds;
+                Assert.Equal((int)Math.Floor(Math.Max(0,expectedSeconds)/60),history.OnlineMinutes);
+                Assert.Equal(baseline.ObservedAt,history.From);
+                Assert.Null(history.NetChangeBasisPoints);
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>earnings.ReadAsync(actor,null,null,default))).Status);
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>earnings.ReadAsync(captainActor,baseline.ObservedAt.AddMinutes(-1),
+                    reportClock.GetUtcNow(),default))).Status);
+                Assert.Equal(400,(await Assert.ThrowsAsync<AppFault>(()=>earnings.ReadAsync(captainActor,baseline.ObservedAt,null,default))).Status);
+                var defaultPeriod=await earnings.ReadAsync(captainActor,null,null,default);
+                Assert.Equal(history.From,defaultPeriod.From);
+                Assert.Equal(history.Net,defaultPeriod.Net);
+                Assert.Equal(history.OnlineMinutes,defaultPeriod.OnlineMinutes);
             }
             var login=await setup.Set<LoginSession>().SingleAsync(x=>x.ActorId==c.ActorId);
             login.Revoke(DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
