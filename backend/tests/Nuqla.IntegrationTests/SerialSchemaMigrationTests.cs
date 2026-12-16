@@ -330,8 +330,12 @@ public sealed class SerialSchemaMigrationTests
                 m=>m.EndsWith("_DispatchPickupMetricsStorage",StringComparison.Ordinal));
             var meterMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripMeterStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration),
+            var settlementMigration=Assert.Single(db.Database.GetMigrations(),
+                m=>m.EndsWith("_CashSettlementDraftStorage",StringComparison.Ordinal));
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration),
                 await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
+            Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<TripMeter>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<TripCancellationQuote>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<FareQuotePresentation>().AsNoTracking().ToListAsync());

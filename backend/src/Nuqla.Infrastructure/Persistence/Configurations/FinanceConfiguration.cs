@@ -10,6 +10,23 @@ public static class FinanceConfiguration
 {
     public static void Apply(ModelBuilder model)
     {
+        var d=model.Entity<CashSettlementDraft>();
+        d.ToTable("cash_settlement_drafts","finance",t=>t.HasCheckConstraint("ck_cash_settlement_draft","""
+            "PolicyVersion">0 AND "PeriodFrom"<"PeriodTo" AND "PeriodTo"<="CreatedAt"
+            AND "GrossMinor">0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor"
+            AND "NetMinor"="GrossMinor"-"CommissionMinor" AND "TripCount" BETWEEN 1 AND 10000
+            """));
+        d.HasKey(x=>x.Id);d.Property(x=>x.Id).ValueGeneratedNever();
+        d.HasAlternateKey(x=>new{x.Id,x.CaptainId});
+        d.HasIndex(x=>new{x.CaptainId,x.PeriodFrom,x.PeriodTo}).IsUnique();
+        d.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.CaptainId).OnDelete(DeleteBehavior.Restrict);
+        var l=model.Entity<CashSettlementLine>();
+        l.ToTable("cash_settlement_lines","finance",t=>t.HasCheckConstraint("ck_cash_settlement_line",
+            """ "GrossMinor">0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor" """));
+        l.HasKey(x=>x.TripId);l.Property(x=>x.TripId).ValueGeneratedNever();
+        l.HasOne<TripLifecycle>().WithOne().HasForeignKey<CashSettlementLine>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
+        l.HasOne<CashSettlementDraft>().WithMany().HasForeignKey(x=>new{x.SettlementId,x.CaptainId})
+            .HasPrincipalKey(x=>new{x.Id,x.CaptainId}).OnDelete(DeleteBehavior.Restrict);
         var e=model.Entity<CaptainEarning>();
         e.ToTable("earnings","finance",t=>t.HasCheckConstraint("ck_earning_amount","""
             "GrossMinor" > 0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor"

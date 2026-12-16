@@ -1,0 +1,51 @@
+namespace Nuqla.Domain.Finance;
+
+/// <summary>Immutable cash reconciliation proposal. This is not a payable
+/// or remittance. Status is deliberately pending until independently approved
+/// settlement execution is qualified.</summary>
+public sealed class CashSettlementDraft
+{
+    private CashSettlementDraft() { }
+    public Guid Id {get;private set;}
+    public Guid CaptainId {get;private set;}
+    public Guid PolicyId {get;private set;}
+    public long PolicyVersion {get;private set;}
+    public DateTimeOffset PeriodFrom {get;private set;}
+    public DateTimeOffset PeriodTo {get;private set;}
+    public DateTimeOffset CreatedAt {get;private set;}
+    public long GrossMinor {get;private set;}
+    public long CommissionMinor {get;private set;}
+    public long NetMinor {get;private set;}
+    public int TripCount {get;private set;}
+
+    public CashSettlementDraft(Guid captain,Guid policy,long policyVersion,DateTimeOffset from,DateTimeOffset to,
+        DateTimeOffset now,long gross,long commission,int count)
+    {
+        if(captain==Guid.Empty||policy==Guid.Empty||policyVersion<1||from>=to||to>now||
+            to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||count is <1 or >10000)
+            throw new ArgumentException("Explicit closed cash settlement period and valid totals required.");
+        Id=Guid.NewGuid();CaptainId=captain;PolicyId=policy;PolicyVersion=policyVersion;
+        PeriodFrom=from;PeriodTo=to;CreatedAt=now;GrossMinor=gross;CommissionMinor=commission;
+        NetMinor=gross-commission;TripCount=count;
+    }
+}
+
+public sealed class CashSettlementLine
+{
+    private CashSettlementLine() { }
+    public Guid TripId {get;private set;}
+    public Guid SettlementId {get;private set;}
+    public Guid CaptainId {get;private set;}
+    public long GrossMinor {get;private set;}
+    public long CommissionMinor {get;private set;}
+    public DateTimeOffset ConfirmedAt {get;private set;}
+
+    public CashSettlementLine(CashSettlementDraft draft,Guid trip,Guid captain,long gross,long commission,DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if(trip==Guid.Empty||captain!=draft.CaptainId||gross<=0||commission<0||commission>gross||
+            at<draft.PeriodFrom||at>=draft.PeriodTo)
+            throw new ArgumentException("Settlement line must belong to the closed cash period.");
+        TripId=trip;SettlementId=draft.Id;CaptainId=captain;GrossMinor=gross;CommissionMinor=commission;ConfirmedAt=at;
+    }
+}

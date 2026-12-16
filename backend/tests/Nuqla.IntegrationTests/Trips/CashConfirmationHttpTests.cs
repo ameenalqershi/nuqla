@@ -278,6 +278,34 @@ public sealed class CashConfirmationHttpTests
                 Assert.Equal(history.From,defaultPeriod.From);
                 Assert.Equal(history.Net,defaultPeriod.Net);
                 Assert.Equal(history.OnlineMinutes,defaultPeriod.OnlineMinutes);
+                var settlementPolicy=new CashSettlementPolicy(Guid.NewGuid(),1,100);
+                async Task<Settlement> Prepare()
+                {
+                    await using var scopeDb=new NuqlaDbContext(options.Options);
+                    return await new CashSettlementDraftService(scopeDb,reportClock,settlementPolicy)
+                        .PrepareAsync(c.ActorId,history.From,history.To,default);
+                }
+                var drafts=await Task.WhenAll(Prepare(),Prepare());
+                Assert.Equal(drafts[0],drafts[1]);
+                var draft=drafts[0];
+                Assert.Equal("pending",draft.Status);Assert.Equal(1,draft.Version);
+                Assert.Equal(history.Gross,draft.Gross);Assert.Equal(history.Commission,draft.Commission);
+                Assert.Equal(history.Net,draft.Net);Assert.Equal(history.Gross,draft.CashCollected);
+                var settlements=new CashSettlementDraftService(check,reportClock,settlementPolicy);
+                Assert.Equal(draft,await settlements.GetAsync(captainActor,draft.Id,default));
+                Assert.Equal(409,(await Assert.ThrowsAsync<AppFault>(()=>settlements.PrepareAsync(c.ActorId,
+                    history.From.AddSeconds(-1),history.To,default))).Status);
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>settlements.GetAsync(actor,draft.Id,default))).Status);
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>settlements.GetAsync(receiptOperator,draft.Id,default))).Status);
+                Assert.Single(await check.Set<CashSettlementDraft>().AsNoTracking().ToListAsync());
+                var line=Assert.Single(await check.Set<CashSettlementLine>().AsNoTracking().ToListAsync());
+                Assert.Equal(cash.Id,line.TripId);Assert.Equal(draft.Id,line.SettlementId);
+                Assert.Equal(first.ConfirmedAt,line.ConfirmedAt);
+                var tamper=await Assert.ThrowsAsync<PostgresException>(()=>check.Database.ExecuteSqlRawAsync(
+                    "UPDATE finance.cash_settlement_lines SET \"CommissionMinor\"=0"));
+                Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);
+                Assert.Empty(await check.Set<CaptainEarning>().AsNoTracking().ToListAsync());
+                Assert.Empty(await check.Set<WalletPosting>().AsNoTracking().ToListAsync());
             }
             var login=await setup.Set<LoginSession>().SingleAsync(x=>x.ActorId==c.ActorId);
             login.Revoke(DateTimeOffset.UtcNow);await setup.SaveChangesAsync();

@@ -602,6 +602,82 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("NetMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("PeriodFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("PeriodTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("PolicyVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TripCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId", "PeriodFrom", "PeriodTo")
+                        .IsUnique();
+
+                    b.ToTable("cash_settlement_drafts", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_settlement_draft", "\"PolicyVersion\">0 AND \"PeriodFrom\"<\"PeriodTo\" AND \"PeriodTo\"<=\"CreatedAt\"\nAND \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\"\nAND \"NetMinor\"=\"GrossMinor\"-\"CommissionMinor\" AND \"TripCount\" BETWEEN 1 AND 10000");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementLine", b =>
+                {
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("CommissionMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("GrossMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TripId");
+
+                    b.HasIndex("SettlementId", "CaptainId");
+
+                    b.ToTable("cash_settlement_lines", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_settlement_line", " \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\" ");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Finance.WithdrawalAudit", b =>
                 {
                     b.Property<Guid>("WithdrawalId")
@@ -2515,6 +2591,31 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementDraft", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementLine", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Finance.CashSettlementLine", "TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Finance.CashSettlementDraft", null)
+                        .WithMany()
+                        .HasForeignKey("SettlementId", "CaptainId")
+                        .HasPrincipalKey("Id", "CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
