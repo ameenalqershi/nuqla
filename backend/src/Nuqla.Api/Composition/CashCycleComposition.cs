@@ -1,0 +1,170 @@
+using System.Security.Cryptography;
+using Nuqla.Api.Dispatch;
+using Nuqla.Api.Finance;
+using Nuqla.Api.Fleet;
+using Nuqla.Api.Geography;
+using Nuqla.Api.Pricing;
+using Nuqla.Api.Trips;
+using Nuqla.Application.CaptainOnboarding;
+using Nuqla.Application.Common;
+using Nuqla.Application.Dispatch;
+using Nuqla.Application.Finance;
+using Nuqla.Application.Fleet;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Pricing;
+using Nuqla.Application.Trips;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Geography;
+using Nuqla.Infrastructure.CaptainOnboarding;
+using Nuqla.Infrastructure.Persistence;
+
+namespace Nuqla.Api.Composition;
+
+/// <summary>One real, explicitly configured host composition for the bounded
+/// cash lifecycle. Default Program still exposes only its qualified manifest.
+/// No seed data, permissive evidence, default commercial values or fake map
+/// provider. The current development SMS adapter cannot support production.</summary>
+public sealed record CashCycleComposition(bool Trips,bool Finance)
+{
+    public static CashCycleComposition Configure(WebApplicationBuilder builder)
+    {
+        var configuration=builder.Configuration;
+        var cycle=configuration.GetSection("CashCycle");
+        var finance=configuration.GetSection("CashFinance");
+        var trips=cycle.GetValue<bool?>("Enabled")??false;
+        var financial=finance.GetValue<bool?>("Enabled")??false;
+        if(!trips&&!financial)return new(false,false);
+        if(!builder.Environment.IsDevelopment()&&!builder.Environment.IsEnvironment("Testing"))
+            throw new InvalidOperationException("Cash qualification host requires Development or Testing; production identity and provider gates are not approved.");
+        if(string.IsNullOrWhiteSpace(configuration.GetConnectionString("Nuqla")))
+            throw new InvalidOperationException("Explicit Nuqla database configuration required.");
+        if(builder.Environment.IsDevelopment()&&
+            (configuration["Sms:Provider"]!="Development"||string.IsNullOrWhiteSpace(configuration["Sms:OutboxDirectory"])))
+            throw new InvalidOperationException("Private development SMS outbox required.");
+        if(trips)RegisterTrips(builder,cycle);
+        if(financial)
+        {
+            if(trips&&Seconds(finance,"PresenceSeconds")!=Seconds(cycle,"PresenceSeconds"))
+                throw new InvalidOperationException("Cash reporting presence policy must match the trip lifecycle.");
+            builder.Services.AddCashEarnings(new CashEarningsPolicy(
+                Required<Guid>(finance,"EarningsPolicyId"),Required<long>(finance,"EarningsPolicyVersion"),
+                Required<int>(finance,"DefaultDays"),Seconds(finance,"PresenceSeconds")));
+            builder.Services.AddCashSettlementApprovals(new CashSettlementPolicy(
+                Required<Guid>(finance,"SettlementPolicyId"),Required<long>(finance,"SettlementPolicyVersion"),
+                Required<int>(finance,"MaximumSettlementTrips")),Seconds(finance,"ApprovalLifetimeSeconds"));
+        }
+        return new(trips,financial);
+    }
+
+    private static void RegisterTrips(WebApplicationBuilder builder,IConfigurationSection c)
+    {
+        if(string.IsNullOrWhiteSpace(builder.Configuration["Maps:GoogleApiKey"]))
+            throw new InvalidOperationException("Configured Google Maps provider key required.");
+        var services=builder.Services;
+        var documents=new DocumentRequirements(Required<Guid>(c,"DocumentPolicyId"),
+            Required<long>(c,"DocumentPolicyVersion"),RequiredArray(c,"CaptainDocumentKinds"),
+            RequiredArray(c,"VehicleDocumentKinds"));
+        services.AddSingleton(documents);
+        services.AddScoped<IFleetReviewEvidenceSource>(s=>new CaptainReviewStore(
+            s.GetRequiredService<NuqlaDbContext>(),documents,s.GetRequiredService<TimeProvider>()));
+        services.AddVerifiedFleetEligibility();
+        var presence=Seconds(c,"PresenceSeconds");
+        var locationAge=Seconds(c,"LocationMaximumAgeSeconds");
+        var accuracy=Required<double>(c,"LocationMaximumAccuracyMeters");
+        if(presence<=TimeSpan.Zero||presence>TimeSpan.FromHours(1)||locationAge<=TimeSpan.Zero||
+            locationAge>presence||!double.IsFinite(accuracy)||accuracy is <=0 or >1000)
+            throw new InvalidOperationException("Bounded location/presence policy required.");
+        services.AddGeographyTracking(new LocationAcceptancePolicy(locationAge,TimeSpan.Zero,accuracy));
+        var peak=Required<bool>(c,"PeakApplies");
+        var passengers=Required<int>(c,"Passengers");
+        if(passengers is <1 or >20)throw new InvalidOperationException("Explicit supported passenger policy required.");
+        // FareRequest contains no passenger count or peak field. The current
+        // bounded product policy must therefore be deliberately configured;
+        // do not infer a count from the chosen category or device.
+        services.AddSingleton<IFareRequestPolicyAuthority>(new ExplicitFarePolicy(passengers,peak));
+        var limits=new FareRequestLimits(Seconds(c,"QuoteLifetimeSeconds"),
+            Seconds(c,"MaximumRouteAgeSeconds"),presence,Required<int>(c,"CandidateScanLimit"),
+            Required<int>(c,"MaximumCategories"));
+        limits.Validate();
+        if(limits.Lifetime>TimeSpan.FromMinutes(15)||limits.MaximumRouteAge>TimeSpan.FromMinutes(5))
+            throw new InvalidOperationException("Bounded fare lifetime and route age required.");
+        services.AddVerifiedFareRequests(limits);
+        services.AddCashTripBooking();
+        services.AddPreStartCancellation(new PreStartCancellationPolicy(
+            Required<Guid>(c,"CancellationPolicyId"),Required<long>(c,"CancellationPolicyVersion"),
+            Seconds(c,"CancellationQuoteLifetimeSeconds"),presence,RequiredArray(c,"CancellationReasons")));
+        services.AddVerifiedDispatch(new DispatchBatchPolicy(
+            new DispatchIssuancePolicy(Seconds(c,"OfferLifetimeSeconds"),presence,limits.ScanLimit),
+            Required<int>(c,"MaximumOffersPerRevision"),Required<int>(c,"MaximumRenewalsPerCaptain")));
+        services.AddVerifiedCaptainDuty();
+        var meter=new MeteredTripPolicy(Required<Guid>(c,"MeterPolicyId"),Required<long>(c,"MeterPolicyVersion"),
+            Required<int>(c,"MeterMaximumGapSeconds"),Required<double>(c,"MeterMaximumAccuracyMeters"),
+            Required<double>(c,"MeterMaximumSpeedMetersPerSecond"),Required<int>(c,"MeterMaximumDurationSeconds"),
+            Required<int>(c,"MeterMaximumSamples"),Required<double>(c,"MeterEndpointRadiusMeters"),peak);
+        meter.Validate();
+        if(meter.MaximumAccuracyMeters>accuracy||TimeSpan.FromSeconds(meter.MaximumGapSeconds)>presence)
+            throw new InvalidOperationException("Metering must stay inside location/presence limits.");
+        services.AddVerifiedTripMetering(meter);
+        var secretText=c["StartCodeSecret"];
+        if(string.IsNullOrWhiteSpace(secretText))throw new InvalidOperationException("Explicit stable start-code secret required.");
+        byte[] secret;
+        try{secret=Convert.FromBase64String(secretText);}
+        catch(FormatException){throw new InvalidOperationException("Invalid start-code secret encoding.");}
+        try
+        {
+            if(secret.Length<32||secret.Length>128||secret.Distinct().Count()<16)
+                throw new InvalidOperationException("Start-code secret must be securely provisioned.");
+            services.AddVerifiedTripLifecycle(new VerifiedTripArrivalPolicy(Required<Guid>(c,"ArrivalPolicyId"),
+                Required<long>(c,"ArrivalPolicyVersion"),Required<double>(c,"ArrivalRadiusMeters")),secret,
+                Seconds(c,"StartCodeLifetimeSeconds"),Required<int>(c,"StartCodeAttemptLimit"),presence);
+        }
+        finally{CryptographicOperations.ZeroMemory(secret);}
+        if(Required<bool>(c,"EnableWorkers"))
+        {
+            services.AddVerifiedDispatchWorker(new DispatchCyclePolicy(Seconds(c,"DispatchIntervalSeconds"),
+                Seconds(c,"DispatchTickBudgetSeconds"),Required<int>(c,"DispatchMaximumSteps")));
+            var interval=Seconds(c,"FleetMaintenanceIntervalSeconds");
+            var timeout=Seconds(c,"FleetMaintenancePageTimeoutSeconds");
+            var size=Required<int>(c,"FleetMaintenanceBatchSize");
+            services.AddFleetAutoResumeMaintenance(new FleetAutoResumeSchedule(interval,timeout,size,presence));
+            services.AddFleetHomewardExpiryMaintenance(new FleetHomewardExpirySchedule(interval,timeout,size));
+            services.AddFleetEligibilityMaintenance(new FleetEligibilityReconciliationSchedule(interval,timeout,size));
+        }
+    }
+
+    public void Map(WebApplication app)
+    {
+        if(Trips)
+        {
+            app.MapVerifiedCaptainDuty();
+            app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
+            app.MapCashTripBooking();
+            app.MapPreStartCancellation();
+            app.MapVerifiedDispatch();
+            app.MapVerifiedTripStartCode();
+            app.MapVerifiedMeteredLocationUpdates();
+        }
+        if(Finance)
+        {
+            app.MapCashTripReceipt();
+            app.MapCashEarnings();
+            app.MapCashSettlementApprovals();
+        }
+    }
+
+    private static T Required<T>(IConfiguration c,string key) where T:struct =>
+        c.GetValue<T?>(key)??throw new InvalidOperationException("Missing required configuration: "+key);
+    private static string[] RequiredArray(IConfiguration c,string key)=>
+        c.GetSection(key).Get<string[]>()??throw new InvalidOperationException("Missing required configuration: "+key);
+    private static TimeSpan Seconds(IConfiguration c,string key)=>TimeSpan.FromSeconds(Required<int>(c,key));
+
+    private sealed class ExplicitFarePolicy(int passengers,bool peak):IFareRequestPolicyAuthority
+    {
+        public Task<FareRequestPolicy> ResolveAsync(AuthenticatedActor actor,FareRequest request,CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            if(actor.Role!="rider"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
+            return Task.FromResult(new FareRequestPolicy(passengers,peak));
+        }
+    }
+}

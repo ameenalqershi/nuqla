@@ -33,6 +33,18 @@ public static class CashSettlementApprovalRegistration
     {
         if(!app.ServiceProvider.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CashSettlementApprovalService)))
             throw new InvalidOperationException("Explicit cash approval composition required.");
+        app.MapGet("/api/v1/settlements",async(HttpContext c,string? cursor,int? limit,
+            CashSettlementDraftService service,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            return Results.Ok(await service.ListAsync(Actor(c),cursor,limit??25,ct));
+        }).ForOperation("listSettlements");
+        app.MapGet("/api/v1/approvals",async(HttpContext c,string? cursor,int? limit,
+            CashSettlementApprovalService service,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            return Results.Ok(await service.ListAsync(Actor(c),cursor,limit??25,ct));
+        }).ForOperation("listApprovals");
         app.MapGet("/api/v1/settlements/{id:guid}",async(Guid id,HttpContext c,CashSettlementDraftService service,CancellationToken ct)=>
         {
             c.Response.Headers.CacheControl="no-store";

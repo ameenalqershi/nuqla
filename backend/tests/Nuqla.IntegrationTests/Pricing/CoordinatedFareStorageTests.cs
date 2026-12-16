@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Pricing;
@@ -248,66 +249,44 @@ public sealed class CoordinatedFareStorageTests
             // External road and product policy are controlled; review eligibility uses persisted CAP evidence.
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
             builder.WebHost.UseTestServer();
-            builder.Configuration["ConnectionStrings:Nuqla"] = cs.ConnectionString;
+            // Use the same composition as the actual Program. Only the
+            // external provider and counted product-policy test double are
+            // replaced; all persistence and eligibility are real.
+            var configuration=global::RouteRegistrationTests.QualificationSettings();
+            configuration["ConnectionStrings:Nuqla"]=cs.ConnectionString;
+            configuration["CashCycle:DocumentPolicyId"]=documents.Id.ToString();
+            configuration["CashCycle:DocumentPolicyVersion"]=documents.Version.ToString();
+            configuration["CashCycle:LocationMaximumAgeSeconds"]="60";
+            builder.Configuration.AddInMemoryCollection(configuration);
             builder.AddNuqla();
-            builder.Services.RemoveAll<TimeProvider>();
-            builder.Services.AddSingleton<TimeProvider>(clock);
-            builder.Services.RemoveAll<ILocationProvider>();
-            builder.Services.AddSingleton<ILocationProvider>(io);
-            builder.Services.AddSingleton<IRoadRouteProvider>(io);
-            builder.Services.AddScoped<IFleetCatalogStore>(sp => new EfFleetCatalogStore(sp.GetRequiredService<NuqlaDbContext>()));
-            builder.Services.AddScoped<IFleetDutyStore>(sp => new EfFleetDutyStore(sp.GetRequiredService<NuqlaDbContext>()));
-            builder.Services.AddSingleton(documents);
-            builder.Services.AddScoped<IFleetReviewEvidenceSource>(sp=>new CaptainReviewStore(
-                sp.GetRequiredService<NuqlaDbContext>(),documents,clock));
-            builder.Services.AddVerifiedFleetEligibility();
-            builder.Services.AddScoped<IZoneRepository, ZoneRepository>();
-            builder.Services.AddScoped<ITrackingRepository, TrackingRepository>();
-            builder.Services.AddScoped<IZoneCatalogReadFence, PostgresZoneCatalogReadFence>();
-            builder.Services.AddScoped<IZoneEvidenceGuard, ZoneEvidenceGuard>();
-            builder.Services.AddScoped<IFareGeography, FareGeographyService>();
-            builder.Services.AddSingleton(new LocationAcceptancePolicy(TimeSpan.FromMinutes(1), TimeSpan.Zero, 50));
-            builder.Services.AddScoped<IFleetGeography, FleetGeographyService>();
-            builder.Services.AddScoped<IPickupLocationReadFence,PostgresPickupLocationReadFence>();
-            builder.Services.AddScoped<IPickupLocationCommitGuard,PickupLocationCommitGuard>();
-            var policy = new ControlledPolicy();
-            builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
-            var limits = new FareRequestLimits(TimeSpan.FromMinutes(5),
-                TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1), 20, 10);
-            builder.Services.AddVerifiedFareRequests(limits);
-            Assert.Throws<InvalidOperationException>(() => builder.Services.AddVerifiedFareRequests(limits));
-            builder.Services.AddCashTripBooking();
-            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddCashTripBooking());
-            builder.Services.AddPreStartCancellation(new PreStartCancellationPolicy(Guid.NewGuid(),1,
-                TimeSpan.FromMinutes(1),limits.PresenceLimit,["changed"]));
-            builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
-                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1));
-            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
-                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
-            builder.Services.AddVerifiedCaptainDuty();
-            var meterPolicy=new MeteredTripPolicy(Guid.NewGuid(),1,30,10,50,3600,1000,100,false);
-            builder.Services.AddVerifiedTripMetering(meterPolicy);
+            builder.Services.AddFleetCatalog();
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
-            var startSecret=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
-            builder.Services.AddVerifiedTripLifecycle(new VerifiedTripArrivalPolicy(Guid.NewGuid(),1,100),
-                startSecret,TimeSpan.FromMinutes(2),3,limits.PresenceLimit);
-            await using var app = builder.Build();
+            builder.Services.RemoveAll<TimeProvider>();
+            builder.Services.AddSingleton<TimeProvider>(clock);
+            var qualification=CashCycleComposition.Configure(builder);
+            Assert.True(qualification.Trips&&qualification.Finance);
+            builder.Services.RemoveAll<ILocationProvider>();
+            builder.Services.AddSingleton<ILocationProvider>(io);
+            builder.Services.RemoveAll<IRoadRouteProvider>();
+            builder.Services.AddSingleton<IRoadRouteProvider>(io);
+            var policy=new ControlledPolicy();
+            builder.Services.RemoveAll<IFareRequestPolicyAuthority>();
+            builder.Services.AddSingleton<IFareRequestPolicyAuthority>(policy);
+            var limits=new FareRequestLimits(TimeSpan.FromMinutes(5),TimeSpan.FromMinutes(1),TimeSpan.FromMinutes(1),20,10);
+            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedFareRequests(limits));
+            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddCashTripBooking());
+            Assert.Throws<InvalidOperationException>(()=>builder.Services.AddVerifiedDispatch(new DispatchBatchPolicy(
+                new DispatchIssuancePolicy(TimeSpan.FromMinutes(1),limits.PresenceLimit,20),2,MaximumRenewalsPerCaptain:1)));
+            await using var app=builder.Build();
             app.UseExceptionHandler();
             app.UseRouting();
             app.UseAuthentication();
             app.UseRateLimiter();
             app.UseAuthorization();
-            app.MapVerifiedFareRequests("quoteFare", "quoteFareOptions");
-            app.MapCashTripBooking();
-            app.MapPreStartCancellation();
-            app.MapVerifiedDispatch();
-            app.MapVerifiedTripStartCode();
-            app.MapVerifiedMeteredLocationUpdates();
             app.MapCashConfirmation();
             app.MapTripRead();
-            app.MapCashTripReceipt();
-            app.MapVerifiedCaptainDuty();
+            qualification.Map(app);
             await app.StartAsync();
             string token, captainToken, otherCaptainToken;
             await using (var scope = app.Services.CreateAsyncScope())

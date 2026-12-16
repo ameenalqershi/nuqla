@@ -87,6 +87,39 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         CheckSession(session);
         return result;
     }
+    public async Task<SettlementPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,CancellationToken ct)
+    {
+        if(actor.Role is not ("captain" or "control")||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)
+            throw AppFault.Forbidden();
+        var after=ScopedCashFinanceRead.Cursor(cursor,limit);
+        Clean();
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(PaymentService.LockKey,ct);
+        await FinanceLock(ct);
+        const string permission="fin-01.listSettlements";
+        var session=await ScopedCashFinanceRead.SessionAsync(db,clock,actor,permission,ct);
+        var query=db.Set<CashSettlementDraft>().AsNoTracking();
+        if(actor.Role=="captain")query=query.Where(d=>d.CaptainId==actor.Id);
+        else
+        {
+            var grants=ScopedCashFinanceRead.Grants(db,actor,permission,"settlement",clock.GetUtcNow());
+            query=query.Where(d=>grants.Contains(d.Id));
+        }
+        if(after is {} previous&&!await query.AnyAsync(d=>d.Id==previous,ct))
+            throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+        var page=await query.Where(d=>after==null||d.Id.CompareTo(after.Value)>0)
+            .OrderBy(d=>d.Id).Take(limit+1).ToListAsync(ct);
+        if(actor.Role=="control")
+        {
+            var authorization=new PostgresResourceAuthorization(db,clock);
+            if(after is {} id)await authorization.RequireAsync(actor,permission,"settlement",id,ct);
+            foreach(var d in page)await authorization.RequireAsync(actor,permission,"settlement",d.Id,ct);
+        }
+        var items=new List<Settlement>();
+        foreach(var d in page.Take(limit))items.Add(await ProjectAsync(d,ct));
+        ScopedCashFinanceRead.Check(clock,session);
+        return new(items,page.Count>limit?page[limit-1].Id.ToString("N"):null);
+    }
+
     internal async Task<Settlement> ProjectAsync(CashSettlementDraft draft,CancellationToken ct)
     {
         // Replay/read verifies exact membership against durable trip evidence,

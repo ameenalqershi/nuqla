@@ -352,6 +352,23 @@ public sealed class CashConfirmationHttpTests
                 var reconciled=await settlements.GetAsync(captainActor,draft.Id,default);
                 Assert.Equal("approved",reconciled.Status);Assert.Equal(2,reconciled.Version);
                 Assert.Equal(draft.Commission,reconciled.Commission);
+                Assert.Equal(reconciled,Assert.Single((await settlements.ListAsync(captainActor,null,1,default)).Items));
+                Assert.Equal(400,(await Assert.ThrowsAsync<AppFault>(()=>settlements.ListAsync(captainActor,Guid.NewGuid().ToString("N"),1,default))).Status);
+                Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>approvals.ListAsync(reviewer,null,1,default))).Status);
+                reviewerAccount.SetPermissions(["id-02.decideApproval","id-02.getApproval","id-02.listApprovals","fin-01.listSettlements"]);
+                await setup.SaveChangesAsync();
+                Assert.Empty((await approvals.ListAsync(reviewer,null,1,default)).Items);
+                Assert.Empty((await settlements.ListAsync(reviewer,null,1,default)).Items);
+                var approvalListGrant=new ResourceGrant(reviewer.Id,"id-02.listApprovals","approval",proposal.Id,issuer.Id,DateTimeOffset.UtcNow);
+                var settlementListGrant=new ResourceGrant(reviewer.Id,"fin-01.listSettlements","settlement",draft.Id,issuer.Id,DateTimeOffset.UtcNow);
+                setup.AddRange(approvalListGrant,settlementListGrant);await setup.SaveChangesAsync();
+                Assert.Equal(approved[0],Assert.Single((await approvals.ListAsync(reviewer,null,1,default)).Items));
+                Assert.Equal(reconciled,Assert.Single((await settlements.ListAsync(reviewer,null,1,default)).Items));
+                approvalListGrant.Revoke(issuer.Id,1,DateTimeOffset.UtcNow);
+                settlementListGrant.Revoke(issuer.Id,1,DateTimeOffset.UtcNow);await setup.SaveChangesAsync();
+                Assert.Empty((await approvals.ListAsync(reviewer,null,1,default)).Items);
+                Assert.Empty((await settlements.ListAsync(reviewer,null,1,default)).Items);
+                Assert.Equal(400,(await Assert.ThrowsAsync<AppFault>(()=>approvals.ListAsync(reviewer,proposal.Id.ToString("N"),1,default))).Status);
                 Assert.Empty(await check.Set<CaptainEarning>().AsNoTracking().ToListAsync());
                 Assert.Empty(await check.Set<WalletPosting>().AsNoTracking().ToListAsync());
             }

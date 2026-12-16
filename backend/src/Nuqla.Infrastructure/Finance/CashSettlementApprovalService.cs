@@ -112,6 +112,28 @@ public sealed class CashSettlementApprovalService(NuqlaDbContext db,TimeProvider
         return result;
     }
 
+    public async Task<ApprovalPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,CancellationToken ct)
+    {
+        Validate(actor,actor.Id,"read-only-scope-key");
+        var after=ScopedCashFinanceRead.Cursor(cursor,limit);
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(PaymentService.LockKey,ct);
+        await Fence(ct);
+        const string permission="id-02.listApprovals";
+        var session=await ScopedCashFinanceRead.SessionAsync(db,clock,actor,permission,ct);
+        var grants=ScopedCashFinanceRead.Grants(db,actor,permission,"approval",clock.GetUtcNow());
+        var query=db.Set<CashSettlementApproval>().AsNoTracking().Where(p=>grants.Contains(p.Id));
+        if(after is {} previous&&!await query.AnyAsync(p=>p.Id==previous,ct))
+            throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+        var page=await query.Where(p=>after==null||p.Id.CompareTo(after.Value)>0)
+            .OrderBy(p=>p.Id).Take(limit+1).ToListAsync(ct);
+        if(after is {} id)await Grant(actor,permission,"approval",id,ct);
+        foreach(var p in page)await Grant(actor,permission,"approval",p.Id,ct);
+        var items=new List<Approval>();
+        foreach(var p in page.Take(limit))items.Add(await Project(p,ct));
+        ScopedCashFinanceRead.Check(clock,session);
+        return new(items,page.Count>limit?page[limit-1].Id.ToString("N"):null);
+    }
+
     private async Task<Approval> Project(CashSettlementApproval proposal,CancellationToken ct)=>
         Wire(proposal,await db.Set<CashSettlementApprovalDecision>().AsNoTracking()
             .SingleOrDefaultAsync(d=>d.ApprovalId==proposal.Id,ct));
