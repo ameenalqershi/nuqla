@@ -3,6 +3,7 @@
   "NUQLA_API_URL": "https://",
   "NUQLA_CONTROL_TRIP_READ": true,
   "NUQLA_CONTROL_REASSIGNMENT": true,
+  "NUQLA_SUSPENSION_REASONS": "safety_complaint=شكوى تتعلق بالسلامة;documents_problem=مشكلة في الوثائق;misconduct=سلوك غير لائق;fraud_suspicion=اشتباه احتيال",
   "NUQLA_REASSIGNMENT_REASONS": "captain_unavailable=الكابتن غير متاح;vehicle_problem=مشكلة في المركبة;rider_request=طلب الراكب",
   "NUQLA_CONTROL_CANCELLATION": true,
   "NUQLA_CONTROL_CANCELLATION_REASONS": "operations_decision=قرار العمليات;wrong_pickup=موقع انطلاق خاطئ;long_wait=انتظار طويل",

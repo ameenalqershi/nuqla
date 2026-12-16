@@ -43,7 +43,12 @@ public sealed class OtpService(IIdentityRepository repository, ISecretService se
         var account = await repository.AccountByPhoneAsync(challenge.Phone, challenge.Role, ct);
         if (account is null)
         { account = new UserAccount(Guid.NewGuid(), challenge.Phone, challenge.Role, now); repository.Add(account); }
-        if (account.Status != "active") { await tx.CommitAsync(ct); throw AppFault.Forbidden(); }
+        await repository.EndDueSuspensionAsync(account, now, ct);
+        if (account.Status != "active")
+        {
+            await tx.CommitAsync(ct);
+            throw account.Status == "suspended" ? new AppFault(403, "forbidden", "حسابك موقوف. تواصل مع الدعم") : AppFault.Forbidden();
+        }
         var result = sessions.Create(account);
         await tx.CommitAsync(ct);
         return result;

@@ -21,6 +21,14 @@ public sealed class IdentityRepository(NuqlaDbContext db) : IIdentityRepository
     public Task<LoginSession?> SessionByRefreshAsync(string hash, CancellationToken ct) => Fresh(db.Set<LoginSession>().SingleOrDefaultAsync(x => x.RefreshHash == hash, ct), ct);
     public async Task<IReadOnlyList<LoginSession>> FamilyAsync(Guid familyId, CancellationToken ct) => await db.Set<LoginSession>().Where(x => x.FamilyId == familyId).ToListAsync(ct);
     public Task<AdminCredential?> AdminAsync(string email, CancellationToken ct) => Fresh(db.Set<AdminCredential>().SingleOrDefaultAsync(x => x.Email == email, ct), ct);
+    public async Task EndDueSuspensionAsync(UserAccount account, DateTimeOffset now, CancellationToken ct)
+    {
+        if (account.Status != "suspended") return;
+        var suspension = await db.Set<AccountSuspension>().SingleOrDefaultAsync(x => x.ActorId == account.Id, ct);
+        if (suspension is null || suspension.Until > now) return;
+        db.Remove(suspension);
+        account.Reactivate();
+    }
     public void Add(UserAccount account) => db.Add(account);
     public void Add(LoginChallenge challenge) => db.Add(challenge);
     public void Add(LoginSession session) => db.Add(session);

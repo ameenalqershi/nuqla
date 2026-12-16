@@ -8,8 +8,10 @@ namespace Nuqla.Api.Identity;
 
 public static class StaffRegistration
 {
-    public static void AddStaff(this IServiceCollection services)
+    public static void AddStaff(this IServiceCollection services,IReadOnlyList<string> suspensionReasons)
     {
+        services.AddSingleton(new AccountActionPolicy(suspensionReasons));
+        services.AddScoped<CaptainAccountService>();
         services.AddSingleton(new ControlPermissionCatalog(OperationAuthorization.AllControlPermissions()));
         services.AddScoped<StaffService>();
         services.AddScoped<AuditReadService>();
@@ -34,6 +36,13 @@ public static class StaffRegistration
             Private(c,await s.ListAsync(CaptainDocumentRegistration.Actor(c),cursor,limit??25,ct))).ForOperation("listAudit");
         app.MapGet("/api/v1/audit/{id:guid}",async(Guid id,HttpContext c,AuditReadService s,CancellationToken ct)=>
             Private(c,await s.GetAsync(CaptainDocumentRegistration.Actor(c),id,ct))).ForOperation("getAuditDetail");
+        app.MapPost("/api/v1/captains/{id:guid}/account-actions",async(Guid id,HttpContext c,JsonElement body,CaptainAccountService s,CancellationToken ct)=>
+        {
+            var captain=await s.ChangeAsync(CaptainDocumentRegistration.Actor(c),id,RequestContracts.Decode<AccountAction>(body),c.Version(),
+                c.Request.Headers["Idempotency-Key"].ToString(),ct);
+            c.Response.Headers.ETag=$"\"{captain.Version}\"";
+            return Private(c,captain);
+        }).ForOperation("changeCaptainAccount");
         app.MapPost("/api/v1/auth/admin/activate",async(HttpContext c,JsonElement body,StaffService s,CancellationToken ct)=>
             Private(c,await s.ActivateAsync(RequestContracts.Decode<StaffActivationRequest>(body),ct)))
             .ForOperation("activateStaff").RequireRateLimiting("authentication");

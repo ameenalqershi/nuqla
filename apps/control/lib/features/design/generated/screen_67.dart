@@ -96,7 +96,8 @@ class ControlScreen67 extends StatelessWidget {
                 child: SizedBox(
                   width: 302,
                   height: 31,
-                  child: Text(
+                  child: DesignText(
+                    "control-captains-title",
                     "الكباتن النشطون",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,

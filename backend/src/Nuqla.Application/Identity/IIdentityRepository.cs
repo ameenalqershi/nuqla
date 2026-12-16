@@ -11,6 +11,8 @@ public interface IIdentityRepository
     Task<LoginSession?> SessionByRefreshAsync(string hash, CancellationToken ct);
     Task<IReadOnlyList<LoginSession>> FamilyAsync(Guid familyId, CancellationToken ct);
     Task<AdminCredential?> AdminAsync(string email, CancellationToken ct);
+    /// <summary>Restores an account whose temporary suspension has ended.</summary>
+    Task EndDueSuspensionAsync(UserAccount account, DateTimeOffset now, CancellationToken ct);
     void Add(UserAccount account);
     void Add(LoginChallenge challenge);
     void Add(LoginSession session);

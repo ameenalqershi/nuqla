@@ -74,6 +74,7 @@ public class RouteRegistrationTests
         settings["Identity:NationalNumberKey"]="qualification-only-national-number-key";
         settings["Support:Enabled"]="true";settings["Support:TimeZone"]="Asia/Aden";settings["Support:WeekStartsOn"]="Saturday";
         settings["Support:Phone"]="+9671000000";
+        settings["CashCycle:SuspensionReasons:0"]="misconduct";
     }
 
     internal static Dictionary<string,string?> QualificationSettings()=>new()
@@ -164,7 +165,7 @@ public class RouteRegistrationTests
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
-            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState"]);
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -172,7 +173,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?87:53,actual.Length);
+        Assert.Equal(reassign?88:53,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

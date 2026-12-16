@@ -159,7 +159,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(c.GetValue<bool?>("EnableDocumentReview")!=true)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
-            services.AddStaff();
+            services.AddStaff(RequiredArray(c,"SuspensionReasons"));
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);

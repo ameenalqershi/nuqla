@@ -31,6 +31,7 @@ import '../support/support_desk.dart';
 import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
+import '../captains/captain_account_controller.dart';
 import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
@@ -123,6 +124,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(dependencies.enableControlCaptains&&role=='control') {
       _captains=ControlCaptainsController(auth,dependencies.sessionApi);
       _captains!.addListener(_changed);
+      if(dependencies.suspensionReasons.isNotEmpty){
+        _account=CaptainAccountController(auth,dependencies.sessionApi,dependencies.suspensionReasons);
+        _account!.addListener(_changed);
+      }
       if(dependencies.enableDocumentReview) {
         _review=DocumentReviewController(auth,dependencies.sessionApi,dependencies.privateFiles,
             dependencies.documentRejectionReasons);
@@ -469,6 +474,51 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
   ControlCaptainsController? _captains;
+  CaptainAccountController? _account;
+  bool _suspendedList=false;
+  String _accountText(String key){
+    final x=_account,c=x?.captain;
+    final period=c==null?'—':x!.restoring?'فورًا':suspensionPeriods[x.period]?.$1??(x.period=='open'?'حتى إعادة التفعيل':'اختر المدة');
+    return switch(key){
+      'control-account-title'=>c!=null&&x!.restoring?'إعادة تفعيل حساب الكابتن':'تعليق حساب الكابتن',
+      'control-account-captain'=>c==null?'الكابتن غير متاح':_captainName(c),
+      'control-account-reason'=>c==null?'—':x!.restoring?'اكتملت المراجعة':x.reasons[x.reason]??'اختر السبب',
+      'control-account-period'||'control-confirm-amount'=>period,
+      'control-confirm-operation'=>c==null?'لا يوجد إجراء للمراجعة':x!.busy?'جارٍ التنفيذ':x.restoring?'إعادة تفعيل كابتن':'تعليق حساب كابتن',
+      'control-confirm-reference'=>c==null?'—':_captainName(c),
+      'control-confirm-amount-label'=>'المدة',
+      'control-confirm-reason'=>c==null?'—':x!.restoring?'اكتملت المراجعة':x.reasons[x.reason]??'—',
+      _=>'—',
+    };
+  }
+  Future<bool> _activateAccount(BuildContext c,int screen,ScreenAction action)async{
+    final x=_account!;
+    if(x.busy||x.captain==null)return true;
+    if(action.id=='control-39-reason'){
+      final value=await chooseFrom(c,'سبب التعليق',[for(final e in x.reasons.entries)(e.key,e.value)]);
+      if(value!=null)x.chooseReason(value);
+      return true;
+    }
+    if(action.id=='control-39-period'){
+      final value=await chooseFrom(c,'مدة التعليق',[for(final e in suspensionPeriods.entries)(e.key,e.value.$1),('open','حتى إعادة التفعيل')]);
+      if(value!=null)x.choosePeriod(value);
+      return true;
+    }
+    if(screen==39){
+      if(!x.ready){_notice(c,'اختر السبب والمدة');return true;}
+      x.review(_text('control-account-notes'));
+      return false;
+    }
+    final result=await x.submit();
+    if(!_currentRoute(c))return true;
+    if(result==null){_notice(c,x.error??'تعذر تنفيذ الإجراء');return true;}
+    field('control-account-notes').clear();
+    _captains?.replaceSelected(result);
+    final navigator=Navigator.of(c);
+    navigator.popUntil((r)=>r.isFirst||r.settings.name=='/screen/7');
+    unawaited(navigator.pushNamed('/screen/55'));
+    return true;
+  }
   static const _captainScreens=[6,7,8,67,68];
   static const _captainRows={
     'control-67-fig-32:2938':0,'control-67-fig-32:2940':1,'control-67-fig-32:2942':2,'control-67-fig-32:2944':3,
@@ -493,6 +543,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   String _captainsText(String key){
     final x=_captains,c=x?.selected;
+    if(key=='control-captains-title')return _suspendedList?'الحسابات الموقوفة':'الكباتن النشطون';
+    if(key=='control-captain-unavailable-1'&&c!=null&&_account?.canChange==true)return c.status=='suspended'?'إعادة تفعيل الحساب':'تعليق الحساب';
+    if(key=='control-captains-menu-unavailable-0'&&_account!=null&&x?.canList==true)return 'ضمن صلاحياتك';
     if(key.startsWith('control-captains-menu-')){
       return key.contains('unavailable')||x?.canList!=true?'غير متاح':'ضمن صلاحياتك';
     }
@@ -2312,6 +2365,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
     if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
+    if(key=='control-account-notes'&&_account?.captain!=null)return _input(key,original,length:500,enabled:!_account!.busy);
+    if(key.startsWith('control-account-')||key.startsWith('control-confirm-'))return _replacement(original,_accountText(key));
     if(key.startsWith('control-document-'))return _reviewValue(key,original);
     if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
     if(key=='control-reassign-reason')return _reassignReason(original);
@@ -2685,7 +2740,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       unawaited(x.load().then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
     }
     if(role=='control'&&_captains!=null){
-      if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load('approved')));
+      if(screen==6)_suspendedList=false;
+      if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load(_suspendedList?'suspended':'approved')));
       if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
       if(screen==8){
         final captain=_captains!.selected;
@@ -2955,6 +3011,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       };
       if(extra.isNotEmpty)return [...list,...extra];
     }
+    if(_account?.captain!=null&&!_account!.restoring&&screen.number==39)return [...list,
+      const ScreenAction('control-39-reason','السبب',Rect.fromLTWH(20,218,350,75),39),
+      const ScreenAction('control-39-period','المدة',Rect.fromLTWH(20,310,350,75),39)];
     if(_audit!=null&&screen.number==75)return [...list,
       const ScreenAction('control-75-value-before','القيمة السابقة كاملة',Rect.fromLTWH(20,272,350,65),75),
       const ScreenAction('control-75-value-after','القيمة الجديدة كاملة',Rect.fromLTWH(20,348,350,65),75)];
@@ -3499,10 +3558,20 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if([23,35,44].contains(screen)&&t!=null)return _activateStaff(c,screen,action);
     }
+    if(_account!=null&&(screen==39||screen==48)&&t!=null)return _activateAccount(c,screen,action);
+    if(_account!=null&&screen==55&&t==24&&_audit==null){_notice(c,'سجل التدقيق غير متاح');return true;}
     if(role=='control'&&_captains!=null){
       final x=_captains!;
       if(_captainScreens.contains(screen)){
-        if(t==null||screen==6&&[67,68].contains(t))return false;
+        if(screen==6&&(t==67||t==39&&_account!=null&&x.canList)){
+          _suspendedList=t==39;
+          _go(c,67);return true;
+        }
+        if(t==null||screen==6&&t==68)return false;
+        if(screen==7&&t==39&&x.selected!=null&&_account?.canChange==true){
+          if(!const{'approved','pending','suspended'}.contains(x.selected!.status))return true;
+          _account!.begin(x.selected!);field('control-account-notes').clear();return false;
+        }
         final index=_captainRows[action.id];
         if(index!=null){
           final row=_captainAt(index);
@@ -4044,6 +4113,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _account?.removeListener(_changed);
+    _account?.dispose();
     _captains?.removeListener(_changed);
     _captains?.dispose();
     _review?.removeListener(_changed);

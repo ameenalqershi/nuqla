@@ -37,7 +37,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   int get _pageSize=>_status=='pending'?3:4;
 
   Future<void> load(String status)async{
-    if(!const{'approved','pending'}.contains(status))throw ArgumentError('Unsupported captain list');
+    if(!const{'approved','pending','suspended'}.contains(status))throw ArgumentError('Unsupported captain list');
     ++_generation;busy=false;error=null;_status=status;
     _rows=const [];_selected=null;_documents=const [];_list=_Pages();_files=_Pages();
     if(!canList){if(!_disposed)notifyListeners();return;}
@@ -48,6 +48,12 @@ final class ControlCaptainsController extends ChangeNotifier {
   bool select(Captain row){
     if(!canList||busy||!_rows.any((r)=>identical(r,row)))return false;
     _selected=row;_documents=const [];_files=_Pages();error=null;notifyListeners();return true;
+  }
+  /// The server's answer to an account action replaces what was on screen.
+  void replaceSelected(Captain value){
+    if(_disposed||_selected?.id!=value.id)return;
+    _selected=value;_rows=List.unmodifiable(_rows.where((r)=>r.id!=value.id||value.status==_status).map((r)=>r.id==value.id?value:r));
+    notifyListeners();
   }
   Future<void> loadDocuments()async{
     _documents=const [];_files=_Pages();

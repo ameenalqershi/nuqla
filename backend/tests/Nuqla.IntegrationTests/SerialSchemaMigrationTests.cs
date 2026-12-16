@@ -346,6 +346,7 @@ public sealed class SerialSchemaMigrationTests
             var assignmentPresentationMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripAssignmentPresentationStorage",StringComparison.Ordinal));
             var staffMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_StaffAccessStorage",StringComparison.Ordinal));
+            var suspensionMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_AccountSuspensionPeriod",StringComparison.Ordinal));
             var registrationMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainRegistrationStorage",StringComparison.Ordinal));
             var pushDeviceMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_PushDeviceStorage",StringComparison.Ordinal));
             var documentFileMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainDocumentFileStorage",StringComparison.Ordinal));
@@ -353,7 +354,7 @@ public sealed class SerialSchemaMigrationTests
             var noShowMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportedNoShowStorage",StringComparison.Ordinal));
             var ratingMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripParticipantRatingStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration),
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration).Append(suspensionMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -470,6 +471,7 @@ public sealed class SerialSchemaMigrationTests
               AND NOT (schemaname = 'fleet' AND tablename IN ('duty_observations','captain_projection_stamps'))
               AND NOT (schemaname = 'captain_onboarding' AND tablename IN ('document_file_views','registrations','vehicle_decisions'))
               AND NOT (schemaname = 'support' AND tablename = 'push_devices')
+              AND NOT (schemaname = 'identity' AND tablename = 'account_suspensions')
               AND NOT (schemaname = 'authorization' AND tablename IN ('staff_roles','staff_assignments','audit_entries'))
             ORDER BY schemaname, tablename
             """, conn))
