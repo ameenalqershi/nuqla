@@ -164,6 +164,8 @@
         "apps/captain/lib/features/design/generated/screen_01.dart",
         "apps/captain/lib/features/design/generated/screen_21.dart",
         "apps/captain/lib/features/design/generated/screen_29.dart",
+        "apps/captain/lib/features/design/generated/screen_43.dart",
+        "apps/captain/lib/features/design/generated/screen_47.dart",
         "apps/captain/test/captain_duty_original_runtime_test.dart",
         "apps/captain/test/homeward_original_runtime_test.dart",
         "apps/control/lib/features/design/generated/screen_11.dart",
