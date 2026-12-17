@@ -12,6 +12,7 @@
   "NUQLA_CONTROL_CAPTAINS": true,
   "NUQLA_CONTROL_RIDERS": true,
   "NUQLA_CONTROL_DISPATCH_RULES": true,
+  "NUQLA_CONTROL_SYSTEM": true,
   "NUQLA_CONTROL_STAFF": true,
   "NUQLA_CONTROL_DOCUMENT_REVIEW": true,
   "NUQLA_DOCUMENT_KINDS": "national_id=الهوية الشخصية;driving_license=رخصة القيادة;vehicle_registration=استمارة المركبة;vehicle_insurance=التأمين",

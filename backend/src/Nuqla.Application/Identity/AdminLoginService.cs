@@ -15,13 +15,14 @@ public sealed class AdminLoginService(IIdentityRepository repository, ISecretSer
         if (credential is null)
         { secrets.CheckPassword(request.Password, secrets.HashPassword("unavailable-account")); throw Invalid(); }
         if (credential.LockedUntil > now) throw new AppFault(429, "rate_limited", "حاول مجددًا لاحقًا");
+        var policy = await repository.StaffSecurityAsync(ct);
         var step = secrets.VerifyTotp(credential.TotpSecret, request.OtpCode, now, credential.LastTotpStep);
         if (!secrets.CheckPassword(request.Password, credential.PasswordHash) || step is null)
-        { credential.Fail(now); await tx.CommitAsync(ct); throw Invalid(); }
+        { credential.Fail(now, policy.MaxLoginAttempts); await tx.CommitAsync(ct); throw Invalid(); }
         var account = await repository.AccountAsync(credential.ActorId, ct);
         if (account is not { Status: "active", Role: "control" }) throw Invalid();
         credential.Succeed(step.Value);
-        var result = sessions.Create(account);
+        var result = sessions.Create(account, null, policy);
         await tx.CommitAsync(ct);
         return result;
     }

@@ -9,7 +9,8 @@ namespace Nuqla.Api.Dispatch;
 /// requests/transactions. Multiple replicas may safely discover the same
 /// work, because actual issuance and expiration share the trip fences.</summary>
 public sealed class DispatchCycleWorker(IServiceScopeFactory scopes,TimeProvider clock,
-    DispatchCyclePolicy policy,ILogger<DispatchCycleWorker> logger):BackgroundService
+    DispatchCyclePolicy policy,ILogger<DispatchCycleWorker> logger,
+    Nuqla.Infrastructure.Monitoring.ServiceHealth? health=null):BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -33,13 +34,14 @@ public sealed class DispatchCycleWorker(IServiceScopeFactory scopes,TimeProvider
                         logger.LogWarning("Dispatch step deferred ({Code})",error);
                     if(result.Wrapped)break;
                 }
+                health?.Record("booking",true);
             }
             catch(OperationCanceledException) when(budget.IsCancellationRequested&&!stoppingToken.IsCancellationRequested)
-            {logger.LogWarning("Dispatch tick reached configured time budget");}
+            {logger.LogWarning("Dispatch tick reached configured time budget");health?.Record("booking",true);}
             catch(NpgsqlException e) when(e.IsTransient)
-            {logger.LogWarning("Dispatch tick deferred by transient database failure");}
+            {logger.LogWarning("Dispatch tick deferred by transient database failure");health?.Record("booking",false);}
             catch(TimeoutException)
-            {logger.LogWarning("Dispatch tick deferred by timeout");}
+            {logger.LogWarning("Dispatch tick deferred by timeout");health?.Record("booking",false);}
         } while(await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

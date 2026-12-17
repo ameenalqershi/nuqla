@@ -13,6 +13,7 @@ public interface IIdentityRepository
     Task<AdminCredential?> AdminAsync(string email, CancellationToken ct);
     /// <summary>Restores an account whose temporary suspension has ended, or whose owner returned before its deletion.</summary>
     Task EndDueSuspensionAsync(UserAccount account, DateTimeOffset now, CancellationToken ct);
+    Task<StaffSecurity> StaffSecurityAsync(CancellationToken ct);
     void Add(UserAccount account);
     void Add(LoginChallenge challenge);
     void Add(LoginSession session);

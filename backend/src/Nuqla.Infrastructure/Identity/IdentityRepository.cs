@@ -38,6 +38,8 @@ public sealed class IdentityRepository(NuqlaDbContext db) : IIdentityRepository
         db.Remove(suspension);
         account.Reactivate();
     }
+    public async Task<StaffSecurity> StaffSecurityAsync(CancellationToken ct) =>
+        (await db.Set<StaffSecurityPolicy>().AsNoTracking().SingleOrDefaultAsync(ct))?.Values ?? StaffSecurity.Initial;
     public void Add(UserAccount account) => db.Add(account);
     public void Add(LoginChallenge challenge) => db.Add(challenge);
     public void Add(LoginSession session) => db.Add(session);

@@ -39,7 +39,9 @@ void main() {
         return jsonResponse(rule.toJson());
       }));
     addTearDown(deps.dispose);
-    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 14, dependencies: deps));
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 26, dependencies: deps));
+    await ready(tester, screen(26));
+    await tapKey(tester, 'control-26-local-12-14-230-83');
     await ready(tester, screen(14));
   }
   Future<void> save(WidgetTester tester) async {

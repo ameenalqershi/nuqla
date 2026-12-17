@@ -1469,6 +1469,32 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("sessions", "identity");
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Identity.StaffSecurityPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MaxLoginAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("staff_security", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_staff_security", "\"Id\" = 'b2f2c6f4-35f8-4b0c-8a55-0f7c5d1f9e21' AND \"Version\" > 1 AND \"SessionMinutes\" BETWEEN 10 AND 1440 AND \"MaxLoginAttempts\" BETWEEN 3 AND 10");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Identity.UserAccount", b =>
                 {
                     b.Property<Guid>("Id")
