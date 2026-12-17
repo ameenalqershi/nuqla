@@ -639,6 +639,7 @@
       "paths": [
         "apps/control/lib/features/design/generated/screen_42.dart",
         "apps/control/test/control_administration_original_runtime_test.dart",
+        "apps/control/test/control_audit_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Administration",
         "backend/src/Nuqla.Application/Administration",
         "backend/src/Nuqla.Domain/Administration",
