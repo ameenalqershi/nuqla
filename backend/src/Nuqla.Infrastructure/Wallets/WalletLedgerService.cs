@@ -32,7 +32,7 @@ public sealed class WalletLedgerService(NuqlaDbContext db, TimeProvider clock, I
         Guid referenceId,CancellationToken ct)
     {
         RequireActor(actor); RequireClean();
-        if (!Enum.IsDefined(kind) || referenceId==Guid.Empty) throw AppFault.Invalid("مرجع العملية غير صالح");
+        if (kind is not (WalletPostingKind.Funding or WalletPostingKind.Transfer or WalletPostingKind.Hold or WalletPostingKind.Release) || referenceId==Guid.Empty) throw AppFault.Invalid("مرجع العملية غير صالح");
         await using var tx = await new EfUnitOfWork(db).BeginAsync(LockKey,ct);
         var session = await RequireSession(actor,ct);
         var existing = await db.Set<WalletPosting>().AsNoTracking().SingleOrDefaultAsync(x=>
@@ -73,7 +73,7 @@ public sealed class WalletLedgerService(NuqlaDbContext db, TimeProvider clock, I
         var debit = posting.FromBucket==WalletBucket.Available ? source.Available : source.Held;
         if (posting.FromOwnerId is not null && debit<posting.AmountMinor)
             throw new AppFault(409,"state_conflict","الرصيد غير كافٍ");
-        var target = posting.ToOwnerId==actor.Id ? source : await ReadBalance(posting.ToOwnerId,ct);
+        var target = posting.ToOwnerId==actor.Id ? source : await ReadBalance(posting.ToOwnerId!.Value,ct);
         var credit = posting.ToBucket==WalletBucket.Available ? target.Available : target.Held;
         if (credit>long.MaxValue-posting.AmountMinor)
             throw new AppFault(409,"state_conflict","تجاوز حد الرصيد");

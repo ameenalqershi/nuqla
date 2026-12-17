@@ -12,7 +12,7 @@ namespace Nuqla.Infrastructure.Wallets;
 /// YER wallet per account: its stable ID is the account ID. Version is one plus
 /// the count of owned immutable postings. History shows the available-balance
 /// leg; hold/release are internal movements, not incoming/outgoing external funds.</summary>
-public sealed class WalletReadService(NuqlaDbContext db,TimeProvider clock)
+public sealed class WalletReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.Application.Payments.IPaymentGateway? gateway=null)
 {
     public async Task<Wallet> GetAsync(AuthenticatedActor actor,CancellationToken ct)
     {
@@ -34,7 +34,7 @@ public sealed class WalletReadService(NuqlaDbContext db,TimeProvider clock)
         var latest=await rows.MaxAsync(x=>(DateTimeOffset?)x.OccurredAt,ct);
         CheckSession(session);
         return new(actor.Id,new(available,"YER"),new(held,"YER"),checked(count+1),
-            latest is {} at && at>account.CreatedAt?at:account.CreatedAt);
+            latest is {} at && at>account.CreatedAt?at:account.CreatedAt,gateway?.Mode);
     }
 
     public async Task<LedgerEntryPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,CancellationToken ct)
@@ -49,7 +49,8 @@ public sealed class WalletReadService(NuqlaDbContext db,TimeProvider clock)
         }
         await using var tx=await new EfUnitOfWork(db).BeginAsync(WalletLedgerService.LockKey,ct);
         var (_,session)=await RequireSession(actor,ct);
-        var rows=Owned(actor.Id);
+        // A payout leaves the held balance; the owner already saw that amount leave when it was held.
+        var rows=Owned(actor.Id).Where(x=>x.Kind!=WalletPostingKind.Payout);
         if(after is {} anchorId)
         {
             // Cursor must itself be an owned journal row. Do not disclose
@@ -63,10 +64,11 @@ public sealed class WalletReadService(NuqlaDbContext db,TimeProvider clock)
         CheckSession(session);
         return new(page.Take(limit).Select(x=>new LedgerEntry(x.Id,new(x.AmountMinor,"YER"),
             x.ToOwnerId==actor.Id && x.ToBucket==WalletBucket.Available?"credit":"debit",
-            x.Kind.ToString().ToLowerInvariant(),x.ReferenceId,x.OccurredAt)).ToArray(),
+            x.Kind.ToString().ToLowerInvariant(),x.ReferenceId,x.OccurredAt,Reference(x.ReferenceId),null)).ToArray(),
             page.Count>limit?page[limit-1].Id.ToString("N"):null);
     }
 
+    public static string Reference(Guid id)=>"TX-"+id.ToString("N")[..8].ToUpperInvariant();
     private IQueryable<WalletPosting> Owned(Guid owner)=>db.Set<WalletPosting>().AsNoTracking()
         .Where(x=>x.FromOwnerId==owner || x.ToOwnerId==owner);
     private void RequireActor(AuthenticatedActor actor)

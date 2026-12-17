@@ -1,7 +1,8 @@
 namespace Nuqla.Domain.Wallets;
 
 public enum WalletBucket { Clearing, Available, Held }
-public enum WalletPostingKind { Funding, Transfer, Hold, Release }
+/// <summary>Payment pays a trip or tip, Earning credits a captain, Payout sends held money out, Refund returns it to a rider.</summary>
+public enum WalletPostingKind { Funding, Transfer, Hold, Release, Payment, Earning, Payout, Refund }
 
 /// <summary>One immutable journal row contains exactly two equal and opposite
 /// legs, in integer YER minor units. Null owner denotes external clearing,
@@ -16,7 +17,7 @@ public sealed class WalletPosting
     public Guid EvidenceId { get; private set; }
     public Guid? FromOwnerId { get; private set; }
     public WalletBucket FromBucket { get; private set; }
-    public Guid ToOwnerId { get; private set; }
+    public Guid? ToOwnerId { get; private set; }
     public WalletBucket ToBucket { get; private set; }
     public long AmountMinor { get; private set; }
     public DateTimeOffset OccurredAt { get; private set; }
@@ -35,7 +36,7 @@ public sealed class WalletPosting
         };
         switch (kind)
         {
-            case WalletPostingKind.Funding when recipient is null:
+            case WalletPostingKind.Funding or WalletPostingKind.Earning or WalletPostingKind.Refund when recipient is null:
                 p.FromBucket = WalletBucket.Clearing;
                 p.ToOwnerId = owner; p.ToBucket = WalletBucket.Available;
                 break;
@@ -50,6 +51,10 @@ public sealed class WalletPosting
             case WalletPostingKind.Release when recipient is null:
                 p.FromOwnerId = owner; p.FromBucket = WalletBucket.Held;
                 p.ToOwnerId = owner; p.ToBucket = WalletBucket.Available;
+                break;
+            case WalletPostingKind.Payment or WalletPostingKind.Payout when recipient is null:
+                p.FromOwnerId = owner; p.FromBucket = kind == WalletPostingKind.Payout ? WalletBucket.Held : WalletBucket.Available;
+                p.ToBucket = WalletBucket.Clearing;
                 break;
             default: throw new ArgumentException("Invalid posting legs.");
         }

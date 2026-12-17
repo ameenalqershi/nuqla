@@ -1,0 +1,163 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Payments;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Payments;
+using Nuqla.Domain.Wallets;
+using Nuqla.Infrastructure.Authorization;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Wallets;
+
+namespace Nuqla.Infrastructure.Payments;
+
+/// <summary>A captain asks to withdraw electronic earnings, staff of the captain's city decide, and the provider pays.</summary>
+public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand commands, IPaymentGateway gateway, PaymentSettlement settlement,
+    WalletBook wallet, ElectronicPaymentPolicy policy, TimeProvider clock)
+{
+    public static readonly string[] Rejections = ["wrong_account", "needs_review", "suspicious"];
+
+    public async Task<PayoutMethodPage> AccountsAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
+    {
+        RiderPaymentService.Require(actor, "captain");
+        if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("مؤشر الصفحة أو حجمها غير صحيح");
+        var off = await SwitchedOffAsync(ct);
+        var rows = await db.Set<PayoutAccount>().AsNoTracking().Where(a => a.CaptainId == actor.Id && a.Phone != "").OrderByDescending(a => a.CreatedAt).Take(limit).ToListAsync(ct);
+        return new(rows.Select(a => Map(a, off)).ToArray());
+    }
+
+    public Task<PayoutMethod> AddAccountAsync(AuthenticatedActor actor, PayoutMethodInput input, string key, CancellationToken ct)
+    {
+        RiderPaymentService.Require(actor, "captain");
+        return commands.ExecuteAsync(actor.Id, "createPayoutMethod", key, input, "payout-accounts:" + actor.Id, async () =>
+        {
+            await CheckAsync(input, ct);
+            var off = await SwitchedOffAsync(ct);
+            if (await db.Set<PayoutAccount>().SingleOrDefaultAsync(a => a.CaptainId == actor.Id && a.ProviderId == input.ProviderId && a.Phone == input.AccountPhone, ct) is { } same) return Map(same, off);
+            if (await db.Set<PayoutAccount>().CountAsync(a => a.CaptainId == actor.Id, ct) >= 10) throw RiderPaymentService.Conflict("بلغت الحد الأقصى للحسابات. عدّل حسابًا موجودًا");
+            var account = new PayoutAccount(actor.Id, input.ProviderId, input.AccountPhone, clock.GetUtcNow());
+            db.Add(account);
+            return Map(account, off);
+        }, ct);
+    }
+
+    public async Task<Withdrawal> RequestAsync(AuthenticatedActor actor, WithdrawalRequest request, string key, CancellationToken ct)
+    {
+        RiderPaymentService.Require(actor, "captain");
+        if (request.Amount.Currency != "YER" || request.Amount.MinorUnits < policy.MinimumMinor || request.Amount.MinorUnits > policy.MaximumMinor)
+            throw AppFault.Invalid($"أدخل مبلغًا بين {policy.MinimumMinor / 100:N0} و{policy.MaximumMinor / 100:N0} ريال");
+        var id = await commands.ExecuteAsync(actor.Id, "requestWithdrawal", key, request, PaymentService.LockKey, async () =>
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"payout-accounts:" + actor.Id}, 0))", ct);
+            var account = await db.Set<PayoutAccount>().AsNoTracking().SingleOrDefaultAsync(a => a.Id == request.PayoutMethodId && a.CaptainId == actor.Id && a.Phone != "", ct) ?? throw AppFault.Missing();
+            if ((await SwitchedOffAsync(ct)).Contains(account.ProviderId)) throw RiderPaymentService.Conflict("هذه المحفظة متوقفة الآن. اختر محفظة أخرى");
+            if (await db.Set<PayoutRequest>().AnyAsync(p => p.CaptainId == actor.Id && (p.Status == PayoutStatus.Pending || p.Status == PayoutStatus.Processing), ct))
+                throw RiderPaymentService.Conflict("لديك طلب سحب قيد المراجعة");
+            var payout = new PayoutRequest(account, request.Amount.MinorUnits, clock.GetUtcNow());
+            db.Add(payout);
+            await wallet.PostAsync(WalletPostingKind.Hold, payout.Id, actor.Id, payout.AmountMinor, ct);
+            return payout.Id;
+        }, ct);
+        return await GetAsync(actor, id, ct);
+    }
+
+    public async Task<Withdrawal> GetAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    {
+        const string permission = "fin-01.getWithdrawal";
+        RiderPaymentService.Require(actor, "captain", permission);
+        if (!await Visible(actor, permission).AnyAsync(p => p.Id == id, ct)) throw AppFault.Missing();
+        await settlement.AdvanceAsync(id, ct);
+        return (await MapAsync([await Visible(actor, permission).SingleAsync(p => p.Id == id, ct)], ct)).Single();
+    }
+
+    /// <summary>A captain reads newest first; staff see what waits for them first.</summary>
+    public async Task<WithdrawalPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
+    {
+        const string permission = "fin-01.listWithdrawals";
+        RiderPaymentService.Require(actor, "captain", permission);
+        var after = PaymentCursor.Read(cursor, limit);
+        var rows = Visible(actor, permission);
+        if (after is { } last)
+        {
+            var waiting = await rows.Where(p => p.Id == last.Id).Select(p => (bool?)(p.Status == PayoutStatus.Pending)).SingleOrDefaultAsync(ct) ?? throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
+            rows = actor.Role == "captain"
+                ? rows.Where(p => p.CreatedAt < last.At || p.CreatedAt == last.At && p.Id.CompareTo(last.Id) < 0)
+                : rows.Where(p => waiting && p.Status != PayoutStatus.Pending || (p.Status == PayoutStatus.Pending) == waiting && (p.CreatedAt < last.At || p.CreatedAt == last.At && p.Id.CompareTo(last.Id) < 0));
+        }
+        var ordered = actor.Role == "captain" ? rows.OrderByDescending(p => p.CreatedAt) : rows.OrderByDescending(p => p.Status == PayoutStatus.Pending).ThenByDescending(p => p.CreatedAt);
+        var page = await ordered.ThenByDescending(p => p.Id).Take(limit + 1).ToListAsync(ct);
+        var shown = page.Take(limit).ToArray();
+        return new(await MapAsync(shown, ct), page.Count > limit ? PaymentCursor.Of(shown[^1].CreatedAt, shown[^1].Id) : null);
+    }
+
+    public async Task<Withdrawal> DecideAsync(AuthenticatedActor actor, Guid id, Decision decision, long version, string key, CancellationToken ct)
+    {
+        const string permission = "fin-01.decideWithdrawal";
+        RiderPaymentService.Require(actor, "control", permission);
+        var approve = decision.Approves(Rejections);
+        await commands.ExecuteAsync(actor.Id, "decideWithdrawal", key, new { id, version, decision }, PaymentService.LockKey, async () =>
+        {
+            var payout = await db.Set<PayoutRequest>().SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (payout is null || !await Visible(actor, permission).AnyAsync(p => p.Id == id, ct)) throw AppFault.Missing();
+            if (payout.Version != version) throw AppFault.Version();
+            var now = clock.GetUtcNow();
+            try { payout.Decide(actor.Id, approve, decision.ReasonCode, now); }
+            catch (InvalidOperationException) { throw RiderPaymentService.Conflict("اتُخذ قرار في هذا الطلب من قبل"); }
+            if (!approve)
+            {
+                await wallet.PostAsync(WalletPostingKind.Release, payout.Id, payout.CaptainId, payout.AmountMinor, ct);
+                await settlement.NotifyAsync(payout.CaptainId, "رُفض طلب السحب", "أُعيد المبلغ إلى محفظتك. افتح طلبات السحب للتفاصيل.", "Withdrawal declined", "The amount is back in your wallet. Open withdrawals for details.", ct);
+            }
+            db.Add(new AuditEntry(actor.Id, approve ? "withdrawal.approve" : "withdrawal.reject", "withdrawal", payout.Id, null, $"{payout.AmountMinor / 100:N0} ريال • {settlement.ProviderName(payout.ProviderId)} {payout.MaskedAccount}", now));
+            return true;
+        }, ct);
+        await settlement.AdvanceAsync(id, ct);
+        return (await MapAsync([await Visible(actor, permission).SingleAsync(p => p.Id == id, ct)], ct)).Single();
+    }
+
+    private IQueryable<PayoutRequest> Visible(AuthenticatedActor actor, string permission)
+    {
+        var rows = db.Set<PayoutRequest>().AsNoTracking();
+        if (actor.Role == "captain") return rows.Where(p => p.CaptainId == actor.Id);
+        var captains = StaffScope.Resources(db, actor.Id, permission, "captain", clock.GetUtcNow());
+        return rows.Where(p => captains.Contains(p.CaptainId));
+    }
+
+    private async Task<Withdrawal[]> MapAsync(IReadOnlyList<PayoutRequest> rows, CancellationToken ct)
+    {
+        var ids = rows.Select(p => p.CaptainId).Distinct().ToArray();
+        var names = await db.Set<UserAccount>().AsNoTracking().Where(a => ids.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName, ct);
+        return rows.Select(p => new Withdrawal(p.Id, RiderPaymentService.Yer(p.AmountMinor), p.Status.ToString().ToLowerInvariant(), p.Version, "W-" + p.Id.ToString("N")[..8].ToUpperInvariant(),
+            ReasonCode: p.ReasonCode, CaptainName: string.IsNullOrWhiteSpace(names.GetValueOrDefault(p.CaptainId)) ? null : names[p.CaptainId],
+            ProviderName: settlement.ProviderName(p.ProviderId), MaskedAccount: p.MaskedAccount, CreatedAt: p.CreatedAt)).ToArray();
+    }
+
+    private async Task CheckAsync(PayoutMethodInput input, CancellationToken ct)
+    {
+        if (gateway.Providers.All(p => p.Id != input.ProviderId)) throw AppFault.Invalid("اختر محفظة من القائمة");
+        if (!Regex.IsMatch(input.AccountPhone, @"\A\+9677[0-9]{8}\z")) throw AppFault.Invalid("أدخل رقم المحفظة: تسعة أرقام تبدأ بـ7");
+        if ((await SwitchedOffAsync(ct)).Contains(input.ProviderId)) throw RiderPaymentService.Conflict("هذه المحفظة متوقفة الآن. اختر محفظة أخرى");
+    }
+
+    private Task<List<Guid>> SwitchedOffAsync(CancellationToken ct) => db.Set<ProviderSwitch>().Where(s => !s.Enabled).Select(s => s.ProviderId).ToListAsync(ct);
+    private PayoutMethod Map(PayoutAccount a, List<Guid> off) => new(a.Id, a.ProviderId, settlement.ProviderName(a.ProviderId), a.Masked, !off.Contains(a.ProviderId));
+}
+
+internal static class DecisionRules
+{
+    /// <summary>True to approve. A rejection must give one of the known reasons.</summary>
+    public static bool Approves(this Decision decision, string[] rejections)
+    {
+        if (decision.Notes is { Length: > 500 }) throw AppFault.Invalid("الملاحظات طويلة");
+        return decision.DecisionValue switch
+        {
+            "approve" => true,
+            "reject" when rejections.Contains(decision.ReasonCode, StringComparer.Ordinal) => false,
+            "reject" => throw AppFault.Invalid("اختر سبب الرفض"),
+            _ => throw AppFault.Invalid("القرار غير صالح"),
+        };
+    }
+}

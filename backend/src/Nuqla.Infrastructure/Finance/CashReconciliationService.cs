@@ -45,7 +45,8 @@ public sealed class CashReconciliationService(NuqlaDbContext db,TimeProvider clo
                 FROM trips.trips t
                 WHERE t."PaymentMethodId"={InitialCashPolicy.MethodId} AND t."Status"='Completed'
                   AND ((t."CashConfirmedAt">={from} AND t."CashConfirmedAt"<{to})
-                       OR (t."CashConfirmedAt" IS NULL AND t."CompletedAt">={from} AND t."CompletedAt"<{to}))
+                       OR (t."CashConfirmedAt" IS NULL AND t."CompletedAt">={from} AND t."CompletedAt"<{to}
+                           AND NOT EXISTS(SELECT 1 FROM payments.operations p WHERE p."TripId"=t."Id" AND p."Kind"='Fare' AND p."Status"='Succeeded')))
             )
             SELECT COUNT(*) FILTER (WHERE "CashConfirmedAt" IS NOT NULL) AS "ConfirmedTrips",
                 COUNT(*) FILTER (WHERE "CashConfirmedAt" IS NULL) AS "UnconfirmedTrips",

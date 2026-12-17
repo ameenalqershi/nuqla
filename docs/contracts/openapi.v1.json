@@ -30936,6 +30936,13 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "production"
+            ]
           }
         },
         "required": [
@@ -31132,6 +31139,22 @@
           },
           "providerName": {
             "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "topUp",
+              "fare",
+              "tip",
+              "refund"
+            ]
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "refunded": {
+            "$ref": "#/components/schemas/Money"
           }
         },
         "required": [
@@ -31245,6 +31268,25 @@
           },
           "reasonCode": {
             "type": "string"
+          },
+          "tripId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "refundMethod": {
+            "type": "string",
+            "enum": [
+              "original",
+              "wallet"
+            ]
+          },
+          "requesterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -31477,6 +31519,19 @@
           },
           "referenceNumber": {
             "type": "string"
+          },
+          "captainName": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "maskedAccount": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [

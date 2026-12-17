@@ -17861,6 +17861,42 @@
     }
   },
   {
+    "name": "Wallet",
+    "variant": "mode wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "available": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "held": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "mode": false
+    }
+  },
+  {
+    "name": "Wallet",
+    "variant": "mode enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "available": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "held": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "mode": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "LedgerEntry",
     "variant": "missing id",
     "value": {
@@ -19064,6 +19100,86 @@
     }
   },
   {
+    "name": "PaymentIntent",
+    "variant": "kind wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "kind": false
+    }
+  },
+  {
+    "name": "PaymentIntent",
+    "variant": "kind enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "kind": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "PaymentIntent",
+    "variant": "tripId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "tripId": false
+    }
+  },
+  {
+    "name": "PaymentIntent",
+    "variant": "tripId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "tripId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "PaymentIntent",
+    "variant": "refunded wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "refunded": false
+    }
+  },
+  {
     "name": "PaymentRequest",
     "variant": "missing tripId",
     "value": {
@@ -19840,6 +19956,142 @@
       "version": 123456789,
       "referenceNumber": "اختبار NUQLA",
       "reasonCode": false
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "tripId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "tripId": false
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "tripId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "tripId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "refundMethod wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": false
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "refundMethod enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "refundMethod": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "requesterId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "requesterId": false
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "requesterId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "requesterId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "createdAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "createdAt": false
+    }
+  },
+  {
+    "name": "Refund",
+    "variant": "createdAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "reasonCode": "اختبار NUQLA",
+      "createdAt": "2026-02-30T00:00:00Z"
     }
   },
   {
@@ -22162,6 +22414,81 @@
       "status": "pending",
       "version": 123456789,
       "referenceNumber": false
+    }
+  },
+  {
+    "name": "Withdrawal",
+    "variant": "captainName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "captainName": false
+    }
+  },
+  {
+    "name": "Withdrawal",
+    "variant": "providerName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "providerName": false
+    }
+  },
+  {
+    "name": "Withdrawal",
+    "variant": "maskedAccount wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "maskedAccount": false
+    }
+  },
+  {
+    "name": "Withdrawal",
+    "variant": "createdAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": false
+    }
+  },
+  {
+    "name": "Withdrawal",
+    "variant": "createdAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "createdAt": "2026-02-30T00:00:00Z"
     }
   },
   {

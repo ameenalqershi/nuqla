@@ -14,4 +14,7 @@ public sealed record PaymentIntent(
     [property: JsonPropertyName("failureCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureCode = null,
     [property: JsonPropertyName("fee"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Fee = null,
     [property: JsonPropertyName("total"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Total = null,
-    [property: JsonPropertyName("providerName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderName = null);
+    [property: JsonPropertyName("providerName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderName = null,
+    [property: JsonPropertyName("kind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonPropertyName("tripId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TripId = null,
+    [property: JsonPropertyName("refunded"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Refunded = null);

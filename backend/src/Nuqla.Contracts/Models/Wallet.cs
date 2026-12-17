@@ -8,4 +8,5 @@ public sealed record Wallet(
     [property: JsonPropertyName("available"), JsonRequired] Money Available,
     [property: JsonPropertyName("held"), JsonRequired] Money Held,
     [property: JsonPropertyName("version"), JsonRequired] long Version,
-    [property: JsonPropertyName("updatedAt"), JsonRequired] DateTimeOffset UpdatedAt);
+    [property: JsonPropertyName("updatedAt"), JsonRequired] DateTimeOffset UpdatedAt,
+    [property: JsonPropertyName("mode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null);
