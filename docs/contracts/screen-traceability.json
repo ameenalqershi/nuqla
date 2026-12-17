@@ -32,6 +32,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -506,6 +508,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -809,6 +813,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -901,6 +907,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute",
@@ -1109,6 +1117,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -1697,6 +1707,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -1756,6 +1768,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -2050,6 +2064,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"
@@ -2810,6 +2826,8 @@
       "updateZone",
       "listCaptainLocations",
       "getFleetSnapshot",
+      "listZoneRequests",
+      "requestZoneApproval",
       "getDemandMap",
       "getMapContext",
       "getTripRoute"

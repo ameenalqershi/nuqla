@@ -80,7 +80,7 @@ public sealed class FleetDemandService(IFleetDemandAuthority authority, FleetDem
             available += zone.AvailableCaptains;
             zones.Add(new(zone.ZoneId, zone.ZoneName,
                 policy.Classify(zone.AvailableCaptains, zone.PendingTrips),
-                zone.AvailableCaptains, zone.PendingTrips));
+                zone.AvailableCaptains, zone.PendingTrips, zone.Center is { } c ? new GeoPoint(c.Latitude, c.Longitude) : null));
         }
 
         // Every available captain belongs to exactly one disclosed zone. No

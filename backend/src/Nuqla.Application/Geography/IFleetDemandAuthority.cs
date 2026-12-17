@@ -1,4 +1,5 @@
 using Nuqla.Application.Identity;
+using Nuqla.Domain.Geography;
 
 namespace Nuqla.Application.Geography;
 
@@ -21,7 +22,7 @@ public interface IFleetDemandAuthority
 }
 
 public sealed record ZoneDemandFacts(Guid ZoneId, Guid CityId, string ZoneName,
-    long ZoneVersion, int AvailableCaptains, int PendingTrips);
+    long ZoneVersion, int AvailableCaptains, int PendingTrips, GeoCoordinate? Center = null);
 
 public sealed record FleetDemandFacts(long Revision, DateTimeOffset ObservedAt,
     bool Complete, int Available, int Busy, int Offline,

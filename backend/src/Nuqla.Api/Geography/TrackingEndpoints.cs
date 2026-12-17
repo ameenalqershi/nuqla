@@ -94,6 +94,30 @@ public static class TrackingEndpoints
         return services;
     }
 
+    /// <summary>Zone editing with two-person approval, and the live fleet by zone.</summary>
+    public static IServiceCollection AddZoneApprovalAndDemand(this IServiceCollection services, FleetDemandReadPolicy policy, TimeSpan presence)
+    {
+        services.AddScoped<ZoneApprovalService>();
+        services.AddScoped<IZoneAdministrationAuthority>(sp => sp.GetRequiredService<ZoneApprovalService>());
+        services.AddScoped<ScopedZoneAdministrationService>();
+        services.AddSingleton(new FleetPresence(presence));
+        return services.AddFleetDemandReads<LiveFleetDemand>(policy);
+    }
+
+    public static void MapZoneApprovalAndDemand(this IEndpointRouteBuilder app)
+    {
+        app.MapScopedZoneAdministration();
+        app.MapFleetDemandReads();
+        app.MapGet("/api/v1/zones/approval-requests", async (HttpContext c, ZoneApprovalService service, string? cursor, int? limit, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await service.ListAsync(Actor(c), cursor, limit ?? 25, ct));
+        }).ForOperation("listZoneRequests");
+        app.MapPost("/api/v1/zones/approval-requests", async (JsonElement body, HttpContext c, ZoneApprovalService service, CancellationToken ct) =>
+            Results.Ok(await service.RequestAsync(Actor(c), RequestContracts.Decode<ZoneChangeRequest>(body),
+                c.Request.Headers["Idempotency-Key"].ToString(), ct))).ForOperation("requestZoneApproval");
+    }
+
     public static void MapScopedZoneAdministration(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/v1/zones", async (HttpContext c, ScopedZoneAdministrationService service,

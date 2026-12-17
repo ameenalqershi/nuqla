@@ -38,7 +38,7 @@ public static class StaffConfiguration
         proposal.Property(x => x.Kind).HasMaxLength(64);
         proposal.Property(x => x.ProposalId).IsConcurrencyToken();
         proposal.Property(x => x.Digest).HasMaxLength(64);
-        proposal.Property(x => x.Payload).HasMaxLength(4000);
+        proposal.Property(x => x.Payload).HasMaxLength(40_000); // A zone boundary has up to 512 points.
         proposal.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.Restrict);
         var audit = model.Entity<AuditEntry>();
         audit.ToTable("audit_entries", "authorization");

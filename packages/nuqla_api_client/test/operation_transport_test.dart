@@ -2260,6 +2260,39 @@ void main() {
   expect(result.toJson(),full("Approval"));
   expect(called,1);
  });
+ test("listZoneRequests HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/zones/approval-requests");
+   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1"});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("ZoneProposalPage")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.listZoneRequests(cursor: "fixture value", limit: 1);
+  expect(result.toJson(),full("ZoneProposalPage"));
+  expect(called,1);
+ });
+ test("requestZoneApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/zones/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(jsonDecode(r.body), full("ZoneChangeRequest"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestZoneApproval(body: ZoneChangeRequest.fromJson(full("ZoneChangeRequest")), idempotencyKey: "fixture-key-1234567890");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
  test("quoteCancellation HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

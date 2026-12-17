@@ -41,9 +41,40 @@ public sealed class ServiceZone
         bool enabled, int priceMultiplierBasisPoints) =>
         new(Id, cityId, name, vertices, enabled, priceMultiplierBasisPoints, checked(Version + 1));
 
-    public bool Contains(GeoCoordinate point)
+    /// <summary>Area centroid, or the first boundary point where a bent zone has its centroid outside.</summary>
+    public GeoCoordinate Center
     {
-        if (!Enabled) return false;
+        get
+        {
+            double area = 0, latitude = 0, longitude = 0;
+            var origin = polygon[0];
+            for (var i = 1; i < polygon.Count - 1; i++)
+            {
+                var part = Cross(origin, polygon[i], polygon[i + 1]);
+                area += part;
+                latitude += part * (origin.Latitude + polygon[i].Latitude + polygon[i + 1].Latitude) / 3;
+                longitude += part * (origin.Longitude + polygon[i].Longitude + polygon[i + 1].Longitude) / 3;
+            }
+            var center = new GeoCoordinate(latitude / area, longitude / area);
+            return Covers(center) ? center : origin;
+        }
+    }
+
+    /// <summary>Whether the two areas share any point, whatever their states. A shared
+    /// border counts, because a pickup on it would have two zones.</summary>
+    public bool Overlaps(ServiceZone other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        for (var i = 0; i < polygon.Count; i++)
+            for (var j = 0; j < other.polygon.Count; j++)
+                if (Intersects(polygon[i], polygon[(i + 1) % polygon.Count], other.polygon[j], other.polygon[(j + 1) % other.polygon.Count])) return true;
+        return Covers(other.polygon[0]) || other.Covers(polygon[0]);
+    }
+
+    public bool Contains(GeoCoordinate point) => Enabled && Covers(point);
+
+    private bool Covers(GeoCoordinate point)
+    {
         var inside = false;
         for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
         {
