@@ -23,7 +23,7 @@ public sealed class ServiceSettingsStore(NuqlaDbContext db) : IServiceSettings
 
 /// <summary>Settings serve every city, so only staff who work for all cities see and change them.
 /// A value that moves company money waits for a second person.</summary>
-public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings configured, TimeProvider clock)
+public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings configured, TimeProvider clock, LiveSettings live)
 {
     private const string Read = "adm-02.listSettings", Change = "adm-02.updateSetting", Kind = "setting";
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(3);
@@ -33,13 +33,13 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
         if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("معاملات الصفحة غير صالحة");
         await RequireAsync(actor, Read, ct);
         var rows = new List<Setting>();
-        foreach (var key in ServiceSettings.All) rows.Add(await WireAsync(actor, key, ct));
+        foreach (var key in ServiceSettings.All.Where(configured.Values.ContainsKey)) rows.Add(await WireAsync(actor, key, ct));
         return new(rows);
     }
 
     public async Task<Setting> UpdateAsync(AuthenticatedActor actor, string key, SettingInput input, long version, CancellationToken ct)
     {
-        if (!ServiceSettings.All.Contains(key, StringComparer.Ordinal)) throw AppFault.Missing();
+        if (!ServiceSettings.All.Contains(key, StringComparer.Ordinal) || !configured.Values.ContainsKey(key)) throw AppFault.Missing();
         var value = ServiceSettings.Normalize(key, input.Value) ?? throw AppFault.Invalid("القيمة غير صالحة أو غير مكتملة");
         await using var tx = await new EfUnitOfWork(db).BeginAsync("admin:settings", ct);
         await RequireAsync(actor, Change, ct);
@@ -47,6 +47,7 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
         now = now.AddTicks(-(now.UtcTicks % 10)); // Stored instants have microsecond precision.
         var (current, at) = await CurrentAsync(key, ct);
         if (at != version) throw AppFault.Version();
+        if (!OperatingValues.Follows(key, current, value)) throw AppFault.Invalid("لا تُحذف مدينة مستخدمة. أوقفها بدلًا من ذلك");
         var id = Id(key);
         var waiting = await db.Set<ChangeProposal>().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id, ct);
         var open = waiting is not null && waiting.ExpiresAt > now && waiting.ResourceVersion == at;
@@ -72,6 +73,7 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
         }
         else Apply("setting.update");
         await tx.CommitAsync(ct);
+        live.Forget();
         return await WireAsync(actor, key, ct);
 
         string Text(string stored) => ServiceSettings.Describe(key, stored);

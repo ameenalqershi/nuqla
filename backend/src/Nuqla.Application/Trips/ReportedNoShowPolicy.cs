@@ -11,3 +11,6 @@ public sealed record ReportedNoShowPolicy(Guid Id,long Version,int MinimumWaitSe
             throw new ArgumentException("Explicit bounded no-show report policy required.");
     }
 }
+
+/// <summary>How long the code that starts a trip stays valid.</summary>
+public sealed record TripStartCodePolicy(TimeSpan Lifetime);

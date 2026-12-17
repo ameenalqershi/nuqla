@@ -22,7 +22,7 @@ public static class ServiceSettings
 {
     public const string SupportPhone = "support.phone", Demand = "demand.levels", TripsPerCaptain = "demand.trips_per_captain",
         WeeklyGoal = "captain.weekly_goal", Transfer = "collection.transfer", Wallet = "collection.wallet", Office = "collection.office", InvitationReward = "invitation.reward";
-    public static readonly string[] All = [SupportPhone, Demand, TripsPerCaptain, WeeklyGoal, InvitationReward, Transfer, Wallet, Office];
+    public static readonly string[] All = [SupportPhone, Demand, TripsPerCaptain, WeeklyGoal, InvitationReward, Transfer, Wallet, Office, .. OperatingValues.All];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
@@ -30,13 +30,14 @@ public static class ServiceSettings
     };
 
     /// <summary>These move company money, so a second person has to agree.</summary>
-    public static bool NeedsSecondPerson(string key) => key is WeeklyGoal or InvitationReward or Transfer or Wallet or Office;
+    public static bool NeedsSecondPerson(string key) => key is WeeklyGoal or InvitationReward or Transfer or Wallet or Office || OperatingValues.NeedsSecondPerson(key);
 
     /// <returns>The one accepted spelling of the value, or null when it is not valid.</returns>
     public static string? Normalize(string key, string? value)
     {
         value = value?.Trim() ?? "";
         if (value.Length > 2000 || value.Any(char.IsControl)) return null;
+        if (OperatingValues.All.Contains(key, StringComparer.Ordinal)) return OperatingValues.Normalize(key, value);
         if (value.Length == 0) return key is SupportPhone or WeeklyGoal or InvitationReward or Transfer or Wallet or Office ? "" : null;
         switch (key)
         {
@@ -102,6 +103,7 @@ public static class ServiceSettings
     public static string Describe(string key, string value)
     {
         if (value.Length == 0) return "غير محدد";
+        if (OperatingValues.All.Contains(key, StringComparer.Ordinal)) return OperatingValues.Describe(key, value);
         string Ratio(long basis) => (basis / 10_000m).ToString("0.##", CultureInfo.InvariantCulture);
         switch (key)
         {

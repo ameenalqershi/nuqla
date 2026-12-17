@@ -1,3 +1,4 @@
+using Nuqla.Application.Administration;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Finance;
@@ -40,8 +41,8 @@ internal static class CaptainPerformanceChecks
         Assert.Equal(3, week.Daily.Sum(d => d.Value));
         // The level counts the trips of 30 days together with the rating, and a new captain starts at bronze.
         Assert.Equal(("bronze", 50), (week.Tier, week.NextTierTrips)); Assert.InRange(week.TierTrips ?? -1, 0, 3);
-        Assert.Equal(("bronze", (int?)50), CaptainPerformanceService.Tier(500, null)); Assert.Equal(("silver", (int?)120), CaptainPerformanceService.Tier(130, 4.5));
-        Assert.Equal(("gold", (int?)200), CaptainPerformanceService.Tier(199, 4.9)); Assert.Equal(("platinum", (int?)null), CaptainPerformanceService.Tier(200, 4.8));
+        Assert.Equal(("bronze", (int?)50), CaptainLevels.Initial.Of(500, null)); Assert.Equal(("silver", (int?)120), CaptainLevels.Initial.Of(130, 4.5));
+        Assert.Equal(("gold", (int?)200), CaptainLevels.Initial.Of(199, 4.9)); Assert.Equal(("platinum", (int?)null), CaptainLevels.Initial.Of(200, 4.8));
         Assert.Equal((10000, 0), (week.CompletionBasisPoints, week.CancellationBasisPoints));
         // No offer was ever sent and there is no earlier week: both are missing, not zero.
         Assert.Null(week.AcceptanceBasisPoints); Assert.Null(week.AcceptanceChangeBasisPoints); Assert.Null(week.CancellationChangeBasisPoints);

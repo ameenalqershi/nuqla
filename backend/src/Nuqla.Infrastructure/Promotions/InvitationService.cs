@@ -14,9 +14,8 @@ namespace Nuqla.Infrastructure.Promotions;
 
 /// <summary>A new rider names who invited them, and the inviter earns one personal discount after the new
 /// rider's first completed trip. No amount is set until staff set one, and then it counts from that moment.</summary>
-public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipant attribution, ReferralReadService own, TimeProvider clock, IServiceSettings? settings = null)
+public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipant attribution, ReferralReadService own, TimeProvider clock, InvitationTerms terms, IServiceSettings? settings = null)
 {
-    public static readonly TimeSpan AttributionWindow = TimeSpan.FromDays(14), RewardLifetime = TimeSpan.FromDays(60);
     private static readonly TimeSpan Lookback = TimeSpan.FromDays(2);
 
     public async Task<Referral> RedeemAsync(AuthenticatedActor actor, ReferralRedemption input, CancellationToken ct)
@@ -48,7 +47,7 @@ public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipa
             if (await db.Set<VersionedPromotion>().AnyAsync(p => p.Id == row.ReferredId, ct)) continue;
             var code = "GIFT" + Convert.ToHexString(RandomNumberGenerator.GetBytes(5));
             var start = now.AddTicks(-(now.UtcTicks % 10));
-            db.Add(new VersionedPromotion(new PromotionTerms(row.ReferredId, code, "مكافأة دعوة صديق", start, start + RewardLifetime, true,
+            db.Add(new VersionedPromotion(new PromotionTerms(row.ReferredId, code, "مكافأة دعوة صديق", start, start.AddDays(terms.RewardDays), true,
                 DiscountKind.Fixed, PromotionEligibility.All, null, amount, null, 1, 1), owner: row.ReferrerId));
             var store = new SupportNoticeStore(db);
             if (await store.GetActivePreferencesAsync(row.ReferrerId, ct) is { } p)

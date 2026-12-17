@@ -60,6 +60,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(trips&&Seconds(finance,"PresenceSeconds")!=Seconds(cycle,"PresenceSeconds"))
                 throw new InvalidOperationException("Cash reporting presence policy must match the trip lifecycle.");
             builder.Services.AddScoped<CaptainExpenseService>();
+            builder.Services.AddSingleton(Nuqla.Application.Administration.CaptainLevels.Initial);
             builder.Services.AddScoped<CaptainPerformanceService>();
             builder.Services.AddCashEarnings(new CashEarningsPolicy(
                 Required<Guid>(finance,"EarningsPolicyId"),Required<long>(finance,"EarningsPolicyVersion"),
@@ -84,6 +85,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(!trips||!financial)throw new InvalidOperationException("Electronic payments require CashCycle and CashFinance.");
             builder.Services.AddElectronicPayments(configuration.GetSection("Payments"),Required<bool>(cycle,"EnableWorkers"));
         }
+        builder.Services.AddLiveValues();
         return new(trips,financial);
     }
 

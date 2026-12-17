@@ -4,6 +4,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../payments/money_desk.dart';
 import '../shared/change_confirmation.dart';
+import 'operating_values.dart';
 import '../staff/staff_sheets.dart' show chooseFrom;
 
 final class AdminHost {
@@ -15,15 +16,16 @@ final class AdminHost {
   final String? Function(String typed) phone;
 }
 
-const settingNames = {
+final settingNames = {
   'support.phone': 'رقم الدعم', 'demand.levels': 'حدود الطلب المنخفض والمرتفع', 'demand.trips_per_captain': 'رحلات الكابتن في الساعة',
-  'captain.weekly_goal': 'هدف الكابتن الأسبوعي', 'invitation.reward': 'مكافأة دعوة صديق', 'collection.transfer': 'السداد عبر حوالة', 'collection.wallet': 'السداد عبر محفظة', 'collection.office': 'السداد في المكتب',
+  'captain.weekly_goal': 'هدف الكابتن الأسبوعي', 'invitation.reward': 'مكافأة دعوة صديق', 'collection.transfer': 'السداد عبر حوالة', 'collection.wallet': 'السداد عبر محفظة', 'collection.office': 'السداد في المكتب', ...operatingNames,
 };
 const _details = {'name': 'الجهة', 'beneficiary': 'اسم المستفيد', 'account': 'رقم الحساب أو الهاتف', 'address': 'العنوان', 'hours': 'أوقات الدوام'};
 const _asked = {'collection.transfer': ['name', 'beneficiary', 'account'], 'collection.wallet': ['name', 'beneficiary', 'account'], 'collection.office': ['address', 'hours']};
 
 /// What a stored value means, for the list, the confirmation and the audit log.
 String settingText(String key, String value) {
+  if (operatingNames.containsKey(key)) return operatingText(key, value);
   if (value.isEmpty) return key == 'captain.weekly_goal' ? 'لا يوجد هدف' : key == 'invitation.reward' ? 'لا توجد مكافأة' : key == 'support.phone' ? 'غير مسجل' : 'غير معروض للكباتن';
   final pair = value.split(':').map(int.tryParse).toList();
   String ratio(int basis) => '${basis / 10000}'.replaceFirst(RegExp(r'\.0$'), '');
@@ -75,10 +77,16 @@ final class ServiceSettingsScreens {
     if (gone()) return true;
     // Staff of one city still reach the dispatch rules.
     if (!done) { host.notice(c, desk.error ?? 'الإعدادات غير متاحة'); return false; }
-    final choice = await chooseFrom<Object>(c, 'إعدادات الحجز', [('rules', 'قواعد توزيع الطلبات'),
-      for (final s in desk.rows!) if (settingNames[s.key] case final name?) (s, '$name • ${settingText(s.key, s.value)}${s.pendingValue == null ? '' : ' • تغيير ينتظر الاعتماد'}')]);
+    final waiting = {for (final s in desk.rows!) if (s.pendingValue != null) s.key};
+    final group = await chooseFrom(c, 'إعدادات الحجز', [('rules', 'قواعد توزيع الطلبات'),
+      for (final g in settingGroups.entries) if (desk.rows!.any((s) => g.value.$2.contains(s.key)))
+        (g.key, '${g.value.$1}${g.value.$2.any(waiting.contains) ? ' • تغيير ينتظر الاعتماد' : ''}')]);
+    if (group == null || gone()) return true;
+    if (group == 'rules') return false;
+    final (title, keys) = settingGroups[group]!;
+    final choice = await chooseFrom<Setting>(c, title, [for (final key in keys) for (final s in desk.rows!) if (s.key == key)
+      (s, '${settingNames[key]} • ${settingText(key, s.value)}${s.pendingValue == null ? '' : ' • تغيير ينتظر الاعتماد'}')]);
     if (choice == null || gone()) return true;
-    if (choice is! Setting) return false;
     if (!desk.canEdit) { host.notice(c, 'تعديل الإعدادات خارج صلاحياتك'); return true; }
     if (choice.pendingValue != null) return _pending(c, choice);
     return _change(c, choice);
@@ -100,6 +108,10 @@ final class ServiceSettingsScreens {
     bool say(String text) { if (!gone()) host.notice(c, text); return true; }
     final name = settingNames[s.key]!, now = s.value.split(':');
     var value = '';
+    if (operatingNames.containsKey(s.key)) {
+      final next = await askOperatingValue(c, s, (text) { say(text); }, gone);
+      return next == null || gone() ? true : _send(c, s, next);
+    }
     if (s.value.isNotEmpty && !s.key.startsWith('demand.')) {
       final what = await chooseFrom(c, name, [('edit', 'تعديل'), ('off', s.key == 'captain.weekly_goal' ? 'إيقاف الهدف' : s.key == 'invitation.reward' ? 'إيقاف المكافأة' : 'إخفاء من التطبيقات')]);
       if (what == null || gone()) return true;
@@ -156,10 +168,11 @@ final class ServiceSettingsScreens {
   }
 
   Future<bool> _send(BuildContext c, Setting s, String value) async {
-    final second = s.key.startsWith('collection.') || s.key == 'captain.weekly_goal' || s.key == 'invitation.reward';
+    final second = s.key.startsWith('collection.') || s.key == 'captain.weekly_goal' || s.key == 'invitation.reward' || needsSecondPerson(s.key);
     final answer = await confirmChange(c, settingNames[s.key]!, ['الآن: ${settingText(s.key, s.value)}', 'الجديد: ${settingText(s.key, value)}',
       if (s.key == 'invitation.reward' && value.isNotEmpty) 'يحصل عليها من دعا بعد أول رحلة مكتملة لصديقه، من لحظة الاعتماد.',
-      if (s.key == 'captain.weekly_goal') 'يبدأ من الأسبوع القادم بعد الاعتماد.', second ? 'يمس هذا مال الشركة، فيلزم اعتماد موظف آخر.' : 'يطبق فورًا على كل المدن.'],
+      ?operatingNote(s.key),
+      if (s.key == 'captain.weekly_goal') 'يبدأ من الأسبوع القادم بعد الاعتماد.', second ? 'يمس هذا مال الشركة أو مراقبته، فيلزم اعتماد موظف آخر.' : 'يطبق فورًا على كل المدن.'],
       [('save', second ? 'إرسال للاعتماد' : 'حفظ')]);
     if (answer == null || !c.mounted || !host.here(c)) return true;
     final saved = await desk.save(s, value);

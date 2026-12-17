@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/staff/audit_log_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -73,5 +74,12 @@ void main(){
     expect(find.byKey(const ValueKey('screen-24')),findsOneWidget);
     expect(reads.where((r)=>r.startsWith('/audit')),isEmpty);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('a changed setting is named in the log',(){
+    AuditEvent of(String action,String type)=>AuditEvent(id:id(1),actorId:id(9),action:action,resourceType:type,occurredAt:DateTime.utc(2026),correlationId:'c',actorDisplayName:'سالم');
+    expect(auditTitle(of('setting.update','trip.arrival_meters')),'تعديل إعداد: أبعد مسافة لتأكيد الوصول');
+    expect(auditTitle(of('setting.update','later.key')),'تعديل إعداد');
+    expect(auditTitle(of('role.update','trip.arrival_meters')),'تغيير الصلاحيات');
   });
 }

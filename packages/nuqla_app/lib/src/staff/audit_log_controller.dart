@@ -1,3 +1,4 @@
+import '../administration/service_settings.dart' show settingNames;
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -82,6 +83,12 @@ String auditAction(String action)=>switch(action){
   'security.update'=>'تعديل سياسة الأمان','dispatch.update'=>'تعديل قواعد التوزيع',
   'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة','zone.propose'=>'اقتراح منطقة خدمة','notice.send'=>'إرسال إشعار تشغيلي',
   'tariff.create'=>'إضافة سعر','tariff.update'=>'تعديل سعر','tariff.propose'=>'اقتراح تعديل سعر',_=>action,
+};
+
+/// The action of one row. A changed setting is named, because its value alone does not say which one it is.
+String auditTitle(AuditEvent e)=>switch((auditAction(e.action),settingNames[e.resourceType])){
+  (final action,final name?) when e.action.startsWith('setting.')=>'$action: $name',
+  (final action,_)=>action,
 };
 
 /// Times are shown in Yemen time, which has no daylight saving.

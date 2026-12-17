@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -208,7 +209,10 @@ public class RouteRegistrationTests
         Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsync($"/api/v1/settlements/{Guid.NewGuid()}/decision",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/withdrawals",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/payments",null)).StatusCode);
-        await using var scope=factory.Services.CreateAsyncScope();
+        // This host has no database, so no value has been changed from the control app.
+        await using var resolved=factory.WithWebHostBuilder(b=>b.ConfigureTestServices(services=>
+            services.AddSingleton(new Nuqla.Infrastructure.Administration.LiveSettings(()=>[]))));
+        await using var scope=resolved.Services.CreateAsyncScope();
         // Verify the real dependency graph, not only route registration.
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Trips.TripTransitionService>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Nuqla.Application.Geography.TripTrackingService>());

@@ -2,6 +2,7 @@ using Nuqla.Api.Http;
 using Nuqla.Api.Pricing;
 using Nuqla.Contracts.V1;
 using Npgsql;
+using Nuqla.Application.Administration;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
@@ -35,7 +36,8 @@ public static class PromotionComposition
         services.AddScoped<ReferralReadService>();
         services.AddScoped<IReferralAttributionRepository>(s => s.GetRequiredService<ReferralProfileStore>());
         services.AddScoped(s => new ReferralSignupParticipant(s.GetRequiredService<IReferralAttributionRepository>(), s.GetRequiredService<IReferralIdentitySource>(),
-            s.GetRequiredService<TimeProvider>(), InvitationService.AttributionWindow));
+            s.GetRequiredService<TimeProvider>(), TimeSpan.FromDays(s.GetRequiredService<InvitationTerms>().JoinDays)));
+        services.AddSingleton(InvitationTerms.Initial);
         services.AddScoped<InvitationService>();
         if (workers) services.AddHostedService<InvitationWorker>();
         services.AddScoped<IIncentiveReader, WeeklyGoalReader>();
