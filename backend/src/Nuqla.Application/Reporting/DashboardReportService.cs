@@ -66,8 +66,8 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         var revenueChange = Change(f.Revenue.MinorUnits, f.PriorRevenue.MinorUnits);
         await Current(actor, op, f.CityId, ct);
         if (!await source.IsSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
-        return new(f.CityId, f.CityName, f.ObservedAt, f.Trips, tripsChange, f.Revenue,
-            revenueChange, f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews, f.Daily);
+        return new(f.CityId, f.CityName, f.ObservedAt, f.Trips, f.Revenue,
+            f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews, f.Daily, tripsChange, revenueChange);
     }
 
     public async Task<AnalyticsSummary> AnalyticsAsync(AuthenticatedActor actor, Guid? cityId,
@@ -195,10 +195,10 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         if (total < 0 || completed < 0 || cancelled < 0 || (long)completed + cancelled > total) throw Unavailable();
         return total == 0 ? (0,0) : (Round(10000m * completed / total), Round(10000m * cancelled / total));
     }
-    // Undefined relative change (positive current / zero baseline) fails closed;
-    // contract has no nullable field or defined sentinel. Owner must approve policy.
-    private static int Change(long current, long prior) =>
-        prior == 0 ? current == 0 ? 0 : throw Unavailable() : Round(((decimal)current - prior) * 10000m / prior);
+    // A change from nothing has no percentage: it is left out, never invented,
+    // so the first day of service still has a dashboard.
+    private static int? Change(long current, long prior) =>
+        prior == 0 ? current == 0 ? 0 : null : Round(((decimal)current - prior) * 10000m / prior);
     private static int Round(decimal value)
     {
         var rounded = decimal.Round(value, 0, MidpointRounding.AwayFromZero);

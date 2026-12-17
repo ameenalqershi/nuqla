@@ -455,6 +455,19 @@ final class ReportingController extends ChangeNotifier {
     await _page(null);
   }
 
+  /// Opens one detailed report without its row listing. The dashboard and the
+  /// analytics stay, so returning to them does not show empty figures.
+  Future<void> open(ReportRequest selection) async {
+    if (_disposed) return;
+    ++_generation;
+    _overviewBusy.clear();
+    _clearQuery();
+    _clearSummaries();
+    _clearExport();
+    _selection = _request(selection);
+    await loadDetails();
+  }
+
   Future<void> nextPage() async {
     if (!_allows('queryReport') || queryBusy || _cursor == null) return;
     await _page(_cursor);

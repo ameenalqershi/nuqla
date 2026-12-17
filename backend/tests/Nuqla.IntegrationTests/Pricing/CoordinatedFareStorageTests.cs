@@ -1534,6 +1534,8 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(expectedFare.AmountMinorUnits,(long)cashSummary.AttestedGrossMinor);
             Assert.Equal(expectedFare.CommissionMinorUnits,(long)cashSummary.RecordedCommissionMinor);
             Assert.Empty(await verify.Set<Nuqla.Domain.Finance.CaptainEarning>().AsNoTracking().ToListAsync());
+            await Nuqla.IntegrationTests.Reporting.LiveReportChecks.RunAsync(Context,clock,now,zone.CityId,
+                fourth.Id,assignment.Captain!.Id,new(expectedFare.AmountMinorUnits,"YER"),expectedFare.CommissionMinorUnits);
             calls = io.RouteCalls;
             policyCalls = policy.Calls;
             // Both routes share the existing map-work budget, even invalid requests.

@@ -12,6 +12,7 @@ import '../geography/application/location_search_controller.dart';
 import '../geography/application/trip_tracking_controller.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
+import '../reporting/report_screens.dart';
 import '../pricing/application/fare_options_controller.dart';
 import '../pricing/application/control_pricing_controller.dart';
 import '../fleet/application/vehicle_category_controller.dart';
@@ -2200,6 +2201,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (!identical(_reportSession, session)) {
       _reportSession = session;
       _reporting?.bindSession(session);
+      _reportDays = 30;
+      _reportCity = null;
+      _openReport = null;
     }
   }
 
@@ -2234,7 +2238,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   // These exact existing text slots belong to control-01. Preserve original
   // geometry/typography and do not infer a count or render static samples.
   String? _dashboardText(String? slot) {
-    if (_reportScreen != 1 || !_dashboardAllowed) return null;
+    if (!_dashboardAllowed) return null;
     final d = _reporting?.dashboard;
     if (slot == 'صنعاء • التحديث الآن') {
       if (_reporting!.overviewBusy('getDashboard')) return 'جارٍ تحميل البيانات';
@@ -2243,11 +2247,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return '${d.cityName} • ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
     }
     if (d == null) return null;
+    String change(int? value) => value == null ? 'لا مقارنة بعد' : _change(value);
     return switch (slot) {
       '1,284' => d.todayTrips.toString(),
-      '↑ 14%' => _change(d.tripChangeBasisPoints),
+      '↑ 14%' => change(d.tripChangeBasisPoints),
       '1.8M' => _money(d.todayRevenue),
-      '↑ 9%' => _change(d.revenueChangeBasisPoints),
+      '↑ 9%' => change(d.revenueChangeBasisPoints),
       '386' => d.availableCaptains.toString(),
       'متصل الآن' => 'متاح الآن',
       '24' => d.pendingTrips.toString(),
@@ -2256,6 +2261,101 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       '12 قيد المراجعة' => '${d.pendingCaptainReviews} قيد المراجعة',
       _ => null,
     };
+  }
+
+  bool _mayReport(String operation) => _reporting != null && !auth.busy &&
+      auth.session?.role == 'control' && auth.session!.permissions.contains('adm-01.$operation');
+  int _reportDays = 30;
+  City? _reportCity;
+  int? _openReport;
+
+  /// The last seven days: every trip booked that day, on either chart screen.
+  List<(DateTime, int)> _chartDays(int? screen) {
+    if (screen == 1) {
+      return _dashboardAllowed ? [for (final d in _reporting?.dashboard?.daily ?? const <DailyEarnings>[]) (DateTime.parse(d.day), d.trips)] : const [];
+    }
+    return _mayReport('getAnalyticsSummary')
+        ? [for (final m in _reporting?.analytics?.daily ?? const <Metric>[]) (DateTime.parse(m.key), m.value.toInt())] : const [];
+  }
+
+  Widget _reportValue(String key, Text original) {
+    if (key.startsWith('chart-day-')) {
+      return ReportChartDay(index: int.parse(key.split('-').last), days: _chartDays(_reportScreen), label: original);
+    }
+    if (key == 'chart-title') {
+      return _replacement(original, _chartDays(27).isEmpty ? 'الأداء — غير متاح' : 'رحلات آخر 7 أيام');
+    }
+    if (key.startsWith('report-filter-')) {
+      return _replacement(original, switch (key) {
+        'report-filter-period' => reportPeriods[_reportDays]!,
+        'report-filter-city' => _reportCity?.name ?? 'كل المدن المتاحة لك',
+        'report-filter-category' => 'كل الأنواع',
+        'report-filter-format' => 'التصدير غير متاح بعد',
+        _ => 'عرض التقرير',
+      });
+    }
+    if (key == 'report-scope') {
+      return _replacement(original, '${reportPeriods[_reportDays]!} • ${_reportCity?.name ?? 'كل المدن المتاحة لك'}');
+    }
+    final busy = _reporting != null && (key.startsWith('analytics-') ? _reporting!.overviewBusy('getAnalyticsSummary') : _reporting!.detailBusy);
+    return _replacement(original, _reporting == null ? '—' : reportText(key, _reporting!, _money) ?? (busy ? '…' : '—'));
+  }
+
+  Future<void> _loadReport(BuildContext c, int screen) async {
+    final kind = reportKinds[screen]!;
+    _openReport = screen;
+    final now = DateTime.now().toUtc();
+    await _reporting!.open(ReportRequest(kind: kind, from: now.subtract(Duration(days: _reportDays)), to: now, cityId: _reportCity?.id));
+    if (_currentRoute(c) && _reporting!.detailError != null) _notice(c, _reporting!.detailError!);
+  }
+
+  Future<void> _loadAnalytics(BuildContext c) async {
+    await _reporting!.loadAnalytics();
+    final error = _reporting!.overviewError('getAnalyticsSummary');
+    if (error != null && _currentRoute(c)) _notice(c, error);
+  }
+
+  /// Original 36 narrows the open report. Exporting a file is not offered yet.
+  Future<bool> _activateReports(BuildContext c, int screen, ScreenAction action) async {
+    // The alerts counted here are urgent support tickets; those open in support.
+    if (screen == 1 && action.target == 20 && dependencies.enableSupport) {
+      _go(c, 19);
+      return true;
+    }
+    if (screen == 22 && action.target == 36 || screen == 27 && action.target == 29) {
+      _notice(c, screen == 22 ? 'تصدير التقارير غير متاح بعد. افتح تقريرًا لتصفيته.' : 'توقع الطلب غير متاح بعد');
+      return true;
+    }
+    final target = action.target;
+    if (screen == 1 && (target == 22 || target == 27) || screen == 22 && reportKinds.containsKey(target) ||
+        reportKinds.containsKey(screen) && target == 36) {
+      _go(c, target!);
+      return true;
+    }
+    if (screen != 36 || action.target == null && !action.id.startsWith('control-36-report-')) return false;
+    switch (action.id) {
+      case 'control-36-report-period':
+        final days = await chooseFrom(c, 'الفترة', [for (final e in reportPeriods.entries) (e.key, e.value)]);
+        if (days != null) _reportDays = days;
+      case 'control-36-report-city':
+        final session = auth.session;
+        try {
+          final page = await dependencies.api.listCities(limit: 100);
+          if (!_currentRoute(c) || !identical(session, auth.session)) return true;
+          final city = await chooseFrom<City?>(c, 'المدينة', [(const City(id: '', name: '', enabled: true), 'كل المدن المتاحة لك'),
+            for (final v in page.items) (v, v.name)]);
+          if (city != null) _reportCity = city.id.isEmpty ? null : city;
+        } catch (_) {
+          if (_currentRoute(c)) _notice(c, 'تعذر تحميل المدن. أعد المحاولة.');
+        }
+      default:
+        if (_openReport case final open?) {
+          await _loadReport(c, open);
+          if (_currentRoute(c) && _reporting!.detailError == null) Navigator.of(c).pop();
+        }
+    }
+    _changed();
+    return true;
   }
   final _fields = <String, TextEditingController>{};
   TextEditingController field(String id) =>
@@ -2361,6 +2461,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if(key.startsWith('support-'))return _replacement(original,_supportText(key));
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
@@ -2552,7 +2653,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       case 'work-address':
         return _replacement(original, _savedKind('work'));
       case 'dashboard-chart-label':
-        return _replacement(original, 'الأداء — غير متاح');
+        return _replacement(original, _chartDays(1).isEmpty ? 'الأداء — غير متاح' : 'رحلات آخر 7 أيام');
       case 'unavailable':
         return _replacement(original, _dashboardText(original.data) ?? '—');
       case 'current-location':
@@ -2836,11 +2937,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
     }
     if (_reporting != null) {
-      if (_reportScreen != screen) {
-        _reportScreen = screen;
-        _reporting!.reset();
-      }
+      _reportScreen = screen;
       if (screen == 1 && _dashboardAllowed) _loadDashboard(context);
+      if (screen == 27) unawaited(_loadAnalytics(context));
+      if (reportKinds.containsKey(screen)) unawaited(_loadReport(context, screen));
     }
     if (auth.session == null) return;
     if (role == 'rider') {
@@ -3242,6 +3342,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         ),
       ]);
     }
+    if (role == 'control' && screen.number == 36 && _reporting != null) {
+      list.addAll(const [
+        ScreenAction('control-36-report-period', 'اختيار الفترة', Rect.fromLTWH(20, 125, 350, 75), null),
+        ScreenAction('control-36-report-city', 'اختيار المدينة', Rect.fromLTWH(20, 216, 350, 75), null),
+      ]);
+    }
     if (role == 'control' && screen.number == 1) {
       if (_dashboardAllowed) {
         list.add(const ScreenAction('design-dashboard-refresh', 'تحديث لوحة العمليات',
@@ -3507,6 +3613,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _notice(c, 'هذه العملية غير متاحة بعد');
       return true;
     }
+    if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if(_support!=null&&t!=null){
       final opens=switch(role){'rider'=>t==41,'captain'=>t==17,_=>t==19&&screen==26};

@@ -7,6 +7,7 @@ using Nuqla.Api.Geography;
 using Nuqla.Api.Identity;
 using Nuqla.Api.Messaging;
 using Nuqla.Api.Pricing;
+using Nuqla.Api.Reporting;
 using Nuqla.Api.Support;
 using Nuqla.Api.Trips;
 using Nuqla.Application.CaptainOnboarding;
@@ -163,6 +164,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
+            if(builder.Configuration.GetValue<bool?>("Reporting:Enabled")==true)
+                services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence);
         }
         if(c.GetValue<bool?>("EnableReportedNoShow")==true)
         {
@@ -204,6 +207,9 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
                 app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",
                     "getSupportSummary","getSupportContact","createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState");
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
+                app.MapReportingOperations("getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport",
+                    "getPaymentReport","getCaptainReport","getRiderReport");
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
             app.MapTripCollection();

@@ -43584,12 +43584,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43615,12 +43613,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43645,12 +43641,10 @@
       "cityId": "12345678-1234-4234-8234-123456789abc",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43676,12 +43670,10 @@
       "cityName": null,
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43706,12 +43698,10 @@
       "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43737,12 +43727,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": null,
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43767,12 +43755,10 @@
       "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43798,73 +43784,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": null,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
-    "variant": "missing tripChangeBasisPoints",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "revenueChangeBasisPoints": 2,
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
-    "variant": "null tripChangeBasisPoints",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "tripChangeBasisPoints": null,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43890,8 +43813,6 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -43917,70 +43838,7 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": null,
-      "revenueChangeBasisPoints": 2,
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
-    "variant": "missing revenueChangeBasisPoints",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
-    "variant": "null revenueChangeBasisPoints",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "revenueChangeBasisPoints": null,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44006,12 +43864,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
       "pendingCaptainReviews": 2,
@@ -44036,12 +43892,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": null,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44067,12 +43921,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "openAlerts": 2,
       "pendingCaptainReviews": 2,
@@ -44097,12 +43949,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": null,
       "openAlerts": 2,
@@ -44128,12 +43978,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "pendingCaptainReviews": 2,
@@ -44158,12 +44006,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": null,
@@ -44189,12 +44035,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44219,12 +44063,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44250,12 +44092,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44270,12 +44110,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44291,12 +44129,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44323,12 +44159,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44354,12 +44188,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44385,12 +44217,10 @@
       "cityName": false,
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44416,12 +44246,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": false,
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44447,12 +44275,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-02-30T00:00:00Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44478,12 +44304,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": "not-a-number",
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44509,12 +44333,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": -1,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44540,12 +44362,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2147483648,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44571,12 +44391,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": "not-a-number",
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44591,7 +44409,8 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "tripChangeBasisPoints": "not-a-number"
     }
   },
   {
@@ -44602,12 +44421,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2147483648,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44622,7 +44439,8 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "tripChangeBasisPoints": 2147483648
     }
   },
   {
@@ -44633,9 +44451,7 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": false,
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44661,12 +44477,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": "not-a-number",
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44681,7 +44495,8 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "revenueChangeBasisPoints": "not-a-number"
     }
   },
   {
@@ -44692,12 +44507,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2147483648,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44712,7 +44525,8 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "revenueChangeBasisPoints": 2147483648
     }
   },
   {
@@ -44723,12 +44537,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": "not-a-number",
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44754,12 +44566,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": -1,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44785,12 +44595,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2147483648,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -44816,12 +44624,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": "not-a-number",
       "openAlerts": 2,
@@ -44847,12 +44653,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": -1,
       "openAlerts": 2,
@@ -44878,12 +44682,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2147483648,
       "openAlerts": 2,
@@ -44909,12 +44711,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": "not-a-number",
@@ -44940,12 +44740,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": -1,
@@ -44971,12 +44769,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2147483648,
@@ -45002,12 +44798,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -45033,12 +44827,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -45064,12 +44856,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
@@ -45095,12 +44885,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,

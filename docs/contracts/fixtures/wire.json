@@ -6187,12 +6187,10 @@
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
-      "tripChangeBasisPoints": 2,
       "todayRevenue": {
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "revenueChangeBasisPoints": 2,
       "availableCaptains": 2,
       "pendingTrips": 2,
       "openAlerts": 2,
