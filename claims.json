@@ -347,7 +347,7 @@
     },
     {
       "issue": 14,
-      "agent": "nuqla-owner-resume-20261216",
+      "agent": "nuqla-claude-trips-20261217",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_11.dart",
         "apps/captain/lib/features/design/generated/screen_12.dart",
@@ -363,7 +363,9 @@
         "apps/rider/test/cancellation_receipt_original_runtime_test.dart",
         "apps/rider/test/trip_history_original_runtime_test.dart"
       ],
-      "claimedAt": "2026-12-16T03:03:04.520Z"
+      "claimedAt": "2026-12-16T03:03:04.520Z",
+      "recoveredFrom": "nuqla-owner-resume-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/14#issuecomment-7806052188"
     },
     {
       "issue": 15,
