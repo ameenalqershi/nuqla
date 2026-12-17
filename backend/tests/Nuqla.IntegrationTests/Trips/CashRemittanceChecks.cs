@@ -11,6 +11,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Finance;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.Finance;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Domain.Trips;
@@ -66,6 +67,18 @@ internal static class CashRemittanceChecks
             return await new AccountPrivacyService(db,new IdempotentCommand(db,new EfUnitOfWork(db),clock),new EfUnitOfWork(db),secrets,new TestSmsSender(),clock)
                 .ChallengeDeletionAsync(captain,Guid.NewGuid().ToString("N"),default);
         }
+        // So does a running trip. The journey's other trips then step aside to leave only the settled one.
+        Assert.Contains("رحلة جارية",(await Assert.ThrowsAsync<AppFault>(Leave)).Message);
+        var others=await check.Set<TripLifecycle>().Where(t=>t.CaptainId==captain.Id&&t.Id!=trip).Select(t=>t.Id).ToArrayAsync();
+        // The database rightly refuses to hand a trip over, so only this fixture steps around that rule.
+        async Task Hand(Guid to)
+        {
+            await using var tx=await check.Database.BeginTransactionAsync();
+            await check.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role=replica");
+            await check.Database.ExecuteSqlInterpolatedAsync($"UPDATE trips.trips SET \"CaptainId\"={to} WHERE \"Id\"=ANY({others})");
+            await tx.CommitAsync();
+        }
+        await Hand(issuer);
         Assert.Contains("عمولات",(await Assert.ThrowsAsync<AppFault>(Leave)).Message);
 
         // Two people pressing at once record one payment.
@@ -85,6 +98,13 @@ internal static class CashRemittanceChecks
         await Refused(409,actor,2,paid with{ExternalReference="TRX-OTHER"});
 
         Assert.NotEqual(Guid.Empty,(await Leave()).ChallengeId);
+        await Hand(captain.Id);
+
+        // One notice says the settlement was approved and one that it was paid, however many people pressed.
+        var notices=await check.Set<RecipientNotice>().AsNoTracking().Where(n=>n.ResourceKind=="settlement").ToListAsync();
+        Assert.Equal(2,notices.Count);
+        Assert.All(notices,n=>{Assert.Equal((captain.Id,(Guid?)approved.Id),(n.RecipientId,n.ResourceId));Assert.DoesNotContain("TRX",n.Body);});
+        await ExpensesAsync(open,clock,captain,staff,approved);
 
         // The captain sees it, the filters find it, and nobody can change it.
         Assert.Null(await Where(channels));
@@ -105,6 +125,45 @@ internal static class CashRemittanceChecks
         Assert.Equal(TripLifecycleStatus.Completed,await check.Set<TripLifecycle>().Where(t=>t.Id==trip).Select(t=>t.Status).SingleAsync());
 
         account.SetPermissions(before);await setup.SaveChangesAsync();
+    }
+
+    /// <summary>What the captain spends changes only the captain's own net, never what is owed.</summary>
+    private static async Task ExpensesAsync(Func<NuqlaDbContext> open,TimeProvider clock,AuthenticatedActor captain,AuthenticatedActor staff,Settlement settled)
+    {
+        async Task<T> Run<T>(Func<CaptainExpenseService,Task<T>> act)
+        {
+            await using var db=open();
+            return await act(new(db,new IdempotentCommand(db,new EfUnitOfWork(db),clock),clock));
+        }
+        async Task Refused(int status,AuthenticatedActor who,ExpenseInput input)=>Assert.Equal(status,
+            (await Assert.ThrowsAsync<AppFault>(()=>Run(s=>s.AddAsync(who,input,Guid.NewGuid().ToString("N"),default)))).Status);
+        var now=clock.GetUtcNow();
+        var earned=settled.CashCollected.MinorUnits-settled.Commission.MinorUnits;
+        var fuel=new ExpenseInput(new(earned+5000,"YER"),"fuel",now.AddSeconds(-2)," محطة ");
+        await Refused(403,staff,fuel);
+        await Refused(400,captain,fuel with{Amount=new(0,"YER")});
+        await Refused(400,captain,fuel with{Amount=new(100,"USD")});
+        await Refused(400,captain,fuel with{Category="gift"});
+        await Refused(400,captain,fuel with{IncurredAt=now.AddDays(2)});
+        await Refused(400,captain,fuel with{IncurredAt=now.AddDays(-400)});
+        var key=Guid.NewGuid().ToString("N");
+        var first=await Run(s=>s.AddAsync(captain,fuel,key,default));
+        Assert.Equal(first.Id,(await Run(s=>s.AddAsync(captain,fuel,key,default))).Id);
+        Assert.Equal("محطة",first.Notes);
+        var second=await Run(s=>s.AddAsync(captain,new(new(700,"YER"),"cleaning",now.AddSeconds(-1)),Guid.NewGuid().ToString("N"),default));
+        var page=await Run(s=>s.ListAsync(captain,null,1,default));
+        Assert.Equal(second.Id,Assert.Single(page.Items).Id);
+        page=await Run(s=>s.ListAsync(captain,page.NextCursor,1,default));
+        Assert.Equal(first.Id,Assert.Single(page.Items).Id);Assert.Null(page.NextCursor);
+        Task<ExpenseSummary> Sum()=>Run(s=>s.SummaryAsync(captain,now.AddDays(-30),clock.GetUtcNow(),default));
+        var total=await Sum();
+        Assert.Equal((earned+5700,-5700L),(total.TotalExpenses.MinorUnits,total.NetAfterExpenses.MinorUnits));
+        Task<int> Remove(AuthenticatedActor who)=>Run(async s=>{await s.DeleteAsync(who,first.Id,default);return 0;});
+        Assert.Equal(404,(await Assert.ThrowsAsync<AppFault>(()=>Remove(captain with{Id=Guid.NewGuid()}))).Status);
+        await Remove(captain);
+        Assert.Equal(404,(await Assert.ThrowsAsync<AppFault>(()=>Remove(captain))).Status);
+        total=await Sum();
+        Assert.Equal((700L,earned-700),(total.TotalExpenses.MinorUnits,total.NetAfterExpenses.MinorUnits));
     }
 
     private sealed class Later(DateTimeOffset at):TimeProvider{public override DateTimeOffset GetUtcNow()=>at;}

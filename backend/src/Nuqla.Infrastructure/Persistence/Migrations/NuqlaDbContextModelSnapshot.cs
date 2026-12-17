@@ -874,6 +874,44 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Finance.CaptainExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IncurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId", "IncurredAt", "Id");
+
+                    b.ToTable("captain_expenses", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_captain_expense_amount", "\"AmountMinor\" BETWEEN 1 AND 1000000000");
+
+                            t.HasCheckConstraint("ck_captain_expense_category", "\"Category\" IN ('fuel','maintenance','cleaning','fine','other')");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Finance.CaptainWithdrawal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3631,6 +3669,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
                         .WithMany()
                         .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CaptainExpense", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

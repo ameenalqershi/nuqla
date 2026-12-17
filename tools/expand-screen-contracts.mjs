@@ -88,6 +88,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  req('updateCategory','VehicleCategoryInput');
  params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid']]);
  params('listZones',[['cityId','uuid']]);
+ roles('requestDeletion','rider|captain');roles('requestDeletionChallenge','rider|captain');
  roles('shareTrip','rider|captain');roles('revokeShare','rider|captain');
  roles('createTripContact','rider|captain|control');
  A('TRP-02','rider|captain|control','post','/trips/{id}/cancellation-quote','quoteCancellation','CancellationRequest','CancellationQuote');
@@ -129,6 +130,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('FIN-01','captain','post','/payout-methods','createPayoutMethod','PayoutMethodInput','PayoutMethod',idem);
  A('FIN-01','captain','put','/payout-methods/{id}','updatePayoutMethod','PayoutMethodInput','PayoutMethod',ver);
  A('FIN-01','captain|control','get','/withdrawals/{id}','getWithdrawal',null,'Withdrawal');
+ A('FIN-01','captain','delete','/expenses/{id}','deleteExpense',null,null);
  A('FIN-01','captain','get','/expenses/summary','getExpenseSummary',null,'ExpenseSummary',{filter:[['from','time'],['to','time']]});
  // Support, notification preview, staff roles, incident ownership, reporting.
  define('TicketUpdate','status:enum:open|inProgress|closed assignedStaffId?:uuid message?:str attachmentIds?:uuid[]');

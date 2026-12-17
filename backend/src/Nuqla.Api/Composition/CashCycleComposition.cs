@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Nuqla.Infrastructure.Finance;
 using Nuqla.Api.Promotions;
 using Nuqla.Api.CaptainOnboarding;
 using Nuqla.Api.Dispatch;
@@ -55,6 +56,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         {
             if(trips&&Seconds(finance,"PresenceSeconds")!=Seconds(cycle,"PresenceSeconds"))
                 throw new InvalidOperationException("Cash reporting presence policy must match the trip lifecycle.");
+            builder.Services.AddScoped<CaptainExpenseService>();
             builder.Services.AddCashEarnings(new CashEarningsPolicy(
                 Required<Guid>(finance,"EarningsPolicyId"),Required<long>(finance,"EarningsPolicyVersion"),
                 Required<int>(finance,"DefaultDays"),Seconds(finance,"PresenceSeconds")));
@@ -264,6 +266,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         {
             app.MapCashTripReceipt();
             app.MapCashEarnings();
+            app.MapCaptainExpenses();
             app.MapCashSettlementApprovals();
         }
     }

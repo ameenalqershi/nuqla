@@ -2079,7 +2079,8 @@
         ],
         "summary": "request Deletion",
         "x-roles": [
-          "rider"
+          "rider",
+          "captain"
         ],
         "x-work-item": "CUS-01",
         "x-implementation-status": "planned",
@@ -19065,7 +19066,8 @@
         ],
         "summary": "request Deletion Challenge",
         "x-roles": [
-          "rider"
+          "rider",
+          "captain"
         ],
         "x-work-item": "CUS-01",
         "x-implementation-status": "planned",
@@ -22716,6 +22718,135 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/expenses/{id}": {
+      "delete": {
+        "operationId": "deleteExpense",
+        "tags": [
+          "FIN-01"
+        ],
+        "summary": "delete Expense",
+        "x-roles": [
+          "captain"
+        ],
+        "x-work-item": "FIN-01",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
           },
           "400": {
             "description": "Validation failed",

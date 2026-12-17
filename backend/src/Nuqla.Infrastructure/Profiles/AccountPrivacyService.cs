@@ -156,6 +156,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         }
         if (await db.Set<CaptainRegistrationRecord>().SingleOrDefaultAsync(r => r.CaptainId == id, ct) is { } registration) registration.EraseIdentity();
         if (await db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.CaptainId == id, ct) is { } vehicle) vehicle.Erase();
+        await db.Set<CaptainExpense>().Where(x => x.CaptainId == id).ExecuteDeleteAsync(ct);
         await db.Set<CaptainLocationRow>().Where(l => l.CaptainId == id).ExecuteDeleteAsync(ct);
     }
 

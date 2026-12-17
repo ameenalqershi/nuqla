@@ -205,6 +205,7 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         db.Add(new CashRemittance(draft,actor.Id,request.CollectionMethod!,reference!,now));
         db.Add(new Nuqla.Domain.Authorization.AuditEntry(actor.Id,"settlement.collect","settlement",draft.Id,"approved",
             $"paid • {request.CollectionMethod} • {reference}",now));
+        await new SettlementNotice(db).PaidAsync(draft,now,ct);
         await db.SaveChangesAsync(ct);
         var result=await ProjectAsync(draft,ct);
         ScopedCashFinanceRead.Check(clock,session);
