@@ -10,7 +10,7 @@ import 'phone_dialer.dart';
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
     : NuqlaRuntimeApp(role: 'rider', screens: nuqlaScreens, start: 1, home: 2,
-        dependencies: AppDependencies(role: 'rider', documentImages: pickDocumentImage, dial: dialPhone, pushTokens: FirebasePushSource.fromEnvironment())));
+        dependencies: AppDependencies(role: 'rider', documentImages: pickDocumentImage, dial: dialPhone, openLink: openLink, pushTokens: FirebasePushSource.fromEnvironment())));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

@@ -8,3 +8,12 @@ Future<bool> dialPhone(String phone) async {
     return false;
   }
 }
+
+/// Opens WhatsApp, messages or the map outside this app.
+Future<bool> openLink(Uri link) async {
+  try {
+    return await launchUrl(link, mode: LaunchMode.externalApplication);
+  } on Exception {
+    return false;
+  }
+}

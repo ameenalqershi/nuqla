@@ -17307,6 +17307,118 @@
     }
   },
   {
+    "name": "Incident",
+    "variant": "description wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "description": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "location wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "location": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "contactRole wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "contactRole": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "contactRole enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "contactRole": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "contactName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "contactName": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "contactPhone wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "contactPhone": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "decisionReason wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "decisionReason": false
+    }
+  },
+  {
+    "name": "Incident",
+    "variant": "decisionNotes wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "status": "open",
+      "category": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "version": 123456789,
+      "referenceNumber": "اختبار NUQLA",
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "decisionNotes": false
+    }
+  },
+  {
     "name": "Wallet",
     "variant": "missing id",
     "value": {

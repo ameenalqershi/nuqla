@@ -1,0 +1,286 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
+import '../shared/change_confirmation.dart';
+import '../staff/audit_log_controller.dart' show auditTime;
+import '../staff/staff_sheets.dart' show chooseFrom;
+import 'safety_desk.dart';
+
+/// Keeps the plus sign before the number inside Arabic text.
+String phoneText(String phone) => '\u2066$phone\u2069';
+
+/// What the safety screens need from the running app.
+final class SafetyHost {
+  const SafetyHost({required this.role, required this.trip, required this.trustedPhone, required this.notice, required this.go,
+    required this.here, required this.callSupport, required this.notes, this.dial, this.openLink});
+  final String role;
+  final Trip? Function() trip;
+  final String? Function() trustedPhone;
+  final void Function(BuildContext, String) notice;
+  final void Function(BuildContext, int) go;
+  final bool Function(BuildContext) here;
+  final Future<void> Function(BuildContext) callSupport;
+  final TextEditingController Function() notes;
+  final Future<bool> Function(String)? dial;
+  final Future<bool> Function(Uri)? openLink;
+}
+
+/// The original safety screens: rider 33–36, 41 and 57, captain 15 and 18, control 20, 21 and 63.
+final class SafetyScreens {
+  SafetyScreens(this.desk, this.host);
+  final SafetyDesk desk;
+  final SafetyHost host;
+  static const _running = {'assigned', 'arriving', 'arrived', 'inProgress'};
+
+  Trip? get _trip => _running.contains(host.trip()?.status) ? host.trip() : null;
+
+  String text(String key) {
+    final incident = desk.incident, summary = desk.summary, waiting = desk.busy ? 'جارٍ التحميل' : 'غير متاح';
+    String value(String? Function(Incident) read) => incident == null ? waiting : read(incident) ?? '—';
+    return switch (key) {
+      'safety-share-status' => switch (host.trip()?.status) {
+        'assigned' || 'arriving' => 'الكابتن في الطريق إليك', 'arrived' => 'وصل الكابتن', 'inProgress' => 'الرحلة جارية',
+        _ => 'لا توجد رحلة جارية',
+      },
+      'safety-share-link' => desk.linkFor(host.trip()) == null ? 'ينتهي بانتهاء الرحلة • اضغط لإيقاف المشاركة'
+          : 'فعّال حتى ${auditTime(desk.linkFor(host.trip())!.expiresAt)} • اضغط للإيقاف',
+      'safety-share-contact' => host.trustedPhone() == null ? 'أضف رقم الطوارئ من معلوماتك' : phoneText(host.trustedPhone()!),
+      'safety-count-sos' => summary == null ? waiting : summary.activeSos == 0 ? 'لا توجد بلاغات نشطة' : '${summary.activeSos} بلاغ نشط',
+      'safety-count-route' => summary == null ? waiting : summary.routeDeviationAlerts == 0 ? 'لا توجد تنبيهات' : '${summary.routeDeviationAlerts} تنبيه',
+      // Nothing detects suspicious payments yet, so no number is shown.
+      'safety-count-fraud' => 'الكشف التلقائي غير متاح بعد',
+      'safety-reference' => value((x) => 'بلاغ ${x.referenceNumber} • ${incidentStates[x.status]}'),
+      'safety-category' => value((x) => incidentCategories[x.category] ?? x.category),
+      'safety-trip' => value((x) => x.tripReference ?? 'دون رحلة'),
+      'safety-updated' => value((x) => auditTime(x.updatedAt)),
+      'safety-contact-title' => incident?.contactRole == 'captain' ? 'التواصل مع الكابتن' : 'التواصل مع الراكب',
+      'safety-contact' => value((x) => x.contactPhone == null ? null : phoneText(x.contactPhone!)),
+      'safety-assignee' => value((x) => x.assignedStaffName ?? 'لم يُعيَّن بعد'),
+      'safety-decision-reference' => value((x) => x.referenceNumber),
+      'safety-decision' => incidentDecisions.where((x) => x.$1 == desk.decision).firstOrNull?.$2 ?? 'اختر الإجراء',
+      'safety-decider' => desk.decider?.$2 ?? 'أنا',
+      'safety-trip-row' => _trip?.status == 'assigned' || _trip?.status == 'arriving' ? 'مشاركة الرحلة' : 'الاتصال بالدعم',
+      _ => '—',
+    };
+  }
+
+  List<ScreenAction> actions(int screen) {
+    ScreenAction at(String id, String label, double y, [double h = 65]) => ScreenAction('safety-$id', label, Rect.fromLTWH(20, y, 350, h), screen);
+    return switch ((host.role, screen)) {
+      ('rider', 33) when _trip != null => [at('share-open', 'مشاركة الرحلة', 615, 48)],
+      // 34 and 36 already have their own sharing button.
+      ('rider', 34 || 36) when _trip != null => [at('support', 'الاتصال بالدعم', 615, 48)],
+      ('rider', 57) => [at('share-stop', 'إيقاف المشاركة', 196), at('share-trusted', 'إرسال إلى جهة الاتصال', 272)],
+      ('captain', 18) => [at('accident', 'إبلاغ عن حادث', 115), at('share', 'مشاركة حالة الرحلة', 191), at('emergency', 'رقم الطوارئ', 267)],
+      ('control', 21) when desk.incident != null => [at('details', 'تفاصيل البلاغ', 115), at('contact', 'الاتصال بصاحب البلاغ', 343),
+        if (_open && desk.may('assignIncident')) at('assign', 'تعيين مسؤول', 419)],
+      ('control', 63) when _open => [at('decision', 'القرار', 217, 75), at('decider', 'المسؤول', 308, 75)],
+      _ => const [],
+    };
+  }
+  bool get _open => desk.incident != null && desk.incident!.status != 'resolved';
+
+  /// null: not a safety action. false: go to the original target.
+  Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
+    final t = action.target;
+    if (host.role == 'rider') {
+      if (t == 57 && const [34, 36].contains(screen) || action.id == 'safety-share-open') {
+        if (_trip == null) { host.notice(c, 'لا توجد رحلة جارية لمشاركتها'); return true; }
+        host.go(c, 57); return true;
+      }
+      if (action.id == 'safety-support') { await host.callSupport(c); return true; }
+      if (screen == 36 && t == 41) return false;
+      if (screen == 41 && action.id == 'rider-41-fig-32:2602') { await _emergency(c); return true; }
+      if (screen == 57) {
+        if (action.id == 'rider-57-local-1-None-20-754') { await _share(c); return true; }
+        if (action.id == 'safety-share-stop') { await _stop(c); return true; }
+        if (action.id == 'safety-share-trusted') {
+          if (host.trustedPhone() == null) { host.go(c, 13); } else { await _share(c, trusted: true); }
+          return true;
+        }
+      }
+      return null;
+    }
+    if (host.role == 'captain') {
+      if (screen == 15 && t == 18) return false;
+      if (screen != 18 || t == null) return null;
+      switch (action.id) {
+        case 'safety-accident': await _accident(c);
+        case 'safety-share': await _share(c);
+        case 'safety-emergency': await _emergency(c);
+      }
+      return true;
+    }
+    return _staff(c, screen, action);
+  }
+
+  Future<void> _share(BuildContext c, {bool trusted = false}) async {
+    final trip = _trip;
+    if (trip == null) { host.notice(c, 'لا توجد رحلة جارية لمشاركتها'); return; }
+    if (desk.busy) return;
+    final shared = desk.linkFor(trip) != null, phone = host.trustedPhone();
+    final way = await chooseFrom(c, 'مشاركة الرحلة', [
+      if (host.openLink != null && !trusted) ('whatsapp', 'واتساب'),
+      if (host.openLink != null && phone != null) ...[('trusted', 'واتساب إلى ${phoneText(phone)}'), ('sms', 'رسالة نصية إلى ${phoneText(phone)}')],
+      ('copy', 'نسخ الرابط'),
+      if (shared) ('stop', 'إيقاف المشاركة'),
+    ]);
+    if (way == null || !host.here(c)) return;
+    if (way == 'stop') { await _stop(c); return; }
+    final link = await desk.share(trip);
+    if (!host.here(c)) return;
+    if (link == null) { host.notice(c, desk.error ?? 'تعذرت مشاركة الرحلة'); return; }
+    final message = Uri.encodeComponent('تابع رحلتي مباشرة على نقلة: ${link.url}'), number = phone?.replaceAll('+', '');
+    final target = switch (way) {
+      'whatsapp' => Uri.parse('https://wa.me/?text=$message'),
+      'trusted' => Uri.parse('https://wa.me/$number?text=$message'),
+      'sms' => Uri.parse('sms:$phone?body=$message'),
+      _ => null,
+    };
+    if (target != null && await host.openLink!(target)) return;
+    await Clipboard.setData(ClipboardData(text: link.url));
+    if (host.here(c)) host.notice(c, target == null ? 'نُسخ الرابط. يعمل حتى نهاية الرحلة' : 'تعذر فتح التطبيق، فنسخنا الرابط لتلصقه بنفسك');
+  }
+
+  Future<void> _stop(BuildContext c) async {
+    final trip = _trip;
+    if (trip == null) { host.notice(c, 'لا توجد رحلة جارية'); return; }
+    final sure = await confirmChange(c, 'إيقاف المشاركة', const ['لن يتمكن من أرسلت إليهم الرابط من متابعة رحلتك.'], const [('stop', 'إيقاف')]);
+    if (sure == null || !host.here(c)) return;
+    final done = await desk.stopSharing(trip);
+    if (host.here(c)) host.notice(c, done ? 'توقفت مشاركة الرحلة' : desk.error ?? 'تعذر إيقاف المشاركة');
+  }
+
+  Future<void> _emergency(BuildContext c) async {
+    final phone = host.trustedPhone();
+    final choice = await chooseFrom(c, 'الطوارئ', [
+      ('sos', 'إرسال بلاغ طوارئ إلى فريق السلامة الآن'), ('support', 'الاتصال بفريق الدعم'),
+      if (phone != null && host.dial != null) ('trusted', 'الاتصال بـ ${phoneText(phone)}'),
+    ]);
+    if (choice == null || !host.here(c)) return;
+    if (choice == 'support') { await host.callSupport(c); return; }
+    if (choice == 'trusted') {
+      if (!await host.dial!(phone!) && host.here(c)) host.notice(c, 'تعذر فتح الاتصال. اطلب الرقم ${phoneText(phone)}');
+      return;
+    }
+    final sent = await desk.report('sos', 'طلب مساعدة عاجلة من التطبيق', _trip?.id);
+    if (!host.here(c)) return;
+    host.notice(c, sent == null ? '${desk.error ?? 'تعذر إرسال البلاغ'}. اتصل بالدعم الآن' : 'وصل بلاغك ${sent.referenceNumber} إلى فريق السلامة');
+    await host.callSupport(c);
+  }
+
+  Future<void> _accident(BuildContext c) async {
+    final text = await askForText(c, 'إبلاغ عن حادث', 'ماذا حدث؟ وأين؟');
+    if (text == null || !host.here(c)) return;
+    if (text.trim().isEmpty) { host.notice(c, 'اكتب ما حدث أولًا'); return; }
+    final sent = await desk.report('accident', text.trim(), _trip?.id);
+    if (host.here(c)) host.notice(c, sent == null ? desk.error ?? 'تعذر إرسال البلاغ' : 'وصل بلاغك ${sent.referenceNumber} إلى فريق السلامة');
+  }
+
+  Future<bool?> _staff(BuildContext c, int screen, ScreenAction action) async {
+    final t = action.target;
+    if (screen == 26 && t == 20) return false;
+    if (screen == 20 && t != null) {
+      if (desk.busy) return true;
+      if (t == 42) { host.notice(c, 'الكشف عن العمليات المشبوهة غير متاح بعد'); return true; }
+      if (!desk.may('listIncidents') || !desk.may('getIncident')) { host.notice(c, 'البلاغات الأمنية خارج صلاحياتك'); return true; }
+      final (category, status) = switch (action.id) {
+        'control-20-fig-19:2326' => ('sos', 'active'), 'control-20-fig-19:2328' => ('routeDeviation', 'active'),
+        'control-20-fig-32:2840' => (null, 'active'), _ => (null, null),
+      };
+      final rows = await desk.list(category: category, status: status);
+      if (!host.here(c)) return true;
+      if (rows == null) { host.notice(c, desk.error ?? 'تعذر تحميل البلاغات'); return true; }
+      if (rows.isEmpty) { host.notice(c, status == null ? 'لا توجد بلاغات بعد' : 'لا توجد بلاغات نشطة'); return true; }
+      final id = rows.length == 1 ? rows.single.id : await chooseFrom(c, 'البلاغات', [for (final x in rows) (x.id,
+        '${x.referenceNumber} • ${incidentCategories[x.category] ?? x.category} • ${incidentStates[x.status]} • ${auditTime(x.createdAt)}')]);
+      if (id == null || !host.here(c)) return true;
+      await openIncident(c, id, t);
+      return true;
+    }
+    if (screen == 21 && t != null) {
+      final x = desk.incident;
+      if (x == null) return true;
+      if (t == 63) {
+        if (x.status == 'resolved') { host.notice(c, 'البلاغ مغلق'); return true; }
+        if (!desk.may('resolveIncident')) { host.notice(c, 'تسجيل القرار خارج صلاحياتك'); return true; }
+        host.notes().clear();
+        return false;
+      }
+      switch (action.id) {
+        case 'safety-details': await _details(c, x);
+        case 'safety-contact': await _contact(c, x);
+        case 'safety-assign':
+          final people = await desk.colleagues();
+          if (!host.here(c)) return true;
+          final person = await chooseFrom(c, 'تعيين مسؤول', [for (final p in people) (p, p.$2)]);
+          if (person == null || !host.here(c)) return true;
+          final done = await desk.assign(person.$1);
+          if (host.here(c)) host.notice(c, done ? 'عُيّن المسؤول عن البلاغ' : desk.error ?? 'تعذر تعيين المسؤول');
+      }
+      return true;
+    }
+    if (screen == 63 && t != null) {
+      if (desk.busy || desk.incident == null) return true;
+      if (action.id == 'safety-decision') {
+        final next = await chooseFrom(c, 'القرار', incidentDecisions);
+        if (next != null) desk.choose(decision: next);
+      } else if (action.id == 'safety-decider') {
+        final people = await desk.colleagues();
+        if (!host.here(c)) return true;
+        final person = await chooseFrom(c, 'المسؤول', [for (final p in people) (p, p.$2)]);
+        if (person != null) desk.choose(staff: person);
+      } else { await _decide(c); }
+      return true;
+    }
+    return null;
+  }
+
+  Future<void> openIncident(BuildContext c, String id, int screen) async {
+    final opened = await desk.open(id);
+    if (!host.here(c)) return;
+    if (!opened) { host.notice(c, desk.error ?? 'تعذر فتح البلاغ'); return; }
+    if (screen == 63 && !desk.may('resolveIncident')) { host.notice(c, 'تسجيل القرار خارج صلاحياتك'); return; }
+    host.notes().clear();
+    host.go(c, screen);
+  }
+
+  Future<void> _decide(BuildContext c) async {
+    final notes = host.notes().text.trim(), decision = desk.decision;
+    if (decision == null) { host.notice(c, 'اختر القرار أولًا'); return; }
+    if (decision.$1 != 'investigate' && notes.isEmpty) { host.notice(c, 'اكتب سبب القرار'); return; }
+    if (decision.$1 == 'escalate' && (desk.decider == null || desk.decider!.$1 == desk.actorId)) {
+      host.notice(c, 'اختر الموظف الذي يُصعَّد إليه البلاغ'); return;
+    }
+    final answer = await confirmChange(c, 'مراجعة القرار', ['البلاغ ${desk.incident!.referenceNumber}', text('safety-decision'),
+      'المسؤول: ${text('safety-decider')}', if (notes.isNotEmpty) 'السبب: $notes'], const [('send', 'حفظ القرار')]);
+    if (answer == null || !host.here(c)) return;
+    final done = await desk.decide(notes);
+    if (!host.here(c)) return;
+    host.notice(c, done ? 'حُفظ القرار في سجل التدقيق' : desk.error ?? 'تعذر حفظ القرار');
+    if (done) Navigator.of(c).pop();
+  }
+
+  Future<void> _details(BuildContext c, Incident x) => _dialog(c, 'بلاغ ${x.referenceNumber}', [
+    '${incidentCategories[x.category] ?? x.category} • ${incidentStates[x.status]} • ${auditTime(x.createdAt)}', x.description ?? '',
+    if (x.contactName != null) 'صاحب البلاغ: ${x.contactName}',
+    if (x.location != null) 'الموقع: ${x.location!.latitude.toStringAsFixed(5)}, ${x.location!.longitude.toStringAsFixed(5)}',
+    if (x.decisionNotes != null) 'القرار: ${x.decisionNotes}',
+  ], x.location == null ? null : Uri.parse('https://www.google.com/maps?q=${x.location!.latitude},${x.location!.longitude}'), 'فتح الخريطة');
+
+  Future<void> _contact(BuildContext c, Incident x) async {
+    final phone = x.contactPhone;
+    if (phone == null) { host.notice(c, 'رقم صاحب البلاغ غير متاح'); return; }
+    await _dialog(c, text('safety-contact-title'), [if (x.contactName != null) x.contactName!, phoneText(phone)], Uri(scheme: 'tel', path: phone), 'اتصال');
+  }
+
+  Future<void> _dialog(BuildContext c, String title, List<String> lines, Uri? link, String open) async {
+    final go = await showDialog<bool>(context: c, builder: (d) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+      title: Text(title), content: SingleChildScrollView(child: SelectableText(lines.join('\n'))), actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إغلاق')),
+        if (link != null && host.openLink != null) FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(open)),
+      ])));
+    if (go == true && !await host.openLink!(link!) && host.here(c)) host.notice(c, 'تعذر فتح الرابط');
+  }
+}

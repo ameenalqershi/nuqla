@@ -72,6 +72,7 @@ String auditAction(String action)=>switch(action){
   'captain.suspend'=>'تعليق حساب كابتن','captain.reactivate'=>'إعادة تفعيل كابتن',
   'document.approve'=>'اعتماد وثيقة','document.reject'=>'رفض وثيقة','document.revoke'=>'إلغاء اعتماد وثيقة',
   'vehicle.approve'=>'اعتماد مركبة','vehicle.reject'=>'رفض مركبة',
+  'incident.assign'=>'تعيين مسؤول عن بلاغ','incident.investigate'=>'بدء متابعة بلاغ','incident.escalate'=>'تصعيد بلاغ','incident.resolve'=>'إغلاق بلاغ',
   'settlement.approve'=>'اعتماد تسوية','settlement.reject'=>'رفض تسوية','trip.reassign'=>'إعادة تعيين كابتن الرحلة',
   'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات','category.propose'=>'اقتراح تعديل فئة',
   'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة',

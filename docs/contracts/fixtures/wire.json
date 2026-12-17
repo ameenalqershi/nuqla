@@ -1471,7 +1471,17 @@
       "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
       "updatedAt": "2026-12-13T01:00:00.000Z",
       "tripReference": "اختبار NUQLA",
-      "assignedStaffName": "اختبار NUQLA"
+      "assignedStaffName": "اختبار NUQLA",
+      "description": "اختبار NUQLA",
+      "location": {
+        "latitude": 2,
+        "longitude": 2
+      },
+      "contactRole": "rider",
+      "contactName": "اختبار NUQLA",
+      "contactPhone": "اختبار NUQLA",
+      "decisionReason": "اختبار NUQLA",
+      "decisionNotes": "اختبار NUQLA"
     }
   },
   {
@@ -4122,7 +4132,17 @@
           "assignedStaffId": "12345678-1234-4234-8234-123456789abc",
           "updatedAt": "2026-12-13T01:00:00.000Z",
           "tripReference": "اختبار NUQLA",
-          "assignedStaffName": "اختبار NUQLA"
+          "assignedStaffName": "اختبار NUQLA",
+          "description": "اختبار NUQLA",
+          "location": {
+            "latitude": 2,
+            "longitude": 2
+          },
+          "contactRole": "rider",
+          "contactName": "اختبار NUQLA",
+          "contactPhone": "اختبار NUQLA",
+          "decisionReason": "اختبار NUQLA",
+          "decisionNotes": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"

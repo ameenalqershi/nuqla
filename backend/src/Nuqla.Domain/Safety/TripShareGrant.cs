@@ -44,6 +44,24 @@ public sealed class TripShareGrant
         finally { CryptographicOperations.ZeroMemory(secret); }
     }
 
+    // Digest for indexed storage lookup; never persist the candidate token.
+    public static bool TryGetTokenHash(string? token, out string hash)
+    {
+        hash = "";
+        if (token is null || token.Length != 64) return false;
+        Span<byte> secret = stackalloc byte[32];
+        try
+        {
+            if (Convert.FromHexString(token.AsSpan(), secret, out var consumed, out var written) != OperationStatus.Done ||
+                consumed != 64 || written != 32 ||
+                !string.Equals(token, Convert.ToHexString(secret), StringComparison.Ordinal))
+                return false;
+            hash = Convert.ToHexString(SHA256.HashData(secret));
+            return true;
+        }
+        finally { CryptographicOperations.ZeroMemory(secret); }
+    }
+
     public bool CanResolve(Guid tripId, string? token, DateTimeOffset now,
         bool currentTripAllowsSharing)
     {

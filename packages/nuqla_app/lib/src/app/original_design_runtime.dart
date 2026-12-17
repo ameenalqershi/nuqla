@@ -38,6 +38,8 @@ import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
 import '../captains/fleet_summary_controller.dart';
+import '../safety/safety_desk.dart';
+import '../safety/safety_screens.dart';
 import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
@@ -148,6 +150,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
           scanInterval:dependencies.documentScanInterval);
       _ownDocuments!.addListener(_changed);
+    }
+    if (dependencies.enableSafety) {
+      final desk = _safety = SafetyDesk(auth, dependencies.sessionApi, alertInterval: role == 'control' ? dependencies.safetyAlertInterval : null)..addListener(_changed);
+      if (role == 'control') desk.onAlert = _safetyAlert;
+      _safetyScreens = SafetyScreens(desk, SafetyHost(role: role, trip: () => _trackingTrip, trustedPhone: () => profile.profile?.emergencyPhone,
+        notice: _notice, go: _go, here: _currentRoute, notes: () => field('safety-notes'), dial: dependencies.dial, openLink: dependencies.openLink,
+        callSupport: (c) async { if (_support != null) { await _supportContact(c); } else { _notice(c, 'رقم الدعم غير متاح الآن'); } }));
     }
     if(dependencies.enableSupport) {
       _support=dependencies.supportDesk();
@@ -1965,7 +1974,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
       'trip-total' => _historyViewing&&trip.finalFare==null?'—':_money(trip.finalFare ?? trip.quote.amount),
       'trip-info' => _historyViewing?'عرض سجل الرحلة':booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
-      'trip-unavailable-action' => 'الخدمة غير متاحة',
+      'trip-unavailable-action' => _safetyScreens?.text('safety-trip-row') ?? 'الخدمة غير متاحة',
       _ => '—',
     };
   }
@@ -2147,6 +2156,29 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   FleetSummaryController? _fleetSummary;
+  SafetyDesk? _safety;
+  SafetyScreens? _safetyScreens;
+  NavigatorState? _navigator;
+  /// A new report is announced over any screen until someone answers it.
+  void _safetyAlert(Incident incident) {
+    final navigator = _navigator;
+    if (navigator == null || !navigator.mounted) return;
+    final messenger = ScaffoldMessenger.of(navigator.context);
+    HapticFeedback.vibrate();
+    messenger..clearMaterialBanners()..showMaterialBanner(MaterialBanner(
+      content: Text('${incidentCategories[incident.category] ?? 'بلاغ جديد'} • ${incident.referenceNumber}'),
+      leading: const Icon(Icons.warning_amber_rounded), actions: [
+        TextButton(onPressed: messenger.clearMaterialBanners, child: const Text('لاحقًا')),
+        TextButton(key: const ValueKey('safety-alert-open'), child: const Text('فتح البلاغ'), onPressed: () async {
+          messenger.clearMaterialBanners();
+          if (await _safety!.open(incident.id) && navigator.mounted) {
+            navigator.pushNamed('/screen/21');
+          } else {
+            messenger.showSnackBar(SnackBar(content: Text(_safety!.error ?? 'تعذر فتح البلاغ')));
+          }
+        }),
+      ]));
+  }
   CategoryEditController? _categoryEdit;
   bool _categoryEnabled = true;
 
@@ -2725,6 +2757,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
+    if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
+    if (key.startsWith('safety-')) return _replacement(original, _safetyScreens?.text(key) ?? 'غير متاح');
     if(key.startsWith('support-'))return _replacement(original,_supportText(key));
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
@@ -3092,6 +3126,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void enter(BuildContext context, int screen) {
+    _navigator = Navigator.of(context);
+    if (_safety != null) {
+      if (role == 'control' && screen == 20) unawaited(_safety!.loadSummary());
+      if ((role == 'rider' && const [41, 57].contains(screen) || role == 'captain' && screen == 18) && profile.profile == null) unawaited(_loadProfile(context));
+    }
     if(_support!=null&&(role=='rider'&&screen==59||role=='control'&&screen==19)){
       unawaited(_support!.load().then((_){if(_support!.error!=null&&_currentRoute(context))_notice(context,_support!.error!);}));
     }
@@ -3325,7 +3364,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) {
+  List<ScreenAction> actions(ScreenSpec screen) => [..._screenActions(screen), ...?_safetyScreens?.actions(screen.number)];
+
+  List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
       // Preview transaction cards must never open a sample receipt or trip.
       return screen.actions.where((a) => a.target == null).toList();
@@ -3505,13 +3546,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       if ([32,33,35,36].contains(screen.number)) {
         final target = switch (screen.number) {32 => 33, 33 => 34, 35 => 36, _ => 37};
-        return list.where((a) => a.target == target || a.target == null ||
+        return list.where((a) => a.target == target || a.target == null || _safety != null && (a.target == 41 || a.target == 57) ||
             (a.target == 38 && _cashBooking!.canRequestCancellation && _cancelReasons.isNotEmpty))
             .map((a) => a.target == target
                 ? ScreenAction(a.id, 'تحديث حالة الرحلة', a.rect, a.target, visible: a.visible)
                 : a).toList();
       }
-      if (screen.number == 34) return list.where((a) => a.target == 35).toList();
+      if (screen.number == 34) return list.where((a) => a.target == 35 || _safety != null && a.target == 57).toList();
       if (screen.number == 9) return list.where((a) => a.target == null ||
           (a.target == 56 && _cashBooking!.trip?.status == 'completed')||
           (a.target==37&&_ratings?.eligible(_cashBooking?.trip)==true)).toList();
@@ -3884,6 +3925,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (_safetyScreens != null) {
+      final handled = await _safetyScreens!.activate(c, screen, action);
+      if (handled != null) return handled;
+    }
     if(_support!=null&&t!=null){
       final opens=switch(role){'rider'=>t==41,'captain'=>t==17,_=>t==19&&screen==26};
       if(opens)return false;
@@ -4496,6 +4541,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _pricingEdit?.dispose();
     _categoryEdit?.removeListener(_changed);
     _categoryEdit?.dispose();
+    _safety?.removeListener(_changed);
+    _safety?.dispose();
     _fleetSummary?.removeListener(_changed);
     _fleetSummary?.dispose();
     _cashBooking?.removeListener(_changed);
