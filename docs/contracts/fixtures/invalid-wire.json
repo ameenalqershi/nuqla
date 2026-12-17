@@ -29367,6 +29367,18 @@
     }
   },
   {
+    "name": "ZoneDemand",
+    "variant": "center wrong type",
+    "value": {
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "zoneName": "اختبار NUQLA",
+      "demand": "low",
+      "availableCaptains": 2,
+      "pendingTrips": 2,
+      "center": false
+    }
+  },
+  {
     "name": "FleetSnapshot",
     "variant": "missing available",
     "value": {
@@ -39177,6 +39189,560 @@
       },
       "expiresAt": "2026-12-13T01:00:00.000Z",
       "vehiclesToReview": 2147483648
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "missing input",
+    "value": {}
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "null input",
+    "value": {
+      "input": null
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "unknown member",
+    "value": {
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "zoneId wrong type",
+    "value": {
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "zoneId": false
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "zoneId uuid",
+    "value": {
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "zoneId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "zoneVersion wrong type",
+    "value": {
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "zoneVersion": "not-a-number"
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "input wrong type",
+    "value": {
+      "input": false
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "missing id",
+    "value": {
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "missing requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "null requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": null,
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "missing input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "null input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": null,
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "missing expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      }
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "null expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": null
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "id wrong type",
+    "value": {
+      "id": false,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "zoneId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "zoneId": false
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "zoneId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "zoneId": "not-a-uuid"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "zoneVersion wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "zoneVersion": "not-a-number"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "requesterId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": false,
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "requesterId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "not-a-uuid",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "requesterName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "requesterName": false
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "input wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": false,
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "expiresAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": false
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "expiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "requesterId": "12345678-1234-4234-8234-123456789abc",
+          "input": {
+            "name": "اختبار NUQLA",
+            "polygon": [
+              {
+                "latitude": 2,
+                "longitude": 2
+              }
+            ],
+            "enabled": true,
+            "cityId": "12345678-1234-4234-8234-123456789abc",
+            "priceMultiplierBasisPoints": 2
+          },
+          "expiresAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "items wrong type",
+    "value": {
+      "items": {}
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "nextCursor wrong type",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "requesterId": "12345678-1234-4234-8234-123456789abc",
+          "input": {
+            "name": "اختبار NUQLA",
+            "polygon": [
+              {
+                "latitude": 2,
+                "longitude": 2
+              }
+            ],
+            "enabled": true,
+            "cityId": "12345678-1234-4234-8234-123456789abc",
+            "priceMultiplierBasisPoints": 2
+          },
+          "expiresAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "nextCursor": false
     }
   },
   {

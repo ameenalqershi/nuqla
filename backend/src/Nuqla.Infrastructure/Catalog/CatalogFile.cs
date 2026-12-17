@@ -89,7 +89,7 @@ public static class CatalogProvisioning
         var live = (await repository.ListAsync(null, null, 10_000, ct)).Where(z => z.Enabled).ToArray();
         foreach (var a in live)
             foreach (var b in live)
-                if (a.Id != b.Id && a.Polygon.Any(b.Contains))
+                if (a.Id != b.Id && a.Overlaps(b))
                     throw new InvalidOperationException($"Zones {a.Name} and {b.Name} overlap, so a pickup there has no single price.");
         foreach (var source in file.Tariffs)
         {

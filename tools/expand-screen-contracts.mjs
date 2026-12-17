@@ -86,6 +86,15 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  op('requestCategoryApproval')['x-domain-invariants']=['Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation. A newer request replaces the pending one.'];
  op('updateCategory')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member, once, with an audit entry. One of the two must work for every city. Refused while a trip in the category is searching for a captain.'];
  req('updateCategory','VehicleCategoryInput');
+ // Service zones: one person proposes, a different one applies exactly that.
+ define('ZoneChangeRequest','zoneId?:uuid zoneVersion?:long input:ZoneInput');
+ define('ZoneProposal','id:uuid zoneId?:uuid zoneVersion?:long requesterId:uuid requesterName?:str input:ZoneInput expiresAt:time');
+ extend('ZoneDemand','center?:GeoPoint');
+ A('MAP-01','control','get','/zones/approval-requests','listZoneRequests',null,'ZoneProposal',pg);
+ A('MAP-01','control','post','/zones/approval-requests','requestZoneApproval','ZoneChangeRequest','Approval',idem);
+ op('requestZoneApproval')['x-domain-invariants']=['Create approval proposal only, for a new zone or new values of an existing one. Enabled zones never share a point. Only the neutral price multiplier is accepted: each zone has its own prices.'];
+ op('createZone')['x-domain-invariants']=['Apply only the exact unexpired zone proposed by a different staff member of the city, once, with an audit entry. The new zone starts with a copy of the current prices of its city.'];
+ op('updateZone')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member of the city, once, with an audit entry. Disabling or new boundaries are refused while a trip of the zone has not started.'];
  params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid']]);
  params('listZones',[['cityId','uuid']]);
  roles('requestDeletion','rider|captain');roles('requestDeletionChallenge','rider|captain');

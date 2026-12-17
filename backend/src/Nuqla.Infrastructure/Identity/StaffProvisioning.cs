@@ -20,7 +20,7 @@ public static class StaffProvisioning
         [
             ("المدير العام","وصول إداري",[..all]),
             ("مشرف العمليات","إدارة الرحلات والأسطول",[..Trips,..Reports,"dsp-01.listDispatchRules","dsp-01.listDispatchCandidates","dsp-01.reassignTrip",
-                "trp-02.quoteCancellation","trp-01.transitionTrip"]),
+                "trp-02.quoteCancellation","trp-01.transitionTrip","map-01.getFleetSnapshot","map-01.listZones"]),
             ("المحاسب","الماليات والتسويات",[..Trips,..Reports,"fin-01.listSettlements","fin-01.getSettlement","fin-01.requestSettlementApproval","fin-01.decideSettlement",
                 "fin-01.getFinancialDashboard","id-02.listApprovals","id-02.getApproval","id-02.decideApproval"]),
             ("موظف الدعم","التذاكر والعملاء",[..Trips,"cus-01.listRiders","cus-01.getRider","eng-02.listTickets","eng-02.getTicket",

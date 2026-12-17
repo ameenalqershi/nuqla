@@ -147,7 +147,8 @@ class ControlScreen13 extends StatelessWidget {
                 child: SizedBox(
                   width: 302,
                   height: 32,
-                  child: Text(
+                  child: DesignText(
+                    "control-pricing-title",
                     "قواعد التسعير",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,

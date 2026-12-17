@@ -1,3 +1,4 @@
+using Nuqla.Application.Geography;
 using System.Security.Cryptography;
 using Nuqla.Infrastructure.Finance;
 using Nuqla.Api.Promotions;
@@ -182,6 +183,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             Nuqla.Api.Monitoring.SystemMonitoring.AddSystemMonitoring(builder,Required<bool>(c,"EnableWorkers"));
             services.AddPricingApproval();
             services.AddFleetCategoryApproval();
+            services.AddZoneApprovalAndDemand(new FleetDemandReadPolicy(presence,Required<int>(c,"DemandLowBelowBasisPoints"),
+                Required<int>(c,"DemandHighAtBasisPoints"),1000),presence);
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
@@ -233,6 +236,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapStaff();app.MapRiderAdministration();app.MapAccountPrivacy();app.MapDispatchRules();Nuqla.Api.Monitoring.SystemMonitoring.MapSystemMonitoring(app);
                 app.MapPricingApproval();
                 app.MapFleetCategoryApproval();
+                app.MapZoneApprovalAndDemand();
             }
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
                 app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",

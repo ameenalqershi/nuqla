@@ -805,6 +805,17 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/vehicle-categories/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
     return Approval.fromJson(result!);
   }
+  Future<ZoneProposalPage> listZoneRequests({String? cursor, int? limit}) async {
+    if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
+    if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
+    final result = await _send('GET', '/api/v1/zones/approval-requests', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    return ZoneProposalPage.fromJson(result!);
+  }
+  Future<Approval> requestZoneApproval({required ZoneChangeRequest body, required String idempotencyKey}) async {
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    final result = await _send('POST', '/api/v1/zones/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
+    return Approval.fromJson(result!);
+  }
   Future<CancellationQuote> quoteCancellation({required CancellationRequest body, required String id}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     final result = await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/cancellation-quote', authenticated: true, body: body.toJson());

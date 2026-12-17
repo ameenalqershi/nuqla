@@ -8,4 +8,5 @@ public sealed record ZoneDemand(
     [property: JsonPropertyName("zoneName"), JsonRequired] string ZoneName,
     [property: JsonPropertyName("demand"), JsonRequired] string Demand,
     [property: JsonPropertyName("availableCaptains"), JsonRequired] int AvailableCaptains,
-    [property: JsonPropertyName("pendingTrips"), JsonRequired] int PendingTrips);
+    [property: JsonPropertyName("pendingTrips"), JsonRequired] int PendingTrips,
+    [property: JsonPropertyName("center"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GeoPoint? Center = null);

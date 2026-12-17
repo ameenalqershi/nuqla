@@ -2783,7 +2783,11 @@
       "zoneName": "اختبار NUQLA",
       "demand": "low",
       "availableCaptains": 2,
-      "pendingTrips": 2
+      "pendingTrips": 2,
+      "center": {
+        "latitude": 2,
+        "longitude": 2
+      }
     }
   },
   {
@@ -2818,7 +2822,11 @@
           "zoneName": "اختبار NUQLA",
           "demand": "low",
           "availableCaptains": 2,
-          "pendingTrips": 2
+          "pendingTrips": 2,
+          "center": {
+            "latitude": 2,
+            "longitude": 2
+          }
         }
       ],
       "observedAt": "2026-12-13T01:00:00.000Z"
@@ -5517,7 +5525,11 @@
           "zoneName": "اختبار NUQLA",
           "demand": "low",
           "availableCaptains": 2,
-          "pendingTrips": 2
+          "pendingTrips": 2,
+          "center": {
+            "latitude": 2,
+            "longitude": 2
+          }
         }
       ],
       "generatedAt": "2026-12-13T01:00:00.000Z"
@@ -5624,6 +5636,143 @@
       },
       "expiresAt": "2026-12-13T01:00:00.000Z",
       "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "required",
+    "value": {
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      }
+    }
+  },
+  {
+    "name": "ZoneChangeRequest",
+    "variant": "full",
+    "value": {
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "zoneVersion": 123456789,
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      }
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposal",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "zoneVersion": 123456789,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "requesterName": "اختبار NUQLA",
+      "input": {
+        "name": "اختبار NUQLA",
+        "polygon": [
+          {
+            "latitude": 2,
+            "longitude": 2
+          }
+        ],
+        "enabled": true,
+        "cityId": "12345678-1234-4234-8234-123456789abc",
+        "priceMultiplierBasisPoints": 2
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "required",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "requesterId": "12345678-1234-4234-8234-123456789abc",
+          "input": {
+            "name": "اختبار NUQLA",
+            "polygon": [
+              {
+                "latitude": 2,
+                "longitude": 2
+              }
+            ],
+            "enabled": true,
+            "cityId": "12345678-1234-4234-8234-123456789abc",
+            "priceMultiplierBasisPoints": 2
+          },
+          "expiresAt": "2026-12-13T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "ZoneProposalPage",
+    "variant": "full",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "zoneId": "12345678-1234-4234-8234-123456789abc",
+          "zoneVersion": 123456789,
+          "requesterId": "12345678-1234-4234-8234-123456789abc",
+          "requesterName": "اختبار NUQLA",
+          "input": {
+            "name": "اختبار NUQLA",
+            "polygon": [
+              {
+                "latitude": 2,
+                "longitude": 2
+              }
+            ],
+            "enabled": true,
+            "cityId": "12345678-1234-4234-8234-123456789abc",
+            "priceMultiplierBasisPoints": 2
+          },
+          "expiresAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "nextCursor": "اختبار NUQLA"
     }
   },
   {
@@ -6276,7 +6425,11 @@
           "zoneName": "اختبار NUQLA",
           "demand": "low",
           "availableCaptains": 2,
-          "pendingTrips": 2
+          "pendingTrips": 2,
+          "center": {
+            "latitude": 2,
+            "longitude": 2
+          }
         }
       ],
       "peakFrom": "2026-12-13T01:00:00.000Z",

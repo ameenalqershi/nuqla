@@ -59,6 +59,15 @@ final class ControlPricingController extends ChangeNotifier {
   List<PricingRule?> _rows = const [null, null, null];
   List<PricingRule?> _latest = const [null, null, null];
   int? _selected;
+  String? _zone;
+
+  /// Another zone than the configured one, opened from its own screen. Null returns to it.
+  String? get shownZone => _zone;
+  void showZone(String? zoneId) {
+    if (_zone == zoneId) return;
+    _zone = zoneId;
+    reset();
+  }
 
   bool get canRead => !_disposed && scope?.valid == true &&
       !auth.busy && !auth.restoring && _session != null &&
@@ -96,6 +105,7 @@ final class ControlPricingController extends ChangeNotifier {
     final next = auth.session;
     if (!identical(next, _session) || auth.busy || auth.restoring || !canRead) {
       _session = next;
+      _zone = null;
       reset();
     }
   }
@@ -127,7 +137,7 @@ final class ControlPricingController extends ChangeNotifier {
     if (!_current(generation)) return;
     try {
       final config = scope!;
-      final categories = config.categoryIds;
+      final categories = config.categoryIds, zone = (_zone ?? config.zoneId).toLowerCase();
       final matches = List.generate(3, (_) => <PricingRule>[]);
       final ids = <String>{};
       final cursors = <String>{};
@@ -143,7 +153,7 @@ final class ControlPricingController extends ChangeNotifier {
           if (!ids.add(item.id.toLowerCase()) || item.version < 1) {
             throw const FormatException('Duplicate or invalid pricing revision');
           }
-          if (item.zoneId.toLowerCase() != config.zoneId.toLowerCase()) continue;
+          if (item.zoneId.toLowerCase() != zone) continue;
           final index = categories.indexOf(item.categoryId.toLowerCase());
           if (index < 0) continue;
           if ([item.baseFare, item.perKm, item.perMinute, item.minimumFare,
