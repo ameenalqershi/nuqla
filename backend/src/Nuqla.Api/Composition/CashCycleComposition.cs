@@ -9,6 +9,7 @@ using Nuqla.Api.Fleet;
 using Nuqla.Api.Geography;
 using Nuqla.Api.Identity;
 using Nuqla.Api.Messaging;
+using Nuqla.Api.Payments;
 using Nuqla.Api.Pricing;
 using Nuqla.Api.Reporting;
 using Nuqla.Api.Profiles;
@@ -77,12 +78,19 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                     trips&&Required<bool>(cycle,"EnableWorkers"));
             }
         }
+        if(configuration.GetValue<bool?>("Payments:Enabled")==true)
+        {
+            if(!trips||!financial)throw new InvalidOperationException("Electronic payments require CashCycle and CashFinance.");
+            builder.Services.AddElectronicPayments(configuration.GetSection("Payments"),Required<bool>(cycle,"EnableWorkers"));
+        }
         return new(trips,financial);
     }
 
     private static void RequireProduction(WebApplicationBuilder builder,IConfigurationSection cycle)
     {
         var c=builder.Configuration;
+        if(c.GetValue<bool?>("Payments:Enabled")==true&&c["Payments:Provider"]=="Sandbox")
+            throw new InvalidOperationException("The sandbox payment provider moves no real money and runs only in Development and Testing. Set Payments:Enabled=false until a provider is contracted.");
         var missing=new List<string>();
         if(cycle.GetValue<bool?>("ProductionApproved")!=true)missing.Add("CashCycle:ProductionApproved");
         if(string.IsNullOrWhiteSpace(c["Sms:Provider"])||c["Sms:Provider"]=="Development")missing.Add("Sms:Provider");
@@ -285,6 +293,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapCaptainExpenses();
             app.MapCaptainPerformance();
             app.MapCashSettlementApprovals();
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Payments.IPaymentGateway)))
+                app.MapElectronicPayments();
         }
     }
 

@@ -473,7 +473,7 @@ class RiderScreen22 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "cash-payment-unavailable", "YER 25,000",
+                            "cash-payment-wallet", "YER 25,000",
                             textDirection: TextDirection.ltr,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -743,7 +743,7 @@ class RiderScreen22 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "cash-payment-unavailable", "اختر مزود الدفع",
+                            "cash-payment-provider", "اختر مزود الدفع",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

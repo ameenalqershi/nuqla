@@ -12,6 +12,7 @@ using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Finance;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Payments;
 using Nuqla.Domain.Places;
 using Nuqla.Domain.Safety;
 using Nuqla.Domain.Support;
@@ -157,6 +158,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         if (await db.Set<CaptainRegistrationRecord>().SingleOrDefaultAsync(r => r.CaptainId == id, ct) is { } registration) registration.EraseIdentity();
         if (await db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.CaptainId == id, ct) is { } vehicle) vehicle.Erase();
         await db.Set<CaptainExpense>().Where(x => x.CaptainId == id).ExecuteDeleteAsync(ct);
+        foreach (var account in await db.Set<PayoutAccount>().Where(x => x.CaptainId == id).ToListAsync(ct)) account.Erase();
         await db.Set<CaptainLocationRow>().Where(l => l.CaptainId == id).ExecuteDeleteAsync(ct);
     }
 
@@ -211,8 +213,12 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         if (await trips.AnyAsync(t => t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned ||
             t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress, ct))
             throw Conflict(captain ? "لديك رحلة جارية. أنهها قبل حذف الحساب" : "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
+        var wallet = await new Wallets.WalletBook(db, clock).BalanceAsync(actor.Id, ct);
+        if (wallet.Available + wallet.Held > 0) throw Conflict(captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب");
         if (!captain) return;
-        var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed);
+        // An electronically paid trip owes nothing: its commission was taken before the captain was credited.
+        var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed && !db.Set<PaymentOperation>()
+            .Any(p => p.TripId == t.Id && p.Kind == PaymentKind.Fare && p.Status == PaymentStatus.Succeeded));
         if (await completed.AnyAsync(t => t.CashConfirmedAt == null, ct)) throw Conflict("لديك رحلة لم تؤكد استلام أجرتها. أكدها قبل حذف الحساب");
         // Afterwards nobody could be reached about the money.
         if (await completed.AnyAsync(t => !db.Set<CashSettlementLine>().Any(l => l.TripId == t.Id &&

@@ -1652,6 +1652,22 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Payments.AutoTip", b =>
+                {
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BasisPoints")
+                        .HasColumnType("integer");
+
+                    b.HasKey("RiderId");
+
+                    b.ToTable("auto_tips", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_auto_tip", "\"BasisPoints\" IN (0,500,1000,2000,3000)");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Payments.PaymentEventReceipt", b =>
                 {
                     b.Property<Guid>("ProviderId")
@@ -1752,6 +1768,320 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("operations", "payments", t =>
                         {
                             t.HasCheckConstraint("ck_payment_shape", "\"AmountMinor\" > 0 AND \"Version\" > 0 AND \"UpdatedAt\" >= \"CreatedAt\"\nAND \"ProviderId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"ReferenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"EvidenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND ((\"Kind\" = 'Refund' AND \"ParentId\" IS NOT NULL AND \"ParentId\" <> \"Id\")\n  OR (\"Kind\" IN ('Fare','Tip') AND \"ParentId\" IS NULL))\nAND ((\"Status\" = 'Pending' AND \"Version\" = 1)\n  OR (\"Status\" IN ('Succeeded','Failed') AND \"Version\" = 2))");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PayoutAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaptainId", "ProviderId", "Phone")
+                        .IsUnique()
+                        .HasFilter("\"Phone\" <> ''");
+
+                    b.ToTable("payout_accounts", "payments");
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PayoutRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MaskedAccount")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CaptainId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_payouts_open")
+                        .HasFilter("\"Status\" IN ('Pending','Processing')");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("CaptainId", "CreatedAt");
+
+                    b.ToTable("payouts", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_payout", "\"AmountMinor\" > 0 AND \"UpdatedAt\" >= \"CreatedAt\" AND (\"DecidedBy\" IS NULL) = (\"Status\" = 'Pending') AND \"DecidedBy\" IS DISTINCT FROM \"CaptainId\"\nAND (\"ReasonCode\" IS NOT NULL) = (\"Status\" IN ('Rejected','Failed'))");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.ProviderRecord", b =>
+                {
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("InternalMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ProviderMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("OperationId");
+
+                    b.HasIndex("ApprovedBy");
+
+                    b.HasIndex("RecordedAt");
+
+                    b.HasIndex("ProviderId", "Reference")
+                        .IsUnique();
+
+                    b.ToTable("provider_records", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_provider_record", "\"InternalMinor\" > 0 AND \"ProviderMinor\" >= 0 AND (\"ApprovedBy\" IS NULL) = (\"ApprovedAt\" IS NULL) AND (\"ApprovedAt\" IS NULL OR \"InternalMinor\" = \"ProviderMinor\")");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.ProviderSwitch", b =>
+                {
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("ProviderId");
+
+                    b.ToTable("provider_switches", "payments");
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.RefundRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("ToWallet")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("RequestedBy");
+
+                    b.HasIndex("RiderId");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("refund_requests", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_refund_request", "\"AmountMinor\" > 0 AND \"UpdatedAt\" >= \"CreatedAt\" AND (\"DecidedBy\" IS NULL) = (\"Status\" = 'Pending') AND \"DecidedBy\" IS DISTINCT FROM \"RequestedBy\"");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.TopUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RiderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("IX_top_ups_pending")
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("RiderId", "CreatedAt");
+
+                    b.ToTable("top_ups", "payments", t =>
+                        {
+                            t.HasCheckConstraint("ck_top_up", "\"AmountMinor\" > 0 AND \"UpdatedAt\" >= \"CreatedAt\" AND ((\"Status\" = 'Quoted' AND \"Version\" = 1) OR (\"Status\" = 'Pending' AND \"Version\" = 2)\nOR (\"Status\" IN ('Succeeded','Failed') AND \"Version\" = 3)) AND (\"FailureCode\" IS NOT NULL) = (\"Status\" = 'Failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.WalletTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId");
+
+                    b.HasIndex("SenderId", "CreatedAt");
+
+                    b.ToTable("transfers", "wallet", t =>
+                        {
+                            t.HasCheckConstraint("ck_wallet_transfer", "\"AmountMinor\" > 0 AND \"SenderId\" <> \"RecipientId\"");
                         });
                 });
 
@@ -3210,7 +3540,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
-                    b.Property<Guid>("ToOwnerId")
+                    b.Property<Guid?>("ToOwnerId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -3229,7 +3559,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_wallet_amount", "\"AmountMinor\" > 0 AND \"ReferenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid\nAND \"EvidenceId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
 
-                            t.HasCheckConstraint("ck_wallet_legs", "(\"Kind\" = 'Funding' AND \"FromOwnerId\" IS NULL AND \"FromBucket\" = 'Clearing' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Transfer' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" <> \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Hold' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Held')\nOR (\"Kind\" = 'Release' AND \"FromOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Held' AND \"ToBucket\" = 'Available')");
+                            t.HasCheckConstraint("ck_wallet_legs", "(\"Kind\" IN ('Funding','Earning','Refund') AND \"FromOwnerId\" IS NULL AND \"ToOwnerId\" IS NOT NULL AND \"FromBucket\" = 'Clearing' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Payment' AND \"FromOwnerId\" IS NOT NULL AND \"ToOwnerId\" IS NULL AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Clearing')\nOR (\"Kind\" = 'Payout' AND \"FromOwnerId\" IS NOT NULL AND \"ToOwnerId\" IS NULL AND \"FromBucket\" = 'Held' AND \"ToBucket\" = 'Clearing')\nOR (\"Kind\" = 'Transfer' AND \"FromOwnerId\" IS NOT NULL AND \"ToOwnerId\" IS NOT NULL AND \"FromOwnerId\" <> \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Available')\nOR (\"Kind\" = 'Hold' AND \"FromOwnerId\" IS NOT NULL AND \"ToOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Available' AND \"ToBucket\" = 'Held')\nOR (\"Kind\" = 'Release' AND \"FromOwnerId\" IS NOT NULL AND \"ToOwnerId\" IS NOT NULL AND \"FromOwnerId\" = \"ToOwnerId\"\n    AND \"FromBucket\" = 'Held' AND \"ToBucket\" = 'Available')");
                         });
                 });
 
@@ -3832,6 +4162,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Payments.AutoTip", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Payments.AutoTip", "RiderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Payments.PaymentEventReceipt", b =>
                 {
                     b.HasOne("Nuqla.Domain.Payments.PaymentOperation", null)
@@ -3857,6 +4196,99 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
                         .WithMany()
                         .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PayoutAccount", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.PayoutRequest", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Payments.PayoutAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.ProviderRecord", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.RefundRequest", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Nuqla.Domain.Payments.PaymentOperation", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RiderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Trips.TripLifecycle", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.TopUp", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RiderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.WalletTransfer", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -4135,8 +4567,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("ToOwnerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Nuqla.Infrastructure.Fleet.CaptainProjectionStamp", b =>

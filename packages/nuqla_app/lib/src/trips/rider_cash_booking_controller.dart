@@ -227,7 +227,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       _validate(result);
       if (result.id != old.id || result.version < old.version ||
           result.quote.id != old.quote.id ||
-          result.paymentMethod.id != old.paymentMethod.id) {
+          !samePayment(result, old)) {
         throw const FormatException('Unexpected trip revision');
       }
       return () {
@@ -369,7 +369,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       final result = await api.getReceipt(id:current!.id);
       final money = [result.fare,result.waitingFee,result.tip,result.discount,result.paid];
       if (result.tripId != current.id || result.paymentMethod.id != current.paymentMethod.id ||
-          result.paymentMethod.kind != 'cash' || money.any((m)=>m.currency != 'YER' || m.minorUnits < 0) ||
+          money.any((m)=>m.currency != 'YER' || m.minorUnits < 0) ||
           !receiptMatches(result, current) ||
           (current.completedAt != null && result.issuedAt.isBefore(current.completedAt!))) {
         throw const FormatException('Invalid cash receipt');
@@ -380,7 +380,7 @@ final class RiderCashBookingController extends ChangeNotifier {
 
   void _validate(Trip result) {
     if (result.riderId != _session?.actorId || result.rider.id != result.riderId ||
-        result.version < 1 || result.paymentMethod.kind != 'cash' || !validDiscount(result) ||
+        result.version < 1 || !validPayment(result) || !validDiscount(result) ||
         !['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
         result.quote.amount.currency != 'YER' || result.quote.amount.minorUnits < 0 ||
         (result.finalFare != null && (result.finalFare!.currency != 'YER' ||

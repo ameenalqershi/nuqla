@@ -61,6 +61,9 @@ import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
 import '../trips/operator_cancellation_controller.dart';
 import '../trips/trip_recovery.dart' show tripDue;
+import '../payments/money_desk.dart';
+import '../payments/payment_control.dart';
+import '../payments/payment_screens.dart';
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../dispatch/trip_reassignment_controller.dart';
@@ -80,6 +83,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSettlements && role != 'rider') {
       final desk = SettlementDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _settlements = SettlementScreens(desk, SettlementHost(role: role, captain: () => _captains?.selected, notice: _notice, go: _go, here: _currentRoute, money: _money));
+    }
+    if (dependencies.enablePayments) {
+      final host = PaymentHost(role: role, notice: _notice, go: _go, here: _currentRoute, money: _money, field: field, phone: _normalizePhone, interval: dependencies.paymentPollInterval,
+        unpaid: _unpaidTrip, paid: _tippableTrip, tripPaid: _tripPaid,
+        input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled));
+      switch (role) {
+        case 'rider': _riderMoney = RiderPaymentScreens(RiderMoney(auth, dependencies.sessionApi)..addListener(_changed), host);
+        case 'captain': _captainMoney = CaptainPaymentScreens(CaptainMoney(auth, dependencies.sessionApi)..addListener(_changed), host);
+        default: _controlMoney = PaymentControlScreens(PaymentOperations(auth, dependencies.sessionApi)..addListener(_changed), host);
+      }
     }
     if (dependencies.enableSettlements && role == 'captain') {
       final desk = ExpenseDesk(auth, dependencies.sessionApi)..addListener(_changed);
@@ -252,6 +265,25 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
   }
   SettlementScreens? _settlements;
+  RiderPaymentScreens? _riderMoney;
+  CaptainPaymentScreens? _captainMoney;
+  PaymentControlScreens? _controlMoney;
+  Trip? get _finishedTrip {
+    final trip = _historyViewing ? _history?.selected : _cashBooking?.trip;
+    return trip?.status == 'completed' && trip?.finalFare != null ? trip : null;
+  }
+  UnpaidTrip? _unpaidTrip() {
+    final trip = _finishedTrip;
+    return trip == null || trip.paymentStatus != 'pending' ? null : (id: trip.id, due: tripDue(trip));
+  }
+  UnpaidTrip? _tippableTrip() {
+    final trip = _finishedTrip, receipt = _historyViewing ? _history?.receipt : _cashBooking?.receipt;
+    return trip == null || receipt == null || receipt.tip.minorUnits > 0 || trip.paymentMethod.kind == 'cash' || trip.paymentStatus != 'succeeded' ? null : (id: trip.id, due: tripDue(trip));
+  }
+  Future<void> _tripPaid() async {
+    if (_historyViewing) { if (await _history!.refreshSelected()) await _history!.loadReceipt(); }
+    else if (await _cashBooking?.refresh() == true) { await _cashBooking!.loadReceipt(); }
+  }
   PromotionScreens? _promotions;
   ZoneScreens? _zones;
   NoticeScreens? _notices;
@@ -1610,7 +1642,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final rated=_openRating(c,d.trip);
       d.finishConfirmed();
       _duty?.invalidate();
-      _notice(c,'تم تأكيد استلام الأجرة');
+      _notice(c,d.error??'تم تأكيد استلام الأجرة');
       Navigator.of(c).pushNamedAndRemoveUntil(rated?'/screen/28':'/screen/1',(r)=>false);
     } else {
       if(d.error!=null)_notice(c,d.error!);
@@ -1931,8 +1963,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           if(!current())return false;
           final trip=captain.trip;
           if(trip==null)return false;
-          if(['cancelled','noShow'].contains(trip.status)||(trip.status=='completed'&&trip.paymentStatus=='succeeded')) {
+          if(['cancelled','noShow'].contains(trip.status)||(trip.status=='completed'&&trip.paymentStatus!='pending')) {
             if(!captain.releaseTerminal())return false;
+            if(trip.paymentMethod.kind!='cash')_notice(c,'دفع العميل أجرة الرحلة إلكترونيًا. لا تستلم منه نقدًا');
             field('trip-start-input').clear();
             _duty?.invalidate();
             _go(c,1,replace:true);return true;
@@ -2175,7 +2208,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key == 'wallet-status') {
       if (controller.busy) return 'جارٍ التحميل';
       if (controller.wallet == null) return 'تعذر جلب الرصيد';
-      return 'محجوز: ${_money(controller.wallet!.held)}';
+      return '${controller.wallet!.mode == 'sandbox' ? 'تجريبي • ' : ''}محجوز: ${_money(controller.wallet!.held)}';
     }
     final parts = key.split('-');
     final index = int.tryParse(parts.last);
@@ -2196,6 +2229,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'transfer' => 'تحويل الرصيد',
       'hold' => 'حجز الرصيد',
       'release' => 'فك حجز الرصيد',
+      'payment' => 'دفع رحلة',
+      'earning' => 'أرباح رحلة',
+      'refund' => 'استرداد',
       _ => '',
     };
   }
@@ -3026,6 +3062,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
+    if (key.startsWith('epay-')) return _riderMoney?.value(key, original) ?? _captainMoney?.value(key, original) ?? _controlMoney?.value(key, original) ?? _replacement(original, 'غير متاح');
+    if (key == 'settle-withdrawals-state' && _controlMoney != null) return _controlMoney!.value(key, original);
+    if (key.startsWith('control-confirm-') && _controlMoney?.reviewing == true) return _controlMoney!.value(key, original);
+    if ((key == 'cash-payment-wallet' || key == 'cash-payment-provider') && _riderMoney != null) return _riderMoney!.value(key, original);
     if (key.startsWith('settle-')) return _settlements?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
     if (key.startsWith('expense-')) return _expenses?.value(key, original) ?? _replacement(original, 'غير متاح');
@@ -3539,8 +3579,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     return _replacement(original, x == null ? 'غير متاح' : switch (key) {
       'privacy-reason' => deletionReasons[x.reason] ?? 'اختياري',
-      // No wallet exists yet, so there is nothing to settle.
-      'privacy-wallet' => 'لا يوجد رصيد للتسوية',
+      'privacy-wallet' => switch (_wallet?.wallet) { null => _wallet == null ? 'لا يوجد رصيد للتسوية' : _wallet!.busy ? 'جارٍ التحميل' : 'غير متاح',
+        final w when w.available.minorUnits + w.held.minorUnits == 0 => 'لا يوجد رصيد للتسوية', final w => 'رصيدك ${_money(w.available)} • أنفقه أو حوّله أولًا' },
       'privacy-code' => x.busy ? 'جارٍ الإرسال' : 'اضغط لإرسال الرمز إلى هاتفك',
       _ => '—',
     });
@@ -3721,6 +3761,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
     _settlements?.enter(context, screen);
+    _riderMoney?.enter(context, screen);
+    _captainMoney?.enter(context, screen);
+    _controlMoney?.enter(context, screen);
     _promotions?.enter(context, screen);
     _zones?.enter(context, screen);
     _notices?.enter(context, screen);
@@ -3824,7 +3867,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
     }
     if (_wallet != null) {
-      if (screen == _walletScreen) {
+      if (screen == _walletScreen || role == 'rider' && screen == 52) {
         _wallet!.loadWallet();
       } else if (screen == _walletHistoryScreen) {
         _wallet!.loadHistory();
@@ -3986,7 +4029,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   List<ScreenAction> _promoted(ScreenSpec screen) {
     final own = _zones?.actions(screen.number, _screenActions(screen)) ?? _screenActions(screen);
-    final mine = _notices?.actions(screen.number, own) ?? own;
+    final paid = _riderMoney?.actions(screen.number, own) ?? _captainMoney?.actions(screen.number, own) ?? _controlMoney?.actions(screen.number, own) ?? own;
+    final mine = _notices?.actions(screen.number, paid) ?? paid;
     return _promotions?.actions(screen.number, mine) ?? mine;
   }
 
@@ -4134,7 +4178,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_historyViewing&&screen.number==_historyDetailScreen){
       return list.where((a)=>a.target==null||
           (role=='captain'&&a.target==27&&_support!=null)||
-          (role=='rider'&&a.target==56&&_history?.canReceipt==true)||
+          (role=='rider'&&a.target==56&&(_history?.canReceipt==true||_riderMoney!=null&&_unpaidTrip()!=null))||
           (role=='rider'&&a.target==37&&_ratings?.eligible(_history?.selected)==true)).toList();
     }
     if (_duty != null && screen.number == 47) {
@@ -4353,6 +4397,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
     if (_settlements?.swipe(screen, velocity) == true) return;
+    if (_captainMoney?.swipe(screen, velocity) == true) return;
     if (_promotions?.swipe(screen, velocity) == true) return;
     if (_zones?.swipe(screen, velocity) == true) return;
     if (_expenses?.swipe(screen, velocity) == true) return;
@@ -4561,6 +4606,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (_riderMoney != null) { if (await _riderMoney!.activate(c, screen, action) case final handled?) return handled; }
+    if (_captainMoney != null) { if (await _captainMoney!.activate(c, screen, action) case final handled?) return handled; }
+    if (_controlMoney != null) { if (await _controlMoney!.activate(c, screen, action) case final handled?) return handled; }
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
     if (_notices != null) { if (await _notices!.activate(c, screen, action) case final handled?) return handled; }
@@ -5272,6 +5320,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _cashEarnings?.dispose();
     _wallet?.removeListener(_changed);
     _wallet?.dispose();
+    for (final desk in [_riderMoney?.desk, _captainMoney?.desk, _controlMoney?.desk].nonNulls) { desk.removeListener(_changed); desk.dispose(); }
     _settlements?.desk.removeListener(_changed);
     _settlements?.desk.dispose();
     if (_notices case final n?) n.x..removeListener(_changed)..dispose();

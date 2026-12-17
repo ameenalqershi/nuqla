@@ -20,8 +20,8 @@
     },
     "implementedBusinessOperations": 0,
     "implementedHealthOperations": 1,
-    "operationCount": 188,
-    "uniquePaths": 167
+    "operationCount": 195,
+    "uniquePaths": 173
   },
   "fieldChecks": [
     {
@@ -12859,7 +12859,8 @@
       "screenOperationIds": [
         "requestWithdrawal",
         "listPayoutMethods",
-        "createPayoutMethod"
+        "createPayoutMethod",
+        "listAvailablePaymentProviders"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [

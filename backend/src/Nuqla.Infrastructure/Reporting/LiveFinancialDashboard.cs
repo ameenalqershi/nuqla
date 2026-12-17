@@ -46,7 +46,7 @@ public sealed partial class LiveReportSource
                 await trips.CountAsync(t => t.CashConfirmedAt != null && (db.Set<CaptainEarning>().Any(e => e.TripId == t.Id) ||
                     payments.Any(p => p.TripId == t.Id && p.Kind == PaymentKind.Fare && p.Status != PaymentStatus.Failed)), ct),
                 await payments.CountAsync(p => p.Status == PaymentStatus.Failed && p.CreatedAt >= begin && p.CreatedAt < end, ct),
-                await payments.CountAsync(p => p.Kind == PaymentKind.Refund && p.Status == PaymentStatus.Pending, ct));
+                await db.Set<Nuqla.Domain.Payments.RefundRequest>().CountAsync(r => r.Status == RefundStatus.Pending && trips.Any(t => t.Id == r.TripId), ct));
         }, ct);
         return await MayAsync() ? result : throw AppFault.Forbidden();
 

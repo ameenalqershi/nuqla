@@ -122,7 +122,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('TopUpRequest','quoteId:uuid');
  extend('TransferRequest','notes?:str quoteId:uuid');
  extend('PaymentMethod','providerId?:uuid providerName?:str');
- extend('PaymentIntent','fee?:Money total?:Money providerName?:str');
+ extend('PaymentIntent','fee?:Money total?:Money providerName?:str kind?:enum:topUp|fare|tip|refund tripId?:uuid refunded?:Money');
  extend('RefundRequest','refundMethod:enum:original|wallet');
  extend('Settlement','cashCollected:Money periodFrom:time periodTo:time referenceNumber:str');
  extend('Promotion','maximumDiscount?:Money');
@@ -133,7 +133,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  // A separate amount/method input avoids requiring a quote ID to obtain the quote.
  define('TopUpQuoteRequest','amount:Money paymentMethodId:uuid');req('quoteTopUp','TopUpQuoteRequest');
  A('PAY-01','rider','post','/wallet/transfer-quotes','quoteTransfer','TransferQuoteRequest','TransferQuote');
- A('PAY-02','rider','get','/payment-providers/available','listAvailablePaymentProviders',null,'RiderPaymentProvider',pg);
+ A('PAY-02','rider|captain','get','/payment-providers/available','listAvailablePaymentProviders',null,'RiderPaymentProvider',pg);
  A('PAY-02','rider|control','get','/payments/{id}/receipt','getPaymentReceipt',null,'PaymentReceipt');
  A('FIN-01','captain','get','/payout-methods','listPayoutMethods',null,'PayoutMethod',pg);
  A('FIN-01','captain','post','/payout-methods','createPayoutMethod','PayoutMethodInput','PayoutMethod',idem);
@@ -211,10 +211,10 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  params('listTickets',[['requesterId','uuid']]);
  extend('Trip','pickupDistanceMeters?:long remainingDistanceMeters?:long');
  extend('Incentive','tier?:str');
- extend('Wallet','updatedAt:time');
+ extend('Wallet','updatedAt:time mode?:enum:sandbox|production');
  extend('LedgerEntry','referenceNumber?:str description?:str');
- extend('Withdrawal','referenceNumber:str');
- extend('Refund','referenceNumber:str reasonCode:str');
+ extend('Withdrawal','referenceNumber:str captainName?:str providerName?:str maskedAccount?:str createdAt?:time');
+ extend('Refund','referenceNumber:str reasonCode:str tripId?:uuid refundMethod?:enum:original|wallet requesterId?:uuid createdAt?:time');
  extend('Notice','resourceId?:uuid resourceKind?:str');
  extend('Ticket','requesterDisplayName?:str assignedStaffName?:str tripReference?:str');
  extend('Incident','tripReference?:str assignedStaffName?:str description?:str location?:GeoPoint contactRole?:enum:rider|captain contactName?:str contactPhone?:str decisionReason?:str decisionNotes?:str');

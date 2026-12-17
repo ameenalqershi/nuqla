@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/error_message.dart';
+import 'trip_recovery.dart' show validPayment;
 
 /// Rating is independent of the live trip mutation controller. One deterministic
 /// actor-scoped operation key per trip permits exact retry even after restart.
@@ -32,7 +33,7 @@ final class TripRatingController extends ChangeNotifier {
       (locked||score>=1&&score<=5);
   List<ReceivedRating> get rows=>live?List.unmodifiable(_rows):const [];
   bool eligible(Trip? t)=>live&&t!=null&&t.status=='completed'&&
-      t.paymentMethod.kind=='cash'&&t.captainId!=null&&
+      validPayment(t)&&t.captainId!=null&&
       t.rider.id==t.riderId&&t.captain?.id==t.captainId&&
       t.riderId!=t.captainId&&t.completedAt!=null&&t.finalFare!=null&&
       (role=='rider'?t.riderId==_session!.actorId:t.captainId==_session!.actorId)&&

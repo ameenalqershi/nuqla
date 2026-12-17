@@ -16,12 +16,14 @@ public static class WalletLedgerConfiguration
                 AND "EvidenceId" <> '00000000-0000-0000-0000-000000000000'::uuid
                 """);
             t.HasCheckConstraint("ck_wallet_legs", """
-                ("Kind" = 'Funding' AND "FromOwnerId" IS NULL AND "FromBucket" = 'Clearing' AND "ToBucket" = 'Available')
-                OR ("Kind" = 'Transfer' AND "FromOwnerId" IS NOT NULL AND "FromOwnerId" <> "ToOwnerId"
+                ("Kind" IN ('Funding','Earning','Refund') AND "FromOwnerId" IS NULL AND "ToOwnerId" IS NOT NULL AND "FromBucket" = 'Clearing' AND "ToBucket" = 'Available')
+                OR ("Kind" = 'Payment' AND "FromOwnerId" IS NOT NULL AND "ToOwnerId" IS NULL AND "FromBucket" = 'Available' AND "ToBucket" = 'Clearing')
+                OR ("Kind" = 'Payout' AND "FromOwnerId" IS NOT NULL AND "ToOwnerId" IS NULL AND "FromBucket" = 'Held' AND "ToBucket" = 'Clearing')
+                OR ("Kind" = 'Transfer' AND "FromOwnerId" IS NOT NULL AND "ToOwnerId" IS NOT NULL AND "FromOwnerId" <> "ToOwnerId"
                     AND "FromBucket" = 'Available' AND "ToBucket" = 'Available')
-                OR ("Kind" = 'Hold' AND "FromOwnerId" IS NOT NULL AND "FromOwnerId" = "ToOwnerId"
+                OR ("Kind" = 'Hold' AND "FromOwnerId" IS NOT NULL AND "ToOwnerId" IS NOT NULL AND "FromOwnerId" = "ToOwnerId"
                     AND "FromBucket" = 'Available' AND "ToBucket" = 'Held')
-                OR ("Kind" = 'Release' AND "FromOwnerId" IS NOT NULL AND "FromOwnerId" = "ToOwnerId"
+                OR ("Kind" = 'Release' AND "FromOwnerId" IS NOT NULL AND "ToOwnerId" IS NOT NULL AND "FromOwnerId" = "ToOwnerId"
                     AND "FromBucket" = 'Held' AND "ToBucket" = 'Available')
                 """);
         });

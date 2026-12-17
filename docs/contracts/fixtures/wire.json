@@ -1533,7 +1533,8 @@
         "currency": "YER"
       },
       "version": 123456789,
-      "updatedAt": "2026-12-13T01:00:00.000Z"
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "mode": "sandbox"
     }
   },
   {
@@ -1682,7 +1683,13 @@
         "minorUnits": 123456789,
         "currency": "YER"
       },
-      "providerName": "اختبار NUQLA"
+      "providerName": "اختبار NUQLA",
+      "kind": "topUp",
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "refunded": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -1786,7 +1793,11 @@
       "status": "pending",
       "version": 123456789,
       "referenceNumber": "اختبار NUQLA",
-      "reasonCode": "اختبار NUQLA"
+      "reasonCode": "اختبار NUQLA",
+      "tripId": "12345678-1234-4234-8234-123456789abc",
+      "refundMethod": "original",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -1998,7 +2009,11 @@
       "status": "pending",
       "reasonCode": "اختبار NUQLA",
       "version": 123456789,
-      "referenceNumber": "اختبار NUQLA"
+      "referenceNumber": "اختبار NUQLA",
+      "captainName": "اختبار NUQLA",
+      "providerName": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -4353,7 +4368,13 @@
             "minorUnits": 123456789,
             "currency": "YER"
           },
-          "providerName": "اختبار NUQLA"
+          "providerName": "اختبار NUQLA",
+          "kind": "topUp",
+          "tripId": "12345678-1234-4234-8234-123456789abc",
+          "refunded": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4394,7 +4415,11 @@
           "status": "pending",
           "version": 123456789,
           "referenceNumber": "اختبار NUQLA",
-          "reasonCode": "اختبار NUQLA"
+          "reasonCode": "اختبار NUQLA",
+          "tripId": "12345678-1234-4234-8234-123456789abc",
+          "refundMethod": "original",
+          "requesterId": "12345678-1234-4234-8234-123456789abc",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4432,7 +4457,11 @@
           "status": "pending",
           "reasonCode": "اختبار NUQLA",
           "version": 123456789,
-          "referenceNumber": "اختبار NUQLA"
+          "referenceNumber": "اختبار NUQLA",
+          "captainName": "اختبار NUQLA",
+          "providerName": "اختبار NUQLA",
+          "maskedAccount": "اختبار NUQLA",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -5304,7 +5333,8 @@
           "currency": "YER"
         },
         "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
+        "updatedAt": "2026-12-13T01:00:00.000Z",
+        "mode": "sandbox"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -7502,7 +7532,8 @@
               "currency": "YER"
             },
             "version": 123456789,
-            "updatedAt": "2026-12-13T01:00:00.000Z"
+            "updatedAt": "2026-12-13T01:00:00.000Z",
+            "mode": "sandbox"
           },
           "tripCount": 2,
           "cancelledTripCount": 2,
@@ -7750,7 +7781,13 @@
           "minorUnits": 123456789,
           "currency": "YER"
         },
-        "providerName": "اختبار NUQLA"
+        "providerName": "اختبار NUQLA",
+        "kind": "topUp",
+        "tripId": "12345678-1234-4234-8234-123456789abc",
+        "refunded": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        }
       }
     }
   },

@@ -21,7 +21,7 @@ namespace Nuqla.Infrastructure.Trips;
 /// <summary>Exact participant or scoped control read. No external maps calls,
 /// guessed addresses, phone disclosure or fake timeline/vehicle information.
 /// Historical incomplete snapshots are rejected rather than manufactured.</summary>
-public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITripTrackingAuthority
+public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.Application.Payments.IPaymentGateway? gateway=null) : ITripTrackingAuthority
 {
     // Resolve the actual owned trip under its lifecycle lock and current
     // account/session/resource grant fence. No tracking before assignment or
@@ -58,7 +58,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==id&&p.OfferId==trip.OfferId,ct);
         var releases=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>r.TripId==id)
             .OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
-        var result=Project(trip,quote,snapshot,people,assignment,releases);
+        var result=(await PaidAsync([Project(trip,quote,snapshot,people,assignment,releases)],ct))[0];
         CheckSession(session);
         return result;
     }
@@ -149,6 +149,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             var people=new[]{row.rider,row.captain}.OfType<UserAccount>().ToArray();
             items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment,releaseRows.Where(r=>r.TripId==row.trip.Id&&r.ReleasedVersion<=row.trip.Version).ToArray()));
         }
+        items=await PaidAsync(items,ct);
         CheckSession(session);
         return new(items,rows.Count>limit?rows[limit-1].trip.Id.ToString("N"):null);
     }
@@ -162,6 +163,13 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({Nuqla.Infrastructure.Payments.PaymentService.LockKey},0))",ct);
         var (trip,session)=await ReadOwnedAsync(actor,id,"trp-02.getReceipt",ct);
+        if(await FareAsync(id,ct) is {Status:PaymentStatus.Succeeded} paid&&trip.FinalFareMinor is {} fare)
+        {
+            var tip=await db.Set<PaymentOperation>().AsNoTracking().Where(p=>p.TripId==id&&p.Kind==PaymentKind.Tip&&p.Status==PaymentStatus.Succeeded).SumAsync(p=>p.AmountMinor,ct);
+            CheckSession(session);
+            return new TripReceipt(id,"NU-R-"+id.ToString("N"),new(fare,"YER"),new(0,"YER"),new(tip,"YER"),
+                new(trip.AppliedDiscountMinor,"YER"),new(paid.AmountMinor+tip,"YER"),Method(paid.ProviderId),paid.UpdatedAt);
+        }
         if(trip.Status!=TripLifecycleStatus.Completed||trip.PaymentMethodId!=InitialCashPolicy.MethodId||
             trip.CashConfirmedAt is not {} confirmed||trip.FinalFareMinor is not {} amount||
             trip.FinalCommissionMinor is not {} commission||amount<=0||commission<0||commission>amount||
@@ -191,6 +199,25 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
         CheckSession(session);
         return new(id,new(fare,"YER"),new(commission,"YER"),new(fare-commission,"YER"),
             new(trip.CashConfirmedAt is null?0:trip.AmountDueMinor!.Value,"YER"),distance,duration);
+    }
+
+    /// <summary>A fare paid electronically replaces the cash the trip was booked with.</summary>
+    private async Task<List<Trip>> PaidAsync(List<Trip> trips,CancellationToken ct)
+    {
+        var waiting=trips.Where(t=>t.Status=="completed"&&t.PaymentStatus=="pending").Select(t=>t.Id).ToArray();
+        if(waiting.Length==0)return trips;
+        var paid=await db.Set<PaymentOperation>().AsNoTracking().Where(p=>waiting.Contains(p.TripId)&&p.Kind==PaymentKind.Fare&&p.Status==PaymentStatus.Succeeded)
+            .Select(p=>new{p.TripId,p.ProviderId,p.AmountMinor,Back=db.Set<PaymentOperation>().Where(r=>r.ParentId==p.Id&&r.Status==PaymentStatus.Succeeded).Sum(r=>r.AmountMinor)}).ToDictionaryAsync(p=>p.TripId,ct);
+        return trips.Select(t=>paid.TryGetValue(t.Id,out var p)?t with{PaymentMethod=Method(p.ProviderId),PaymentStatus=p.Back>=p.AmountMinor?"refunded":"succeeded"}:t).ToList();
+    }
+    private Task<PaymentOperation?> FareAsync(Guid trip,CancellationToken ct)=>db.Set<PaymentOperation>().AsNoTracking()
+        .SingleOrDefaultAsync(p=>p.TripId==trip&&p.Kind==PaymentKind.Fare&&p.Status!=PaymentStatus.Failed,ct);
+    private PaymentMethod Method(Guid provider)
+    {
+        if(provider==Nuqla.Infrastructure.Payments.PaymentSettlement.WalletProvider)
+            return new(provider,"wallet",gateway?.Mode=="sandbox"?"محفظة نقلة (تجريبية)":"محفظة نقلة",true);
+        var name=gateway?.Providers.FirstOrDefault(p=>p.Id==provider)?.Name??"دفع إلكتروني";
+        return new(provider,"provider",name,true,provider,name);
     }
 
     private void Validate(AuthenticatedActor actor,Guid id)

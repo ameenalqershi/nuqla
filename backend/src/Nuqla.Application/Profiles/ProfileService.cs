@@ -6,7 +6,7 @@ using System.Net.Mail;
 using System.Text.RegularExpressions;
 namespace Nuqla.Application.Profiles;
 
-public sealed class ProfileService(IIdentityRepository repository, IUnitOfWork work)
+public sealed class ProfileService(IIdentityRepository repository, IUnitOfWork work, Nuqla.Application.Payments.IAutoTipStore? tips = null)
 {
     public async Task<Profile> GetAsync(Guid actor, CancellationToken ct) => Map(await Account(actor, ct));
     public async Task<Profile> UpdateAsync(Guid actor, UpdateProfile request, long version, CancellationToken ct)
@@ -23,13 +23,18 @@ public sealed class ProfileService(IIdentityRepository repository, IUnitOfWork w
         return Map(account);
     }
     public async Task<Preferences> PreferencesAsync(Guid actor, CancellationToken ct)
-    { var a = await Account(actor, ct); return new Preferences(a.Language, a.PushEnabled, a.MarketingEnabled); }
+    { var a = await Account(actor, ct); return new Preferences(a.Language, a.PushEnabled, a.MarketingEnabled, tips is null || a.Role != "rider" ? null : await tips.ReadAsync(actor, ct)); }
     public async Task<Preferences> UpdatePreferencesAsync(Guid actor, Preferences request, CancellationToken ct)
     {
-        if (request.Language is not ("ar" or "en") || request.AutoTipBasisPoints is not (null or 0))
+        if (request.Language is not ("ar" or "en") || tips is null && request.AutoTipBasisPoints is not (null or 0))
             throw AppFault.Invalid("اللغة غير مدعومة أو الإكرامية التلقائية غير متاحة للدفع النقدي");
         await using var tx = await work.BeginAsync("account:" + actor, ct);
         var account = await Account(actor, ct);
+        if (tips is not null && request.AutoTipBasisPoints is { } share)
+        {
+            if (account.Role != "rider" && share != 0) throw AppFault.Invalid("الإكرامية التلقائية للراكب فقط");
+            if (account.Role == "rider") await tips.StageAsync(actor, share, ct);
+        }
         account.UpdatePreferences(request.Language, request.PushEnabled, request.MarketingEnabled);
         await tx.CommitAsync(ct);
         return request;

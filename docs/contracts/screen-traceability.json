@@ -1626,7 +1626,8 @@
     "screenOperationIds": [
       "requestWithdrawal",
       "listPayoutMethods",
-      "createPayoutMethod"
+      "createPayoutMethod",
+      "listAvailablePaymentProviders"
     ],
     "screenBindingType": "proposed-api"
   },

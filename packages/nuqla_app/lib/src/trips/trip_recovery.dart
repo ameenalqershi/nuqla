@@ -46,8 +46,13 @@ Money tripDue(Trip trip) {
   return Money(minorUnits:fare.minorUnits-(discount>fare.minorUnits?fare.minorUnits:discount),currency:fare.currency);
 }
 bool receiptMatches(TripReceipt receipt,Trip trip)=>
-    receipt.fare.minorUnits==trip.finalFare!.minorUnits&&receipt.waitingFee.minorUnits==0&&receipt.tip.minorUnits==0&&
-    receipt.paid.minorUnits==tripDue(trip).minorUnits&&receipt.discount.minorUnits==receipt.fare.minorUnits-receipt.paid.minorUnits;
+    receipt.fare.minorUnits==trip.finalFare!.minorUnits&&receipt.waitingFee.minorUnits==0&&receipt.tip.minorUnits>=0&&(receipt.tip.minorUnits==0||receipt.paymentMethod.kind!='cash')&&
+    receipt.paid.minorUnits==tripDue(trip).minorUnits+receipt.tip.minorUnits&&receipt.discount.minorUnits==receipt.fare.minorUnits-tripDue(trip).minorUnits;
+/// Trips are booked in cash. Once finished, the server may report that the rider paid another way.
+bool validPayment(Trip trip)=>trip.paymentMethod.kind=='cash'||['wallet','provider'].contains(trip.paymentMethod.kind)&&
+    trip.status=='completed'&&['succeeded','refunded'].contains(trip.paymentStatus);
+bool samePayment(Trip now,Trip before)=>now.paymentMethod.id==before.paymentMethod.id||
+    before.paymentMethod.kind=='cash'&&before.paymentStatus=='pending'&&now.paymentMethod.kind!='cash'&&validPayment(now);
 bool validDiscount(Trip trip)=>trip.discount==null||trip.discount!.currency=='YER'&&trip.discount!.minorUnits>=0;
 
 const activeTripStates=['searching','assigned','arriving','arrived','inProgress'];

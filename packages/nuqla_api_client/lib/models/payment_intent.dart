@@ -2,7 +2,7 @@
 import '../wire_validator.dart';
 import 'money.dart';
 final class PaymentIntent {
-  const PaymentIntent({required this.id, required this.reference, required this.amount, required this.status, this.checkoutUrl, this.failureCode, required this.updatedAt, required this.version, this.fee, this.total, this.providerName});
+  const PaymentIntent({required this.id, required this.reference, required this.amount, required this.status, this.checkoutUrl, this.failureCode, required this.updatedAt, required this.version, this.fee, this.total, this.providerName, this.kind, this.tripId, this.refunded});
   final String id;
   final String reference;
   final Money amount;
@@ -14,6 +14,9 @@ final class PaymentIntent {
   final Money? fee;
   final Money? total;
   final String? providerName;
+  final String? kind;
+  final String? tripId;
+  final Money? refunded;
   factory PaymentIntent.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("PaymentIntent", json);
     return PaymentIntent(
@@ -28,6 +31,9 @@ final class PaymentIntent {
     fee: json["fee"] == null ? null : Money.fromJson(json["fee"] as Map<String, dynamic>),
     total: json["total"] == null ? null : Money.fromJson(json["total"] as Map<String, dynamic>),
     providerName: json["providerName"] == null ? null : json["providerName"] as String,
+    kind: json["kind"] == null ? null : json["kind"] as String,
+    tripId: json["tripId"] == null ? null : json["tripId"] as String,
+    refunded: json["refunded"] == null ? null : Money.fromJson(json["refunded"] as Map<String, dynamic>),
   );
   }
   Map<String, dynamic> toJson() {
@@ -43,6 +49,9 @@ final class PaymentIntent {
     if (fee != null) "fee": fee!.toJson(),
     if (total != null) "total": total!.toJson(),
     if (providerName != null) "providerName": providerName!,
+    if (kind != null) "kind": kind!,
+    if (tripId != null) "tripId": tripId!,
+    if (refunded != null) "refunded": refunded!.toJson(),
   };
     WireValidator.requireValid("PaymentIntent", json);
     return json;

@@ -3,7 +3,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../riders/list_filter.dart';
 import '../shared/error_message.dart';
-import 'trip_recovery.dart' show receiptMatches, validDiscount;
+import 'trip_recovery.dart' show receiptMatches,samePayment,validDiscount,validPayment;
 
 /// Read-only history, never writes into the live journey controller.
 /// Each page, selected trip and cash receipt is bound to one current session.
@@ -33,7 +33,7 @@ final class TripHistoryController extends ChangeNotifier {
   int get _pageSize=>role=='control'?5:3;
   bool get canList=>live&&(role!='control'||_session!.permissions.contains('trp-01.listTrips'));
   bool get canDetail=>live&&(role!='control'||_session!.permissions.contains('trp-01.getTrip'));
-  bool get canReceipt=>selected?.status=='completed'&&selected?.paymentStatus=='succeeded'&&selected?.finalFare!=null;
+  bool get canReceipt=>selected?.status=='completed'&&['succeeded','refunded'].contains(selected?.paymentStatus)&&selected?.finalFare!=null;
   bool _current(int g)=>live&&g==_generation;
 
   void _sessionChanged(){
@@ -54,7 +54,7 @@ final class TripHistoryController extends ChangeNotifier {
   static bool _validMoney(Money m)=>m.currency=='YER'&&m.minorUnits>=0;
   void _validate(Trip trip){
     if(!live||trip.version<1||trip.referenceNumber.trim().isEmpty||
-        !states.contains(trip.status)||trip.paymentMethod.kind!='cash'||
+        !states.contains(trip.status)||!validPayment(trip)||
         trip.rider.id!=trip.riderId||
         (role=='rider'&&trip.riderId!=_session!.actorId||role=='captain'&&trip.captainId!=_session!.actorId)||
         (trip.captainId!=null&&trip.captain?.id!=trip.captainId)||
@@ -120,7 +120,7 @@ final class TripHistoryController extends ChangeNotifier {
       if(!_current(g))return false;
       _validate(trip);
       if(trip.id!=row.id||trip.version<row.version||trip.quote.id!=row.quote.id||
-          trip.paymentMethod.id!=row.paymentMethod.id)
+          !samePayment(trip,row))
         throw const FormatException('Trip changed identity');
       _selected=trip;
       return true;
@@ -137,7 +137,7 @@ final class TripHistoryController extends ChangeNotifier {
       if(!_current(g))return false;
       _validate(t);
       if(t.id!=prior.id||t.version<prior.version||t.quote.id!=prior.quote.id||
-          t.paymentMethod.id!=prior.paymentMethod.id)throw const FormatException('Trip changed identity');
+          !samePayment(t,prior))throw const FormatException('Trip changed identity');
       _selected=t;return true;
     }catch(e){if(_current(g)){error=errorMessage(e);if(role=='control'&&e is ApiException&&[401,403,404].contains(e.statusCode)){_rows=const [];_next=null;}}return false;}
     finally{if(_current(g)){busy=false;notifyListeners();}}
@@ -151,7 +151,7 @@ final class TripHistoryController extends ChangeNotifier {
       final result=await client(session).getReceipt(id:trip.id);
       if(!_current(g)||!identical(trip,_selected))return false;
       if(result.tripId!=trip.id||result.paymentMethod.id!=trip.paymentMethod.id||
-          result.paymentMethod.kind!='cash'||[result.fare,result.waitingFee,result.tip,result.discount,result.paid]
+          [result.fare,result.waitingFee,result.tip,result.discount,result.paid]
             .any((m)=>!_validMoney(m))||
           !receiptMatches(result,trip)||
           result.issuedAt.isBefore(trip.completedAt!))
