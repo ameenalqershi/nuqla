@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import 'navigation_registry.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'report_file.dart';
 
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
-    : NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 1));
+    : NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 1,
+        dependencies: AppDependencies(role: 'control', saveFile: shareFile)));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

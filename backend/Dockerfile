@@ -8,8 +8,8 @@ RUN dotnet publish backend/src/Nuqla.Api/Nuqla.Api.csproj --configuration Releas
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-# Data Protection keys live on a volume owned by the unprivileged runtime user.
-RUN mkdir -p /var/lib/nuqla/keys && chown -R $APP_UID /var/lib/nuqla
+# Data Protection keys and exported reports live on volumes owned by the unprivileged runtime user.
+RUN mkdir -p /var/lib/nuqla/keys /var/lib/nuqla/reports && chown -R $APP_UID /var/lib/nuqla
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080

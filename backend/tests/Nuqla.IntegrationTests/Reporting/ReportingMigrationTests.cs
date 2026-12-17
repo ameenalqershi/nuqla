@@ -127,7 +127,7 @@ public sealed class ReportingMigrationTests
             using(var response=await owner.GetAsync(locator.AbsolutePath))
             {
                 Assert.Equal(HttpStatusCode.OK,response.StatusCode);
-                Assert.Contains("metric",await response.Content.ReadAsStringAsync());
+                Assert.Contains("البيان",await response.Content.ReadAsStringAsync());
                 Assert.Equal("attachment",response.Content.Headers.ContentDisposition!.DispositionType);
                 Assert.True(response.Headers.CacheControl!.NoStore);
             }
@@ -138,7 +138,7 @@ public sealed class ReportingMigrationTests
                 var download=await scope.ServiceProvider.GetRequiredService<ReportDownloadService>().OpenAsync(live,job.Id,default);
                 await using var stream=download.Content;
                 using var reader=new StreamReader(stream);
-                Assert.Contains("metric",await reader.ReadToEndAsync());
+                Assert.Contains("البيان",await reader.ReadToEndAsync());
             }
             policy.Allowed=false;
             Assert.Equal(HttpStatusCode.Forbidden,(await owner.GetAsync(locator.AbsolutePath)).StatusCode);

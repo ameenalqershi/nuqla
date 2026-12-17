@@ -4,6 +4,7 @@ import 'application/reporting_controller.dart';
 
 /// Original control screens that show one detailed report each.
 const reportKinds = {45: 'trips', 46: 'revenue', 71: 'captains', 72: 'riders', 73: 'payments'};
+const reportNames = {'trips': 'تقرير الرحلات', 'revenue': 'تقرير الإيرادات', 'captains': 'تقرير الكباتن', 'riders': 'تقرير العملاء', 'payments': 'تقرير المدفوعات'};
 const reportPeriods = {1: 'آخر 24 ساعة', 7: 'آخر 7 أيام', 30: 'آخر 30 يومًا', 90: 'آخر 90 يومًا'};
 
 String _percent(int basisPoints) {

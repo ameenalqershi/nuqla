@@ -74,6 +74,7 @@ public class RouteRegistrationTests
         settings["Identity:NationalNumberKey"]="qualification-only-national-number-key";
         settings["Support:Enabled"]="true";settings["Support:TimeZone"]="Asia/Aden";settings["Support:WeekStartsOn"]="Saturday";
         settings["Reporting:Enabled"]="true";settings["Reporting:TimeZone"]="Asia/Aden";
+        settings["Reporting:ExportDirectory"]=AppContext.BaseDirectory;settings["Reporting:PublicOrigin"]="https://api.example.test";
         settings["Support:Phone"]="+9671000000";
         settings["Safety:Enabled"]="true";settings["Safety:ShareUrl"]="https://api.example.test/share";
         settings["Safety:ShareLifetimeSeconds"]="14400";settings["Safety:DeviationMarginMeters"]="1000";
@@ -169,7 +170,7 @@ public class RouteRegistrationTests
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
             "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval",
-            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport"]);
+            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -177,7 +178,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?123:56,actual.Length);
+        Assert.Equal(reassign?125:56,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -273,6 +274,10 @@ public class RouteRegistrationTests
         settings["Identity:KeyDirectory"]="/var/lib/nuqla/keys";
         settings["AllowedHosts"]="api.example.invalid";settings["MalwareScanner:Host"]="clamav";
         settings["Safety:ShareUrl"]="https://api.example.invalid/share";
+        settings["Reporting:PublicOrigin"]="https://api.example.invalid";
+        // The image provides this directory on a volume; this machine does not have it.
+        Assert.Equal("/var/lib/nuqla/reports",settings["Reporting:ExportDirectory"]);
+        settings["Reporting:ExportDirectory"]=AppContext.BaseDirectory;
         var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
         builder.Configuration.AddInMemoryCollection(settings);
         builder.AddNuqla();builder.Services.AddFleetCatalog();
@@ -282,6 +287,7 @@ public class RouteRegistrationTests
         var composition=CashCycleComposition.Configure(builder);
         Assert.True(composition.Trips&&composition.Finance);
         Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Infrastructure.CaptainOnboarding.CaptainDocumentService));
+        Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Application.Reporting.ReportExportService));
     }
 
     [Theory]

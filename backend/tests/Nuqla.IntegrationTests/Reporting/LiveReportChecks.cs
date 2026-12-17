@@ -6,6 +6,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Reporting;
 using Nuqla.Infrastructure.CaptainOnboarding;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Reporting;
@@ -20,7 +21,7 @@ internal static class LiveReportChecks
         Guid trip, Guid captain, Money fare, long commission)
     {
         string[] permissions = ["adm-01.getDashboard", "adm-01.getAnalyticsSummary", "adm-01.getTripReport", "adm-01.getRevenueReport",
-            "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport"];
+            "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport", "adm-01.createExport", "adm-01.getExport"];
         var now = clock.GetUtcNow();
         var staff = new UserAccount(Guid.NewGuid(), "admin:reports", "control", now);
         staff.SetPermissions(permissions);
@@ -83,6 +84,52 @@ internal static class LiveReportChecks
         Assert.Equal(TimeSpan.FromHours(3), analytics.PeakTo - analytics.PeakFrom);
 
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => operational.RevenueAsync(actor, filter with { CityId = empty }, default))).Status);
+        // Every report as a file: written by the worker, downloaded by its owner, equal to the figures above.
+        var folder = Directory.CreateTempSubdirectory("nuqla-reports-").FullName;
+        try
+        {
+            var files = new PrivateFileReportArtifacts(folder);
+            var found = new Dictionary<string, (string[] Head, string[][] Rows)>();
+            ReportExport last = null!;
+            foreach (var kind in new[] { "trips", "revenue", "payments", "captains", "riders" })
+            {
+                await using var db = context();
+                var job = new ReportExport(staff.Id, new(kind, filter.From, filter.To), "csv");
+                db.Add(job); await db.SaveChangesAsync(); last = job;
+                await using var work = context();
+                var authority = new ReportIdentityAuthority(work, clock);
+                var live = new LiveReportSource(work, clock, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, authority);
+                Assert.True(await new ReportExportWorker(new ReportExportQueue(work), authority, new ReportSessionScope(authority, live), live, files, clock).RunNextCsvAsync(default));
+                var download = await new ReportDownloadService(new ReportExportRepository(read), scope, files, clock).OpenAsync(actor, job.Id, default);
+                using var text = new StreamReader(download.Content);
+                var lines = (await text.ReadToEndAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split(',')).ToArray();
+                found[kind] = (lines[0], lines[1..]);
+            }
+            decimal Sum(string kind, string column)
+            {
+                var at = Array.FindIndex(found[kind].Head, h => h.Contains(column, StringComparison.Ordinal));
+                return found[kind].Rows.Where(r => r[at] != "").Sum(r => decimal.Parse(r[at], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            Assert.Equal(board.TodayTrips, found["trips"].Rows.Length);
+            Assert.Contains(found["trips"].Rows, r => r[0] == trip.ToString() && r[1].Contains("Served • مكتملة", StringComparison.Ordinal));
+            Assert.Equal(fare.MinorUnits / 100m, Sum("trips", "الأجرة"));
+            Assert.Equal(commission / 100m, Sum("revenue", "عمولة المنصة"));
+            Assert.Equal((fare.MinorUnits - commission) / 100m, Sum("revenue", "مستحق الكابتن"));
+            Assert.Equal(fare.MinorUnits / 100m, Sum("payments", "المبلغ"));
+            Assert.Equal(captain.ToString(), Assert.Single(found["captains"].Rows)[0]);
+            Assert.Equal(1, Sum("captains", "الرحلات المكتملة"));
+            Assert.Equal(5, Sum("captains", "التقييم"));
+            Assert.Equal(board.TodayTrips, Sum("riders", "الرحلات المطلوبة"));
+            Assert.StartsWith("\"عميل ", Assert.Single(found["riders"].Rows)[1]);
+            Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => new ReportDownloadService(new ReportExportRepository(read), scope, files, clock)
+                .OpenAsync(actor with { Id = Guid.NewGuid() }, last.Id, default))).Status);
+        }
+        finally { Directory.Delete(folder, true); }
+        // Nothing that cannot be produced is accepted as a job.
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => scope.AllowsAsync(actor, "createExport", new("audit", filter.From, filter.To), default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => scope.AllowsAsync(actor, "createExport", new("trips", filter.To.AddDays(-93), filter.To), default))).Status);
+        Assert.False(await scope.AllowsAsync(actor, "createExport", new("trips", filter.From, filter.To, cityId: empty), default));
+
         // Losing the assignment closes every report at once.
         await using (var db = context())
         {

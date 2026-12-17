@@ -117,7 +117,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
       _reporting = ReportingController(dependencies.api,
-        initialSession: _reportSession, sessionChanges: dependencies.sessionChanges);
+        initialSession: _reportSession, sessionChanges: dependencies.sessionChanges, artifactTransport: dependencies.reportFiles());
       _reporting!.addListener(_changed);
       auth.addListener(_syncReportSession);
     }
@@ -2520,6 +2520,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _reportDays = 30;
       _reportCity = null;
       _openReport = null;
+      _exportKind = null;
+      _exportedAs = null;
+      _toFile = false;
     }
   }
 
@@ -2585,6 +2588,64 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   City? _reportCity;
   int? _openReport;
 
+  /// The report chosen for a file, whether 36 makes a file or shows figures,
+  /// and the choices the current file was asked for with.
+  String? _exportKind;
+  bool _toFile = false;
+  (String, int, String?)? _exportedAs;
+  bool _exporting = false;
+  bool get _canExport => _mayReport('createExport') && _mayReport('getExport') &&
+      dependencies.saveFile != null && _reporting?.artifactTransport != null;
+
+  /// Asks the server for the file and waits for it, as long as 36 stays open.
+  Future<void> _exportReport(BuildContext c) async {
+    final kind = _exportKind, reporting = _reporting!;
+    if (kind == null || _exporting) return;
+    final wanted = (kind, _reportDays, _reportCity?.id);
+    final session = auth.session;
+    _exporting = true;
+    _changed();
+    try {
+      final waiting = const {'queued', 'running'}.contains(reporting.exportStatus);
+      if (_exportedAs == wanted && reporting.canRetryExport) {
+        await reporting.retryExport();
+      } else if (_exportedAs != wanted || !waiting) {
+        final now = DateTime.now().toUtc();
+        reporting.selectForExport(ReportRequest(kind: kind, from: now.subtract(Duration(days: _reportDays)), to: now, cityId: _reportCity?.id));
+        _exportedAs = wanted;
+        await reporting.createExport('csv');
+      }
+      for (var i = 0; i < 30 && reporting.exportError == null && const {'queued', 'running'}.contains(reporting.exportStatus); i++) {
+        await Future<void>.delayed(dependencies.documentScanInterval);
+        if (!_currentRoute(c) || !identical(session, auth.session)) return;
+        await reporting.refreshExport();
+      }
+    } finally {
+      _exporting = false;
+      _changed();
+    }
+    if (!_currentRoute(c)) return;
+    if (reporting.exportReady) {
+      _go(c, 53, replace: true);
+    } else if (reporting.exportStatus == 'failed') {
+      _go(c, 52, replace: true);
+    } else {
+      _notice(c, reporting.exportError ?? (reporting.exportStatus == null ? 'تعذر إنشاء الملف. أعد المحاولة.' : 'ما زال الملف قيد الإنشاء. اضغط الزر للمتابعة.'));
+    }
+  }
+
+  Future<void> _openExport(BuildContext c) async {
+    final reporting = _reporting!;
+    final file = await reporting.downloadExport();
+    if (!_currentRoute(c)) return;
+    if (file == null) {
+      _notice(c, reporting.exportError ?? 'انتهت صلاحية الملف. صدّر التقرير من جديد.');
+      return;
+    }
+    final saved = await dependencies.saveFile!('nuqla-${_exportKind ?? 'report'}-${file.fileName}', file.contentType, file.bytes);
+    if (!saved && _currentRoute(c)) _notice(c, 'تعذر فتح الملف على هذا الجهاز');
+  }
+
   /// The last seven days: every trip booked that day, on either chart screen.
   List<(DateTime, int)> _chartDays(int? screen) {
     if (screen == 1) {
@@ -2602,13 +2663,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _replacement(original, _chartDays(27).isEmpty ? 'الأداء — غير متاح' : 'رحلات آخر 7 أيام');
     }
     if (key.startsWith('report-filter-')) {
-      return _replacement(original, switch (key) {
+      final shown = _replacement(original, switch (key) {
         'report-filter-period' => reportPeriods[_reportDays]!,
         'report-filter-city' => _reportCity?.name ?? 'كل المدن المتاحة لك',
         'report-filter-category' => 'كل الأنواع',
-        'report-filter-format' => 'التصدير غير متاح بعد',
-        _ => 'عرض التقرير',
+        'report-filter-formats' => 'CSV',
+        'report-filter-format' => _toFile ? 'CSV' : 'عرض على الشاشة',
+        _ => _exporting ? 'جارٍ إنشاء الملف…' : _toFile ? 'تصدير ${reportNames[_exportKind]?.split(' ').last ?? 'التقرير'}' : 'عرض التقرير',
       });
+      // The original button text box is only as wide as its sample text.
+      return key == 'report-filter-submit' ? FittedBox(fit: BoxFit.scaleDown, child: shown) : shown;
     }
     if (key == 'report-scope') {
       return _replacement(original, '${reportPeriods[_reportDays]!} • ${_reportCity?.name ?? 'كل المدن المتاحة لك'}');
@@ -2631,25 +2695,54 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (error != null && _currentRoute(c)) _notice(c, error);
   }
 
-  /// Original 36 narrows the open report. Exporting a file is not offered yet.
+  /// Original 36 narrows the open report or makes a file of it.
   Future<bool> _activateReports(BuildContext c, int screen, ScreenAction action) async {
     // The alerts counted here are urgent support tickets; those open in support.
     if (screen == 1 && action.target == 20 && dependencies.enableSupport) {
       _go(c, 19);
       return true;
     }
-    if (screen == 22 && action.target == 36 || screen == 27 && action.target == 29) {
-      _notice(c, screen == 22 ? 'تصدير التقارير غير متاح بعد. افتح تقريرًا لتصفيته.' : 'توقع الطلب غير متاح بعد');
+    if (screen == 27 && action.target == 29) {
+      _notice(c, 'توقع الطلب غير متاح بعد');
       return true;
     }
     final target = action.target;
+    if (screen == 22 && target == 36) {
+      if (!_canExport) { _notice(c, 'لا تملك صلاحية تصدير التقارير'); return true; }
+      final kind = await chooseFrom(c, 'أي تقرير تريد تصديره؟', [for (final e in reportNames.entries) (e.key, e.value)]);
+      if (kind == null || !_currentRoute(c)) return true;
+      _openReport = null;
+      _exportKind = kind;
+      _toFile = true;
+      _go(c, 36);
+      return true;
+    }
+    if (screen == 52 && target == 36) { _go(c, 36, replace: true); return true; }
+    if (screen == 53 && target == 22) {
+      if (action.id == 'control-53-fig-32:2906') {
+        await _openExport(c);
+      } else {
+        Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name == '/screen/22');
+      }
+      return true;
+    }
+    if (reportKinds.containsKey(screen) && target == 36) {
+      _exportKind = reportKinds[screen];
+      _toFile = false;
+    }
     if (screen == 1 && (target == 22 || target == 27) || screen == 22 && reportKinds.containsKey(target) ||
         reportKinds.containsKey(screen) && target == 36) {
       _go(c, target!);
       return true;
     }
     if (screen != 36 || action.target == null && !action.id.startsWith('control-36-report-')) return false;
+    if (_exporting) return true;
     switch (action.id) {
+      case 'control-36-report-format':
+        if (!_canExport) { _notice(c, 'لا تملك صلاحية تصدير التقارير'); return true; }
+        if (_openReport == null) { _notice(c, 'الملف بصيغة CSV، ويُفتح في Excel'); return true; }
+        final file = await chooseFrom(c, 'الصيغة', const [(false, 'عرض على الشاشة'), (true, 'ملف CSV يُفتح في Excel')]);
+        if (file != null) _toFile = file;
       case 'control-36-report-period':
         final days = await chooseFrom(c, 'الفترة', [for (final e in reportPeriods.entries) (e.key, e.value)]);
         if (days != null) _reportDays = days;
@@ -2665,7 +2758,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           if (_currentRoute(c)) _notice(c, 'تعذر تحميل المدن. أعد المحاولة.');
         }
       default:
-        if (_openReport case final open?) {
+        if (_toFile) {
+          await _exportReport(c);
+        } else if (_openReport case final open?) {
           await _loadReport(c, open);
           if (_currentRoute(c) && _reporting!.detailError == null) Navigator.of(c).pop();
         }
@@ -3987,6 +4082,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       list.addAll(const [
         ScreenAction('control-36-report-period', 'اختيار الفترة', Rect.fromLTWH(20, 125, 350, 75), null),
         ScreenAction('control-36-report-city', 'اختيار المدينة', Rect.fromLTWH(20, 216, 350, 75), null),
+        ScreenAction('control-36-report-format', 'اختيار الصيغة', Rect.fromLTWH(20, 398, 350, 75), null),
       ]);
     }
     if (role == 'control' && screen.number == 1) {

@@ -170,7 +170,11 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
             if(builder.Configuration.GetValue<bool?>("Reporting:Enabled")==true)
+            {
                 services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence);
+                if(builder.Configuration["Reporting:ExportDirectory"] is {Length:>0} exports)
+                    services.AddLiveReportExports(exports,builder.Configuration["Reporting:PublicOrigin"],Required<bool>(c,"EnableWorkers"));
+            }
             if(builder.Configuration.GetValue<bool?>("Safety:Enabled")==true)
                 services.AddSafety(builder.Configuration.GetSection("Safety"),Required<bool>(c,"EnableWorkers"),
                     builder.Environment.IsDevelopment());
@@ -220,6 +224,11 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
                 app.MapReportingOperations("getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport",
                     "getPaymentReport","getCaptainReport","getRiderReport");
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Reporting.ReportExportService)))
+            {
+                app.MapReportingExports();
+                app.MapReportingDownloadGateway();
+            }
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Safety.IncidentService)))
                 app.MapSafety();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
