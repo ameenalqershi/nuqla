@@ -16,7 +16,7 @@ public sealed class DashboardReportTests
     private static readonly ForecastPolicy Policy = new(3,2,5000,10000,TimeSpan.FromMinutes(5));
 
     [Fact]
-    public async Task Dashboard_and_analytics_compute_actual_changes_and_reject_missing_baselines()
+    public async Task Dashboard_and_analytics_compute_actual_changes_and_omit_a_change_without_baseline()
     {
         var p = new Ports();
         var s = new DashboardReportService(p,p,new Clock(),Policy);
@@ -28,7 +28,9 @@ public sealed class DashboardReportTests
         Assert.Equal(1000,a.CompletionChangeBasisPoints);
         Assert.Equal(-10,a.WaitChangeSeconds);
         p.ZeroBaseline = true;
-        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(() => s.DashboardAsync(Actor,default))).Status);
+        var first = await s.DashboardAsync(Actor,default);
+        Assert.Null(first.TripChangeBasisPoints);
+        Assert.Equal(-2000,first.RevenueChangeBasisPoints);
         Assert.Equal(400,(await Assert.ThrowsAsync<AppFault>(() => s.AnalyticsAsync(Actor,City,Now,null,default))).Status);
     }
 

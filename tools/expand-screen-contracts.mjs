@@ -166,7 +166,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('ADM-02','control','get','/audit/{id}','getAuditDetail',null,'AuditDetail');
  A('ADM-02','control','get','/trips/{id}/events','getTripEvents',null,'TripStatusEvent',pg);
  // Explicit screen data, including typed money, count and time metrics.
- define('OperationsDashboard','cityId:uuid cityName:str generatedAt:time todayTrips:int tripChangeBasisPoints:int todayRevenue:Money revenueChangeBasisPoints:int availableCaptains:int pendingTrips:int openAlerts:int pendingCaptainReviews:int daily:DailyEarnings[]');
+ define('OperationsDashboard','cityId:uuid cityName:str generatedAt:time todayTrips:int tripChangeBasisPoints?:int todayRevenue:Money revenueChangeBasisPoints?:int availableCaptains:int pendingTrips:int openAlerts:int pendingCaptainReviews:int daily:DailyEarnings[]');
  define('AnalyticsSummary','completionBasisPoints:int completionChangeBasisPoints:int averageWaitSeconds:int waitChangeSeconds:int cancellationBasisPoints:int cancellationChangeBasisPoints:int satisfactionRating:num daily:Metric[] peakFrom?:time peakTo?:time');
  define('FinancialDashboard','revenue:Money commission:Money cash:Money electronic:Money cashBasisPoints:int electronicBasisPoints:int daily:DailyEarnings[] pendingSettlement:Money paidSettlement:Money reconciliationMismatchCount:int failedPayments:int pendingRefunds:int');
  define('TripReportSummary','totalTrips:int completedTrips:int completedBasisPoints:int cancelledTrips:int cancelledBasisPoints:int averagePickupSeconds:int averageFare:Money topCityName?:str');

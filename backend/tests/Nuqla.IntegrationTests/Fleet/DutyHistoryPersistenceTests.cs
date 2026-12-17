@@ -78,6 +78,7 @@ public sealed class DutyHistoryPersistenceTests
             // history records actual observations, not unrelated changes.
             await Stage(d=>d.SetHomeward(3,null,DateTimeOffset.UtcNow),true);
             Assert.Equal(2,await db.Set<DutyObservation>().CountAsync());
+            await Task.Delay(1100);
             await Stage(d=>d.StartBreak(4,DateTimeOffset.UtcNow,DateTimeOffset.UtcNow.AddMinutes(2),BreakResume.Manual),true);
             var pause=await db.Set<DutyObservation>().AsNoTracking().SingleAsync(x=>x.Version==5);
             Assert.Equal(DutyState.Break,pause.State);
@@ -85,6 +86,16 @@ public sealed class DutyHistoryPersistenceTests
             Assert.True(covered.FullWindowKnown);
             var expected=(decimal)(pause.ObservedAt-heartbeat.ObservedAt).TotalSeconds;
             Assert.InRange(covered.ObservedOnlineSeconds,Math.Max(0,expected-0.000001m),expected+0.000001m);
+            // The captains report counts the same seconds for the whole fleet in one query.
+            db.Add(new Nuqla.Domain.Identity.UserAccount(captain,"+967700000001","captain",now));
+            await db.SaveChangesAsync();
+            var actor=new Nuqla.Application.Identity.AuthenticatedActor(Guid.NewGuid(),Guid.NewGuid(),"control",[]);
+            var report=await new Nuqla.Infrastructure.Reporting.LiveReportSource(db,TimeProvider.System,
+                new(TimeZoneInfo.Utc,TimeSpan.FromMinutes(1)),null!,null!).CaptainsAsync(actor,
+                new("captains",baseline.ObservedAt,DateTimeOffset.UtcNow.AddMinutes(1)),default);
+            Assert.Equal((1,1),(report!.Facts.Active,report.Facts.OnlineObserved));
+            Assert.Equal((long)covered.ObservedOnlineSeconds,report.Facts.OnlineSecondsSum);
+            Assert.True(report.Facts.OnlineSecondsSum>=1);
             var tamper=await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlRawAsync(
                 "UPDATE fleet.duty_observations SET \"State\" = 'Busy'"));
             Assert.Equal(PostgresErrorCodes.CheckViolation,tamper.SqlState);

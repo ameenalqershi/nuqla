@@ -26,6 +26,23 @@ public static class ReportingServiceRegistration
         return services;
     }
 
+    /// <summary>The operating host's reports: one live source, scoped to the staff member's city.</summary>
+    public static IServiceCollection AddLiveReports(this IServiceCollection services, string? timeZone, TimeSpan presence)
+    {
+        if (string.IsNullOrWhiteSpace(timeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone))
+            throw new InvalidOperationException("Reporting:TimeZone must name a known time zone.");
+        services.AddSingleton(new LiveReportPolicy(zone, presence));
+        services.AddScoped<LiveReportSource>();
+        services.AddScoped<IReportDataScope>(s => s.GetRequiredService<LiveReportSource>());
+        services.AddScoped<IDashboardReportSource>(s => s.GetRequiredService<LiveReportSource>());
+        services.AddScoped<ITripReportSource>(s => s.GetRequiredService<LiveReportSource>());
+        services.AddScoped<IOperationalReportSource>(s => s.GetRequiredService<LiveReportSource>());
+        services.AddReportingAccess();
+        services.AddReportingTripSummary();
+        services.AddReportingOperationalSummaries();
+        return services.AddReportingDashboardReads();
+    }
+
     public static IServiceCollection AddReportingPrivateFiles(this IServiceCollection services, string trustedPrivateRoot)
     {
         Absent(services, typeof(PrivateFileReportArtifacts), typeof(IPrivateReportArtifacts),

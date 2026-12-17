@@ -1,0 +1,95 @@
+using Nuqla.Application.CaptainOnboarding;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Reporting;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Identity;
+using Nuqla.Infrastructure.CaptainOnboarding;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Reporting;
+
+namespace Nuqla.IntegrationTests.Reporting;
+
+/// <summary>Report figures after one real completed, paid and rated trip. Called at the
+/// end of the full trip journey, so every figure comes from rows that journey wrote.</summary>
+internal static class LiveReportChecks
+{
+    public static async Task RunAsync(Func<NuqlaDbContext> context, TimeProvider clock, DateTimeOffset booked, Guid cityId,
+        Guid trip, Guid captain, Money fare, long commission)
+    {
+        string[] permissions = ["adm-01.getDashboard", "adm-01.getAnalyticsSummary", "adm-01.getTripReport", "adm-01.getRevenueReport",
+            "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport"];
+        var now = clock.GetUtcNow();
+        var staff = new UserAccount(Guid.NewGuid(), "admin:reports", "control", now);
+        staff.SetPermissions(permissions);
+        var session = new LoginSession(Guid.NewGuid(), staff.Id, Guid.NewGuid(), new string('a', 64), new string('b', 64), now);
+        var role = new StaffRoleRecord(Guid.NewGuid(), 1, "Reports", "Reports", false, permissions);
+        await using (var db = context())
+        {
+            db.AddRange(staff, role); await db.SaveChangesAsync();
+            db.AddRange(session, new StaffAssignment(staff.Id, role.Id, cityId, "reports@example.test", null, now),
+                new CaptainRegistrationRecord(captain, cityId, now));
+            await db.SaveChangesAsync();
+        }
+        var actor = new AuthenticatedActor(staff.Id, session.Id, "control", permissions);
+        var empty = Guid.NewGuid();
+        var places = new CaptainRegistrationPolicy([new City(cityId, "Served", true), new City(empty, "Empty", true)], "id", "license",
+            new string('k', 40), new DocumentRequirements(Guid.NewGuid(), 1, ["id", "license"], ["vehicle"]));
+        await using var read = context();
+        var identity = new ReportIdentityAuthority(read, clock);
+        var source = new LiveReportSource(read, clock, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, identity);
+        var scope = new ReportSessionScope(identity, source);
+        var boards = new DashboardReportService(source, scope, clock);
+        var operational = new OperationalReportService(source, scope);
+        var filter = new ReportFilter(booked.AddHours(-1), now.AddSeconds(1));
+
+        var board = await boards.DashboardAsync(actor, default);
+        Assert.Equal((cityId, "Served"), (board.CityId, board.CityName));
+        Assert.Equal(fare, board.TodayRevenue);
+        Assert.True(board.TodayTrips > 0);
+        // Nothing happened yesterday, so there is no percentage to show.
+        Assert.Null(board.TripChangeBasisPoints); Assert.Null(board.RevenueChangeBasisPoints);
+        Assert.Equal(7, board.Daily.Count);
+        Assert.Equal((fare, board.TodayTrips), (board.Daily[^1].Amount, board.Daily[^1].Trips));
+        Assert.All(board.Daily.Take(6), d => Assert.Equal((0L, 0), (d.Amount.MinorUnits, d.Trips)));
+
+        var trips = await new TripReportService(source, scope).GetAsync(actor, filter, default);
+        Assert.Equal((board.TodayTrips, 1, "Served"), (trips.TotalTrips, trips.CompletedTrips, trips.TopCityName));
+        Assert.Equal(fare, trips.AverageFare);
+        Assert.Equal(1, (await new TripReportService(source, scope).GetAsync(actor, filter with { Status = "completed" }, default)).TotalTrips);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
+            new TripReportService(source, scope).GetAsync(actor, filter with { Status = "lost" }, default))).Status);
+
+        var revenue = await operational.RevenueAsync(actor, filter, default);
+        Assert.Equal((fare.MinorUnits, commission, fare.MinorUnits - commission, 0L),
+            (revenue.GrossRevenue.MinorUnits, revenue.Commission.MinorUnits, revenue.CaptainPayable.MinorUnits, revenue.Refunds.MinorUnits));
+        Assert.Equal((10000, 0), (revenue.CashBasisPoints, revenue.ElectronicBasisPoints));
+        var payments = await operational.PaymentsAsync(actor, filter, default);
+        Assert.Equal((10000, 0, 0, 0), (payments.SuccessBasisPoints, payments.PendingCount, payments.FailedCount, payments.ReconciliationMismatchCount));
+        var captains = await operational.CaptainsAsync(actor, filter, default);
+        Assert.Equal(1, captains.ActiveCaptains);
+        Assert.True(captains.AverageAcceptanceBasisPoints > 0);
+        // Duty is stamped by the database clock, not this journey's clock; its hours are checked in DutyHistoryPersistenceTests.
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
+            operational.CaptainsAsync(actor, filter with { CategoryId = Guid.NewGuid() }, default))).Status);
+        var riders = await operational.RidersAsync(actor, filter, default);
+        Assert.Equal((1, 1, 0), (riders.ActiveRiders, riders.NewRiders, riders.RetentionBasisPoints));
+        var analytics = await boards.AnalyticsAsync(actor, null, null, null, default);
+        Assert.Equal(5, analytics.SatisfactionRating);
+        Assert.Equal(board.Daily.Select(d => (d.Day, (double)d.Trips)), analytics.Daily.Select(d => (d.Key, d.Value)));
+        Assert.Equal(trips.CompletedBasisPoints, analytics.CompletionBasisPoints);
+        Assert.Equal(TimeSpan.FromHours(3), analytics.PeakTo - analytics.PeakFrom);
+
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => operational.RevenueAsync(actor, filter with { CityId = empty }, default))).Status);
+        // Losing the assignment closes every report at once.
+        await using (var db = context())
+        {
+            db.Remove(await db.Set<StaffAssignment>().FindAsync(staff.Id) ?? throw new InvalidOperationException());
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => boards.DashboardAsync(actor, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => operational.RevenueAsync(actor, filter, default))).Status);
+    }
+}

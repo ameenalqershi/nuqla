@@ -222,6 +222,23 @@ public sealed class StaffAccessHttpTests
             await Refused(412, Send(HttpMethod.Post, account, control, suspend, current + 1));
             await Refused(409, Send(HttpMethod.Post, account, control, new AccountAction("reactivate", "review_completed"), current));
             await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own));
+            // A supervisor sees the figures of their own city only; a captain sees none.
+            var filter = new ReportFilter(clock.Now.AddDays(-30), clock.Now);
+            var board = await Ok<OperationsDashboard>(Send(HttpMethod.Get, "/dashboard", staff));
+            Assert.Equal((city, "صنعاء", 0, 0), (board.CityId, board.CityName, board.TodayTrips, board.PendingCaptainReviews));
+            Assert.Equal((0, 0), (board.TripChangeBasisPoints, board.RevenueChangeBasisPoints));
+            Assert.Equal(7, board.Daily.Count);
+            Assert.Equal(0, (await Ok<TripReportSummary>(Send(HttpMethod.Post, "/reports/trips/summary", staff, filter))).TotalTrips);
+            Assert.Equal(0, (await Ok<RevenueReportSummary>(Send(HttpMethod.Post, "/reports/revenue/summary", staff, filter with { CityId = city }))).GrossRevenue.MinorUnits);
+            await Ok<CaptainReportSummary>(Send(HttpMethod.Post, "/reports/captains/summary", control, filter with { CityId = elsewhere }));
+            await Ok<RiderReportSummary>(Send(HttpMethod.Post, "/reports/riders/summary", control, filter));
+            await Ok<PaymentReportSummary>(Send(HttpMethod.Post, "/reports/payments/summary", control, filter));
+            await Ok<AnalyticsSummary>(Send(HttpMethod.Get, "/dashboard/analytics", staff));
+            await Refused(403, Send(HttpMethod.Post, "/reports/trips/summary", staff, filter with { CityId = elsewhere }));
+            await Refused(403, Send(HttpMethod.Get, "/dashboard/analytics?cityId=" + elsewhere, staff));
+            await Refused(403, Send(HttpMethod.Post, "/reports/trips/summary", control, filter with { CityId = Guid.NewGuid() }));
+            await Refused(400, Send(HttpMethod.Post, "/reports/trips/summary", control, filter with { From = clock.Now.AddDays(-200) }));
+            await Refused(403, Send(HttpMethod.Get, "/dashboard", own));
             var command = Guid.NewGuid().ToString("N");
             for (var attempt = 0; attempt < 2; attempt++)
                 Assert.Equal("suspended", (await Ok<Captain>(Send(HttpMethod.Post, account, control, suspend, current, command))).Status);

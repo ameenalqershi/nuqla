@@ -776,8 +776,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "س",
+                          child: DesignText(
+                            "chart-day-0", "س",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -799,8 +799,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "ح",
+                          child: DesignText(
+                            "chart-day-1", "ح",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -822,8 +822,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "ن",
+                          child: DesignText(
+                            "chart-day-2", "ن",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -845,8 +845,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "ث",
+                          child: DesignText(
+                            "chart-day-3", "ث",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -868,8 +868,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "ر",
+                          child: DesignText(
+                            "chart-day-4", "ر",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -891,8 +891,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "خ",
+                          child: DesignText(
+                            "chart-day-5", "خ",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -914,8 +914,8 @@ class ControlScreen01 extends StatelessWidget {
                         child: SizedBox(
                           width: 34.29,
                           height: 15,
-                          child: Text(
-                            "ج",
+                          child: DesignText(
+                            "chart-day-6", "ج",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.center,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

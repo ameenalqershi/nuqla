@@ -3,14 +3,14 @@ import '../wire_validator.dart';
 import 'daily_earnings.dart';
 import 'money.dart';
 final class OperationsDashboard {
-  const OperationsDashboard({required this.cityId, required this.cityName, required this.generatedAt, required this.todayTrips, required this.tripChangeBasisPoints, required this.todayRevenue, required this.revenueChangeBasisPoints, required this.availableCaptains, required this.pendingTrips, required this.openAlerts, required this.pendingCaptainReviews, required this.daily});
+  const OperationsDashboard({required this.cityId, required this.cityName, required this.generatedAt, required this.todayTrips, this.tripChangeBasisPoints, required this.todayRevenue, this.revenueChangeBasisPoints, required this.availableCaptains, required this.pendingTrips, required this.openAlerts, required this.pendingCaptainReviews, required this.daily});
   final String cityId;
   final String cityName;
   final DateTime generatedAt;
   final int todayTrips;
-  final int tripChangeBasisPoints;
+  final int? tripChangeBasisPoints;
   final Money todayRevenue;
-  final int revenueChangeBasisPoints;
+  final int? revenueChangeBasisPoints;
   final int availableCaptains;
   final int pendingTrips;
   final int openAlerts;
@@ -23,9 +23,9 @@ final class OperationsDashboard {
     cityName: json["cityName"] as String,
     generatedAt: DateTime.parse(json["generatedAt"] as String),
     todayTrips: json["todayTrips"] as int,
-    tripChangeBasisPoints: json["tripChangeBasisPoints"] as int,
+    tripChangeBasisPoints: json["tripChangeBasisPoints"] == null ? null : json["tripChangeBasisPoints"] as int,
     todayRevenue: Money.fromJson(json["todayRevenue"] as Map<String, dynamic>),
-    revenueChangeBasisPoints: json["revenueChangeBasisPoints"] as int,
+    revenueChangeBasisPoints: json["revenueChangeBasisPoints"] == null ? null : json["revenueChangeBasisPoints"] as int,
     availableCaptains: json["availableCaptains"] as int,
     pendingTrips: json["pendingTrips"] as int,
     openAlerts: json["openAlerts"] as int,
@@ -39,9 +39,9 @@ final class OperationsDashboard {
     "cityName": cityName,
     "generatedAt": generatedAt.toUtc().toIso8601String(),
     "todayTrips": todayTrips,
-    "tripChangeBasisPoints": tripChangeBasisPoints,
+    if (tripChangeBasisPoints != null) "tripChangeBasisPoints": tripChangeBasisPoints!,
     "todayRevenue": todayRevenue.toJson(),
-    "revenueChangeBasisPoints": revenueChangeBasisPoints,
+    if (revenueChangeBasisPoints != null) "revenueChangeBasisPoints": revenueChangeBasisPoints!,
     "availableCaptains": availableCaptains,
     "pendingTrips": pendingTrips,
     "openAlerts": openAlerts,
