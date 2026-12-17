@@ -12,6 +12,7 @@ import '../geography/application/location_search_controller.dart';
 import '../geography/application/trip_tracking_controller.dart';
 import '../geography/application/zone_desk.dart';
 import '../geography/zone_screens.dart';
+import '../support/notice_composer.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
 import '../reporting/report_screens.dart';
@@ -90,6 +91,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final desk = PromotionDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _promotions = PromotionScreens(desk, PromotionHost(role: role, notice: _notice, go: _go, here: _currentRoute, field: field, openLink: dependencies.openLink,
         input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
+    }
+    if (dependencies.enableNotices && role == 'control') {
+      _notices = NoticeScreens(NoticeComposer(auth, dependencies.sessionApi)..addListener(_changed), NoticeHost(notice: _notice, go: _go, here: _currentRoute, field: field,
+        input: (key, original, {length, hint, enabled = true}) => _input(key, original, length: length, hint: hint, enabled: enabled)));
     }
     if (dependencies.enableZones && role != 'rider') {
       final desk = ZoneDesk(auth, dependencies.sessionApi)..addListener(_changed), edit = ZoneEditController(auth, dependencies.sessionApi)..addListener(_changed);
@@ -249,10 +254,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   SettlementScreens? _settlements;
   PromotionScreens? _promotions;
   ZoneScreens? _zones;
+  NoticeScreens? _notices;
   ExpenseScreens? _expenses;
   CaptainInsight? _insight;
   String? get _endedTrip => _dispatch?.trip?.status == 'completed' ? _dispatch!.trip!.id : null;
-  void _watchTripMoney() => _insight?.loadTrip(_endedTrip);
+  void _watchTripMoney() { if (!_historyViewing) _insight?.loadTrip(_endedTrip); }
   final String role;
   final AppDependencies dependencies;
   AuthController get auth => dependencies.auth;
@@ -1347,8 +1353,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'history-measurement'=>t.actualDistanceMeters==null||t.actualDurationSeconds==null?'غير متاح':
         '${(t.actualDistanceMeters!/1000).toStringAsFixed(1)} كم • ${(t.actualDurationSeconds!+59)~/60} دقيقة',
       'history-fare'=>t.finalFare==null?'—':_money(t.finalFare!),
-      'history-commission'||'history-net'=>'غير متاح',
-      'history-report'=>'الخدمة غير متاحة',
+      'history-commission'||'history-net'=>t.status=='completed'&&_insight!=null?
+        _insight!.tripMoney(key.replaceFirst('history','captain-trip'),t.id):'غير متاح',
+      'history-report'=>_support==null?'الخدمة غير متاحة':'الإبلاغ عن مشكلة',
       _=>'—',
     };
   }
@@ -1375,6 +1382,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(!_currentRoute(c)||h.selected==null)return;
     _historyViewing=true;notifyListeners();
+    if(role=='captain'&&h.selected!.status=='completed')unawaited(_insight?.loadTrip(h.selected!.id,again:true));
     try{
       await Navigator.of(c).pushNamed('/screen/$_historyDetailScreen');
     }finally{
@@ -1429,7 +1437,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (gps==null) return;
     final status=_dispatch?.trip?.status;
     final active=['assigned','arriving','arrived','inProgress'].contains(status);
-    gps.require(active || (_duty?.data?.availability=='online' && status==null));
+    final duty=_duty?.data;
+    gps.require(active || (status==null && (duty?.availability=='online' ||
+        duty?.availability=='break' && duty?.resumeMode=='automatic')));
     gps.setMeteredTrip(status=='inProgress'?_dispatch?.trip?.id:null);
     // Expiration is bounded by the original server offer. Do not suppress
     // heartbeats indefinitely after the user abandons the offer screen.
@@ -1642,6 +1652,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     };
   }
 
+  static String _waitedText(Trip trip) {
+    final since = trip.arrivedAt;
+    if (since == null || trip.status != 'arrived') return 'مدة الانتظار غير متاحة';
+    final minutes = DateTime.now().difference(since).inMinutes;
+    return minutes < 1 ? 'وقت الانتظار أقل من دقيقة' : 'وقت الانتظار $minutes د';
+  }
+
   String _captainTripText(String key) {
     final d = _dispatch, trip = d?.trip;
     if (key == 'captain-trip-map') return _gps?.error != null ? 'الموقع غير متاح'
@@ -1661,7 +1678,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'captain-trip-pickup' => trip.pickup.label,
       'captain-trip-destination' => trip.destination.label,
       'captain-trip-eta' => dependencies.enableTripTracking ? (_trackingDistanceEta??'المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
-      'captain-trip-wait' => 'مدة الانتظار غير متاحة',
+      'captain-trip-wait' => _waitedText(trip),
       'captain-trip-remaining' => _trackingDistanceEta??'المسار غير متاح',
       'captain-trip-fare' => trip.finalFare == null ? '—' : _money(tripDue(trip)),
       'captain-trip-payment' => trip.discount == null ? trip.paymentMethod.label : '${trip.paymentMethod.label} • خصم ${plainNumber(trip.discount!.minorUnits, 2)} على نقلة',
@@ -1959,16 +1976,47 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (duty == null || duty.busy) return;
     if (await duty.load() && _currentRoute(context)) {
       final state = duty.data?.availability;
-      if (screen == 1 && state == 'offline') {
-        _confirmedDutyEntry = 21; _go(context, 21, replace: true);
-      }
-      if (screen == 21 && state == 'online') {
-        _confirmedDutyEntry = 1; _go(context, 1, replace: true);
-      }
+      final entry = switch (state) { 'offline' when screen != 47 => 21, 'online' => 1, 'break' => 43, _ => screen };
+      if (entry != screen) { _confirmedDutyEntry = entry; _go(context, entry, replace: true); }
     }
   }
 
-  Future<void> _setDuty(BuildContext context, bool online) async {
+  Future<void> _setDuty(BuildContext context, bool online) => _changeDuty(context, online, (duty) => duty.setOnline(online), online ? 1 : 21);
+
+  static const _breakLengths = [10, 15, 30, 45, 60, 90, 120];
+  int _breakMinutes = 15;
+  bool _breakAutomatic = false;
+  Timer? _breakTimer;
+
+  /// An automatic return needs the captain's location, as any work does; a manual one does not.
+  Future<void> _startBreak(BuildContext c) async {
+    await _changeDuty(c, _breakAutomatic, (duty) => duty.startBreak(Duration(minutes: _breakMinutes), automatic: _breakAutomatic), 43);
+    if (c.mounted && _currentRoute(c) && _duty?.data == null) await _loadDuty(c, 47);
+  }
+
+  /// While the break screen is in front, notices that the break ended or the server resumed work.
+  void _watchBreak(BuildContext c) {
+    _breakTimer?.cancel();
+    _breakTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      if (!c.mounted) { timer.cancel(); return; }
+      if (!_currentRoute(c) || _dutyChanging) return;
+      final until = _duty?.data?.breakUntil;
+      if (until == null || !until.isAfter(DateTime.now())) unawaited(_loadDuty(c, 43));
+    });
+  }
+
+  String _breakText(String key) {
+    if (key == 'break-minutes') return '$_breakMinutes دقيقة';
+    if (key == 'break-resume') return _breakAutomatic ? 'تلقائي' : 'يدوي';
+    final data = _duty?.data, until = data?.breakUntil;
+    if (data == null) return _duty?.busy == true ? 'جارٍ التحقق من حالتك' : 'تعذر التحقق من حالة الاستراحة';
+    if (until == null) return 'أنت لست في استراحة الآن';
+    final automatic = data.resumeMode == 'automatic';
+    if (!until.isAfter(DateTime.now())) return automatic ? 'انتهت المدة، جارٍ إعادتك لاستقبال الطلبات.' : 'انتهت المدة. اضغط استئناف العمل لاستقبال الطلبات.';
+    return 'استقبال الطلبات متوقف حتى ${_clock(until)}، ${automatic ? 'ثم تعود للعمل تلقائيًا.' : 'ثم اضغط استئناف العمل.'}';
+  }
+
+  Future<void> _changeDuty(BuildContext context, bool online, Future<bool> Function(CaptainDutyController) change, int entry) async {
     final duty = _duty;
     if (duty == null || duty.busy || _dutyChanging) return;
     if(dependencies.enableTripRecovery && !await _recoverTrip(context))return;
@@ -1989,8 +2037,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         return;
       }
       if (!_currentRoute(context)) return;
-      if (await duty.setOnline(online) && _currentRoute(context)) {
-        _confirmedDutyEntry = online ? 1 : 21;
+      if (await change(duty) && _currentRoute(context)) {
+        _confirmedDutyEntry = entry;
         _go(context, _confirmedDutyEntry!, replace: true);
       } else if (_currentRoute(context)) {
         _notice(context, duty.error ?? 'تعذر تغيير حالة التوفر');
@@ -2752,6 +2800,42 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (_currentRoute(c) && _reporting!.detailError != null) _notice(c, _reporting!.detailError!);
   }
 
+  Future<void> _loadForecast(BuildContext c) async {
+    if (!_mayReport('getDemandForecast')) return;
+    await _reporting!.loadForecast();
+    final error = _reporting!.overviewError('getDemandForecast');
+    if (error != null && _currentRoute(c)) _notice(c, error);
+  }
+
+  static const _forecastLevels = {'high': 'طلب مرتفع', 'balanced': 'طلب متوسط', 'low': 'طلب منخفض'};
+
+  /// Original 29: the three zones that need captains most, then the captains the peak needs.
+  Widget _forecastValue(String key, Text original) {
+    final f = _mayReport('getDemandForecast') ? _reporting!.forecast : null, number = int.tryParse(key.split('-').last);
+    if (key.startsWith('forecast-day-')) {
+      return ReportChartDay(index: number!, label: original,
+          days: [for (final d in f?.historicalDaily ?? const <DailyEarnings>[]) (DateTime.parse(d.day), d.trips)]);
+    }
+    final waiting = _reporting?.overviewBusy('getDemandForecast') == true ? 'جارٍ التحميل' : 'غير متاح';
+    final order = _forecastLevels.keys.toList();
+    final zones = [...?f?.forecastZones]..sort((a, b) {
+      final level = order.indexOf(a.demand) - order.indexOf(b.demand);
+      return level != 0 ? level : a.peakAt != b.peakAt ? a.peakAt.compareTo(b.peakAt) : a.zoneName.compareTo(b.zoneName);
+    });
+    final zone = number != null && number < zones.length ? zones[number] : null;
+    final board = _reporting?.dashboard;
+    return _replacement(original, switch (key) {
+      'forecast-scope' => '${f != null && board?.cityId == f.cityId ? '${board!.cityName} • ' : ''}الساعات الـ12 القادمة',
+      'forecast-title' => f == null ? 'رحلات آخر 7 أيام — غير متاح' : 'رحلات آخر 7 أيام',
+      'forecast-captains' => f == null ? waiting : f.recommendedCaptainCount == 0 ? 'لا رحلات سابقة كافية للتوقع'
+          : 'تحتاج الذروة إلى ${f.recommendedCaptainCount} كابتن',
+      _ when f == null => key == 'forecast-name-0' ? waiting : '',
+      _ when zone == null => '',
+      _ when key.startsWith('forecast-name-') => zone.zoneName,
+      _ => f!.recommendedCaptainCount == 0 ? 'لا توقع بعد' : '${_forecastLevels[zone.demand]} • ${_clock(zone.peakAt)}',
+    });
+  }
+
   Future<void> _loadAnalytics(BuildContext c) async {
     await _reporting!.loadAnalytics();
     final error = _reporting!.overviewError('getAnalyticsSummary');
@@ -2766,7 +2850,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if (screen == 27 && action.target == 29) {
-      _notice(c, 'توقع الطلب غير متاح بعد');
+      if (_mayReport('getDemandForecast')) { _go(c, 29); return true; }
+      _notice(c, 'ليست لديك صلاحية عرض توقع الطلب');
       return true;
     }
     final target = action.target;
@@ -2937,6 +3022,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if (key.startsWith('forecast-')) return _forecastValue(key, original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
@@ -2944,6 +3030,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
     if (key.startsWith('expense-')) return _expenses?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('zone-') || key.startsWith('fleet-') || key.startsWith('demand-')) return _zones?.value(key, original) ?? _replacement(original, 'غير متاح');
+    if (key.startsWith('outcome-')) return _notices?.value(key, original) ?? original;
+    if (key.startsWith('notice-')) return _notices?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('promo-')) return _promotions?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
@@ -2995,6 +3083,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key == 'trip-cancel-reason') return _cancellationSelector(original);
     if (key.startsWith('receipt-')) return _replacement(original,_receiptText(key));
     if (key.startsWith('trip-')) return _replacement(original, _riderTripText(key));
+    if (key == 'break-status') return Text(_duty == null ? 'غير متاح' : _breakText(key), style: original.style, textAlign: original.textAlign, textDirection: TextDirection.rtl, maxLines: 2);
+    if (key.startsWith('break-')) return _replacement(original, _breakText(key));
     if (key.startsWith('duty-')) return _replacement(original, _dutyText(key));
     if (key.startsWith('cash-payment-')) {
       final available = _cashBooking?.cash != null;
@@ -3633,9 +3723,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _settlements?.enter(context, screen);
     _promotions?.enter(context, screen);
     _zones?.enter(context, screen);
+    _notices?.enter(context, screen);
     _expenses?.enter(context, screen);
     if (screen == 1 || screen == 11) _insight?.loadWeek();
     if (screen == 21) _insight?.loadShift();
+    if (_duty != null && screen == 43) _watchBreak(context);
     if (screen == 7) _insight?.loadTrip(_endedTrip, again: true);
     if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
@@ -3704,7 +3796,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _recoverTrip(context).then((ok){
         if(ok&&_currentRoute(context)&&_duty!=null&&[1,21].contains(screen))_loadDuty(context,screen);
       });
-    } else if (_duty != null && [1,21].contains(screen)) {
+    } else if (_duty != null && [1,21,43].contains(screen)) {
       final alreadyConfirmed = _confirmedDutyEntry == screen && _duty!.data != null;
       _confirmedDutyEntry = null;
       if (!alreadyConfirmed) _loadDuty(context, screen);
@@ -3764,6 +3856,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _reportScreen = screen;
       if (screen == 1 && _dashboardAllowed) _loadDashboard(context);
       if (screen == 27) unawaited(_loadAnalytics(context));
+      if (screen == 29) unawaited(_loadForecast(context));
       if (reportKinds.containsKey(screen)) unawaited(_loadReport(context, screen));
     }
     if (auth.session == null) return;
@@ -3893,7 +3986,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   List<ScreenAction> _promoted(ScreenSpec screen) {
     final own = _zones?.actions(screen.number, _screenActions(screen)) ?? _screenActions(screen);
-    return _promotions?.actions(screen.number, own) ?? own;
+    final mine = _notices?.actions(screen.number, own) ?? own;
+    return _promotions?.actions(screen.number, mine) ?? mine;
   }
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
@@ -4039,8 +4133,14 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(_historyViewing&&screen.number==_historyDetailScreen){
       return list.where((a)=>a.target==null||
+          (role=='captain'&&a.target==27&&_support!=null)||
           (role=='rider'&&a.target==56&&_history?.canReceipt==true)||
           (role=='rider'&&a.target==37&&_ratings?.eligible(_history?.selected)==true)).toList();
+    }
+    if (_duty != null && screen.number == 47) {
+      return [...list,
+        const ScreenAction('break-minutes', 'المدة', Rect.fromLTWH(20, 126, 350, 75), 47),
+        const ScreenAction('break-resume', 'استئناف العمل', Rect.fromLTWH(20, 217, 350, 75), 47)];
     }
     if (role == 'captain' && _dispatch != null) {
       if (screen.number == 1) {
@@ -4463,6 +4563,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
+    if (_notices != null) { if (await _notices!.activate(c, screen, action) case final handled?) return handled; }
     if (_zones != null) { if (await _zones!.activate(c, screen, action) case final handled?) return handled; }
     if (await _expenses?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
@@ -5027,6 +5128,27 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           _notice(c,'تحقق من الرحلة الحالية أولاً'); return true;
         }
       }
+      if (_duty != null && t != null) {
+        if (screen == 21 && t == 47) {
+          if (_duty!.data?.availability == 'break') { _go(c, 43); return true; }
+          return false;
+        }
+        if (screen == 43 && t == 1) { await _setDuty(c, true); return true; }
+        if (screen == 47) {
+          if (_dispatch?.trip != null || _dispatch?.unresolved == true) { _notice(c, 'تحقق من الرحلة الحالية أولاً'); return true; }
+          if (_duty!.busy || _dutyChanging) return true;
+          if (action.id == 'break-minutes') {
+            final minutes = await chooseFrom<int>(c, 'مدة الاستراحة', [for (final m in _breakLengths) (m, '$m دقيقة')]);
+            if (minutes != null && !_disposed) { _breakMinutes = minutes; notifyListeners(); }
+          } else if (action.id == 'break-resume') {
+            final automatic = await chooseFrom<bool>(c, 'استئناف العمل', const [(false, 'يدوي — أعود عندما أضغط استئناف العمل'), (true, 'تلقائي — أعود عند انتهاء المدة، ويبقى الموقع مفعلًا')]);
+            if (automatic != null && !_disposed) { _breakAutomatic = automatic; notifyListeners(); }
+          } else {
+            await _startBreak(c);
+          }
+          return true;
+        }
+      }
       if (_duty != null && screen == 1 && t == 21) {
         await _setDuty(c, false); return true;
       }
@@ -5084,6 +5206,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void dispose() {
     _disposed = true;
+    _breakTimer?.cancel();
     ++_pollEpoch;_tripPollTimer?.cancel();_pollRoutes.clear();
     _clearTracking();
     if(dependencies.tripPollInterval!=null)WidgetsBinding.instance.removeObserver(this);
@@ -5151,6 +5274,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _wallet?.dispose();
     _settlements?.desk.removeListener(_changed);
     _settlements?.desk.dispose();
+    if (_notices case final n?) n.x..removeListener(_changed)..dispose();
     if (_zones case final z?) { z.dispose(); z.desk..removeListener(_changed)..dispose(); z.edit..removeListener(_changed)..dispose(); }
     _promotions?.desk.removeListener(_changed);
     _promotions?.desk.dispose();

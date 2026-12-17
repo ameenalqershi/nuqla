@@ -30001,6 +30001,17 @@
           },
           "homeward": {
             "$ref": "#/components/schemas/HomewardMode"
+          },
+          "breakUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resumeMode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "automatic"
+            ]
           }
         },
         "required": [

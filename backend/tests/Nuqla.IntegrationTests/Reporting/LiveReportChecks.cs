@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
 using Nuqla.Application.Finance;
@@ -22,7 +23,7 @@ internal static class LiveReportChecks
     public static async Task RunAsync(Func<NuqlaDbContext> context, TimeProvider clock, DateTimeOffset booked, Guid cityId,
         Guid trip, Guid captain, Money fare, long commission)
     {
-        string[] permissions = ["adm-01.getDashboard", "adm-01.getAnalyticsSummary", "adm-01.getTripReport", "adm-01.getRevenueReport",
+        string[] permissions = ["adm-01.getDashboard", "adm-01.getDemandForecast", "adm-01.getAnalyticsSummary", "adm-01.getTripReport", "adm-01.getRevenueReport",
             "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport", "adm-01.createExport", "adm-01.getExport", "fin-01.getFinancialDashboard"];
         var now = clock.GetUtcNow();
         var staff = new UserAccount(Guid.NewGuid(), "admin:reports", "control", now);
@@ -44,7 +45,7 @@ internal static class LiveReportChecks
         var identity = new ReportIdentityAuthority(read, clock);
         var source = new LiveReportSource(read, clock, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, identity);
         var scope = new ReportSessionScope(identity, source);
-        var boards = new DashboardReportService(source, scope, clock);
+        var boards = new DashboardReportService(source, scope, clock, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
         var operational = new OperationalReportService(source, scope);
         var filter = new ReportFilter(booked.AddHours(-1), now.AddSeconds(1));
 
@@ -85,6 +86,23 @@ internal static class LiveReportChecks
         Assert.Equal(trips.CompletedBasisPoints, analytics.CompletionBasisPoints);
         Assert.Equal(TimeSpan.FromHours(3), analytics.PeakTo - analytics.PeakFrom);
 
+        // Seven days later less one hour, this hour of the week is the busiest one ahead.
+        var later = new At(now.AddDays(7).AddHours(-1));
+        await using (var ahead = context())
+        {
+            await ahead.Set<LoginSession>().Where(s => s.Id == session.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.AccessExpiresAt, now.AddDays(8)));
+            var who = new ReportIdentityAuthority(ahead, later);
+            var future = new LiveReportSource(ahead, later, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, who);
+            var forecasts = new DashboardReportService(future, new ReportSessionScope(who, future), later, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
+            var forecast = await forecasts.ForecastAsync(actor, null, default);
+            var hour = new DateTimeOffset(booked.UtcTicks - booked.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero);
+            var busiest = forecast.ForecastZones.Single(z => z.Demand == "high");
+            Assert.Equal(hour.AddDays(7), busiest.PeakAt);
+            Assert.Equal((cityId, 1, 7), (forecast.CityId, forecast.RecommendedCaptainCount, forecast.HistoricalDaily.Count));
+            Assert.All(forecast.Zones, z => Assert.Equal(0, z.AvailableCaptains));
+            Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => forecasts.ForecastAsync(actor, empty, default))).Status);
+            await ahead.Set<LoginSession>().Where(s => s.Id == session.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.AccessExpiresAt, session.AccessExpiresAt));
+        }
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => operational.RevenueAsync(actor, filter with { CityId = empty }, default))).Status);
         // Every report as a file: written by the worker, downloaded by its owner, equal to the figures above.
         var folder = Directory.CreateTempSubdirectory("nuqla-reports-").FullName;

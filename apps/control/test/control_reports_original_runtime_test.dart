@@ -19,6 +19,8 @@ String day(int i)=>'2026-12-${11+i}';
 
 void main(){
   late List<http.Request> sent;
+  const zones=[('a1000000-1111-4111-8111-111111111111','الأصبحي','low'),('a2000000-1111-4111-8111-111111111111','حدة','high')];
+  var forecastCaptains=3;
   var fail=false;
   Future<void> open(WidgetTester tester,{List<String> operations=reads,int home=22})async{
     sent=[];fail=false;
@@ -36,6 +38,11 @@ void main(){
           'dashboard/analytics'=>AnalyticsSummary(completionBasisPoints:9240,completionChangeBasisPoints:-150,averageWaitSeconds:270,
             waitChangeSeconds:0,cancellationBasisPoints:500,cancellationChangeBasisPoints:100,satisfactionRating:0,
             daily:[for(var i=0;i<7;i++)Metric(key:day(i),value:week[i].toDouble(),unit:'trips')]).toJson(),
+          'demand-forecast'=>DemandForecast(cityId:city,generatedAt:DateTime.now().toUtc(),recommendedCaptainCount:forecastCaptains,
+            peakFrom:DateTime.now().toUtc().add(const Duration(hours:1)),peakTo:DateTime.now().toUtc().add(const Duration(hours:4)),
+            zones:[for(final (id,name,_) in zones)ZoneDemand(zoneId:id,zoneName:name,demand:'low',availableCaptains:1,pendingTrips:0)],
+            forecastZones:[for(final (id,name,level) in zones)ForecastZone(zoneId:id,zoneName:name,demand:level,peakAt:DateTime.utc(2026,12,17,15))],
+            historicalDaily:[for(var i=0;i<7;i++)DailyEarnings(day:day(i),amount:yer(0),trips:week[i],onlineMinutes:0)]).toJson(),
           'reports/trips/summary'=>const TripReportSummary(totalTrips:21,completedTrips:15,completedBasisPoints:7143,cancelledTrips:6,
             cancelledBasisPoints:2857,averagePickupSeconds:300,averageFare:Money(minorUnits:123400,currency:'YER'),topCityName:'صنعاء').toJson(),
           'reports/revenue/summary'=>RevenueReportSummary(grossRevenue:yer(900000),commission:yer(135000),captainPayable:yer(765000),
@@ -70,6 +77,33 @@ void main(){
     final letters=['ج','س','ح','ن','ث','ر','خ'];
     for(var i=0;i<7;i++)expect(tester.getCenter(find.text(letters[i])).dx,closeTo(tester.getCenter(find.byKey(ValueKey('report-bar-$i'))).dx,18));
   }
+
+  testWidgets('original 29 forecasts the peak from stored trips',(tester)async{
+    addTearDown(()=>forecastCaptains=3);
+    await open(tester,home:27,operations:[...reads,'getDemandForecast']);
+    await tapKey(tester,'control-27-fig-32:2844');await ready(tester,screen(29));
+    await ready(tester,find.text('تحتاج الذروة إلى 3 كابتن'));
+    expect(find.text('طلب مرتفع • 18:00'),findsOneWidget);expect(find.text('طلب منخفض • 18:00'),findsOneWidget);
+    expect(tester.getCenter(find.text('حدة')).dy,lessThan(tester.getCenter(find.text('الأصبحي')).dy));
+    expect(find.text('السبعين'),findsNothing);expect(find.text('توجيه 25 كابتن'),findsNothing);
+    chart(tester);
+    await back(tester,29);
+    // Without past trips there is nothing to foresee.
+    forecastCaptains=0;
+    await tapKey(tester,'control-27-fig-32:2844');
+    await ready(tester,find.text('لا رحلات سابقة كافية للتوقع'));
+    expect(find.text('لا توقع بعد'),findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 29 needs its own permission',(tester)async{
+    await open(tester,home:27);
+    await tapKey(tester,'control-27-fig-32:2844');
+    await ready(tester,find.text('ليست لديك صلاحية عرض توقع الطلب'));
+    expect(screen(29),findsNothing);
+    ScaffoldMessenger.of(tester.element(screen(27))).clearSnackBars();await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('original 01 and 27 draw the real week over the sample bars',(tester)async{
     await open(tester,home:1);

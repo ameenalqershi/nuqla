@@ -65,4 +65,93 @@ void main() {
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final automatic in [false, true]) {
+    testWidgets('original C47/C43 take a ${automatic ? 'timed' : 'manual'} break and return to work', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390,844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var state = 'offline', version = 4, refuse = automatic;
+      DateTime? until; String? mode;
+      final writes = <Map<String, dynamic>>[];
+      Captain projection() => Captain(id: actor, fullName: 'كابتن فعلي', phone: '+967777123456', status: 'approved',
+          availability: state, version: version, breakUntil: until, resumeMode: mode);
+      final deps = AppDependencies(role: 'captain', enableCashCycle: true, baseUri: Uri.parse('https://api.test'), vault: MemoryVault()..value = session(),
+        transport: MockClient((r) async {
+          if (r.url.path == '/api/v1/captains/me') return jsonResponse(projection().toJson());
+          expect(r.url.path, '/api/v1/captains/me/availability');
+          expect(r.headers['if-match'], '"$version"');
+          final body = jsonDecode(r.body) as Map<String, dynamic>;
+          writes.add(body);
+          if (body['state'] == 'break') {
+            expect(state, 'online', reason: 'the server pauses only a working captain');
+            if (refuse) { refuse = false; version++; return http.Response('stale', 412); }
+          }
+          state = body['state'] as String; version++;
+          until = body['breakUntil'] == null ? null : DateTime.parse(body['breakUntil'] as String);
+          mode = body['resumeMode'] as String?;
+          return jsonResponse(projection().toJson());
+        }));
+      addTearDown(deps.dispose);
+      Future<void> shown(int n) async {
+        final finder = find.byKey(ValueKey('screen-$n'));
+        for (var i = 0; i < 60 && finder.evaluate().isEmpty; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await tester.pumpAndSettle();
+        expect(finder, findsOneWidget);
+      }
+      Future<void> pick(Finder option) async {
+        await tester.tap(option);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 1, dependencies: deps));
+      await shown(21);
+      await tapKey(tester, 'captain-21-fig-32:2692');
+      await shown(47);
+      await tapKey(tester, 'break-minutes');
+      await pick(find.text('30 دقيقة'));
+      expect(find.text('30 دقيقة'), findsOneWidget);
+      if (automatic) {
+        await tapKey(tester, 'break-resume');
+        await pick(find.textContaining('تلقائي'));
+        expect(find.text('تلقائي'), findsOneWidget);
+        // A refused break shows the state the server kept: working.
+        await tapKey(tester, 'captain-47-fig-32:2756');
+        await shown(1);
+        expect(state, 'online');
+        await tapKey(tester, 'captain-01-fig-19:2118');
+        await shown(21);
+        await tapKey(tester, 'captain-21-fig-32:2692');
+        await shown(47);
+      }
+      await tapKey(tester, 'captain-47-fig-32:2756');
+      await shown(43);
+      final minutes = DateTime.parse(writes.last['breakUntil'] as String).difference(DateTime.now()).inSeconds / 60;
+      expect((writes.last['state'], writes.last['resumeMode'], minutes > 29 && minutes <= 30), ('break', automatic ? 'automatic' : 'manual', true));
+      expect(find.textContaining(automatic ? 'ثم تعود للعمل تلقائيًا' : 'ثم اضغط استئناف العمل'), findsOneWidget);
+      if (automatic) {
+        // The server resumed the captain once the time was over; the screen notices by itself.
+        until = DateTime.now().toUtc().subtract(const Duration(seconds: 1));
+        await tapKey(tester, 'captain-43-fig-32:2790');
+        await shown(21);
+        // Tapped outside runAsync, so that the watching timer follows the test's clock.
+        await pick(find.byKey(const ValueKey('captain-21-fig-32:2692')));
+        await shown(43);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('جارٍ إعادتك'), findsOneWidget);
+        state = 'online'; until = null; mode = null; version++;
+        await tester.pump(const Duration(seconds: 16));
+      } else {
+        await tapKey(tester, 'captain-43-fig-32:2748');
+        expect(writes.last['state'], 'online');
+      }
+      await shown(1);
+      expect(find.text('متاح الآن'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }

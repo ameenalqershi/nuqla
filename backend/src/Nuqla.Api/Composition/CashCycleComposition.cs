@@ -187,10 +187,21 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 Required<int>(c,"DemandHighAtBasisPoints"),1000),presence);
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
-            if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
+            if(support.GetValue<bool?>("Enabled")==true)
+            {
+                services.AddLiveSupport(support);
+                services.AddScoped<Nuqla.Infrastructure.Support.LiveNoticeAudience>();
+                services.AddScoped<Nuqla.Application.Support.INoticeAudienceAuthority>(s=>s.GetRequiredService<Nuqla.Infrastructure.Support.LiveNoticeAudience>());
+                services.AddScoped<Nuqla.Application.Support.INoticePublicationAuthority>(s=>s.GetRequiredService<Nuqla.Infrastructure.Support.LiveNoticeAudience>());
+                services.AddSupportBroadcast().AddSupportPublicationDispatch();
+                if(Required<bool>(c,"EnableWorkers"))
+                    services.AddSupportPublicationWorker(new(20,TimeSpan.FromSeconds(5),TimeSpan.FromSeconds(60)));
+            }
             if(builder.Configuration.GetValue<bool?>("Reporting:Enabled")==true)
             {
-                services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence);
+                services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence,new(4,
+                    Required<int>(builder.Configuration.GetSection("Reporting"),"TripsPerCaptainPerHour"),
+                    Required<int>(c,"DemandLowBelowBasisPoints"),Required<int>(c,"DemandHighAtBasisPoints"),TimeSpan.FromMinutes(1)));
                 if(builder.Configuration["Reporting:ExportDirectory"] is {Length:>0} exports)
                     services.AddLiveReportExports(exports,builder.Configuration["Reporting:PublicOrigin"],Required<bool>(c,"EnableWorkers"));
             }
@@ -240,9 +251,9 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             }
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
                 app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",
-                    "getSupportSummary","getSupportContact","createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState");
+                    "getSupportSummary","getSupportContact","createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification");
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
-                app.MapReportingOperations("getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport",
+                app.MapReportingOperations("getDashboard","getDemandForecast","getAnalyticsSummary","getTripReport","getRevenueReport",
                     "getPaymentReport","getCaptainReport","getRiderReport");
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
                 app.MapFinancialDashboard();

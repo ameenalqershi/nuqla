@@ -11,7 +11,7 @@ namespace Nuqla.Infrastructure.Identity;
 public static class StaffProvisioning
 {
     private static readonly string[] Trips=["trp-01.listTrips","trp-01.getTrip","map-01.getTripLocation","map-01.getTripRoute","trp-02.getReceipt"];
-    private static readonly string[] Reports=["adm-01.getDashboard","adm-01.getReportSummary","adm-01.getAnalyticsSummary","adm-01.getTripReport",
+    private static readonly string[] Reports=["adm-01.getDashboard","adm-01.getReportSummary","adm-01.getAnalyticsSummary","adm-01.getDemandForecast","adm-01.getTripReport",
         "adm-01.getRevenueReport","adm-01.getCaptainReport","adm-01.getRiderReport","adm-01.getPaymentReport","adm-01.queryReport"];
 
     public static async Task EnsureAsync(NuqlaDbContext db,UserAccount owner,string email,IReadOnlyList<string> all,DateTimeOffset now,CancellationToken ct)
@@ -20,7 +20,7 @@ public static class StaffProvisioning
         [
             ("المدير العام","وصول إداري",[..all]),
             ("مشرف العمليات","إدارة الرحلات والأسطول",[..Trips,..Reports,"dsp-01.listDispatchRules","dsp-01.listDispatchCandidates","dsp-01.reassignTrip",
-                "trp-02.quoteCancellation","trp-01.transitionTrip","map-01.getFleetSnapshot","map-01.listZones"]),
+                "trp-02.quoteCancellation","trp-01.transitionTrip","map-01.getFleetSnapshot","map-01.listZones","eng-02.previewNotification","eng-02.sendNotification"]),
             ("المحاسب","الماليات والتسويات",[..Trips,..Reports,"fin-01.listSettlements","fin-01.getSettlement","fin-01.requestSettlementApproval","fin-01.decideSettlement",
                 "fin-01.getFinancialDashboard","id-02.listApprovals","id-02.getApproval","id-02.decideApproval"]),
             ("موظف الدعم","التذاكر والعملاء",[..Trips,"cus-01.listRiders","cus-01.getRider","eng-02.listTickets","eng-02.getTicket",

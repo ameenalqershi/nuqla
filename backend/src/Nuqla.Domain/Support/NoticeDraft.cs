@@ -8,7 +8,8 @@ namespace Nuqla.Domain.Support;
 public sealed class NoticeDraft
 {
     private NoticeDraft() { }
-    public const int MaxRecipients = 1000;
+    /// <summary>One notice is written to every inbox in one transaction.</summary>
+    public const int MaxRecipients = 10_000;
     public NoticeDraft(Guid creatorId, string title, string body, string audience,
         IReadOnlyCollection<Guid> recipients, DateTimeOffset now, Guid? cityId = null,
         DateTimeOffset? scheduledAt = null)

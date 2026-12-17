@@ -646,7 +646,9 @@
         },
         "until": "2026-12-13T01:00:00.000Z",
         "enabled": true
-      }
+      },
+      "breakUntil": "2026-12-13T01:00:00.000Z",
+      "resumeMode": "manual"
     }
   },
   {
@@ -3640,7 +3642,9 @@
             },
             "until": "2026-12-13T01:00:00.000Z",
             "enabled": true
-          }
+          },
+          "breakUntil": "2026-12-13T01:00:00.000Z",
+          "resumeMode": "manual"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -7158,7 +7162,9 @@
           },
           "until": "2026-12-13T01:00:00.000Z",
           "enabled": true
-        }
+        },
+        "breakUntil": "2026-12-13T01:00:00.000Z",
+        "resumeMode": "manual"
       },
       "acceptanceBasisPoints": 2,
       "payable": {
