@@ -38,6 +38,10 @@ internal static class CaptainPerformanceChecks
         var week = await Work(s => s.ReadAsync(captain, null, null, default));
         Assert.Equal(7, week.Daily.Count);
         Assert.Equal(3, week.Daily.Sum(d => d.Value));
+        // The level counts the trips of 30 days together with the rating, and a new captain starts at bronze.
+        Assert.Equal(("bronze", 50), (week.Tier, week.NextTierTrips)); Assert.InRange(week.TierTrips ?? -1, 0, 3);
+        Assert.Equal(("bronze", (int?)50), CaptainPerformanceService.Tier(500, null)); Assert.Equal(("silver", (int?)120), CaptainPerformanceService.Tier(130, 4.5));
+        Assert.Equal(("gold", (int?)200), CaptainPerformanceService.Tier(199, 4.9)); Assert.Equal(("platinum", (int?)null), CaptainPerformanceService.Tier(200, 4.8));
         Assert.Equal((10000, 0), (week.CompletionBasisPoints, week.CancellationBasisPoints));
         // No offer was ever sent and there is no earlier week: both are missing, not zero.
         Assert.Null(week.AcceptanceBasisPoints); Assert.Null(week.AcceptanceChangeBasisPoints); Assert.Null(week.CancellationChangeBasisPoints);

@@ -265,6 +265,12 @@ final class CaptainMoney extends MoneyDesk {
 
   void choose({PayoutMethod? saved, RiderPaymentProvider? other}) { account = saved; provider = saved == null ? other : null; tell(); }
 
+  /// Corrects the number of a saved account. The server refuses while a withdrawal to it is open.
+  Future<bool> rename(PayoutMethod old, String phone) => run((api) async {
+    final fixed = await api.updatePayoutMethod(id: old.id, ifMatch: '"${old.version ?? 1}"', body: PayoutMethodInput(providerId: old.providerId, accountPhone: phone));
+    return () { accounts = List.unmodifiable([for (final a in accounts) a.id == old.id ? fixed : a]); account = fixed; provider = null; };
+  });
+
   Future<bool> request(Money amount, String? phone) async {
     if (account == null) {
       final p = provider;

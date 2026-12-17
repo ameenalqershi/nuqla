@@ -9,7 +9,7 @@ namespace Nuqla.Application.Promotions;
 /// enforce unique exact code and version concurrency; writes use the unit of work.</summary>
 public interface IPromotionCatalogRepository
 {
-    Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct);
+    Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct, Guid? rider = null);
     Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct);
     Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct);
     void Add(VersionedPromotion promotion);
@@ -39,10 +39,10 @@ public sealed class PromotionCatalogService(IPromotionCatalogRepository reposito
                 throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
             after = parsed;
         }
-        var items = await repository.ListAsync(visibleAt, after, limit + 1, ct);
+        var items = await repository.ListAsync(visibleAt, after, limit + 1, ct, actor.Role == "rider" ? actor.Id : null);
         // Fail closed if a storage implementation breaches the visibility boundary.
         if (visibleAt is DateTimeOffset at && items.Any(p => !p.Terms.Enabled ||
-            p.Terms.ValidFrom > at || p.Terms.ValidTo <= at))
+            p.Terms.ValidFrom > at || p.Terms.ValidTo <= at || p.OwnerId is { } owner && owner != actor.Id))
             throw new AppFault(503, "storage_unavailable", "تعذر قراءة العروض");
         return new PromotionPage(items.Take(limit).Select(Map).ToArray(),
             items.Count > limit ? items[limit - 1].Id.ToString("N") : null);

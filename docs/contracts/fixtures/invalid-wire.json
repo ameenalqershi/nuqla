@@ -21887,6 +21887,132 @@
     }
   },
   {
+    "name": "CaptainPerformance",
+    "variant": "tier wrong type",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "tier": false
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "tier enum",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "tier": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "tierTrips wrong type",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "tierTrips": "not-a-number"
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "tierTrips int32",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "tierTrips": 2147483648
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "nextTierTrips wrong type",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "nextTierTrips": "not-a-number"
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "nextTierTrips int32",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "nextTierTrips": 2147483648
+    }
+  },
+  {
     "name": "ReceivedRating",
     "variant": "missing id",
     "value": {
@@ -40591,6 +40717,33 @@
     }
   },
   {
+    "name": "ReferralRedemption",
+    "variant": "missing code",
+    "value": {}
+  },
+  {
+    "name": "ReferralRedemption",
+    "variant": "null code",
+    "value": {
+      "code": null
+    }
+  },
+  {
+    "name": "ReferralRedemption",
+    "variant": "unknown member",
+    "value": {
+      "code": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "ReferralRedemption",
+    "variant": "code wrong type",
+    "value": {
+      "code": false
+    }
+  },
+  {
     "name": "FraudReviewPage",
     "variant": "missing items",
     "value": {}
@@ -41818,6 +41971,18 @@
       "label": "اختبار NUQLA",
       "maskedAccount": "اختبار NUQLA",
       "active": 0
+    }
+  },
+  {
+    "name": "PayoutMethod",
+    "variant": "version wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "providerId": "12345678-1234-4234-8234-123456789abc",
+      "label": "اختبار NUQLA",
+      "maskedAccount": "اختبار NUQLA",
+      "active": true,
+      "version": "not-a-number"
     }
   },
   {

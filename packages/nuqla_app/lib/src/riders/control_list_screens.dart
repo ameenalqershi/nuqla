@@ -10,6 +10,7 @@ import '../staff/staff_sheets.dart' show chooseFrom;
 import '../support/support_desk.dart';
 import '../trips/trip_history_controller.dart';
 import 'list_filter.dart';
+import '../pricing/application/pricing_edit_controller.dart' show plainNumber;
 import 'rider_directory.dart';
 
 /// What the customer and filter screens need from the running app.
@@ -46,6 +47,14 @@ final class ControlListScreens {
   static String _trips(int n) => switch (n) { 0 => 'لا توجد رحلات', 1 => 'رحلة واحدة', 2 => 'رحلتان', >= 3 && <= 10 => '$n رحلات', _ => '$n رحلة' };
   static String _tickets(int n) => switch (n) { 0 => 'لا توجد تذاكر مفتوحة', 1 => 'تذكرة مفتوحة', 2 => 'تذكرتان مفتوحتان', >= 3 && <= 10 => '$n تذاكر مفتوحة', _ => '$n تذكرة مفتوحة' };
 
+  String _balance({bool full = false}) {
+    String riyals(Money m) => '${plainNumber(m.minorUnits, 2)} ر.ي';
+    if (riders?.canReadWallet != true) return 'خارج صلاحياتك';
+    final w = riders?.wallet;
+    if (w == null) return 'تعذر قراءة الرصيد';
+    return full ? 'المتاح ${riyals(w.available)} • المحجوز ${riyals(w.held)}' : riyals(w.available);
+  }
+
   String text(String key) {
     final x = riders, r = x?.selected;
     if (key.startsWith('control-rider-row-')) {
@@ -59,7 +68,7 @@ final class ControlListScreens {
       'control-rider-filter' => x?.filter.summary(riderStates, 'حسب المدينة والحالة') ?? 'غير متاح',
       'control-rider-name' => value(nameOf),
       'control-rider-reference' => value((r) => 'ID: ${r.referenceNumber} • ${_state(r)}'),
-      'control-rider-wallet' => 'غير متاحة بعد',
+      'control-rider-wallet' => value((_) => _balance()),
       'control-rider-trips' => value((r) => r.cancelledTripCount == 0 ? _trips(r.tripCount) : '${_trips(r.tripCount)} • ${r.cancelledTripCount} ملغاة'),
       'control-rider-tickets' => value((r) => _tickets(r.openTicketCount)),
       'control-rider-account' => value((r) => !_mayChange(r) ? 'خارج صلاحياتك' : r.profile.status == 'suspended' ? 'إعادة تفعيل الحساب' : 'تعليق الحساب'),
@@ -148,7 +157,7 @@ final class ControlListScreens {
           case 3 when host.trips()?.canList == true: _nextTrips = ListFilter(rider: rider); host.go(c, 3);
           case 19 when host.support()?.may('listTickets') == true: _nextTickets = ListFilter(rider: rider); host.go(c, 19);
           case 39 when _mayChange(rider): host.accountNotes().clear(); host.account()!.beginRider(rider); host.go(c, 39);
-          case 16: host.notice(c, 'محفظة العميل غير متاحة بعد');
+          case 16: host.notice(c, _balance(full: true));
           default: host.notice(c, 'هذه البيانات خارج صلاحياتك');
         }
         return true;

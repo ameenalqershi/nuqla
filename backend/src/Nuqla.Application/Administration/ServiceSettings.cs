@@ -21,8 +21,8 @@ public sealed record CollectionDetails(string? Name = null, string? Beneficiary 
 public static class ServiceSettings
 {
     public const string SupportPhone = "support.phone", Demand = "demand.levels", TripsPerCaptain = "demand.trips_per_captain",
-        WeeklyGoal = "captain.weekly_goal", Transfer = "collection.transfer", Wallet = "collection.wallet", Office = "collection.office";
-    public static readonly string[] All = [SupportPhone, Demand, TripsPerCaptain, WeeklyGoal, Transfer, Wallet, Office];
+        WeeklyGoal = "captain.weekly_goal", Transfer = "collection.transfer", Wallet = "collection.wallet", Office = "collection.office", InvitationReward = "invitation.reward";
+    public static readonly string[] All = [SupportPhone, Demand, TripsPerCaptain, WeeklyGoal, InvitationReward, Transfer, Wallet, Office];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
@@ -30,20 +30,21 @@ public static class ServiceSettings
     };
 
     /// <summary>These move company money, so a second person has to agree.</summary>
-    public static bool NeedsSecondPerson(string key) => key is WeeklyGoal or Transfer or Wallet or Office;
+    public static bool NeedsSecondPerson(string key) => key is WeeklyGoal or InvitationReward or Transfer or Wallet or Office;
 
     /// <returns>The one accepted spelling of the value, or null when it is not valid.</returns>
     public static string? Normalize(string key, string? value)
     {
         value = value?.Trim() ?? "";
         if (value.Length > 2000 || value.Any(char.IsControl)) return null;
-        if (value.Length == 0) return key is SupportPhone or WeeklyGoal or Transfer or Wallet or Office ? "" : null;
+        if (value.Length == 0) return key is SupportPhone or WeeklyGoal or InvitationReward or Transfer or Wallet or Office ? "" : null;
         switch (key)
         {
             case SupportPhone: return value.Length is >= 8 and <= 16 && value[0] == '+' && value.Skip(1).All(char.IsAsciiDigit) ? value : null;
             case Demand: return Pair(value) is (var low, var high) && low is >= 100 and < 100_000 && high > low && high <= 100_000 ? $"{low}:{high}" : null;
             case TripsPerCaptain: return Whole(value) is >= 1 and <= 10 and var trips ? $"{trips}" : null;
             case WeeklyGoal: return Pair(value) is (var count, var reward) && count is >= 1 and <= 1000 && reward is >= 100 and <= 100_000_000 ? $"{count}:{reward}" : null;
+            case InvitationReward: return Amount(value) is { } gift ? $"{gift}" : null;
             case Transfer or Wallet or Office:
                 try
                 {
@@ -94,6 +95,9 @@ public static class ServiceSettings
         return result;
     }
 
+    /// <summary>What an inviter earns, in minor units; null when no reward is set.</summary>
+    public static long? Amount(string? value) => Whole(value) is >= 100 and <= 100_000_000 and var minor ? minor : null;
+
     /// <summary>The value as the audit log shows it.</summary>
     public static string Describe(string key, string value)
     {
@@ -104,6 +108,7 @@ public static class ServiceSettings
             case Demand when Pair(value) is (var low, var high): return $"منخفض أقل من {Ratio(low)} • مرتفع من {Ratio(high)}";
             case TripsPerCaptain: return $"{value} رحلات في الساعة";
             case WeeklyGoal when Pair(value) is (var trips, var reward): return $"{trips} رحلة • {reward / 100} ر.ي";
+            case InvitationReward when Amount(value) is { } minor: return $"{minor / 100} ر.ي";
             case Transfer or Wallet or Office when JsonSerializer.Deserialize<CollectionDetails>(value, Json) is { } d:
                 return string.Join(" • ", new[] { d.Name, d.Beneficiary, d.Account, d.Address, d.Hours }.Where(x => !string.IsNullOrEmpty(x)));
             default: return value;

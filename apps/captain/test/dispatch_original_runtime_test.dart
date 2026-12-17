@@ -34,7 +34,7 @@ class DispatchFixture {
   bool wrongCode=false;
   bool rejected=false;
   bool assigned=false;
-  bool collected=false,ratingsEnabled=false;
+  bool collected=false,ratingsEnabled=false,callsEnabled=false;
   final ratingKeys=<String>[];
   late final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       categoryId:categoryId,categoryName:'فئة فعلية',seats:4,
@@ -63,7 +63,8 @@ class DispatchFixture {
     jsonEncode(Problem(typeValue:'https://api.test/errors/$code',title:title,status:status,
       code:code,traceId:'test-trace').toJson()),status,
     headers:{'content-type':'application/problem+json; charset=utf-8'});
-  late final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRatings:ratingsEnabled,
+  final dialled=<String>[];
+  late final deps=AppDependencies(role:'captain',enableCashCycle:true,enableSafety:callsEnabled,dial:(phone)async{dialled.add(phone);return true;},enableTripRatings:ratingsEnabled,
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     transport:MockClient((r) async {
       requests.add(r);
@@ -113,6 +114,9 @@ class DispatchFixture {
               return jsonResponse(trip('completed',5).toJson());
           }
           throw StateError('Unexpected transition');
+        case '/api/v1/trips/$tripId/contact':
+          expect(jsonDecode(r.body),{'party':'rider'});
+          return jsonResponse(ContactSession(contactUri:'tel:+967770000001',expiresAt:now).toJson());
         case '/api/v1/trips/$tripId/rating':
           expect(r.method,'POST');expect(collected,isTrue);
           expect(jsonDecode(r.body),{'score':3});
@@ -221,6 +225,22 @@ void main() {
     expect(f.cashCalls,1);expect(f.collected,isTrue);
     expect(f.actions,['arrive','start','start','complete']);
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 03 calls the rider of the running trip',(tester) async {
+    final f=DispatchFixture()..callsEnabled=true;
+    await f.start(tester);
+    await tapKey(tester,'captain-01-local-5-2-125-144');
+    await tapKey(tester,'captain-02-fig-19:2128');
+    await tapKey(tester,'captain-02-fig-19:2128');
+    expect(find.byKey(const ValueKey('screen-3')),findsOneWidget);
+    expect(find.text('اتصال بالراكب'),findsOneWidget);
+    // The touch area lies on the painted row, not on the map above it.
+    expect(tester.getRect(find.byKey(const ValueKey('safety-call-rider'))).contains(tester.getCenter(find.text('اتصال بالراكب'))),isTrue);
+    await tester.pumpAndSettle(); // shot 3
+    await tapKey(tester,'safety-call-rider');
+    expect(f.dialled,['+967770000001']);
     await tester.pumpWidget(const SizedBox());
   });
 

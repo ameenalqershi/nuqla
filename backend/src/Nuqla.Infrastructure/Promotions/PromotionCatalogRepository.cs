@@ -14,15 +14,16 @@ public class PromotionCatalogRepository(DbContext db) : IPromotionCatalogReposit
     protected IQueryable<VersionedPromotion> Catalog => db.Set<VersionedPromotion>().AsNoTracking();
 
     public async Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt,
-        Guid? after, int take, CancellationToken ct) =>
-        await Catalog.Where(p => (riderVisibleAt == null || (p.Enabled && p.ValidFrom <= riderVisibleAt.Value &&
+        Guid? after, int take, CancellationToken ct, Guid? rider = null) =>
+        // Staff manage the offers to everyone; a personal offer is seen only by its owner.
+        await Catalog.Where(p => (p.OwnerId == null || p.OwnerId == rider) && (riderVisibleAt == null || (p.Enabled && p.ValidFrom <= riderVisibleAt.Value &&
             p.ValidTo > riderVisibleAt.Value)) && (after == null || p.Id.CompareTo(after.Value) > 0))
             .OrderBy(p => p.Id).Take(take).ToListAsync(ct);
 
     public async Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct)
     {
         await LockAsync(ct);
-        var row = await db.Set<VersionedPromotion>().SingleOrDefaultAsync(x => x.Id == id, ct);
+        var row = await db.Set<VersionedPromotion>().SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == null, ct);
         if (row is not null && db.Entry(row).State == EntityState.Unchanged)
         {
             await db.Entry(row).ReloadAsync(ct);

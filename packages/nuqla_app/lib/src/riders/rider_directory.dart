@@ -21,12 +21,17 @@ final class RiderDirectory extends ChangeNotifier {
   ListFilter filter = ListFilter();
   List<RiderAdminSummary> _rows = const [];
   RiderAdminSummary? _selected;
+  Wallet? _wallet;
 
   bool get _live => !_disposed && !auth.busy && !auth.restoring && _session != null && identical(_session, auth.session) && _session!.role == 'control';
   bool may(String permission) => _live && _session!.permissions.contains(permission);
   bool get canList => may('cus-01.listRiders');
   List<RiderAdminSummary> get rows => canList ? _rows : const [];
   RiderAdminSummary? get selected => may('cus-01.getRider') ? _selected : null;
+
+  bool get canReadWallet => may('pay-01.getRiderWallet');
+  /// Null when it could not be read.
+  Wallet? get wallet => canReadWallet && selected != null ? _wallet : null;
 
   Future<void> load([ListFilter? next]) async {
     filter = next ?? ListFilter();
@@ -59,7 +64,13 @@ final class RiderDirectory extends ChangeNotifier {
   Future<bool> open(String id) => _run((api) async {
     final rider = await api.getRider(id: id);
     if (rider.profile.id != id) throw const FormatException('Invalid customer');
-    return () => _selected = rider;
+    Wallet? balance;
+    // The customer's page opens even when the balance cannot be read.
+    if (canReadWallet) {
+      try { balance = await api.getRiderWallet(id: id); } on ApiException catch (_) {}
+      if (balance != null && balance.id != id) throw const FormatException('Invalid wallet');
+    }
+    return () { _selected = rider; _wallet = balance; };
   });
 
   Future<bool> _run(Future<VoidCallback> Function(NuqlaClient) read) async {

@@ -95,6 +95,12 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  op('requestZoneApproval')['x-domain-invariants']=['Create approval proposal only, for a new zone or new values of an existing one. Enabled zones never share a point. Only the neutral price multiplier is accepted: each zone has its own prices.'];
  op('createZone')['x-domain-invariants']=['Apply only the exact unexpired zone proposed by a different staff member of the city, once, with an audit entry. The new zone starts with a copy of the current prices of its city.'];
  op('updateZone')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member of the city, once, with an audit entry. Disabling or new boundaries are refused while a trip of the zone has not started.'];
+ extend('CaptainPerformance','tier?:enum:bronze|silver|gold|platinum tierTrips?:int nextTierTrips?:int');
+ A('PAY-01','control','get','/riders/{id}/wallet','getRiderWallet',null,'Wallet');
+ op('getRiderWallet')['x-domain-invariants']=['Balance only, inside the staff member\'s city, with an audit entry.'];
+ define('ReferralRedemption','code:str');
+ A('ENG-01','rider','post','/referral/redemptions','redeemReferral','ReferralRedemption','Referral');
+ op('redeemReferral')['x-domain-invariants']=['Names who invited this rider, once, within 14 days of joining and before a first completed trip. Repeating the same code changes nothing. The inviter is rewarded only after that trip, with a personal single-use offer, and only while staff have set an amount.'];
  // Settings staff change in the app. Those that move company money wait for a second person.
  extend('Setting','pendingValue?:str pendingByName?:str pendingMine?:bool pendingExpiresAt?:time');
  extend('SettingInput','approve?:bool');
@@ -119,7 +125,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('TopUpQuote','id:uuid amount:Money fee:Money total:Money expiresAt:time');
  define('TransferQuote','id:uuid recipientDisplayName:str maskedRecipient:str amount:Money fee:Money total:Money expiresAt:time');
  define('TransferQuoteRequest','recipientPhone:str amount:Money notes?:str');
- define('PayoutMethod','id:uuid providerId:uuid label:str maskedAccount:str active:bool');
+ define('PayoutMethod','id:uuid providerId:uuid label:str maskedAccount:str active:bool version?:long');
  define('PayoutMethodInput','providerId:uuid accountPhone:str');
  define('PaymentReceipt','paymentId:uuid reference:str amount:Money fee:Money total:Money providerName?:str status:str occurredAt:time');
  define('SettlementDecision','decision:enum:approve|reject reasonCode?:str payoutMethodId?:uuid externalReference?:str collectionMethod?:enum:transfer|wallet|office');
@@ -145,6 +151,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('FIN-01','captain','get','/payout-methods','listPayoutMethods',null,'PayoutMethod',pg);
  A('FIN-01','captain','post','/payout-methods','createPayoutMethod','PayoutMethodInput','PayoutMethod',idem);
  A('FIN-01','captain','put','/payout-methods/{id}','updatePayoutMethod','PayoutMethodInput','PayoutMethod',ver);
+ op('updatePayoutMethod')['x-domain-invariants']=['Refused while a withdrawal to this account is open. Earlier withdrawals keep the account they were paid to.'];
  A('FIN-01','captain|control','get','/withdrawals/{id}','getWithdrawal',null,'Withdrawal');
  A('FIN-01','captain','delete','/expenses/{id}','deleteExpense',null,null);
  A('FIN-01','captain','get','/expenses/summary','getExpenseSummary',null,'ExpenseSummary',{filter:[['from','time'],['to','time']]});

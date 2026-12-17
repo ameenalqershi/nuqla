@@ -45,11 +45,22 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         return new(trip.Id,trip.RiderId,captain,trip.Version,assigned,true,target);
     }
 
-    public async Task<Trip> GetAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
+    /// <summary>What happened to the trip, oldest first, for staff of its city.</summary>
+    public async Task<TripStatusEventPage> EventsAsync(AuthenticatedActor actor,Guid id,string? cursor,int limit,CancellationToken ct)
+    {
+        if(actor.Role!="control")throw AppFault.Forbidden();
+        var from=0;
+        if(limit is <1 or >100||cursor is not null&&(!int.TryParse(cursor,System.Globalization.NumberStyles.None,null,out from)||from<1))throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+        var all=(await GetAsync(actor,id,"adm-02.getTripEvents",ct)).Timeline;
+        return new(all.Skip(from).Take(limit).ToArray(),from+limit<all.Count?$"{from+limit}":null);
+    }
+
+    public Task<Trip> GetAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)=>GetAsync(actor,id,"trp-01.getTrip",ct);
+    private async Task<Trip> GetAsync(AuthenticatedActor actor,Guid id,string permission,CancellationToken ct)
     {
         Validate(actor,id);
         await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
-        var (trip,session)=await ReadOwnedAsync(actor,id,"trp-01.getTrip",ct);
+        var (trip,session)=await ReadOwnedAsync(actor,id,permission,ct);
         var quote=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId &&
             q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
         var snapshot=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);

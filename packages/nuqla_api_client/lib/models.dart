@@ -169,6 +169,7 @@ export 'models/category_proposal.dart';
 export 'models/zone_change_request.dart';
 export 'models/zone_proposal.dart';
 export 'models/zone_proposal_page.dart';
+export 'models/referral_redemption.dart';
 export 'models/fraud_review_page.dart';
 export 'models/dispatch_candidate_page.dart';
 export 'models/top_up_quote.dart';

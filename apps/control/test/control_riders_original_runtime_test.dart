@@ -12,7 +12,7 @@ import 'control_trip_original_runtime_test.dart' show controlSession, ready, act
 Finder screen(int n) => find.byKey(ValueKey('screen-$n'));
 const cityId = 'c2000000-1111-4111-8111-111111111111';
 const all = ['cus-01.listRiders', 'cus-01.getRider', 'id-02.changeRiderAccount', 'trp-01.listTrips', 'trp-01.getTrip', 'eng-02.listTickets',
-  'cap-01.listCaptains', 'cap-01.getCaptainById'];
+  'cap-01.listCaptains', 'cap-01.getCaptainById', 'pay-01.getRiderWallet'];
 
 void main() {
   late List<http.Request> sent;
@@ -40,6 +40,7 @@ void main() {
         return switch (path) {
           '/riders' => jsonResponse(RiderAdminSummaryPage(items: r.url.queryParameters['status'] == 'suspended' ? [] : [rider(riderId, 'راكب حقيقي', 28)]).toJson()),
           '/riders/$riderId' => jsonResponse(rider(riderId, 'راكب حقيقي', 28).toJson()),
+          '/riders/$riderId/wallet' => jsonResponse(Wallet(id: riderId, available: const Money(minorUnits: 2500000, currency: 'YER'), held: const Money(minorUnits: 50000, currency: 'YER'), version: 4, updatedAt: DateTime.utc(2026)).toJson()),
           '/trips' => jsonResponse(TripPage(items: [actualTrip()]).toJson()),
           '/tickets' => jsonResponse(const TicketPage(items: []).toJson()),
           '/captains' => jsonResponse(const CaptainPage(items: []).toJson()),
@@ -64,7 +65,7 @@ void main() {
     expect(last('/riders'), {'limit': '3'});
     for (final sample in ['أحمد محمد', 'نور علي', 'محمد سالم']) { expect(find.text(sample), findsNothing); }
     await tapKey(tester, 'control-09-fig-19:2250'); await ready(tester, screen(10));
-    for (final text in ['راكب حقيقي', 'ID: R-1A2B3C4D • نشط', 'غير متاحة بعد', '28 رحلة • 2 ملغاة', 'تذكرة مفتوحة', 'تعليق الحساب']) {
+    for (final text in ['راكب حقيقي', 'ID: R-1A2B3C4D • نشط', '25000 ر.ي', '28 رحلة • 2 ملغاة', 'تذكرة مفتوحة', 'تعليق الحساب']) {
       expect(find.text(text), findsOneWidget);
     }
     expect(find.text('YER 25,000'), findsNothing);

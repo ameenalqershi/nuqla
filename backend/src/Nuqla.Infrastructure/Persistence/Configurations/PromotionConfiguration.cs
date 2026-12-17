@@ -29,6 +29,7 @@ public static class PromotionConfiguration
         p.Property(x => x.Eligibility).HasConversion<string>().HasMaxLength(16);
         p.Property(x => x.Version).IsConcurrencyToken();
         p.HasIndex(x => x.Code).IsUnique();
+        p.HasIndex(x => x.OwnerId);
         p.HasIndex(x => new { x.Enabled, x.ValidFrom, x.ValidTo });
 
         var r = model.Entity<CouponRedemption>();

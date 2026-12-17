@@ -47,7 +47,7 @@ public sealed class PromotionRepository(DbContext db, IRiderCouponTripFactsSourc
 
     private async Task<CouponBookingSnapshot?> ReadFactsAsync(Guid riderId, Guid? quoteId, string code, CancellationToken ct)
     {
-        var promotion = await Catalog.SingleOrDefaultAsync(x => x.Code == code, ct);
+        var promotion = await Catalog.SingleOrDefaultAsync(x => x.Code == code && (x.OwnerId == null || x.OwnerId == riderId), ct);
         if (promotion is null) return null;
         var trip = await trips.ReadAsync(riderId, ct);
         if (trip.RiderId != riderId || trip.CompletedTrips < 0)

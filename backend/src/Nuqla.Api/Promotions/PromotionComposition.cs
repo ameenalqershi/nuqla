@@ -1,4 +1,7 @@
+using Nuqla.Api.Http;
 using Nuqla.Api.Pricing;
+using Nuqla.Contracts.V1;
+using Npgsql;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Promotions;
 using Nuqla.Infrastructure.Persistence;
@@ -11,7 +14,7 @@ namespace Nuqla.Api.Promotions;
 public static class PromotionComposition
 {
     /// <summary>Call before AddCashTripBooking, which then accepts coupons.</summary>
-    public static void AddPromotions(this IServiceCollection services, IConfiguration section)
+    public static void AddPromotions(this IServiceCollection services, IConfiguration section, bool workers)
     {
         var perRider = section.GetValue<int?>("MaximumUsesPerRider") ?? 0;
         if (perRider is < 1 or > 1000) throw new InvalidOperationException("Promotions:MaximumUsesPerRider must be 1 to 1000.");
@@ -30,6 +33,11 @@ public static class PromotionComposition
         services.AddScoped<ReferralProvisioningParticipant>();
         services.AddScoped<IReferralReader, RiderInvitationReader>();
         services.AddScoped<ReferralReadService>();
+        services.AddScoped<IReferralAttributionRepository>(s => s.GetRequiredService<ReferralProfileStore>());
+        services.AddScoped(s => new ReferralSignupParticipant(s.GetRequiredService<IReferralAttributionRepository>(), s.GetRequiredService<IReferralIdentitySource>(),
+            s.GetRequiredService<TimeProvider>(), InvitationService.AttributionWindow));
+        services.AddScoped<InvitationService>();
+        if (workers) services.AddHostedService<InvitationWorker>();
         services.AddScoped<IIncentiveReader, WeeklyGoalReader>();
         services.AddScoped<IncentiveReadService>();
     }
@@ -37,7 +45,29 @@ public static class PromotionComposition
     public static void MapPromotions(this IEndpointRouteBuilder app)
     {
         app.MapPromotionOperations("listPromotions", "createPromotion", "updatePromotion", "checkCoupon", "getReferral", "listIncentives");
+        app.MapPost("/api/v1/referral/redemptions", async (HttpContext c, System.Text.Json.JsonElement body, InvitationService s, CancellationToken ct) =>
+            Results.Ok(await s.RedeemAsync(PromotionEndpoints.Actor(c), RequestContracts.Decode<ReferralRedemption>(body), ct))).ForOperation("redeemReferral");
         // The code is not looked up: the page is the same for everyone and reveals nothing.
         app.MapGet("/invite/{code}", (HttpContext c, InvitePage page) => page.Write(c)).AllowAnonymous().ExcludeFromDescription();
+    }
+}
+
+internal sealed class InvitationWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<InvitationWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<InvitationService>().RewardAsync(stoppingToken);
+            }
+            catch (Exception e) when (e is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException } or Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                logger.LogWarning("Invitation rewards deferred by a database failure");
+            }
+        }
     }
 }

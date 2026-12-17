@@ -3,8 +3,10 @@ namespace Nuqla.Domain.Promotions;
 public sealed class VersionedPromotion
 {
     private VersionedPromotion() { }
-    public VersionedPromotion(PromotionTerms terms, long version = 1)
+    public VersionedPromotion(PromotionTerms terms, long version = 1, Guid? owner = null)
     {
+        if (owner == Guid.Empty) throw new ArgumentException("Invalid offer owner", nameof(owner));
+        OwnerId = owner;
         ArgumentNullException.ThrowIfNull(terms);
         if (version < 1) throw new ArgumentOutOfRangeException(nameof(version));
         Id = terms.Id;
@@ -13,6 +15,8 @@ public sealed class VersionedPromotion
     }
 
     public Guid Id { get; private set; }
+    /// <summary>Null for an offer to everyone; otherwise the only rider who sees and uses it.</summary>
+    public Guid? OwnerId { get; private set; }
     public string Code { get; private set; } = "";
     public string Title { get; private set; } = "";
     public DateTimeOffset ValidFrom { get; private set; }

@@ -24,7 +24,7 @@ public sealed class PromotionCatalogServiceTests
         public DateTimeOffset? VisibleAt { get; private set; }
         public Guid? After { get; private set; }
         public int Take { get; private set; }
-        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct)
+        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct, Guid? rider = null)
         {
             VisibleAt = riderVisibleAt; After = after; Take = take;
             return Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Take(take).ToArray());

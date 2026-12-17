@@ -116,4 +116,39 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('original 40 calls one of the two people of a running trip',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final asked=<String>[],dialled=<String>[];
+    final deps=AppDependencies(role:'control',enableControlTripRead:true,enableSafety:true,safetyAlertInterval:const Duration(hours:1),
+      dial:(phone)async{dialled.add(phone);return true;},
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession([...permissions,'saf-01.createTripContact']),
+      transport:MockClient((r)async{
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(items:[actualTrip()]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId/contact'){
+          asked.add((jsonDecode(r.body) as Map)['party'] as String);
+          return jsonResponse(ContactSession(contactUri:'tel:+967770000002',expiresAt:DateTime.now().toUtc()).toJson());
+        }
+        return jsonResponse(actualTrip().toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:1,dependencies:deps));
+    await ready(tester,find.byKey(const ValueKey('screen-1')));
+    await tapKey(tester,'control-01-fig-19:2427');
+    await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
+    await tapKey(tester,'control-03-fig-19:2208');
+    await ready(tester,find.byKey(const ValueKey('screen-4')));
+    await tapKey(tester,'control-04-fig-19:2218');
+    await ready(tester,find.byKey(const ValueKey('screen-40')));
+    await tapKey(tester,'control-40-fig-19:2222');
+    await ready(tester,find.text('الكابتن كابتن حقيقي'));
+    expect(asked,isEmpty);
+    await tester.tap(find.text('الكابتن كابتن حقيقي'));await tester.pumpAndSettle();
+    for(var i=0;i<40&&dialled.isEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:10)));await tester.pump();
+    }
+    expect((asked.single,dialled.single),('captain','+967770000002'));
+    expect(find.byKey(const ValueKey('screen-40')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

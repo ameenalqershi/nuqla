@@ -43,6 +43,10 @@ void main() {
         }
         if (path == '/private/report-exports/$job') {
           expect(r.headers['Authorization'], startsWith('Bearer '));
+          if (r.headers['Accept'] == 'application/pdf') {
+            return http.Response.bytes(utf8.encode('%PDF-1.7 %%EOF'), 200, headers: {'content-type': 'application/pdf', 'content-disposition': 'attachment; filename=r.pdf',
+              'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff'});
+          }
           final bytes = Uint8List.fromList(utf8.encode('"المعرّف","البيان"\n'));
           return http.Response.bytes(bytes, 200, headers: {'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename=r.csv',
             'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff'});
@@ -104,6 +108,21 @@ void main() {
     // The figures of the open report are still there behind the file.
     Navigator.of(tester.element(screen(53))).pop(); await tester.pumpAndSettle();
     expect(find.text('21'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a report is also saved as a PDF file', (tester) async {
+    await open(tester);
+    await choose(tester, 'control-22-fig-32:2862', 'تقرير الكباتن'); await ready(tester, screen(36));
+    await choose(tester, 'control-36-report-format', 'ملف PDF للطباعة والمشاركة');
+    await ready(tester, find.text('PDF'));
+    await tapKey(tester, 'control-36-fig-32:2886'); await ready(tester, screen(53));
+    expect((jsonDecode(sent.firstWhere((r) => r.url.path == '/api/v1/reports/exports').body) as Map)['exportFormat'], 'pdf');
+    await tapKey(tester, 'control-53-fig-32:2906');
+    for (var i = 0; i < 20 && saved.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10))); await tester.pump();
+    }
+    expect((saved.single.$1.endsWith('.pdf'), saved.single.$2), (true, 'application/pdf'));
     await tester.pumpWidget(const SizedBox());
   });
 

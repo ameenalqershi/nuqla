@@ -225,7 +225,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSafety) {
       final desk = _safety = SafetyDesk(auth, dependencies.sessionApi, alertInterval: role == 'control' ? dependencies.safetyAlertInterval : null)..addListener(_changed);
       if (role == 'control') desk.onAlert = _safetyAlert;
-      _safetyScreens = SafetyScreens(desk, SafetyHost(role: role, trip: () => _trackingTrip, trustedPhone: () => profile.profile?.emergencyPhone,
+      _safetyScreens = SafetyScreens(desk, SafetyHost(role: role, trip: () => role == 'control' ? _controlTrips?.selected : _trackingTrip, trustedPhone: () => profile.profile?.emergencyPhone,
         notice: _notice, go: _go, here: _currentRoute, notes: () => field('safety-notes'), dial: dependencies.dial, openLink: dependencies.openLink,
         callSupport: (c) async { if (_support != null) { await _supportContact(c); } else { _notice(c, 'رقم الدعم غير متاح الآن'); } }));
     }
@@ -1719,6 +1719,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'captain-trip-pickup' => trip.pickup.label,
       'captain-trip-destination' => trip.destination.label,
       'captain-trip-eta' => dependencies.enableTripTracking ? (_trackingDistanceEta??'المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
+      'captain-trip-unavailable' => _safetyScreens?.text('safety-call-rider') ?? 'الاتصال غير متاح',
       'captain-trip-wait' => _waitedText(trip),
       'captain-trip-remaining' => _trackingDistanceEta??'المسار غير متاح',
       'captain-trip-fare' => trip.finalFare == null ? '—' : _money(tripDue(trip)),
@@ -2678,7 +2679,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _openReport = null;
       _exportKind = null;
       _exportedAs = null;
-      _toFile = false;
+      _format = null;
     }
   }
 
@@ -2747,8 +2748,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   /// The report chosen for a file, whether 36 makes a file or shows figures,
   /// and the choices the current file was asked for with.
   String? _exportKind;
-  bool _toFile = false;
-  (String, int, String?)? _exportedAs;
+  /// 'csv' or 'pdf'; null shows the report on the screen.
+  String? _format;
+  bool get _toFile => _format != null;
+  (String, int, String?, String)? _exportedAs;
   bool _exporting = false;
   bool get _canExport => _mayReport('createExport') && _mayReport('getExport') &&
       dependencies.saveFile != null && _reporting?.artifactTransport != null;
@@ -2757,7 +2760,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   Future<void> _exportReport(BuildContext c) async {
     final kind = _exportKind, reporting = _reporting!;
     if (kind == null || _exporting) return;
-    final wanted = (kind, _reportDays, _reportCity?.id);
+    final wanted = (kind, _reportDays, _reportCity?.id, _format!);
     final session = auth.session;
     _exporting = true;
     _changed();
@@ -2769,7 +2772,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         final now = DateTime.now().toUtc();
         reporting.selectForExport(ReportRequest(kind: kind, from: now.subtract(Duration(days: _reportDays)), to: now, cityId: _reportCity?.id));
         _exportedAs = wanted;
-        await reporting.createExport('csv');
+        await reporting.createExport(_format!);
       }
       for (var i = 0; i < 30 && reporting.exportError == null && const {'queued', 'running'}.contains(reporting.exportStatus); i++) {
         await Future<void>.delayed(dependencies.documentScanInterval);
@@ -2823,8 +2826,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         'report-filter-period' => reportPeriods[_reportDays]!,
         'report-filter-city' => _reportCity?.name ?? 'كل المدن المتاحة لك',
         'report-filter-category' => 'كل الأنواع',
-        'report-filter-formats' => 'CSV',
-        'report-filter-format' => _toFile ? 'CSV' : 'عرض على الشاشة',
+        'report-filter-formats' => 'PDF • CSV',
+        'report-filter-format' => _format?.toUpperCase() ?? 'عرض على الشاشة',
         _ => _exporting ? 'جارٍ إنشاء الملف…' : _toFile ? 'تصدير ${reportNames[_exportKind]?.split(' ').last ?? 'التقرير'}' : 'عرض التقرير',
       });
       // The original button text box is only as wide as its sample text.
@@ -2906,7 +2909,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if (kind == null || !_currentRoute(c)) return true;
       _openReport = null;
       _exportKind = kind;
-      _toFile = true;
+      _format = 'csv';
       _go(c, 36);
       return true;
     }
@@ -2921,7 +2924,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (reportKinds.containsKey(screen) && target == 36) {
       _exportKind = reportKinds[screen];
-      _toFile = false;
+      _format = null;
     }
     if (screen == 1 && (target == 22 || target == 27) || screen == 22 && reportKinds.containsKey(target) ||
         reportKinds.containsKey(screen) && target == 36) {
@@ -2933,9 +2936,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     switch (action.id) {
       case 'control-36-report-format':
         if (!_canExport) { _notice(c, 'لا تملك صلاحية تصدير التقارير'); return true; }
-        if (_openReport == null) { _notice(c, 'الملف بصيغة CSV، ويُفتح في Excel'); return true; }
-        final file = await chooseFrom(c, 'الصيغة', const [(false, 'عرض على الشاشة'), (true, 'ملف CSV يُفتح في Excel')]);
-        if (file != null) _toFile = file;
+        final file = await chooseFrom(c, 'الصيغة', [if (_openReport != null) ('', 'عرض على الشاشة'), ('pdf', 'ملف PDF للطباعة والمشاركة'), ('csv', 'ملف CSV يُفتح في Excel')]);
+        if (file != null) _format = file.isEmpty ? null : file;
       case 'control-36-report-period':
         final days = await chooseFrom(c, 'الفترة', [for (final e in reportPeriods.entries) (e.key, e.value)]);
         if (days != null) _reportDays = days;
@@ -4151,6 +4153,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           else if(a.id==_cancelRow&&x?.canQuote(t)==true)ScreenAction(a.id,'إلغاء الرحلة',a.rect,a.target)
           else if(a.id==_proceed&&quoted&&x?.canConfirm(t)==true)
             ScreenAction(a.id,_controlTripText('control-trip-proceed'),a.rect,a.target)
+          else if(a.id=='control-40-fig-19:2222'&&_safetyScreens!=null)a
           else if(a.target==69&&a.id!=_cancelRow&&(a.id!=_proceed||!quoted))a];
       }
       if(screen.number==4||screen.number==40){

@@ -2,12 +2,15 @@ using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
+using Nuqla.Domain.Wallets;
 using Nuqla.Infrastructure.Authorization;
 using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Wallets;
 
 namespace Nuqla.Infrastructure.Profiles;
 
@@ -61,6 +64,24 @@ public sealed class RiderDirectoryService(NuqlaDbContext db, TimeProvider clock)
             var rows = await SummariesAsync(actor.Id, permission, db.Set<UserAccount>().AsNoTracking()
                 .Where(a => a.Id == id && a.Role == "rider" && scope.Contains(a.Id)), ct);
             return rows.Count == 1 ? rows[0] : throw AppFault.Missing();
+        }, ct);
+    }
+
+    /// <summary>The balance only, never the movements. Each look is in the audit log.</summary>
+    public Task<Wallet> WalletAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
+    {
+        const string permission = "pay-01.getRiderWallet";
+        return ReadAsync(actor, permission, async scope =>
+        {
+            var created = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == id && a.Role == "rider" && scope.Contains(a.Id))
+                .Select(a => (DateTimeOffset?)a.CreatedAt).SingleOrDefaultAsync(ct) ?? throw AppFault.Missing();
+            var (available, held) = await new WalletBook(db, clock).BalanceAsync(id, ct);
+            var mine = db.Set<WalletPosting>().AsNoTracking().Where(p => p.ToOwnerId == id || p.FromOwnerId == id);
+            var wallet = new Wallet(id, new(available, "YER"), new(held, "YER"), await mine.LongCountAsync(ct) + 1,
+                await mine.MaxAsync(p => (DateTimeOffset?)p.OccurredAt, ct) ?? created);
+            db.Add(new AuditEntry(actor.Id, "rider.wallet", "rider", id, null, Reference(id), clock.GetUtcNow()));
+            await db.SaveChangesAsync(ct);
+            return wallet;
         }, ct);
     }
 

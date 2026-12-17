@@ -85,7 +85,7 @@ public sealed class PromotionHttpTests
         public bool ReturnInvisibleCatalogRow { get; set; }
         public bool ReturnInconsistentCouponCounts { get; set; }
         public bool ReturnInvalidReferralUrl { get; set; }
-        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct) =>
+        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct, Guid? rider = null) =>
             Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => ReturnInvisibleCatalogRow || visibleAt is null ||
                 (x.Enabled && x.ValidFrom <= visibleAt && x.ValidTo > visibleAt))
                 .Where(x => after is null || x.Id.CompareTo(after.Value) > 0).OrderBy(x => x.Id).Take(take).ToArray());
