@@ -60,7 +60,13 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
     }
 
     public Task<DutySnapshot> SetHomewardAsync(AuthenticatedActor actor, HomewardMode request,
-        long version, CancellationToken ct)
+        long version, CancellationToken ct) => HomewardAsync(actor, request, version, false, ct);
+
+    public Task<DutySnapshot> StageHomewardAsync(AuthenticatedActor actor, HomewardMode request,
+        long dutyVersion, CancellationToken ct) => HomewardAsync(actor, request, dutyVersion, true, ct);
+
+    private Task<DutySnapshot> HomewardAsync(AuthenticatedActor actor, HomewardMode request,
+        long version, bool staged, CancellationToken ct)
     {
         RequireCaptain(actor);
         return MutateAsync(actor.Id, version, async (duty, now) =>
@@ -79,7 +85,7 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
                 throw AppFault.Forbidden();
             duty.SetHomeward(version,
                 new HomeDestination(request.Destination.Latitude, request.Destination.Longitude, request.Until), now);
-        }, ct);
+        }, ct, staged);
     }
 
     private async Task<DutySnapshot> MutateAsync(Guid captainId, long version,

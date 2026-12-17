@@ -24,7 +24,7 @@ public sealed class VerifiedCaptainDutyService(NuqlaDbContext db,TimeProvider cl
         var result=await ObserveAsync(actor.Id,ct);
         RequireLive(expires);
         await tx.CommitAsync(ct);
-        return result.Captain;
+        return Own(result);
     }
 
     public async Task<Captain> SetAvailabilityAsync(AuthenticatedActor actor,Availability request,long version,CancellationToken ct)
@@ -45,8 +45,33 @@ public sealed class VerifiedCaptainDutyService(NuqlaDbContext db,TimeProvider cl
             throw new AppFault(409,"state_conflict","تغيرت أهلية الكابتن أثناء الإجراء");
         RequireLive(expires);
         await tx.CommitAsync(ct);
-        return after.Captain;
+        return Own(after);
     }
+
+    /// <summary>Sends the captain only trips that bring them closer to a chosen place, until
+    /// the given time, the next accepted trip, or the end of work.</summary>
+    public async Task<Captain> SetHomewardAsync(AuthenticatedActor actor,HomewardMode request,long version,CancellationToken ct)
+    {
+        Validate(actor);
+        if(version<1)throw AppFault.Invalid("إصدار البيانات غير صالح");
+        var now=clock.GetUtcNow();
+        if(request.Enabled&&(request.Until<=now||request.Until>now.AddHours(12)))
+            throw AppFault.Invalid("اختر وقتًا خلال 12 ساعة");
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(FleetTransaction.LockKey,ct);
+        var expires=await fence.LockLiveCaptainAsync(actor,ct);
+        var before=await ObserveAsync(actor.Id,ct);
+        if(before.Captain.Version!=version)throw AppFault.Version();
+        if(before.Captain.Availability!="online")throw new AppFault(409,"state_conflict","ابدأ العمل أولًا ثم فعّل وضع العودة");
+        await dutyService.StageHomewardAsync(actor,request,before.DutyVersion,ct);
+        await db.SaveChangesAsync(ct);
+        var after=await ObserveAsync(actor.Id,ct);
+        RequireLive(expires);
+        await tx.CommitAsync(ct);
+        return Own(after);
+    }
+
+    private Captain Own(CaptainProjection value)=>value.Homeward is {} home&&home.Until>clock.GetUtcNow()
+        ?value.Captain with{Homeward=new HomewardMode(Destination:new GeoPoint(home.Latitude,home.Longitude),Until:home.Until,Enabled:true)}:value.Captain;
 
     private Task<CaptainProjection> ObserveAsync(Guid captain,CancellationToken ct)=>
         new CaptainProjectionReader(db,duties,catalog,eligibility,documents).ObserveAsync(captain,ct);

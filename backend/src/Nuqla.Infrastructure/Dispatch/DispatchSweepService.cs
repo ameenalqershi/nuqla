@@ -7,6 +7,8 @@ using Nuqla.Application.Trips;
 using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Trips;
 using Nuqla.Domain.Geography;
+using StoredQuote=Nuqla.Domain.Pricing.FareQuote;
+using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 
@@ -42,7 +44,7 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
                 await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct))
                 open.Add(candidate.CaptainId,candidate);
         var issued=0;
-        foreach(var (candidate,estimate) in await SelectAsync(open,old,facts.CanonicalPickup,rules,ct))
+        foreach(var (candidate,estimate) in await SelectAsync(tripId,open,old,facts.CanonicalPickup,rules,ct))
         {
             try
             {
@@ -65,16 +67,28 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
     /// <summary>The captains to offer now, best first. The order by straight line, rating and
     /// recent trips decides whose road time is asked for, because each question costs money
     /// and time; the road answers then decide. No transaction is held over provider calls.</summary>
-    private async Task<IReadOnlyList<(FleetCandidate,PickupEstimate)>> SelectAsync(Dictionary<Guid,FleetCandidate> open,
+    private async Task<IReadOnlyList<(FleetCandidate,PickupEstimate)>> SelectAsync(Guid tripId,Dictionary<Guid,FleetCandidate> open,
         List<DispatchOffer> history,GeoCoordinate pickup,DispatchRuleValues rules,CancellationToken ct)
     {
         var offered=history.Select(o=>o.CaptainId).ToHashSet();
         var ids=open.Keys.ToArray();
-        var distances=(await db.Set<CaptainLocationRow>().AsNoTracking().Where(l=>ids.Contains(l.CaptainId)).ToListAsync(ct))
-            .ToDictionary(l=>l.CaptainId,l=>pickup.DistanceMetersTo(new(l.Latitude,l.Longitude)));
+        var places=(await db.Set<CaptainLocationRow>().AsNoTracking().Where(l=>ids.Contains(l.CaptainId)).ToListAsync(ct))
+            .ToDictionary(l=>l.CaptainId,l=>new GeoCoordinate(l.Latitude,l.Longitude));
+        var now=clock.GetUtcNow();
+        var homeward=await db.Set<FleetDutyRecord>().AsNoTracking().Where(d=>ids.Contains(d.CaptainId)&&d.HomeUntil>now).ToListAsync(ct);
+        if(homeward.Count>0)
+        {
+            var route=(await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.ConsumedBookingId==tripId,ct))?.RouteEvidence;
+            foreach(var duty in homeward)
+                if(route is null||!places.TryGetValue(duty.CaptainId,out var captain)||
+                    !HomewardRule.Suits(captain,new(duty.HomeLatitude!.Value,duty.HomeLongitude!.Value),new(route.DestinationLatitude,route.DestinationLongitude)))
+                    open.Remove(duty.CaptainId);
+        }
+        ids=[..open.Keys];
+        var distances=places.Where(p=>open.ContainsKey(p.Key)).ToDictionary(p=>p.Key,p=>pickup.DistanceMetersTo(p.Value));
         var ratings=await db.Set<TripParticipantRating>().AsNoTracking().Where(r=>ids.Contains(r.RecipientId)&&r.ActorRole=="rider")
             .GroupBy(r=>r.RecipientId).Select(g=>new{Captain=g.Key,Score=g.Average(r=>(double)r.Score)}).ToDictionaryAsync(r=>r.Captain,r=>r.Score,ct);
-        var since=clock.GetUtcNow()-TimeSpan.FromDays(1);
+        var since=now-TimeSpan.FromDays(1);
         var recent=await db.Set<DispatchOffer>().AsNoTracking().Where(o=>ids.Contains(o.CaptainId)&&o.State==DispatchOfferState.Accepted&&o.ResolvedAt>=since)
             .GroupBy(o=>o.CaptainId).Select(g=>new{Captain=g.Key,Count=g.Count()}).ToDictionaryAsync(r=>r.Captain,r=>r.Count,ct);
         DispatchCandidateFacts Facts(Guid id,double eta,double distance)=>
@@ -84,19 +98,19 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
         // A captain who already holds this offer only needs it refreshed and takes no new place.
         foreach(var id in ids.Where(offered.Contains))
             if(await geography.GetPickupEstimateAsync(id,pickup,ct) is {} estimate)chosen.Add((open[id],estimate));
-        var places=rules.MaxAttempts-offered.Count;
-        if(places<1)return chosen;
+        var free=rules.MaxAttempts-offered.Count;
+        if(free<1)return chosen;
         var near=DispatchRanking.Order([..distances.Where(d=>!offered.Contains(d.Key)&&d.Value<=rules.RadiusMeters)
             .Select(d=>Facts(d.Key,d.Value,d.Value))],rules);
         var estimates=new Dictionary<Guid,PickupEstimate>();
         var started=clock.GetTimestamp();
         foreach(var candidate in near)
         {
-            if(estimates.Count>=places+ExtraEstimates||estimates.Count>0&&clock.GetElapsedTime(started)>EstimateWindow)break;
+            if(estimates.Count>=free+ExtraEstimates||estimates.Count>0&&clock.GetElapsedTime(started)>EstimateWindow)break;
             if(await geography.GetPickupEstimateAsync(candidate.CaptainId,pickup,ct) is {} estimate)estimates.Add(candidate.CaptainId,estimate);
         }
         chosen.AddRange(DispatchRanking.Order([..estimates.Values.Select(e=>Facts(e.CaptainId,e.DurationSeconds,e.DistanceMeters))],rules)
-            .Take(places).Select(c=>(open[c.CaptainId],estimates[c.CaptainId])));
+            .Take(free).Select(c=>(open[c.CaptainId],estimates[c.CaptainId])));
         return chosen;
     }
     private const int ExtraEstimates=3;

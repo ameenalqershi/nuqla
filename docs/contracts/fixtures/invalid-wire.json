@@ -4769,6 +4769,19 @@
     }
   },
   {
+    "name": "Captain",
+    "variant": "homeward wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "homeward": false
+    }
+  },
+  {
     "name": "Availability",
     "variant": "missing state",
     "value": {}

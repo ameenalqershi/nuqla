@@ -33,6 +33,13 @@ public static class VerifiedCaptainDutyRegistration
             VerifiedCaptainDutyService service,CancellationToken ct)=>
             Versioned(c,await service.SetAvailabilityAsync(Actor(c),RequestContracts.Decode<Availability>(body),c.Version(),ct)))
             .ForOperation("setAvailability");
+        app.MapPut("/api/v1/captains/me/homeward-mode",async(HttpContext c,JsonElement body,VerifiedCaptainDutyService service,CancellationToken ct)=>
+        {
+            var request=RequestContracts.Decode<HomewardMode>(body);
+            var captain=await service.SetHomewardAsync(Actor(c),request,c.Version(),ct);
+            c.Response.Headers.CacheControl="no-store";c.Response.Headers.ETag=$"\"{captain.Version}\"";
+            return Results.Ok(captain.Homeward??request with{Enabled=false});
+        }).ForOperation("setHomewardMode");
     }
     private static IResult Versioned(HttpContext c,Captain value)
     {

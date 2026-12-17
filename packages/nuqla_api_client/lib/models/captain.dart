@@ -1,8 +1,9 @@
 // Generated transport model. Do not hand-edit.
 import '../wire_validator.dart';
+import 'homeward_mode.dart';
 import 'vehicle.dart';
 final class Captain {
-  const Captain({required this.id, required this.fullName, required this.phone, required this.status, required this.availability, this.vehicle, this.rating, required this.version, this.cityId, this.referenceNumber});
+  const Captain({required this.id, required this.fullName, required this.phone, required this.status, required this.availability, this.vehicle, this.rating, required this.version, this.cityId, this.referenceNumber, this.homeward});
   final String id;
   final String fullName;
   final String phone;
@@ -13,6 +14,7 @@ final class Captain {
   final int version;
   final String? cityId;
   final String? referenceNumber;
+  final HomewardMode? homeward;
   factory Captain.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("Captain", json);
     return Captain(
@@ -26,6 +28,7 @@ final class Captain {
     version: json["version"] as int,
     cityId: json["cityId"] == null ? null : json["cityId"] as String,
     referenceNumber: json["referenceNumber"] == null ? null : json["referenceNumber"] as String,
+    homeward: json["homeward"] == null ? null : HomewardMode.fromJson(json["homeward"] as Map<String, dynamic>),
   );
   }
   Map<String, dynamic> toJson() {
@@ -40,6 +43,7 @@ final class Captain {
     "version": version,
     if (cityId != null) "cityId": cityId!,
     if (referenceNumber != null) "referenceNumber": referenceNumber!,
+    if (homeward != null) "homeward": homeward!.toJson(),
   };
     WireValidator.requireValid("Captain", json);
     return json;

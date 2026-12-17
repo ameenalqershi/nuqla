@@ -11,7 +11,8 @@ using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Fleet;
 
-public sealed record CaptainProjection(Captain Captain,long DutyVersion,bool VehicleEligible);
+/// <param name="Homeward">Where the captain is heading. Private: only the captain's own reads pass it on.</param>
+public sealed record CaptainProjection(Captain Captain,long DutyVersion,bool VehicleEligible,HomeDestination? Homeward);
 
 /// <summary>The single captain projection shared by the captain and control
 /// reads, so both observe the same status and version. Requires the caller's
@@ -45,6 +46,6 @@ public sealed class CaptainProjectionReader(NuqlaDbContext db,IFleetDutyStore du
             vehicle.Make,vehicle.Model,vehicle.Plate,vehicle.Color,vehicle.Seats,
             vehicle.Approval.ToString().ToLowerInvariant(),vehicle.Version,vehicle.ManufactureYear);
         return new(new Captain(captain,account.FullName,account.Phone,account.Status!="active"?"suspended":approved?"approved":"pending",
-            duty.State.ToString().ToLowerInvariant(),stamp.Version,wireVehicle),duty.Version,eligible);
+            duty.State.ToString().ToLowerInvariant(),stamp.Version,wireVehicle),duty.Version,eligible,duty.Homeward);
     }
 }
