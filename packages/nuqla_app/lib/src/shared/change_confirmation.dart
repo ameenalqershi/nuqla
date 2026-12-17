@@ -12,3 +12,17 @@ Future<String?> confirmChange(BuildContext context, String title, List<String> l
           TextButton(key: ValueKey('change-$value'), onPressed: () => Navigator.pop(dialog, value), child: Text(label)),
       ],
     )));
+
+/// Asks for one number. The text is returned as typed; the caller validates it.
+Future<String?> askForValue(BuildContext context, String title, String initial) {
+  var text = initial;
+  return showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+    title: Text(title),
+    content: TextFormField(key: const ValueKey('change-value'), initialValue: initial, autofocus: true, maxLength: 12,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true), onChanged: (value) => text = value),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء')),
+      TextButton(key: const ValueKey('change-next'), onPressed: () => Navigator.pop(dialog, text), child: const Text('متابعة')),
+    ],
+  )));
+}

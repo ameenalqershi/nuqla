@@ -179,7 +179,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('CaptainReportSummary','activeCaptains:int averageAcceptanceBasisPoints:int averageCancellationBasisPoints:int averageRating:num averageOnlineMinutes:num');
  define('RiderReportSummary','activeRiders:int newRiders:int retentionBasisPoints:int averageTrips:num complaints:int');
  define('PaymentReportSummary','successBasisPoints:int pendingCount:int failedCount:int refunds:Money reconciliationMismatchCount:int');
- define('FleetManagementSummary','availableCaptains:int pendingCaptains:int suspendedCaptains:int averageRating:num expiredDocumentVehicles:int');
+ define('FleetManagementSummary','availableCaptains:int pendingCaptains:int suspendedCaptains:int averageRating?:num expiredDocumentVehicles:int');
  define('VehicleCategoryCount','categoryId:uuid categoryName:str vehicleCount:int');
  define('VehicleFleetSummary','categories:VehicleCategoryCount[] expiredDocumentVehicles:int');
  define('SafetySummary','activeSos:int routeDeviationAlerts:int suspectedFraud:int');

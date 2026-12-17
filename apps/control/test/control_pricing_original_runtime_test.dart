@@ -43,7 +43,7 @@ void main() {
             minimumFare: body.minimumFare, commissionBasisPoints: body.commissionBasisPoints, enabled: true, version: 5, waitingPerMinute: body.waitingPerMinute,
             peakMultiplierBasisPoints: body.peakMultiplierBasisPoints, effectiveFrom: body.effectiveFrom).toJson());
         }
-        return jsonResponse(Approval(id: id(9), actionType: 'updatePricing', resourceId: id(0), requesterId: id(8), status: 'pending', version: 1,
+        return jsonResponse(Approval(id: id(9), actionType: 'updatePricing', resourceId: r.url.pathSegments[3], requesterId: id(8), status: 'pending', version: 1,
           commandDigest: 'a' * 64, expiresAt: body.effectiveFrom, resourceVersion: 4).toJson());
       }));
     addTearDown(deps.dispose);
@@ -131,6 +131,26 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('change-send'))); await ready(tester, screen(13));
     final body = jsonDecode(sent.single.body) as Map;
     expect([body['commissionBasisPoints'], body['baseFare']['minorUnits']], [1250, 40000]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 13 proposes a waiting price without touching the other values', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'control-13-fig-19:2278');
+    await ready(tester, find.textContaining('تاكسي •'));
+    await tester.tap(find.textContaining('تاكسي •'));
+    await ready(tester, find.byKey(const ValueKey('change-value')));
+    await tester.enterText(find.byKey(const ValueKey('change-value')), '25');
+    await tester.tap(find.byKey(const ValueKey('change-next')));
+    await ready(tester, find.textContaining('غدًا'));
+    await tester.tap(find.textContaining('غدًا'));
+    await ready(tester, find.text('سعر الانتظار: من 20 ر.ي إلى 25 ر.ي'));
+    expect(sent, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('change-send')));
+    await ready(tester, find.byType(SnackBar));
+    final body = jsonDecode(sent.single.body) as Map;
+    expect(sent.single.url.path, '/api/v1/pricing-rules/${id(1)}/approval-requests');
+    expect([body['waitingPerMinute']['minorUnits'], body['baseFare']['minorUnits'], body['commissionBasisPoints']], [2500, 50000, 1500]);
     await tester.pumpWidget(const SizedBox());
   });
 

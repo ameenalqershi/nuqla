@@ -37,6 +37,7 @@ import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
+import '../captains/fleet_summary_controller.dart';
 import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
@@ -100,6 +101,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _controlPricing!.addListener(_changed);
       _pricingEdit = PricingEditController(auth, dependencies.sessionApi)..addListener(_changed);
       _categoryEdit = CategoryEditController(auth, dependencies.sessionApi)..addListener(_changed);
+      _fleetSummary = FleetSummaryController(auth, dependencies.sessionApi)..addListener(_changed);
     }
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
@@ -552,6 +554,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final x=_captains,c=x?.selected;
     if(key=='control-captains-title')return _suspendedList?'الحسابات الموقوفة':'الكباتن النشطون';
     if(key=='control-captain-unavailable-1'&&c!=null&&_account?.canChange==true)return c.status=='suspended'?'إعادة تفعيل الحساب':'تعليق الحساب';
+    final fleet=key.startsWith('control-captains-menu-')?_fleetSummary?.captains:null;
+    if(fleet!=null){
+      final text=switch(key){
+        'control-captains-menu-active'=>'${fleet.availableCaptains} متاح الآن',
+        'control-captains-menu-requests'=>'${fleet.pendingCaptains} بانتظار المراجعة',
+        'control-captains-menu-unavailable-0'=>'${fleet.suspendedCaptains} موقوف',
+        'control-captains-menu-unavailable-1'=>fleet.averageRating==null?'لا توجد تقييمات':'متوسط ${fleet.averageRating!.toStringAsFixed(2)}',
+        _=>null,
+      };
+      if(text!=null)return text;
+    }
     if(key=='control-captains-menu-unavailable-0'&&_account!=null&&x?.canList==true)return 'ضمن صلاحياتك';
     if(key.startsWith('control-captains-menu-')){
       return key.contains('unavailable')||x?.canList!=true?'غير متاح':'ضمن صلاحياتك';
@@ -2133,6 +2146,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     return controller.items.where((x) => x.id.toLowerCase() == id).firstOrNull;
   }
 
+  FleetSummaryController? _fleetSummary;
   CategoryEditController? _categoryEdit;
   bool _categoryEnabled = true;
 
@@ -2206,6 +2220,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void _backToCategories(BuildContext c) {
     Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name == '/screen/11');
     unawaited(_loadCategories());
+    unawaited(_fleetSummary?.loadVehicles());
   }
 
   String _categoryText(String key) {
@@ -2220,8 +2235,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       };
     }
     if (key == 'category-expired-count' || key.startsWith('category-count-')) {
-      // Catalog counts are not registered vehicle or document counts.
-      return 'العدد غير متاح';
+      final summary = _fleetSummary?.vehicles;
+      if (summary == null) return 'العدد غير متاح';
+      if (key == 'category-expired-count') return '${summary.expiredDocumentVehicles} مركبة';
+      final category = _categoryAt(int.parse(key.split('-').last));
+      final row = category == null ? null : summary.categories.where((x) => x.categoryId.toLowerCase() == category.id.toLowerCase()).firstOrNull;
+      return row == null ? 'العدد غير متاح' : '${row.vehicleCount} مركبة';
     }
     if (key.startsWith('category-name-')) {
       final i = int.parse(key.split('-').last);
@@ -2387,20 +2406,44 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           minimumFare: money(values[3]), waitingPerMinute: current.waitingPerMinute, peakMultiplierBasisPoints: values[4],
           commissionBasisPoints: values[5], effectiveFrom: start, enabled: current.enabled);
         if (pricingDifferences(current, next(current.effectiveFrom)).isEmpty) { _notice(c, 'لم تتغير أي قيمة'); return true; }
-        final start = screen == 58 ? _commissionStart : await _choosePricingStart(c);
-        if (!_currentRoute(c) || !identical(edit.item, rule)) return true;
-        if (start == null) { if (screen == 58) _notice(c, 'اختر تاريخ التفعيل'); return true; }
-        final input = next(start);
-        final answer = await confirmChange(c, 'مراجعة تعديل ${_pricingLabels[_pricingIndex]}', [
-          ...pricingDifferences(current, input), 'يسري من ${pricingDay(start)} بعد اعتماد مدير آخر',
-        ], const [('send', 'إرسال للاعتماد')]);
-        if (answer == null || !_currentRoute(c) || !identical(edit.item, rule)) return true;
-        final done = await edit.propose(input);
-        if (!_currentRoute(c)) return true;
-        _notice(c, done ? 'أُرسل التعديل، ولن يسري قبل أن يعتمده مدير آخر' : edit.error ?? 'تعذر إرسال التعديل');
-        if (done) _backToPricing(c);
+        if (screen == 58 && _commissionStart == null) { _notice(c, 'اختر تاريخ التفعيل'); return true; }
+        await _proposePricing(c, rule, next, screen == 58 ? _commissionStart : null);
     }
     return true;
+  }
+
+  Future<void> _proposePricing(BuildContext c, PricingRule rule, PricingRuleInput Function(DateTime) next, DateTime? chosen) async {
+    final edit = _pricingEdit!, start = chosen ?? await _choosePricingStart(c);
+    if (start == null || !_currentRoute(c) || !identical(edit.item, rule)) return;
+    final input = next(start);
+    final answer = await confirmChange(c, 'مراجعة تعديل ${_pricingLabels[_pricingIndex]}', [
+      ...pricingDifferences(pricingInput(rule), input), 'يسري من ${pricingDay(start)} بعد اعتماد مدير آخر',
+    ], const [('send', 'إرسال للاعتماد')]);
+    if (answer == null || !_currentRoute(c) || !identical(edit.item, rule)) return;
+    final done = await edit.propose(input);
+    if (!_currentRoute(c)) return;
+    _notice(c, done ? 'أُرسل التعديل، ولن يسري قبل أن يعتمده مدير آخر' : edit.error ?? 'تعذر إرسال التعديل');
+    if (done) _backToPricing(c);
+  }
+
+  /// Original 30 has no waiting price field, so the row on 13 asks for it directly.
+  Future<void> _editWaitingPrice(BuildContext c) async {
+    final index = await chooseFrom(c, 'سعر الانتظار لفئة', [for (var i = 0; i < 3; i++)
+      if (_controlPricing?.latestAt(i) case final rule?) (i, '${_pricingLabels[i]} • ${_money(rule.waitingPerMinute)} / دقيقة')]);
+    if (index == null || !_currentRoute(c) || !_beginPricing(index)) return;
+    final edit = _pricingEdit!, rule = edit.item;
+    // A waiting proposal is decided on the full pricing screen.
+    if (rule == null || edit.mode != ProposalMode.edit) { _go(c, 30); return; }
+    final text = await askForValue(c, 'سعر دقيقة الانتظار (ر.ي)', plainNumber(rule.waitingPerMinute.minorUnits, 2));
+    if (text == null || !_currentRoute(c) || !identical(edit.item, rule)) return;
+    final value = scaledNumber(text, 2), v = pricingInput(rule);
+    if (value == null || value == v.waitingPerMinute.minorUnits) {
+      _notice(c, value == null ? 'أدخل رقمًا صحيحًا' : 'لم تتغير أي قيمة');
+      return;
+    }
+    await _proposePricing(c, rule, (start) => PricingRuleInput(baseFare: v.baseFare, perKm: v.perKm, perMinute: v.perMinute,
+      minimumFare: v.minimumFare, waitingPerMinute: Money(minorUnits: value, currency: 'YER'), peakMultiplierBasisPoints: v.peakMultiplierBasisPoints,
+      commissionBasisPoints: v.commissionBasisPoints, effectiveFrom: start, enabled: v.enabled), null);
   }
 
   void _backToPricing(BuildContext c) {
@@ -3061,7 +3104,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       unawaited(x.load().then((_){if(x.error!=null&&_currentRoute(context))_notice(context,x.error!);}));
     }
     if(role=='control'&&_captains!=null){
-      if(screen==6)_suspendedList=false;
+      if(screen==6){_suspendedList=false;unawaited(_fleetSummary?.loadCaptains());}
       if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load(_suspendedList?'suspended':'approved')));
       if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
       if(screen==8){
@@ -3144,6 +3187,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (_categories != null) {
       if (screen == 11) {
+        unawaited(_fleetSummary?.loadVehicles());
         _loadCategories();
       } else if (screen != 59 && screen != 49) {
         _resetCategories();
@@ -4024,9 +4068,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         }[action.id];
         if (index != null && _beginPricing(index)) {
           _go(c, 30);
+        } else if (action.id == 'control-13-fig-19:2278') {
+          await _editWaitingPrice(c);
         } else if (index == null && action.id != 'control-13-fig-32:2830') {
-          // Waiting price and peak factor belong to each category's own rule.
-          _notice(c, action.label == 'سعر الانتظار' ? 'تعديل سعر الانتظار غير متاح بعد' : 'افتح الفئة لتعديل معامل الذروة');
+          _notice(c, 'افتح الفئة لتعديل معامل الذروة');
         } else if (index == null && [0, 1, 2].any(_beginPricing)) {
           _go(c, 58);
         } else {
@@ -4451,6 +4496,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _pricingEdit?.dispose();
     _categoryEdit?.removeListener(_changed);
     _categoryEdit?.dispose();
+    _fleetSummary?.removeListener(_changed);
+    _fleetSummary?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
     _ratings?.removeListener(_changed);

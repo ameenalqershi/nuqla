@@ -207,6 +207,14 @@ public sealed class StaffAccessHttpTests
             var summary = (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", staff))).Captain;
             Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Post, $"/captains/{captain.Id}/decision", staff, new Decision("approve"), summary.Version))).Status);
 
+            // The counts cover the same captains the owner can list, and city staff need the permission.
+            await Refused(403, Send(HttpMethod.Get, "/captains/summary", staff));
+            await Refused(403, Send(HttpMethod.Get, "/vehicles/summary", own));
+            var fleet = await Ok<FleetManagementSummary>(Send(HttpMethod.Get, "/captains/summary", control));
+            Assert.Equal((0, 1, 0, 0, null), (fleet.AvailableCaptains, fleet.PendingCaptains, fleet.SuspendedCaptains, fleet.ExpiredDocumentVehicles, fleet.AverageRating));
+            var cars = await Ok<VehicleFleetSummary>(Send(HttpMethod.Get, "/vehicles/summary", control));
+            Assert.Equal((category.Id, 0, 0), (Assert.Single(cars.Categories).CategoryId, cars.Categories[0].VehicleCount, cars.ExpiredDocumentVehicles));
+
             // Suspension needs its own permission, a known reason and the reviewed version; it signs the captain out.
             var suspend = new AccountAction("suspend", "misconduct", clock.Now.AddDays(1), "شكوى موثقة");
             async Task<long> Version() => (await Ok<CaptainAdminSummary>(Send(HttpMethod.Get, $"/captains/{captain.Id}", control))).Captain.Version;
