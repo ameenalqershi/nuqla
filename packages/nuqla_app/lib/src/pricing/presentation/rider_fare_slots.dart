@@ -53,11 +53,11 @@ final class RiderFareSlots {
     return quote != null && controller.select(quote.id);
   }
 
-  String priceText(int screen) {
+  String priceText(int screen, {Money? discount}) {
     final quote = quoteForScreen(screen);
     if (quote == null || quote.amount.currency != 'YER' ||
         quote.amount.minorUnits < 0) return '—';
-    final minor = quote.amount.minorUnits;
+    final minor = quote.amount.minorUnits - (discount?.minorUnits ?? 0);
     final whole = minor ~/ 100;
     final remainder = minor % 100;
     // Integer formatting avoids rounding or losing minor units.

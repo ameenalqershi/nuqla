@@ -3,6 +3,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../riders/list_filter.dart';
 import '../shared/error_message.dart';
+import 'trip_recovery.dart' show receiptMatches, validDiscount;
 
 /// Read-only history, never writes into the live journey controller.
 /// Each page, selected trip and cash receipt is bound to one current session.
@@ -57,7 +58,7 @@ final class TripHistoryController extends ChangeNotifier {
         trip.rider.id!=trip.riderId||
         (role=='rider'&&trip.riderId!=_session!.actorId||role=='captain'&&trip.captainId!=_session!.actorId)||
         (trip.captainId!=null&&trip.captain?.id!=trip.captainId)||
-        !_validMoney(trip.quote.amount)||(trip.finalFare!=null&&!_validMoney(trip.finalFare!))||
+        !validDiscount(trip)||!_validMoney(trip.quote.amount)||(trip.finalFare!=null&&!_validMoney(trip.finalFare!))||
         (trip.status=='completed'&&(trip.finalFare==null||trip.completedAt==null))||
         trip.pickup.label.trim().isEmpty||trip.destination.label.trim().isEmpty)
       throw const FormatException('Invalid owned trip history');
@@ -152,8 +153,7 @@ final class TripHistoryController extends ChangeNotifier {
       if(result.tripId!=trip.id||result.paymentMethod.id!=trip.paymentMethod.id||
           result.paymentMethod.kind!='cash'||[result.fare,result.waitingFee,result.tip,result.discount,result.paid]
             .any((m)=>!_validMoney(m))||
-          result.fare.minorUnits!=trip.finalFare!.minorUnits||result.paid.minorUnits!=result.fare.minorUnits||
-          result.waitingFee.minorUnits!=0||result.tip.minorUnits!=0||result.discount.minorUnits!=0||
+          !receiptMatches(result,trip)||
           result.issuedAt.isBefore(trip.completedAt!))
         throw const FormatException('Invalid owned cash receipt');
       _receipt=result;return true;

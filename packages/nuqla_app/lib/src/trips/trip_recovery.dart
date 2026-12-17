@@ -39,6 +39,17 @@ final class SecureBookingJournal implements BookingJournal {
   Future<void> clear(String actor)=>_storage.delete(key:_key(actor));
 }
 
+/// What the rider pays the captain: the fare less the discount the company bears.
+/// Before completion it is the quoted fare; the discount never exceeds the fare.
+Money tripDue(Trip trip) {
+  final fare=trip.finalFare??trip.quote.amount,discount=trip.discount?.minorUnits??0;
+  return Money(minorUnits:fare.minorUnits-(discount>fare.minorUnits?fare.minorUnits:discount),currency:fare.currency);
+}
+bool receiptMatches(TripReceipt receipt,Trip trip)=>
+    receipt.fare.minorUnits==trip.finalFare!.minorUnits&&receipt.waitingFee.minorUnits==0&&receipt.tip.minorUnits==0&&
+    receipt.paid.minorUnits==tripDue(trip).minorUnits&&receipt.discount.minorUnits==receipt.fare.minorUnits-receipt.paid.minorUnits;
+bool validDiscount(Trip trip)=>trip.discount==null||trip.discount!.currency=='YER'&&trip.discount!.minorUnits>=0;
+
 const activeTripStates=['searching','assigned','arriving','arrived','inProgress'];
 
 /// Query exact states in lifecycle order, not a locally remembered screen.
@@ -137,7 +148,7 @@ final class PendingCashConfirmation {
   PendingCashConfirmation(this.tripId,this.fareQuoteId,this.version,this.minorUnits,this.key) {
     final uuid=RegExp(r'^[0-9a-fA-F-]{36}$');
     if(!uuid.hasMatch(tripId)||!uuid.hasMatch(fareQuoteId)||version<1||
-        minorUnits<=0||!RegExp(r'^[!-~]{16,128}$').hasMatch(key)) {
+        minorUnits<0||!RegExp(r'^[!-~]{16,128}$').hasMatch(key)) {
       throw const FormatException('Invalid cash confirmation journal');
     }
   }

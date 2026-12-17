@@ -31,6 +31,11 @@ String settlementPeriod(Settlement s) {
   final last = s.periodTo.subtract(const Duration(microseconds: 1)), to = CashEarningsController.yemenTime(last);
   return from.month == to.month && from.year == to.year ? '${from.day} – ${_day(last)}' : '${_day(s.periodFrom)} – ${_day(last)}';
 }
+/// What settles the week: positive when the captain pays it, negative when the company does.
+Money settlementDue(Settlement s) => s.due == null ? s.commission
+    : Money(minorUnits: s.dueTo == 'captain' ? -s.due!.minorUnits.abs() : s.due!.minorUnits, currency: s.due!.currency);
+bool _toCaptain(Settlement s) => settlementDue(s).minorUnits < 0;
+Money _size(Money m) => Money(minorUnits: m.minorUnits.abs(), currency: m.currency);
 String settlementState(Settlement s) => switch (s.status) {
   'paid' => 'مدفوعة', 'approved' => 'بانتظار السداد', _ => 'قيد المراجعة',
 };
@@ -99,19 +104,20 @@ final class SettlementScreens {
         return key.startsWith('settle-row-title') ? desk.busy ? 'جارٍ التحميل' : desk.loaded ? 'لا توجد تسويات بعد' : 'التسويات غير متاحة'
             : desk.loaded ? 'تصدر تسوية كل أسبوع فيه رحلات نقدية' : '';
       }
-      return key.startsWith('settle-row-title') ? 'تسوية ${settlementNumber(row)}' : '${settlementState(row)} • ${host.money(row.commission)}';
+      return key.startsWith('settle-row-title') ? 'تسوية ${settlementNumber(row)}' : '${settlementState(row)} • ${_owed(row)}';
     }
     String statement(Money Function(Settlement) of) => desk.loaded ? host.money(_sum(desk.rows, of)) : _waiting;
     return switch (key) {
-      'settle-due' => !desk.loaded ? _waiting : _unpaid.isEmpty ? 'لا عمولات مطلوبة' : 'المطلوب سداده ${host.money(_sum(_unpaid, (x) => x.commission))}',
+      'settle-due' => !desk.loaded ? _waiting : _unpaid.isEmpty ? 'لا عمولات مطلوبة' : _balance(_unpaid),
       'settle-title' => s == null ? 'التسوية' : 'التسوية ${settlementNumber(s)}',
       'settle-period' => one(settlementPeriod),
       'settle-gross' => one((x) => host.money(x.gross)),
-      'settle-commission' => one((x) => host.money(x.commission)),
+      'settle-commission' => one((x) => settlementDue(x).minorUnits == x.commission.minorUnits ? host.money(x.commission) : '${host.money(x.commission)} • ${_toCaptain(x) ? 'لك' : 'عليك'} ${host.money(_size(settlementDue(x)))} بعد الخصومات'),
       'settle-cash' => one((x) => host.money(x.cashCollected)),
       'settle-net' => one((x) => host.money(x.net)),
       'settle-state' => one((x) => switch (x.status) {
-        'paid' => 'سُددت العمولة ${x.paidAt == null ? '' : _day(x.paidAt!)}', 'approved' => 'بانتظار السداد • اضغط لطرق السداد', _ => settlementState(x),
+        'paid' => '${_toCaptain(x) ? 'استلمت مستحقك' : 'سُددت العمولة'} ${x.paidAt == null ? '' : _day(x.paidAt!)}',
+        'approved' => _toCaptain(x) ? 'لك مبلغ مستحق • اضغط للتفاصيل' : 'بانتظار السداد • اضغط لطرق السداد', _ => settlementState(x),
       }),
       'settle-board-revenue' => all((x) => host.money(x.revenue)),
       'settle-board-commission' => all((x) => 'صافي العمولة ${host.money(x.commission)}'),
@@ -126,25 +132,44 @@ final class SettlementScreens {
       'settle-withdrawals' => 'طلبات السحب',
       'settle-withdrawals-state' => 'تبدأ مع الدفع الإلكتروني',
       'settle-captain' => one((x) => x.captainName ?? 'كابتن دون اسم مسجل'),
-      'settle-amount' => one((x) => host.money(x.commission)),
+      'settle-amount' => one(_owed),
       'settle-method' => one((x) => _methods.where((m) => m.$1 == x.collectionMethod).firstOrNull?.$2 ?? 'تُسجَّل عند السداد'),
       'settle-reference' => one((x) => x.externalReference ?? settlementNumber(x)),
       'settle-submit' => desk.busy ? 'جارٍ التنفيذ' : switch (desk.step) {
         SettlementStep.request => 'طلب الاعتماد', SettlementStep.waiting => 'بانتظار موظف آخر', SettlementStep.decide => 'مراجعة الاعتماد',
-        SettlementStep.collect => 'تسجيل السداد', SettlementStep.done => 'تم السداد', SettlementStep.none => 'لا إجراء متاح لك',
+        SettlementStep.collect => s != null && _toCaptain(s) ? 'تسجيل الدفع للكابتن' : 'تسجيل السداد', SettlementStep.done => 'تم السداد', SettlementStep.none => 'لا إجراء متاح لك',
       },
       'settle-statement-gross' => statement((x) => x.gross),
       'settle-statement-commission' => statement((x) => x.commission),
       'settle-statement-cash' => statement((x) => x.cashCollected),
-      'settle-statement-due' => statement((x) => x.commission),
+      'settle-statement-due' => desk.loaded ? _balance(desk.rows) : _waiting,
       'control-confirm-operation' => desk.busy ? 'جارٍ التنفيذ' : _review?.$1 ?? '—',
       'control-confirm-reference' => one((x) => '${settlementNumber(x)} • ${x.captainName ?? 'كابتن'}'),
       'control-confirm-amount-label' => 'المبلغ',
-      'control-confirm-amount' => one((x) => host.money(x.commission)),
+      'control-confirm-amount' => one(_owed),
       'control-confirm-reason' => _review?.$2 ?? '—',
       _ => '—',
     };
   }
+
+  String _owed(Settlement s) => _toCaptain(s) ? '${host.money(_size(settlementDue(s)))} ${host.role == 'captain' ? 'لك' : 'للكابتن'}' : host.money(settlementDue(s));
+  /// Each settlement is paid on its own, so the two directions are never netted.
+  String _balance(Iterable<Settlement> rows) {
+    final pays = _sum(rows.where((s) => !_toCaptain(s)), settlementDue), gets = _size(_sum(rows.where(_toCaptain), settlementDue));
+    final own = host.role == 'captain';
+    if (gets.minorUnits == 0) return own ? 'المطلوب سداده ${host.money(pays)}' : host.money(pays);
+    return pays.minorUnits == 0 ? own ? 'لك عند نقلة ${host.money(gets)}' : '${host.money(gets)} للكابتن'
+        : own ? 'عليك ${host.money(pays)} • لك ${host.money(gets)}' : 'عليه ${host.money(pays)} • له ${host.money(gets)}';
+  }
+
+  /// How the commission became the amount to settle.
+  List<String> _steps(Settlement s) => [
+    if ((s.discount?.minorUnits ?? 0) > 0 || (s.bonus?.minorUnits ?? 0) > 0) ...[
+      'العمولة ${host.money(s.commission)}',
+      if ((s.discount?.minorUnits ?? 0) > 0) 'ناقص خصومات الركاب ${host.money(s.discount!)}',
+      if ((s.bonus?.minorUnits ?? 0) > 0) 'ناقص مكافأة الهدف ${host.money(s.bonus!)}',
+    ],
+  ];
 
   /// Each card is announced with the settlement it shows, and an empty one is not a button.
   List<ScreenAction> actions(int screen, List<ScreenAction> original) => host.role == 'captain' && screen == 32 && desk.selected?.status == 'approved'
@@ -200,12 +225,13 @@ final class SettlementScreens {
   Future<void> _showChannels(BuildContext c) async {
     final s = desk.selected, channels = s?.collectionChannels ?? const <CollectionChannel>[];
     if (s == null || desk.busy) return;
-    if (channels.isEmpty) { host.notice(c, 'طرق السداد غير متاحة الآن. تواصل مع الدعم.'); return; }
+    if (channels.isEmpty && !_toCaptain(s)) { host.notice(c, 'طرق السداد غير متاحة الآن. تواصل مع الدعم.'); return; }
     await showModalBottomSheet<void>(context: c, isScrollControlled: true, builder: (sheet) => Directionality(textDirection: TextDirection.rtl,
       child: SafeArea(child: ListView(shrinkWrap: true, children: [
-        ListTile(title: Text('سداد ${host.money(s.commission)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text('اذكر رقم التسوية ${settlementNumber(s)} عند السداد، واحتفظ بالسند حتى تظهر التسوية مدفوعة.')),
-        for (final x in channels) ListTile(
+        ListTile(title: Text(_toCaptain(s) ? 'لك ${host.money(_size(settlementDue(s)))}' : 'سداد ${host.money(settlementDue(s))}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text([..._steps(s), _toCaptain(s) ? 'تدفع نقلة هذا المبلغ لك. اذكر رقم التسوية ${settlementNumber(s)} عند التواصل.'
+              : 'اذكر رقم التسوية ${settlementNumber(s)} عند السداد، واحتفظ بالسند حتى تظهر التسوية مدفوعة.'].join('\n'))),
+        if (!_toCaptain(s)) for (final x in channels) ListTile(
           leading: Icon(switch (x.method) { 'office' => Icons.storefront, 'wallet' => Icons.account_balance_wallet_outlined, _ => Icons.send_outlined }),
           title: Text(x.method == 'office' ? x.name : '${x.method == 'wallet' ? 'محفظة' : 'حوالة'} • ${x.name}'),
           subtitle: Text([x.address, x.hours, x.beneficiary, if (x.account != null) '\u2066${x.account}\u2069'].nonNulls.join('\n')),
@@ -245,7 +271,7 @@ final class SettlementScreens {
     }
   }
 
-  String _line(Settlement s) => '${s.captainName ?? 'كابتن دون اسم'} • ${settlementPeriod(s)} • ${host.money(s.commission)} • ${settlementState(s)}';
+  String _line(Settlement s) => '${s.captainName ?? 'كابتن دون اسم'} • ${settlementPeriod(s)} • ${_owed(s)} • ${settlementState(s)}';
 
   Future<bool> _choose(BuildContext c, String status) async {
     if (desk.busy) return true;
@@ -268,18 +294,18 @@ final class SettlementScreens {
     if (desk.busy || s == null) return true;
     switch (desk.step) {
       case SettlementStep.request:
-        _review = ('طلب اعتماد تسوية', 'يعتمدها موظف آخر', desk.request);
+        _review = ('طلب اعتماد تسوية', _steps(s).isEmpty ? 'يعتمدها موظف آخر' : _steps(s).join(' • '), desk.request);
       case SettlementStep.decide:
         final answer = await chooseFrom(c, 'قرار الاعتماد', const [(true, 'اعتماد التسوية'), (false, 'رفض الطلب')]);
         if (answer == null) return true;
-        _review = (answer ? 'اعتماد تسوية' : 'رفض طلب الاعتماد', settlementPeriod(s), () => desk.decide(approve: answer));
+        _review = (answer ? 'اعتماد تسوية' : 'رفض طلب الاعتماد', [settlementPeriod(s), ..._steps(s)].join(' • '), () => desk.decide(approve: answer));
       case SettlementStep.collect:
-        final method = await chooseFrom(c, 'كيف سدد الكابتن العمولة؟', _methods);
+        final method = await chooseFrom(c, _toCaptain(s) ? 'كيف سُلّم المبلغ للكابتن؟' : 'كيف سدد الكابتن العمولة؟', _methods);
         if (method == null || !c.mounted || !host.here(c)) return true;
         final reference = (await askForText(c, 'رقم المرجع', switch (method) { 'office' => 'رقم سند القبض', 'wallet' => 'رقم عملية المحفظة', _ => 'رقم الحوالة' }, action: 'متابعة', length: 60))?.trim();
         if (reference == null || !c.mounted || !host.here(c)) return true;
         if (reference.length < 3) { host.notice(c, 'اكتب رقم المرجع (3 أحرف على الأقل)'); return true; }
-        _review = ('تسجيل سداد العمولة', '${_methods.firstWhere((m) => m.$1 == method).$2} • $reference', () => desk.collect(method, reference));
+        _review = (_toCaptain(s) ? 'تسجيل الدفع للكابتن' : 'تسجيل سداد العمولة', '${_methods.firstWhere((m) => m.$1 == method).$2} • $reference', () => desk.collect(method, reference));
       case SettlementStep.waiting:
         host.notice(c, 'أنت من طلب الاعتماد أو لا تملك صلاحيته. يلزم قرار موظف آخر.'); return true;
       case SettlementStep.done:

@@ -1,6 +1,7 @@
 {
   "NUQLA_SUPPORT": true,
   "NUQLA_SAFETY": true,
+  "NUQLA_PROMOTIONS": true,
   "NUQLA_ACCOUNT_PRIVACY": true,
   "NUQLA_API_URL": "https://",
   "NUQLA_PUSH": false,
