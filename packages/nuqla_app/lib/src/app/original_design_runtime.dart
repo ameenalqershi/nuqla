@@ -37,6 +37,7 @@ import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
+import '../profiles/account_privacy.dart';
 import '../riders/control_list_screens.dart';
 import '../riders/list_filter.dart';
 import '../riders/rider_directory.dart';
@@ -60,6 +61,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   OriginalDesignRuntime(this.role, this.dependencies) {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
+    if (dependencies.enableAccountPrivacy && role != 'control') _privacy = AccountPrivacy(auth, dependencies.sessionApi)..addListener(_changed);
     places = PlacesController(ApiPlacesRepository(dependencies.api));
     final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
     locations = LocationSearchController(dependencies.api, auth: fareConfig == null ? null : auth);
@@ -2773,6 +2775,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
+    if (key.startsWith('privacy-')) return _privacyValue(key, original);
     if (key.startsWith('safety-')) return _replacement(original, _safetyScreens?.text(key) ?? 'غير متاح');
     if(key.startsWith('support-'))return _replacement(original,_supportText(key));
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
@@ -3003,7 +3006,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       !_disposed && c.mounted && epoch == _epoch;
   void _notice(BuildContext c, String text) {
     if (c.mounted)
-      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(text)));
+      // The newest message matters most, so it never waits for an older one.
+      ScaffoldMessenger.of(c)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(text)));
   }
 
   void _go(BuildContext c, int id, {bool replace = false}) {
@@ -3062,6 +3066,95 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         _go(c, 49);
       else
         _notice(c, auth.error ?? 'رمز غير صحيح');
+    }
+  }
+
+  AccountPrivacy? _privacy;
+  Widget _privacyValue(String key, Text original) {
+    final x = _privacy;
+    if (key == 'privacy-code' && x?.codeSent == true) {
+      return _input(key, original, digits: true, length: 6, keyboard: TextInputType.number, hint: 'أدخل الرمز المرسل', enabled: !x!.busy);
+    }
+    return _replacement(original, x == null ? 'غير متاح' : switch (key) {
+      'privacy-reason' => deletionReasons[x.reason] ?? 'اختياري',
+      // No wallet exists yet, so there is nothing to settle.
+      'privacy-wallet' => 'لا يوجد رصيد للتسوية',
+      'privacy-code' => x.busy ? 'جارٍ الإرسال' : 'اضغط لإرسال الرمز إلى هاتفك',
+      _ => '—',
+    });
+  }
+
+  List<ScreenAction> _privacyActions(int screen) {
+    if (_privacy == null) return const [];
+    ScreenAction at(String id, String label, double y, [double h = 75]) => ScreenAction('privacy-$id', label, Rect.fromLTWH(20, y, 350, h), screen);
+    return switch ((role, screen)) {
+      ('rider', 52) => [at('reason', 'سبب الحذف', 126), if (!_privacy!.codeSent) at('send', 'إرسال رمز التحقق', 308)],
+      ('rider', 13) when _profileLoaded => [at('phone', 'تغيير رقم الهاتف', 216)],
+      ('captain', 45) when _profileLoaded => [at('phone', 'تغيير رقم الهاتف', 217)],
+      ('captain', 20) => [at('data', 'الخصوصية وإدارة البيانات', 267, 65)],
+      _ => const [],
+    };
+  }
+
+  /// Null when the tap belongs to another feature.
+  Future<bool?> _activatePrivacy(BuildContext c, int screen, ScreenAction action) async {
+    final x = _privacy;
+    if (x == null) return null;
+    if (role == 'rider' && action.target == 52 && (screen == 10 || screen == 13)) return false;
+    if (role == 'rider' && screen == 52 && action.target != null) {
+      if (x.busy) return true;
+      if (action.id == 'privacy-reason') {
+        final value = await chooseFrom(c, 'سبب الحذف', [('', 'أفضّل عدم الذكر'), for (final e in deletionReasons.entries) (e.key, e.value)]);
+        if (value != null) x.chooseReason(value.isEmpty ? null : value);
+        return true;
+      }
+      if (!x.codeSent) {
+        field('privacy-code').clear();
+        final sent = await x.sendDeletionCode();
+        if (_currentRoute(c)) _notice(c, sent ? 'أرسلنا رمز التحقق إلى هاتفك' : x.error ?? 'تعذر إرسال الرمز');
+        return true;
+      }
+      final code = _text('privacy-code');
+      if (code.length != 6) { _notice(c, 'أدخل الرمز المكون من 6 أرقام'); return true; }
+      final answer = await confirmChange(c, 'حذف الحساب', const ['سيُسجَّل خروجك الآن من كل الأجهزة.',
+        'تُحذف بياناتك نهائيًا بعد 30 يومًا. إذا سجّلت الدخول قبل ذلك يُلغى الطلب.',
+        'تبقى سجلات الرحلات والإيصالات دون اسمك أو رقمك.'], const [('delete', 'حذف الحساب')]);
+      if (answer == null || !_currentRoute(c)) return true;
+      if (!await x.delete(code)) { if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر حذف الحساب'); return true; }
+      field('privacy-code').clear();
+      if (c.mounted) await confirmChange(c, 'استلمنا طلب الحذف', const ['ستُحذف بياناتك بعد 30 يومًا. سجّل الدخول قبلها إن أردت الاحتفاظ بحسابك.'], const [], cancel: 'حسنًا');
+      await auth.logout();
+      return true;
+    }
+    if (action.id == 'privacy-phone') { await _changePhone(c, x); return true; }
+    if (action.id == 'privacy-data') {
+      if (_support == null) { _notice(c, 'تواصل مع الدعم لإدارة بياناتك'); return true; }
+      final answer = await confirmChange(c, 'الخصوصية وإدارة البيانات', const ['يمكنك طلب حذف حسابك وبياناتك. يراجع الدعم مستحقاتك أولًا ثم يؤكد الحذف.'], const [('request', 'طلب حذف الحساب')]);
+      if (answer == null || !_currentRoute(c)) return true;
+      _beginSupport('account');
+      field('support-message').text = 'أطلب حذف حسابي وبياناتي';
+      _go(c, 27);
+      return true;
+    }
+    return null;
+  }
+
+  Future<void> _changePhone(BuildContext c, AccountPrivacy x) async {
+    final typed = await askForText(c, 'رقم الهاتف الجديد', '+967 7XX XXX XXX', action: 'إرسال الرمز', length: 16);
+    if (typed == null || !_currentRoute(c)) return;
+    final phone = _normalizePhone(typed);
+    if (phone == null) { _notice(c, 'أدخل رقمًا يمنيًا صحيحًا'); return; }
+    if (!await x.sendPhoneCode(phone)) { if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر إرسال الرمز'); return; }
+    while (_currentRoute(c) && x.phoneCodeUsable) {
+      final code = await askForValue(c, 'الرمز المرسل إلى \u2066$phone\u2069', '', code: true);
+      if (code == null || !_currentRoute(c)) return;
+      final version = profile.profile?.version;
+      if (version == null) return;
+      final changed = await x.confirmPhone(code.trim(), version);
+      if (changed != null) profile.replace(changed);
+      if (!_currentRoute(c)) return;
+      _notice(c, changed != null ? 'تم تغيير رقمك. استخدمه في الدخول القادم' : x.error ?? 'تعذر تغيير الرقم');
+      if (changed != null) return;
     }
   }
 
@@ -3143,6 +3236,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
+    if (_privacy != null && role == 'rider' && screen == 52) { field('privacy-code').clear(); _privacy!.begin(); }
     if (_safety != null) {
       if (role == 'control' && screen == 20) unawaited(_safety!.loadSummary());
       if ((role == 'rider' && const [41, 57].contains(screen) || role == 'captain' && screen == 18) && profile.profile == null) unawaited(_loadProfile(context));
@@ -3381,7 +3475,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number)];
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number)];
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -3943,6 +4037,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (await _activatePrivacy(c, screen, action) case final handled?) return handled;
     if (_lists != null) {
       final handled = await _lists!.activate(c, screen, action);
       if (handled != null) return handled;
@@ -4575,6 +4670,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _privacy?.removeListener(_changed);
+    _privacy?.dispose();
     _riders?.removeListener(_changed);
     _riders?.dispose();
     _account?.removeListener(_changed);

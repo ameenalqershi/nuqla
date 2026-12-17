@@ -27,6 +27,17 @@ public sealed class UserAccount
     { Language = language; PushEnabled = push; MarketingEnabled = marketing; Version++; }
     public void SetPermissions(string[] permissions)
     { if (Role != "control") throw new InvalidOperationException(); Permissions = permissions; Version++; }
+    public void ChangePhone(string phone) { Phone = phone; Version++; }
+    public void RequestDeletion()
+    { if (Role != "rider" || Status != "active") throw new InvalidOperationException(); Status = "pendingDeletion"; Version++; }
+    /// <summary>Removes every personal detail and frees the phone number for a new account.</summary>
+    public void Erase()
+    {
+        if (Status != "pendingDeletion") throw new InvalidOperationException();
+        Phone = ErasedPhone + Id.ToString("N")[..12]; FullName = ""; Email = null; EmergencyPhone = null;
+        PushEnabled = false; MarketingEnabled = false; Version++;
+    }
+    public const string ErasedPhone = "deleted:";
     public void Suspend() { Status = "suspended"; Version++; }
     public void Reactivate() { Status = "active"; Version++; }
 }

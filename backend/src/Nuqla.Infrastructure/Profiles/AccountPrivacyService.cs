@@ -1,0 +1,188 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Common;
+using Nuqla.Application.Identity;
+using Nuqla.Application.Profiles;
+using Nuqla.Application.Trips;
+using Nuqla.Contracts.V1;
+using Nuqla.Domain.Identity;
+using Nuqla.Domain.Places;
+using Nuqla.Domain.Safety;
+using Nuqla.Domain.Support;
+using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.Persistence;
+
+namespace Nuqla.Infrastructure.Profiles;
+
+/// <summary>What people change about their own account after proving who they are with a
+/// code: their phone number, and deleting the account. Deleting signs the person out at
+/// once and erases their details after a waiting time in which signing in withdraws it.</summary>
+public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand commands, IUnitOfWork work, ISecretService secrets,
+    IOtpSender sender, TimeProvider clock)
+{
+    private static readonly string[] Reasons = ["not_using", "privacy", "service", "other"];
+
+    public async Task<OtpChallenge> ChallengeDeletionAsync(AuthenticatedActor actor, string key, CancellationToken ct)
+    {
+        if (actor.Role != "rider") throw AppFault.Forbidden();
+        return await commands.ExecuteAsync(actor.Id, "requestDeletionChallenge", key, new { }, "account:" + actor.Id, async () =>
+        {
+            var account = await LiveAsync(actor, ct);
+            await RequireNoTripAsync(actor.Id, ct);
+            return await SendAsync(account, AccountChallenge.Deletion, account.Phone, ct);
+        }, ct);
+    }
+
+    public async Task<OtpChallenge> ChallengePhoneAsync(AuthenticatedActor actor, PhoneChangeRequest request, string key, CancellationToken ct)
+    {
+        if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
+        if (!Regex.IsMatch(request.NewPhone, @"\A\+9677[0-9]{8}\z")) throw AppFault.Invalid("أدخل رقم هاتف يمني صحيحًا مع رمز الدولة +967");
+        return await commands.ExecuteAsync(actor.Id, "requestPhoneChange", key, request, "account:" + actor.Id, async () =>
+        {
+            var account = await LiveAsync(actor, ct);
+            if (account.Phone == request.NewPhone) throw AppFault.Invalid("هذا رقمك الحالي");
+            return await SendAsync(account, AccountChallenge.PhoneChange, request.NewPhone, ct);
+        }, ct);
+    }
+
+    public async Task<Profile> ConfirmPhoneAsync(AuthenticatedActor actor, PhoneChangeConfirmation request, long version, string key, CancellationToken ct)
+    {
+        var phone = await CheckAsync(actor, AccountChallenge.PhoneChange, request.ChallengeId, request.Code, ct);
+        // The lock used by sign-in stops a new account from taking the number in between.
+        return await commands.ExecuteAsync(actor.Id, "confirmPhoneChange", key, new { request.ChallengeId, version }, "otp-phone:" + phone, async () =>
+        {
+            await LockAsync("account:" + actor.Id, ct);
+            var account = await LiveAsync(actor, ct);
+            if (account.Version != version) throw AppFault.Version();
+            await ConsumeAsync(request.ChallengeId, ct);
+            if (await db.Set<UserAccount>().AnyAsync(a => a.Phone == phone && a.Role == account.Role, ct))
+                throw new AppFault(409, "state_conflict", "هذا الرقم مرتبط بحساب آخر");
+            account.ChangePhone(phone);
+            await RevokeAsync(actor.Id, actor.SessionId, ct);
+            await db.SaveChangesAsync(ct);
+            return ProfileService.Map(account);
+        }, ct);
+    }
+
+    public async Task<DeletionReceipt> DeleteAsync(AuthenticatedActor actor, AccountDeletionRequest request, string key, CancellationToken ct)
+    {
+        if (actor.Role != "rider") throw AppFault.Forbidden();
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        if (request.ReasonCode is { } reason && !Reasons.Contains(reason, StringComparer.Ordinal) || notes is { Length: > 1000 })
+            throw AppFault.Invalid("سبب الحذف غير صالح");
+        await CheckAsync(actor, AccountChallenge.Deletion, request.ChallengeId, request.Code, ct);
+        return await commands.ExecuteAsync(actor.Id, "requestDeletion", key, new { request.ChallengeId, request.ReasonCode, notes }, TripBookingTransaction.LockKey(actor.Id), async () =>
+        {
+            await LockAsync("account:" + actor.Id, ct);
+            var account = await LiveAsync(actor, ct);
+            await RequireNoTripAsync(actor.Id, ct);
+            await ConsumeAsync(request.ChallengeId, ct);
+            var now = clock.GetUtcNow();
+            var deletion = new AccountDeletion(Guid.NewGuid(), actor.Id, request.ReasonCode, notes, now);
+            account.RequestDeletion();
+            db.Add(deletion);
+            await RevokeAsync(actor.Id, null, ct);
+            db.RemoveRange(await db.Set<PushDevice>().Where(d => d.ActorId == actor.Id).ToListAsync(ct));
+            await db.SaveChangesAsync(ct);
+            return new DeletionReceipt(deletion.Id, "requested", deletion.RequestedAt);
+        }, ct);
+    }
+
+    /// <summary>Erases the accounts whose waiting time has ended. Trips and receipts stay
+    /// for the accounts of the company and the captain, without a name or a number.</summary>
+    public async Task<int> EraseDueAsync(CancellationToken ct)
+    {
+        var due = await db.Set<AccountDeletion>().AsNoTracking().Where(d => d.ErasedAt == null && d.DueAt <= clock.GetUtcNow())
+            .OrderBy(d => d.DueAt).Select(d => d.ActorId).Take(50).ToListAsync(ct);
+        var erased = 0;
+        foreach (var id in due)
+        {
+            db.ChangeTracker.Clear();
+            var phone = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == id).Select(a => a.Phone).SingleAsync(ct);
+            // Sign-in holds the same lock, so a last-minute return is never half erased.
+            await using var tx = await work.BeginAsync("otp-phone:" + phone, ct);
+            await LockAsync("account:" + id, ct);
+            var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(d => d.ActorId == id && d.ErasedAt == null, ct);
+            var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id, ct);
+            if (deletion is null || account.Status != "pendingDeletion" || account.Phone != phone) continue;
+            var now = clock.GetUtcNow();
+            account.Erase();
+            deletion.Erased(now);
+            await db.SaveChangesAsync(ct);
+            await db.Set<SavedLocation>().Where(p => p.ActorId == id).ExecuteDeleteAsync(ct);
+            await db.Set<RecipientNotice>().Where(n => n.RecipientId == id).ExecuteDeleteAsync(ct);
+            await db.Set<PushDevice>().Where(d => d.ActorId == id).ExecuteDeleteAsync(ct);
+            await db.Set<TripShareGrant>().Where(g => g.IssuerId == id).ExecuteDeleteAsync(ct);
+            await db.Set<AccountChallenge>().Where(c => c.ActorId == id).ExecuteDeleteAsync(ct);
+            await db.Set<LoginChallenge>().Where(c => c.Phone == phone && c.Role == account.Role).ExecuteDeleteAsync(ct);
+            // Stored replies repeat the name and number of this person.
+            await db.IdempotencyRecords.Where(r => r.ActorId == id).ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
+            erased++;
+        }
+        db.ChangeTracker.Clear();
+        return erased;
+    }
+
+    private async Task<OtpChallenge> SendAsync(UserAccount account, string purpose, string phone, CancellationToken ct)
+    {
+        await LockAsync("account-code:" + phone, ct);
+        var now = clock.GetUtcNow(); var since = now.AddHours(-1);
+        var recent = await db.Set<AccountChallenge>().Where(c => (c.ActorId == account.Id || c.Phone == phone) && c.CreatedAt >= since).ToListAsync(ct);
+        if (recent.Count >= 5 || recent.Any(c => c.CreatedAt > now.AddSeconds(-60))) throw new AppFault(429, "rate_limited", "انتظر قبل طلب رمز آخر");
+        foreach (var old in recent.Where(c => c.ActorId == account.Id && c.Purpose == purpose)) old.Consume();
+        var id = Guid.NewGuid(); var code = secrets.NewCode();
+        var challenge = new AccountChallenge(id, account.Id, purpose, phone, secrets.HashCode(id, code), now);
+        db.Add(challenge);
+        // As for sign-in, a code that could not be sent is never stored.
+        await sender.SendAsync(id, phone, code, challenge.ExpiresAt, ct);
+        return new OtpChallenge(id, challenge.ExpiresAt, now.AddSeconds(60));
+    }
+
+    /// <summary>Checks the code in its own transaction, so wrong guesses are counted even though the request fails.</summary>
+    private async Task<string> CheckAsync(AuthenticatedActor actor, string purpose, Guid id, string code, CancellationToken ct)
+    {
+        if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
+        await using var tx = await work.BeginAsync("account-challenge:" + id, ct);
+        var challenge = await db.Set<AccountChallenge>().SingleOrDefaultAsync(c => c.Id == id && c.ActorId == actor.Id && c.Purpose == purpose, ct);
+        if (challenge is null || !challenge.CanVerify(clock.GetUtcNow())) throw Invalid();
+        if (secrets.CheckCode(id, code, challenge.CodeHash)) return challenge.Phone;
+        challenge.Attempt();
+        await tx.CommitAsync(ct);
+        throw Invalid();
+    }
+
+    private async Task ConsumeAsync(Guid id, CancellationToken ct)
+    {
+        var challenge = await db.Set<AccountChallenge>().SingleAsync(c => c.Id == id, ct);
+        await db.Entry(challenge).ReloadAsync(ct);
+        if (challenge.Consumed) throw Invalid();
+        challenge.Consume();
+    }
+
+    private async Task<UserAccount> LiveAsync(AuthenticatedActor actor, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (!await db.Set<LoginSession>().AsNoTracking().AnyAsync(s => s.Id == actor.SessionId && s.ActorId == actor.Id && s.RevokedAt == null &&
+            s.UsedAt == null && s.CreatedAt <= now && s.AccessExpiresAt > now, ct)) throw AppFault.Forbidden();
+        return await db.Set<UserAccount>().SingleOrDefaultAsync(a => a.Id == actor.Id && a.Role == actor.Role && a.Status == "active", ct) ?? throw AppFault.Forbidden();
+    }
+
+    private async Task RequireNoTripAsync(Guid rider, CancellationToken ct)
+    {
+        if (await db.Set<TripLifecycle>().AnyAsync(t => t.RiderId == rider && (t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned ||
+            t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress), ct))
+            throw new AppFault(409, "state_conflict", "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
+    }
+
+    private async Task RevokeAsync(Guid actor, Guid? except, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var session in await db.Set<LoginSession>().Where(s => s.ActorId == actor && s.RevokedAt == null && s.Id != except).ToListAsync(ct)) session.Revoke(now);
+    }
+
+    private Task LockAsync(string name, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))", ct);
+
+    private static AppFault Invalid() => new(400, "verification_invalid", "رمز التحقق غير صحيح أو انتهت صلاحيته");
+}
