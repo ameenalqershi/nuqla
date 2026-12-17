@@ -188,7 +188,7 @@
     },
     {
       "issue": 10,
-      "agent": "map01-agent-20261213-0650",
+      "agent": "nuqla-claude-zones-20261217",
       "paths": [
         "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
         "backend/src/Nuqla.Application/Geography/CaptainLocationService.cs",
@@ -237,7 +237,9 @@
         "packages/nuqla_app/test/map_context_controller_test.dart",
         "packages/nuqla_app/test/trip_tracking_controller_test.dart"
       ],
-      "claimedAt": "2026-12-13T03:51:23.688Z"
+      "claimedAt": "2026-12-13T03:51:23.688Z",
+      "recoveredFrom": "map01-agent-20261213-0650",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/10#issuecomment-7806050375"
     },
     {
       "issue": 11,
