@@ -432,7 +432,15 @@
       "agent": "nuqla-claude-finance-20261217",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_08.dart",
+        "apps/captain/lib/features/design/generated/screen_14.dart",
+        "apps/captain/lib/features/design/generated/screen_32.dart",
         "apps/captain/test/cash_earnings_original_runtime_test.dart",
+        "apps/captain/test/settlements_original_runtime_test.dart",
+        "apps/control/lib/features/design/generated/screen_15.dart",
+        "apps/control/lib/features/design/generated/screen_28.dart",
+        "apps/control/lib/features/design/generated/screen_33.dart",
+        "apps/control/lib/features/design/generated/screen_70.dart",
+        "apps/control/test/control_settlements_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Finance",
         "backend/src/Nuqla.Application/Finance",
         "backend/src/Nuqla.Domain/Finance",
@@ -441,12 +449,12 @@
         "backend/tests/Nuqla.IntegrationTests/Finance",
         "backend/tests/Nuqla.UnitTests/Finance",
         "packages/nuqla_app/lib/src/finance",
+        "packages/nuqla_app/lib/src/finance/settlement_desk.dart",
+        "packages/nuqla_app/lib/src/finance/settlement_screens.dart",
         "packages/nuqla_core/lib/nuqla_core.dart",
         "tools/verify-original-design.mjs"
       ],
-      "claimedAt": "2026-12-16T00:00:48.908Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/18#issuecomment-7803742410"
+      "claimedAt": "2026-12-16T00:00:48.908Z"
     },
     {
       "issue": 20,
