@@ -334,15 +334,25 @@
       "issue": 15,
       "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
+        "apps/captain/test/safety_original_runtime_test.dart",
+        "apps/control/lib/features/design/generated/screen_20.dart",
+        "apps/control/lib/features/design/generated/screen_21.dart",
+        "apps/control/lib/features/design/generated/screen_63.dart",
+        "apps/control/test/control_safety_original_runtime_test.dart",
+        "apps/rider/lib/features/design/generated/screen_57.dart",
+        "apps/rider/test/safety_original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Safety/SafetyEndpoints.cs",
+        "backend/src/Nuqla.Api/Safety/SharePage.cs",
         "backend/src/Nuqla.Application/Safety",
         "backend/src/Nuqla.Domain/Safety",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SafetyConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Safety",
         "backend/tests/Nuqla.IntegrationTests/Safety",
-        "backend/tests/Nuqla.UnitTests/Safety"
+        "backend/tests/Nuqla.UnitTests/Safety",
+        "packages/nuqla_app/lib/src/safety/safety_desk.dart",
+        "packages/nuqla_app/lib/src/safety/safety_screens.dart"
       ],
-      "claimedAt": "2026-12-14T21:36:48.553Z",
-      "recoveredFrom": "saf01-agent6-20261215-0035",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/15#issuecomment-7791199155"
+      "claimedAt": "2026-12-14T21:36:48.553Z"
     },
     {
       "issue": 16,
