@@ -3,6 +3,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import '../shared/reasons.dart';
 
 /// Operator choice of a replacement captain for one selected trip revision.
 /// Candidates are advisory. The command is bound to the exact trip version and
@@ -27,20 +28,6 @@ final class TripReassignmentController extends ChangeNotifier {
   String? _captain,_reason,_cursor,_next,_key;
   TripReassignment? _pending;
   final _back=<String?>[];
-
-  static bool validReasons(Map<String,String> value)=>value.isNotEmpty&&value.length<=32&&
-      value.entries.every((e)=>e.key.isNotEmpty&&e.key.length<=128&&e.key.trim()==e.key&&e.value.trim().isNotEmpty);
-  /// `code=label;code=label`, matching the server's configured reason codes.
-  static Map<String,String> parseReasons(String raw){
-    final result=<String,String>{};
-    for(final part in raw.split(';').where((p)=>p.trim().isNotEmpty)){
-      final split=part.indexOf('=');
-      if(split<1||result.containsKey(part.substring(0,split).trim()))
-        throw ArgumentError('Invalid reassignment reasons');
-      result[part.substring(0,split).trim()]=part.substring(split+1).trim();
-    }
-    return result;
-  }
 
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
       identical(_session,auth.session)&&_session!.role=='control'&&

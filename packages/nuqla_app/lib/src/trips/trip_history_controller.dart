@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
-import '../riders/list_filter.dart';
+import '../shared/list_filter.dart';
 import '../shared/error_message.dart';
 import 'trip_recovery.dart' show receiptMatches,samePayment,validDiscount,validPayment;
 

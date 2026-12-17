@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
-import '../pricing/application/pricing_edit_controller.dart' show plainNumber;
+import '../shared/numbers.dart';
 
 /// What captain 1, 7, 11 and 21 say about the captain's own work. A value the server
 /// does not have is shown as missing, never as zero.

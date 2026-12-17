@@ -1,0 +1,246 @@
+import 'package:flutter/widgets.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../../authentication/presentation/sign_in_screens.dart';
+import '../../authentication/presentation/sign_out_screens.dart';
+import '../../device_location/rider_device_pickup.dart';
+import '../../documents/document_picker.dart';
+import '../../geography/application/location_search_controller.dart';
+import '../../geography/presentation/pickup_screens.dart';
+import '../../notifications/application/notice_inbox_controller.dart';
+import '../../notifications/presentation/inbox_screens.dart';
+import '../../payments/money_desk.dart';
+import '../../payments/presentation/payment_journey.dart';
+import '../../payments/presentation/payment_result_screens.dart';
+import '../../payments/presentation/tip_screens.dart';
+import '../../payments/presentation/top_up_screens.dart';
+import '../../payments/presentation/transfer_screens.dart';
+import '../../payments/presentation/trip_payment_screens.dart';
+import '../../places/application/place_draft.dart';
+import '../../places/application/places_controller.dart';
+import '../../places/data/api_places_repository.dart';
+import '../../places/presentation/place_screens.dart';
+import '../../places/presentation/place_search_screens.dart';
+import '../../pricing/application/fare_options_controller.dart';
+import '../../pricing/presentation/rider_fare_slots.dart';
+import '../../profiles/account_privacy.dart';
+import '../../profiles/application/profile_controller.dart';
+import '../../profiles/data/preferences_repository.dart';
+import '../../profiles/data/profile_repository.dart';
+import '../../profiles/presentation/preference_screens.dart';
+import '../../profiles/presentation/privacy_screens.dart';
+import '../../profiles/presentation/profile_screens.dart';
+import '../../promotions/presentation/rider_promotion_screens.dart';
+import '../../promotions/promotion_desk.dart';
+import '../../safety/presentation/rider_safety_screens.dart';
+import '../../shell/screen_feature.dart';
+import '../../shell/switched_off_slots.dart';
+import '../../support/presentation/rider_support_screens.dart';
+import '../../trips/presentation/cash_method_screens.dart';
+import '../../trips/presentation/fare_screens.dart';
+import '../../trips/presentation/rating_screens.dart';
+import '../../trips/presentation/receipt_screens.dart';
+import '../../trips/presentation/rider_journey.dart';
+import '../../trips/presentation/rider_trip_screens.dart';
+import '../../trips/presentation/trip_cancellation_screens.dart';
+import '../../trips/presentation/trip_history_screens.dart';
+import '../../trips/presentation/trip_poller.dart';
+import '../../trips/presentation/trip_tracking_screens.dart';
+import '../../trips/rider_cash_booking_controller.dart';
+import '../../trips/trip_history_controller.dart';
+import '../../trips/trip_rating_controller.dart';
+import '../../trips/viewed_trip.dart';
+import '../../wallets/presentation/wallet_screens.dart';
+import '../../wallets/wallet_read_controller.dart';
+import 'app_composition.dart';
+
+/// The 60 original rider screens.
+final class RiderComposition extends AppComposition {
+  RiderComposition(super.dependencies, super.redraw) : super(role: 'rider');
+
+  static const _targets = {2, 3, 8, 10, 13, 21, 31, 47, 51};
+
+  @override
+  bool opens(int? target) => target == null || _targets.contains(target);
+
+  @override
+  List<ScreenFeature> compose() {
+    final d = dependencies, client = d.sessionApi;
+    final profile = shell.watch(ProfileController(ProfileRepository(d.api)));
+    final places = shell.watch(PlacesController(ApiPlacesRepository(d.api)));
+    shell
+      ..holdFieldsWhile(() => profile.busy)
+      ..holdFieldsWhile(() => places.busy);
+    final wallet = shell.watch(WalletReadController(d.api, auth, 'rider'));
+    final promotions = d.enablePromotions ? shell.watch(PromotionDesk(auth, client)) : null;
+    final profiles = ProfileScreens(shell, profile, trustedPhoneScreens: d.enableSafety ? const {41, 57} : const {});
+
+    final booking = _booking(), journey = RiderJourney(shell, booking, recovers: d.enableTripRecovery);
+    final history = d.enableTripHistory ? shell.watch(TripHistoryController(auth, client, 'rider')) : null;
+    final viewed = ViewedTrip(history: history, booking: booking);
+    final ratings = RatingScreens(
+      shell,
+      d.enableTripRatings ? shell.watch(TripRatingController(auth, client, 'rider')) : null,
+      viewed,
+      gate,
+    );
+    final tracking = d.enableTripTracking
+        ? TripTrackingScreens(
+            shell,
+            journey,
+            foreground: foreground,
+            sessionApi: client,
+            showsMap: d.enableGoogleTripMap,
+            mapBuilder: d.tripMapBuilder,
+          )
+        : null;
+
+    final support = d.enableSupport
+        ? RiderSupportScreens(
+            shell,
+            shell.watch(d.supportDesk()),
+            DocumentPicker(shell, d.documentImages!),
+            dial: d.dial,
+            runningTrip: () => journey.trackedTrip,
+          )
+        : null;
+    final safety = d.enableSafety
+        ? RiderSafetyScreens(
+            shell,
+            tripSafety(
+              trip: () => journey.trackedTrip,
+              trustedPhone: () => profile.profile?.emergencyPhone,
+              contactSupport: support?.contact,
+            ),
+          )
+        : null;
+    final cancellation = TripCancellationScreens(
+      shell,
+      journey,
+      viewed,
+      reasons: d.riderFareQualification?.cancellationReasons ?? const {},
+    );
+    final trips = RiderTripScreens(
+      shell,
+      journey,
+      viewed,
+      ratings: ratings,
+      cancellation: cancellation,
+      tracking: tracking,
+      contactText: safety == null ? null : () => safety.contactText,
+      safety: safety != null,
+    );
+
+    return [
+      SignInScreens(shell, d.api),
+      if (d.enablePayments) ..._payments(viewed),
+      if (promotions != null) RiderPromotionScreens(shell, promotions, openLink: d.openLink),
+      if (d.enableAccountPrivacy) PrivacyScreens(shell, shell.watch(AccountPrivacy(auth, client)), profiles, wallet),
+      ?safety,
+      ?support,
+      WalletScreens(shell, wallet),
+      InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
+      ratings,
+      TripHistoryScreens(shell, viewed, ratings: ratings, paysOnline: d.enablePayments, reports: support != null),
+      SignOutScreens(shell),
+      ..._departure(journey, places, promotions),
+      profiles,
+      PreferenceScreens(shell, PreferencesRepository(d.api)),
+      CashMethodScreens(shell, booking),
+      cancellation,
+      ReceiptScreens(viewed),
+      trips,
+      ?tracking,
+      if (d.tripPollInterval case final interval?)
+        TripPoller(
+          shell,
+          interval: interval,
+          foreground: foreground,
+          screens: const {32, 33, 34, 35, 36, 9},
+          paused: (screen) => journey.recovery.running || viewed.fromHistory && screen == 9,
+          poll: trips.poll,
+        ),
+      const SwitchedOffSlots(),
+    ];
+  }
+
+  RiderCashBookingController? _booking() {
+    final d = dependencies;
+    if (!d.enableCashCycle || d.riderFareQualification == null && !d.enableTripRecovery) return null;
+    return shell.watch(
+      RiderCashBookingController(
+        d.api,
+        auth,
+        journal: d.bookingJournal,
+        cancellationJournal: d.cancellationJournal,
+        scopedApi: d.enableTripRecovery ? d.sessionApi : null,
+      ),
+    );
+  }
+
+  /// From a pickup point and a destination to the offers for them. Each step
+  /// leads to another feature, so the steps meet here.
+  List<ScreenFeature> _departure(RiderJourney journey, PlacesController places, PromotionDesk? promotions) {
+    final d = dependencies, config = d.riderFareQualification;
+    final locations = shell.watch(LocationSearchController(d.api, auth: config == null ? null : auth));
+    final draft = PlaceDraft();
+    RiderFareSlots? slots;
+    RiderDevicePickup? device;
+    if (config != null) {
+      slots = RiderFareSlots(
+        shell.watch(FareOptionsController(d.api, auth: auth)),
+        economyCategoryId: config.economyCategoryId,
+        taxiCategoryId: config.taxiCategoryId,
+        familyCategoryId: config.familyCategoryId,
+      );
+      if (d.pickupSource != null && d.pickupPolicy != null) {
+        device = shell.watch(RiderDevicePickup(auth, d.sessionApi, d.pickupSource!, d.pickupPolicy!));
+      }
+    }
+    late final PickupScreens pickup;
+    final fares = FareScreens(
+      shell,
+      journey,
+      slots: slots,
+      confirmedPickup: config?.confirmedPickup,
+      device: device,
+      promotions: promotions,
+      choosePickup: (BuildContext c, Address? destination) => pickup.begin(c, destination: destination),
+    );
+    pickup = PickupScreens(
+      shell,
+      device,
+      foreground: foreground,
+      mayStart: journey.mayStart,
+      onStart: fares.clear,
+      onDestination: (c, destination) => fares.load(c, destination, replace: true),
+      editingPlace: () => draft.active,
+      showsMap: d.enableGooglePickupMap,
+      mapBuilder: d.pickupMapBuilder,
+    );
+    return [
+      pickup,
+      PlaceScreens(shell, places, draft),
+      PlaceSearchScreens(
+        shell,
+        locations,
+        draft,
+        onTyping: slots == null ? null : fares.clear,
+        onDestination: slots == null ? null : fares.load,
+      ),
+      fares,
+    ];
+  }
+
+  /// One desk holds the money; each feature shows a part of it.
+  List<ScreenFeature> _payments(ViewedTrip viewed) {
+    final desk = shell.watch(RiderMoney(auth, dependencies.sessionApi));
+    final journey = PaymentJourney(shell, desk, viewed);
+    return [
+      TripPaymentScreens(shell, desk, journey),
+      TopUpScreens(shell, desk, journey),
+      PaymentResultScreens(shell, desk, journey, interval: dependencies.paymentPollInterval),
+      TransferScreens(shell, desk, journey),
+      TipScreens(shell, desk, viewed),
+    ];
+  }
+}

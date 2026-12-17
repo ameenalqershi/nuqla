@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/screen_feature.dart';
+import '../../shell/screen_shell.dart';
+import '../../shell/slot_text.dart';
+import '../captain_text.dart';
+import '../control_captains_controller.dart';
+import '../document_review_controller.dart';
+
+/// Opening and deciding on a captain's documents on the original control 8 and 57.
+final class DocumentReviewScreens extends ScreenFeature {
+  DocumentReviewScreens(this.shell, this.captains, this.review, {required this.kinds});
+
+  final ScreenShell shell;
+
+  /// Null while documents are not reviewed here.
+  final ControlCaptainsController? captains;
+  final DocumentReviewController? review;
+  final Map<String, String> kinds;
+
+  static const _reviewRowTops = [115.0, 191.0, 267.0];
+
+  String _name(Document d) => kinds[d.kind] ?? d.kind;
+
+  @override
+  Widget? value(String key, Text original) {
+    if (!key.startsWith('control-document-')) return null;
+    final r = review, d = r?.target;
+    if (key == 'control-document-instructions')
+      return shell.input(key, original, length: 500, hint: 'اختياري', enabled: d != null && r?.busy != true);
+    if (key == 'control-document-reason')
+      return PopupMenuButton<String>(
+        key: const ValueKey('design-field-document-reason'),
+        enabled: d != null && r?.busy != true,
+        padding: EdgeInsets.zero,
+        tooltip: 'سبب الرفض',
+        onSelected: (value) {
+          if (!shell.disposed) r?.chooseReason(value);
+        },
+        itemBuilder: (_) => [
+          for (final e in (r?.reasons ?? const <String, String>{}).entries)
+            PopupMenuItem<String>(value: e.key, child: Text(e.value)),
+        ],
+        child: slotText(original, r?.reasons[r.reasonCode] ?? 'اختر السبب'),
+      );
+    final captain = captains?.selected;
+    return slotText(original, switch (key) {
+      'control-document-captain' => captain == null ? 'الكابتن غير متاح' : captainName(captain),
+      'control-document-kind' => d == null ? 'افتح ملف الوثيقة أولًا' : kinds[d.kind] ?? d.kind,
+      'control-document-confirm' => r?.busy == true ? 'جارٍ التنفيذ' : 'تأكيد الرفض',
+      _ => '—',
+    });
+  }
+
+  @override
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) {
+    final r = review;
+    if (r == null || screen.number != 8) return shown;
+    return [
+      ...shown,
+      for (final (i, d) in captains!.documents.take(_reviewRowTops.length).indexed)
+        if (d.file != null && r.canOpen)
+          ScreenAction('control-08-document-$i', _name(d), Rect.fromLTWH(20, _reviewRowTops[i], 350, 65), 8),
+    ];
+  }
+
+  @override
+  void enter(BuildContext context, int screen) {
+    if (captains != null && screen == 57) shell.field('control-document-instructions').clear();
+  }
+
+  @override
+  Set<int>? get pressScreens => const {8, 57};
+
+  @override
+  Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
+    final r = review, t = action.target;
+    if (r == null || screen != 8 && screen != 57 || t == null) return null;
+    if (r.busy) return true;
+    if (screen == 57) {
+      await _reject(c, r);
+    } else if (t == 49) {
+      await _approve(c, r);
+    } else if (t == 57) {
+      if (r.target != null) return false;
+      shell.notice(c, r.canDecide ? 'افتح ملف الوثيقة المراد رفضها أولًا' : 'رفض الوثائق خارج صلاحياتك');
+    } else {
+      final rows = captains!.documents, index = int.tryParse(action.id.split('-').last) ?? -1;
+      if (index >= 0 && index < rows.length && action.label == _name(rows[index])) await _open(c, r, rows[index]);
+    }
+    return true;
+  }
+
+  Future<void> _open(BuildContext c, DocumentReviewController r, Document d) async {
+    final bytes = await r.open(d);
+    if (!shell.here(c)) return;
+    if (bytes == null) {
+      shell.notice(c, r.error ?? 'الملف غير متاح');
+      return;
+    }
+    await showDialog<void>(
+      context: c,
+      builder: (dialog) => Dialog(
+        key: const ValueKey('document-file-viewer'),
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  semanticLabel: kinds[d.kind],
+                  errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(24), child: Text('تعذر عرض الصورة')),
+                ),
+              ),
+            ),
+            if (r.nationalNumber != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: SelectableText('الرقم الوطني المُدخل: ${r.nationalNumber}', textDirection: TextDirection.rtl),
+              ),
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إغلاق')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _approve(BuildContext c, DocumentReviewController r) async {
+    if (!r.canDecide) {
+      shell.notice(c, 'اعتماد الوثائق خارج صلاحياتك');
+      return;
+    }
+    final result = await r.approve();
+    if (!shell.here(c)) return;
+    if (result == ApprovalResult.captain) {
+      shell.go(c, 49, replace: true);
+      return;
+    }
+    await captains?.loadDocuments();
+    if (shell.here(c))
+      shell.notice(
+        c,
+        result == ApprovalResult.documentsOnly
+            ? 'اعتُمدت الوثائق، واعتماد الكابتن خارج صلاحياتك'
+            : r.error ?? 'تعذر اعتماد الوثائق',
+      );
+  }
+
+  Future<void> _reject(BuildContext c, DocumentReviewController r) async {
+    if (!r.canReject) {
+      shell.notice(c, r.target == null ? 'افتح ملف الوثيقة أولًا' : 'اختر سبب الرفض');
+      return;
+    }
+    final done = await r.reject(shell.text('control-document-instructions'));
+    if (!shell.here(c)) return;
+    if (done) {
+      shell.field('control-document-instructions').clear();
+      shell.go(c, 49, replace: true);
+    } else {
+      shell.notice(c, r.error ?? 'تعذر رفض الوثيقة');
+    }
+  }
+}

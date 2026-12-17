@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/error_message.dart';
+import '../shared/yemen_time.dart';
 
 /// Reads only the explicitly enabled cash-reporting projection. Every
 /// authentication transition and screen exit invalidates outstanding reads.
@@ -66,8 +67,6 @@ final class CashEarningsController extends ChangeNotifier {
     }
   }
 
-  static DateTime yemenTime(DateTime utc) =>
-      utc.toUtc().add(const Duration(hours: 3));
   static String dayKey(DateTime day) =>
       '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 

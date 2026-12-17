@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/error_message.dart';
-import 'list_filter.dart';
+import '../shared/list_filter.dart';
 
 /// The customers this staff member may see, three at a time as drawn on screen 09.
 final class RiderDirectory extends ChangeNotifier {

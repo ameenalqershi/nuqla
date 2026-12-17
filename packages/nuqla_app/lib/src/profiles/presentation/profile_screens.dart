@@ -1,0 +1,105 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/phone_number.dart';
+import '../../shell/screen_feature.dart';
+import '../../shell/screen_shell.dart';
+import '../../shell/slot_text.dart';
+import '../application/profile_controller.dart';
+
+/// The person's own details on the original rider 8 and 13 and captain 45.
+final class ProfileScreens extends ScreenFeature {
+  ProfileScreens(this.shell, this.profile, {this.trustedPhoneScreens = const {}});
+
+  final ScreenShell shell;
+  final ProfileController profile;
+
+  /// Screens that offer the emergency number, so they need the profile too.
+  final Set<int> trustedPhoneScreens;
+
+  /// False while the details are read again, so old values cannot be saved.
+  bool loaded = false;
+
+  (int, int) get _editor => shell.role == 'rider' ? (13, 8) : (45, 15);
+
+  bool get _editable => loaded && profile.profile != null;
+
+  @override
+  Widget? value(String key, Text original) => switch (key) {
+    'name' => shell.input(key, original, length: 100, hint: 'الاسم', enabled: _editable),
+    'email' => shell.input(key, original, keyboard: TextInputType.emailAddress, length: 254, enabled: _editable),
+    'emergency' => shell.input(
+      key,
+      original,
+      keyboard: TextInputType.phone,
+      length: 16,
+      hint: '+967',
+      enabled: _editable,
+    ),
+    'profile-name' => slotText(original, profile.profile?.fullName ?? '—'),
+    'profile-phone' => slotText(original, profile.profile?.phone ?? '—'),
+    _ => null,
+  };
+
+  @override
+  void enter(BuildContext context, int screen) {
+    if (trustedPhoneScreens.contains(screen) && profile.profile == null) unawaited(_load(context));
+    if (shell.auth.session == null) return;
+    final edit = screen == _editor.$1;
+    if (edit || shell.role == 'rider' && screen == 8) unawaited(_load(context, edit: edit));
+  }
+
+  @override
+  Set<int>? get pressScreens => {_editor.$1};
+
+  @override
+  Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
+    if ((screen, action.target) != _editor) return null;
+    await _save(c, _editor.$2);
+    return true;
+  }
+
+  Future<void> _load(BuildContext c, {bool edit = false}) async {
+    final epoch = shell.epoch;
+    if (profile.busy) return;
+    loaded = false;
+    if (await profile.load() && (c.mounted && shell.live(c, epoch))) {
+      loaded = true;
+      if (edit) {
+        final p = profile.profile!;
+        shell.field('name').text = p.fullName;
+        shell.field('email').text = p.email ?? '';
+        shell.field('emergency').text = p.emergencyPhone ?? '';
+      }
+      shell.redraw();
+    } else if ((c.mounted && shell.live(c, epoch)) && profile.error != null) {
+      shell.notice(c, profile.error!);
+    }
+  }
+
+  Future<void> _save(BuildContext c, int target) async {
+    if (profile.busy) return;
+    if (!loaded || profile.profile == null || shell.text('name').length < 2) {
+      shell.notice(c, 'أدخل الاسم بعد تحميل البيانات');
+      return;
+    }
+    final epoch = shell.epoch;
+    final email = shell.text('email');
+    final emergency = shell.text('emergency');
+    if (email.isNotEmpty && !email.contains('@')) {
+      shell.notice(c, 'أدخل بريدًا صحيحًا');
+      return;
+    }
+    final normalized = emergency.isEmpty ? null : yemenPhone(emergency);
+    if (emergency.isNotEmpty && normalized == null) {
+      shell.notice(c, 'أدخل رقم طوارئ صحيح');
+      return;
+    }
+    if (await profile.save(shell.text('name'), email.isEmpty ? null : email, normalized) && shell.live(c, epoch)) {
+      shell.notice(c, 'تم حفظ البيانات');
+      shell.go(c, target, replace: true);
+    } else if (shell.live(c, epoch)) {
+      shell.notice(c, profile.error ?? 'تعذّر الحفظ');
+    }
+  }
+}

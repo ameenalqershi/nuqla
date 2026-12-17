@@ -4,6 +4,8 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import 'rider_command_recovery.dart';
+import 'rider_trip_checks.dart';
 import 'trip_recovery.dart';
 
 /// A session-bound cash booking. Freeze the exact request and key before
@@ -18,6 +20,7 @@ final class RiderCashBookingController extends ChangeNotifier {
   final BookingJournal? journal;
   final CancellationJournal? cancellationJournal;
   final NuqlaClient Function(Session)? scopedApi;
+  late final _recovery=RiderCommandRecovery(journal:journal,cancellationJournal:cancellationJournal);
   bool recovered=false;
   bool get recoveryRequired=>journal!=null&&!recovered;
 
@@ -98,7 +101,6 @@ final class RiderCashBookingController extends ChangeNotifier {
 
   /// The server refused the discount the rider was shown, so nothing was booked.
   bool couponRefused = false;
-  static bool _refused(Object e, List<String> codes) => e is ApiException && e.statusCode == 409 && codes.contains(e.problem?.code);
 
   Future<bool> book(FareQuote quote, Address pickup, Address destination, {String? couponCode, Money? couponDiscount}) async {
     couponRefused = false;
@@ -142,43 +144,23 @@ final class RiderCashBookingController extends ChangeNotifier {
       if(!current())throw StateError('Session changed');
       if(pending!=null && cancellation!=null)throw const FormatException('Conflicting pending trip commands');
       if(cancellation!=null) {
-        final result=await _reconcileCancellation(client,session,cancellation,current);
+        final result=await _recovery.cancellation(client,session,cancellation,current);
         return () {
           _trip=result; _clearCancellation(); clearCode(); _receipt=null; recovered=true;
         };
       }
       if(pending!=null) {
         _pending=pending.request;_key=pending.key;
-        // Recover the exact already authorized command, never generate a key.
-        Trip replay;
-        try {
-          replay=await client.bookTrip(body:pending.request,idempotencyKey:pending.key);
-        } on ApiException catch(e) {
-          // Server checks the exact replay before quote expiration. An expired
-          // uncommitted quote may be abandoned only after this definitive reply.
-          if(!_refused(e,const ['quote_expired','coupon_unavailable']))rethrow;
-          if(!current())throw StateError('Session changed');
-          await journal!.clear(session.actorId);
-          _pending=null;_key=null;
-          final result=await findRecoverableTrip(client,session,_validate,current:current);
-          return (){_trip=result;recovered=true;};
-        }
-        _validate(replay);
-        if(_pending!=null && (replay.quote.id!=pending.request.quoteId ||
-            replay.paymentMethod.id!=pending.request.paymentMethodId ||
-            replay.pickup.id!=pending.request.pickup.id || replay.destination.id!=pending.request.destination.id))
-          throw const FormatException('Unexpected replay');
-        final result=await client.getTrip(id:replay.id);
-        _validate(result);
-        if(result.id!=replay.id||result.version<replay.version||result.quote.id!=replay.quote.id)
-          throw const FormatException('Invalid replay revision');
-        if(!current())throw StateError('Session changed');
-        await journal!.clear(session.actorId);
-        return (){_trip=result;_pending=null;_key=null;recovered=true;};
+        final result=await _recovery.booking(client,session,pending,current,onAbandoned:_forgetBooking);
+        return (){_trip=result;_forgetBooking();recovered=true;};
       }
-      final result=await findRecoverableTrip(client,session,_validate,current:current);
+      final result=await _recovery.running(client,session,current);
       return (){_trip=result;recovered=true;};
     });
+  }
+
+  void _forgetBooking() {
+    _pending=null;_key=null;
   }
 
   Future<bool> retryBooking() {
@@ -196,7 +178,7 @@ final class RiderCashBookingController extends ChangeNotifier {
         result = await (scopedApi?.call(session)??api).bookTrip(body: request, idempotencyKey: key);
       } on ApiException catch (e) {
         // A definitive reply, given after the server looked for a replay: no trip exists.
-        if (_refused(e, const ['coupon_unavailable']) && _current(generation)) {
+        if (refusedWith(e, const ['coupon_unavailable']) && _current(generation)) {
           if(journal!=null)await journal!.clear(session.actorId);
           if(_current(generation)) { _pending = null; _key = null; couponRefused = true; }
         }
@@ -277,48 +259,6 @@ final class RiderCashBookingController extends ChangeNotifier {
     });
   }
 
-  // A replay must be attempted before interpreting the old quote's expiry.
-  // Only a confirmed receipt or an authoritative no-longer-executable
-  // outcome permits removing the persisted command.
-  Future<Trip> _reconcileCancellation(NuqlaClient client,Session session,
-      PendingCancellation pending,bool Function() current) async {
-    final q=pending.quote;
-    Trip? replay;
-    ApiException? refusal;
-    if(!current())throw StateError('Session changed');
-    try {
-      replay=await client.transitionTrip(id:q.tripId,
-        body:TripAction(action:'cancel',reasonCode:q.reasonCode,cancellationQuoteId:q.id),
-        idempotencyKey:pending.key,ifMatch:'"${q.tripVersion}"');
-      _validate(replay);
-      if(replay.id!=q.tripId||replay.status!='cancelled'||replay.version!=q.tripVersion+1||
-          replay.cancellationReasonCode!=q.reasonCode||replay.quote.id!=pending.fareQuoteId)
-        throw const FormatException('Invalid cancellation replay');
-    } on ApiException catch(e) {
-      // These replies are checked after server replay lookup. Never discard
-      // on network errors, revoked access, key conflict or unknown response.
-      if(e.statusCode!=412 && !(e.statusCode==409 &&
-          ['cancellation_quote_expired','invalid_trip_transition'].contains(e.problem?.code)))rethrow;
-      refusal=e;
-    }
-    if(!current())throw StateError('Session changed');
-    final result=await client.getTrip(id:q.tripId);
-    _validate(result);
-    if(!current()||result.id!=q.tripId||result.quote.id!=pending.fareQuoteId||
-        result.version<q.tripVersion)throw const FormatException('Invalid cancellation recovery');
-    if(replay!=null) {
-      if(result.version!=replay.version||result.status!='cancelled'||
-          result.cancellationReasonCode!=q.reasonCode)throw const FormatException('Cancellation receipt changed');
-    } else {
-      final obsolete=result.version>q.tripVersion;
-      final expired=refusal?.statusCode==409 && refusal?.problem?.code=='cancellation_quote_expired';
-      if(!obsolete&&!expired)throw const FormatException('Cancellation outcome unresolved');
-    }
-    if(!current())throw StateError('Session changed');
-    await cancellationJournal!.clear(session.actorId);
-    return result;
-  }
-
   Future<bool> cancel() {
     final q = cancellation;
     if (!live || busy || q == null) return Future.value(false);
@@ -336,7 +276,7 @@ final class RiderCashBookingController extends ChangeNotifier {
         final pending=PendingCancellation(q,fareId,key);
         await cancellationJournal!.write(session.actorId,pending);
         if(!_current(generation))throw StateError('Session changed');
-        final result=await _reconcileCancellation(scopedApi!(session),session,pending,()=>_current(generation));
+        final result=await _recovery.cancellation(scopedApi!(session),session,pending,()=>_current(generation));
         return () {
           _trip=result; _clearCancellation(); clearCode(); _receipt=null;
           if(result.status!='cancelled')error='لم يتم الإلغاء؛ تحقّق من حالة الرحلة الحالية';
@@ -367,29 +307,12 @@ final class RiderCashBookingController extends ChangeNotifier {
     return _run(() async {
       _receipt = null;
       final result = await api.getReceipt(id:current!.id);
-      final money = [result.fare,result.waitingFee,result.tip,result.discount,result.paid];
-      if (result.tripId != current.id || result.paymentMethod.id != current.paymentMethod.id ||
-          money.any((m)=>m.currency != 'YER' || m.minorUnits < 0) ||
-          !receiptMatches(result, current) ||
-          (current.completedAt != null && result.issuedAt.isBefore(current.completedAt!))) {
-        throw const FormatException('Invalid cash receipt');
-      }
+      checkReceipt(result, current);
       return () { _receipt = result; };
     });
   }
 
-  void _validate(Trip result) {
-    if (result.riderId != _session?.actorId || result.rider.id != result.riderId ||
-        result.version < 1 || !validPayment(result) || !validDiscount(result) ||
-        !['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
-        result.quote.amount.currency != 'YER' || result.quote.amount.minorUnits < 0 ||
-        (result.finalFare != null && (result.finalFare!.currency != 'YER' ||
-          result.finalFare!.minorUnits < 0)) ||
-        (['assigned','arriving','arrived','inProgress','completed','noShow'].contains(result.status) &&
-          (result.captainId == null || result.captain?.id != result.captainId))) {
-      throw const FormatException('Inconsistent owned cash trip');
-    }
-  }
+  void _validate(Trip result) => checkRiderTrip(result, _session?.actorId);
 
   Future<bool> _run(Future<VoidCallback> Function() work,{void Function(Object)? onFailure}) async {
     if (!live || busy) return false;

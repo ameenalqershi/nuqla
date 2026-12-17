@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
-import '../dispatch/trip_reassignment_controller.dart' show TripReassignmentController;
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
+import '../shared/reasons.dart';
 
 /// Operator cancellation of one trip revision: server quote first, explicit
 /// confirmation second. All state applies only to the exact trip id/version
@@ -11,7 +11,7 @@ import '../shared/error_message.dart';
 final class OperatorCancellationController extends ChangeNotifier {
   OperatorCancellationController(this.auth,this.client,Map<String,String> reasons)
       :reasons=Map.unmodifiable(reasons),_session=auth.session{
-    if(!TripReassignmentController.validReasons(reasons))throw ArgumentError('Explicit cancellation reasons required');
+    if(!validReasons(reasons))throw ArgumentError('Explicit cancellation reasons required');
     auth.addListener(_sessionChanged);
   }
   final AuthController auth;

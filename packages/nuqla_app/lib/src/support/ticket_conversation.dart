@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
-import '../staff/audit_log_controller.dart' show auditTime;
 import 'support_desk.dart';
+import '../shared/yemen_time.dart';
 
 /// Every message of the open ticket. Riders also answer from here, because the
 /// original rider design has a ticket list but no detail screen.
