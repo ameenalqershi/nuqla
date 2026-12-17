@@ -190,6 +190,12 @@
       "issue": 10,
       "agent": "nuqla-claude-zones-20261217",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_10.dart",
+        "apps/captain/test/captain_demand_original_runtime_test.dart",
+        "apps/control/lib/features/design/generated/screen_02.dart",
+        "apps/control/lib/features/design/generated/screen_12.dart",
+        "apps/control/lib/features/design/generated/screen_37.dart",
+        "apps/control/test/control_zone_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
         "backend/src/Nuqla.Application/Geography/CaptainLocationService.cs",
         "backend/src/Nuqla.Application/Geography/FareGeographyService.cs",
@@ -222,8 +228,10 @@
         "backend/src/Nuqla.Infrastructure/Geography/FleetLocationTransaction.cs",
         "backend/src/Nuqla.Infrastructure/Geography/GoogleLocationProvider.cs",
         "backend/src/Nuqla.Infrastructure/Geography/GoogleRoadRouteProvider.cs",
+        "backend/src/Nuqla.Infrastructure/Geography/LiveFleetDemand.cs",
         "backend/src/Nuqla.Infrastructure/Geography/PickupLocationCommitGuard.cs",
         "backend/src/Nuqla.Infrastructure/Geography/TrackingRepository.cs",
+        "backend/src/Nuqla.Infrastructure/Geography/ZoneApprovalService.cs",
         "backend/src/Nuqla.Infrastructure/Geography/ZoneEvidenceGuard.cs",
         "backend/src/Nuqla.Infrastructure/Geography/ZoneRepository.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/GeographyConfiguration.cs",
@@ -233,13 +241,13 @@
         "packages/nuqla_app/lib/src/geography/application/location_search_controller.dart",
         "packages/nuqla_app/lib/src/geography/application/map_context_controller.dart",
         "packages/nuqla_app/lib/src/geography/application/trip_tracking_controller.dart",
+        "packages/nuqla_app/lib/src/geography/application/zone_desk.dart",
+        "packages/nuqla_app/lib/src/geography/zone_screens.dart",
         "packages/nuqla_app/test/location_search_controller_test.dart",
         "packages/nuqla_app/test/map_context_controller_test.dart",
         "packages/nuqla_app/test/trip_tracking_controller_test.dart"
       ],
-      "claimedAt": "2026-12-13T03:51:23.688Z",
-      "recoveredFrom": "map01-agent-20261213-0650",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/10#issuecomment-7806050375"
+      "claimedAt": "2026-12-13T03:51:23.688Z"
     },
     {
       "issue": 11,
