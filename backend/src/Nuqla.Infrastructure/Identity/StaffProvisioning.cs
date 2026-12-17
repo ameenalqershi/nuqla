@@ -19,7 +19,7 @@ public static class StaffProvisioning
         (string Name,string Description,string[] Permissions)[] defaults=
         [
             ("المدير العام","وصول إداري",[..all]),
-            ("مشرف العمليات","إدارة الرحلات والأسطول",[..Trips,..Reports,"dsp-01.listDispatchCandidates","dsp-01.reassignTrip",
+            ("مشرف العمليات","إدارة الرحلات والأسطول",[..Trips,..Reports,"dsp-01.listDispatchRules","dsp-01.listDispatchCandidates","dsp-01.reassignTrip",
                 "trp-02.quoteCancellation","trp-01.transitionTrip"]),
             ("المحاسب","الماليات والتسويات",[..Trips,..Reports,"fin-01.listSettlements","fin-01.getSettlement","fin-01.requestSettlementApproval",
                 "fin-01.getFinancialDashboard","id-02.listApprovals","id-02.getApproval","id-02.decideApproval"]),

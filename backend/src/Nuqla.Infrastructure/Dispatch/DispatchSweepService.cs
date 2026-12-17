@@ -6,6 +6,8 @@ using Nuqla.Application.Geography;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Trips;
+using Nuqla.Domain.Geography;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Dispatch;
@@ -16,7 +18,8 @@ namespace Nuqla.Infrastructure.Dispatch;
 /// assignment. Caller supplies the next cursor and configured policy.</summary>
 public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
     ITripDispatchParticipant trips,FleetDispatchService fleet,IFleetGeography geography,
-    DispatchOfferIssuanceParticipant issuance,IDispatchAcceptanceFence fence,DispatchBatchPolicy policy)
+    DispatchOfferIssuanceParticipant issuance,IDispatchAcceptanceFence fence,DispatchBatchPolicy policy,
+    DispatchRuleService settings)
 {
     public sealed record Batch(int Issued,int Skipped,Guid? NextCursor);
     public async Task<Batch> IssuePageAsync(Guid tripId,Guid? after,CancellationToken ct)
@@ -28,40 +31,85 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
         db.ChangeTracker.Clear();
         var facts=await trips.ReadDispatchableAsync(tripId,ct);
         if(facts is null)return new(0,0,null);
+        var rules=(await settings.CurrentAsync(ct)).Values;
+        var issuancePolicy=policy.Issuance with{OfferLifetime=TimeSpan.FromSeconds(rules.OfferTimeoutSeconds)};
         var old=await History(tripId,facts.Version,ct);
         var page=await fleet.FindCandidatesWithEvidenceAsync(new EfUnitOfWork(db),facts.CategoryId,
-            facts.Passengers,after,policy.Issuance.ScanLimit,policy.Issuance.PresenceLimit,ct);
-        var issued=0;var skipped=0;
+            facts.Passengers,after,issuancePolicy.ScanLimit,issuancePolicy.PresenceLimit,ct);
+        var open=new Dictionary<Guid,FleetCandidate>();
         foreach(var candidate in page.Candidates)
+            if(candidate.CaptainId!=facts.RiderId&&CanIssue(old,candidate,rules.MaxAttempts,out _)&&
+                await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct))
+                open.Add(candidate.CaptainId,candidate);
+        var issued=0;
+        foreach(var (candidate,estimate) in await SelectAsync(open,old,facts.CanonicalPickup,rules,ct))
         {
-            if(candidate.CaptainId==facts.RiderId || !await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct) || !CanIssue(old,candidate,out _)){skipped++;continue;}
-            // No business transaction is held over Maps/provider calls.
-            var estimate=await geography.GetPickupEstimateAsync(candidate.CaptainId,facts.CanonicalPickup,ct);
-            if(estimate is null){skipped++;continue;}
             try
             {
                 await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(tripId),ct);
                 var current=await trips.ReadDispatchableAsync(tripId,ct);
-                if(current is null || current.Version!=facts.Version)return new(issued,skipped,null);
+                if(current is null || current.Version!=facts.Version)return new(issued,page.Candidates.Count-issued,null);
                 var history=await History(tripId,facts.Version,ct);
-                if(!await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct)||!CanIssue(history,candidate,out var previousId)){skipped++;continue;}
-                await issuance.StageIssueAsync(tripId,facts.Version,candidate,estimate,after,policy.Issuance,ct,previousId);
+                if(!await ReassignmentOfferGuard.AllowsAsync(db,tripId,facts.Version,candidate.CaptainId,clock.GetUtcNow(),ct)||
+                    !CanIssue(history,candidate,rules.MaxAttempts,out var previousId))continue;
+                await issuance.StageIssueAsync(tripId,facts.Version,candidate,estimate,after,issuancePolicy,ct,previousId);
                 await tx.CommitAsync(ct);
                 issued++;
             }
-            catch(AppFault fault) when(fault.Status is 404 or 409 or 412){skipped++;}
+            catch(AppFault fault) when(fault.Status is 404 or 409 or 412){}
             finally{db.ChangeTracker.Clear();}
         }
-        return new(issued,skipped,page.NextCursor);
+        return new(issued,page.Candidates.Count-issued,page.NextCursor);
     }
+
+    /// <summary>The captains to offer now, best first. The order by straight line, rating and
+    /// recent trips decides whose road time is asked for, because each question costs money
+    /// and time; the road answers then decide. No transaction is held over provider calls.</summary>
+    private async Task<IReadOnlyList<(FleetCandidate,PickupEstimate)>> SelectAsync(Dictionary<Guid,FleetCandidate> open,
+        List<DispatchOffer> history,GeoCoordinate pickup,DispatchRuleValues rules,CancellationToken ct)
+    {
+        var offered=history.Select(o=>o.CaptainId).ToHashSet();
+        var ids=open.Keys.ToArray();
+        var distances=(await db.Set<CaptainLocationRow>().AsNoTracking().Where(l=>ids.Contains(l.CaptainId)).ToListAsync(ct))
+            .ToDictionary(l=>l.CaptainId,l=>pickup.DistanceMetersTo(new(l.Latitude,l.Longitude)));
+        var ratings=await db.Set<TripParticipantRating>().AsNoTracking().Where(r=>ids.Contains(r.RecipientId)&&r.ActorRole=="rider")
+            .GroupBy(r=>r.RecipientId).Select(g=>new{Captain=g.Key,Score=g.Average(r=>(double)r.Score)}).ToDictionaryAsync(r=>r.Captain,r=>r.Score,ct);
+        var since=clock.GetUtcNow()-TimeSpan.FromDays(1);
+        var recent=await db.Set<DispatchOffer>().AsNoTracking().Where(o=>ids.Contains(o.CaptainId)&&o.State==DispatchOfferState.Accepted&&o.ResolvedAt>=since)
+            .GroupBy(o=>o.CaptainId).Select(g=>new{Captain=g.Key,Count=g.Count()}).ToDictionaryAsync(r=>r.Captain,r=>r.Count,ct);
+        DispatchCandidateFacts Facts(Guid id,double eta,double distance)=>
+            new(id,eta,distance,ratings.TryGetValue(id,out var score)?score:null,recent.GetValueOrDefault(id));
+
+        var chosen=new List<(FleetCandidate,PickupEstimate)>();
+        // A captain who already holds this offer only needs it refreshed and takes no new place.
+        foreach(var id in ids.Where(offered.Contains))
+            if(await geography.GetPickupEstimateAsync(id,pickup,ct) is {} estimate)chosen.Add((open[id],estimate));
+        var places=rules.MaxAttempts-offered.Count;
+        if(places<1)return chosen;
+        var near=DispatchRanking.Order([..distances.Where(d=>!offered.Contains(d.Key)&&d.Value<=rules.RadiusMeters)
+            .Select(d=>Facts(d.Key,d.Value,d.Value))],rules);
+        var estimates=new Dictionary<Guid,PickupEstimate>();
+        var started=clock.GetTimestamp();
+        foreach(var candidate in near)
+        {
+            if(estimates.Count>=places+ExtraEstimates||estimates.Count>0&&clock.GetElapsedTime(started)>EstimateWindow)break;
+            if(await geography.GetPickupEstimateAsync(candidate.CaptainId,pickup,ct) is {} estimate)estimates.Add(candidate.CaptainId,estimate);
+        }
+        chosen.AddRange(DispatchRanking.Order([..estimates.Values.Select(e=>Facts(e.CaptainId,e.DurationSeconds,e.DistanceMeters))],rules)
+            .Take(places).Select(c=>(open[c.CaptainId],estimates[c.CaptainId])));
+        return chosen;
+    }
+    private const int ExtraEstimates=3;
+    // The scheduler's time budget also has to cover storing the offers.
+    private static readonly TimeSpan EstimateWindow=TimeSpan.FromMilliseconds(400);
 
     private Task<List<DispatchOffer>> History(Guid tripId,long version,CancellationToken ct)=>
         db.Set<DispatchOffer>().AsNoTracking().Where(o=>o.TripId==tripId&&o.TripVersion==version).ToListAsync(ct);
-    private bool CanIssue(List<DispatchOffer> history,FleetCandidate candidate,out Guid? previousId)
+    private bool CanIssue(List<DispatchOffer> history,FleetCandidate candidate,int maximum,out Guid? previousId)
     {
         previousId=null;
         var own=history.Where(o=>o.CaptainId==candidate.CaptainId).ToArray();
-        if(own.Length==0)return history.Select(o=>o.CaptainId).Distinct().Count()<policy.MaximumOffersPerRevision;
+        if(own.Length==0)return history.Select(o=>o.CaptainId).Distinct().Count()<maximum;
         if(own.Length>policy.MaximumRenewalsPerCaptain||own.Any(o=>o.State is DispatchOfferState.Accepted or DispatchOfferState.Rejected or DispatchOfferState.Expired))
             return false;
         var pending=own.SingleOrDefault(o=>o.State==DispatchOfferState.Pending);

@@ -209,7 +209,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainRegistrationService)))
             {
                 app.MapCaptainJoining();
-                app.MapStaff();app.MapRiderAdministration();app.MapAccountPrivacy();
+                app.MapStaff();app.MapRiderAdministration();app.MapAccountPrivacy();app.MapDispatchRules();
                 app.MapPricingApproval();
                 app.MapFleetCategoryApproval();
             }

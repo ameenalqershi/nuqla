@@ -37,6 +37,7 @@ import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
+import '../dispatch/dispatch_rules_controller.dart';
 import '../profiles/account_privacy.dart';
 import '../riders/control_list_screens.dart';
 import '../riders/list_filter.dart';
@@ -61,6 +62,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   OriginalDesignRuntime(this.role, this.dependencies) {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
+    if (dependencies.enableDispatchRules && role == 'control') _rules = DispatchRulesController(auth, dependencies.sessionApi)..addListener(_changed);
     if (dependencies.enableAccountPrivacy && role != 'control') _privacy = AccountPrivacy(auth, dependencies.sessionApi)..addListener(_changed);
     places = PlacesController(ApiPlacesRepository(dependencies.api));
     final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
@@ -2775,6 +2777,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
+    if (key.startsWith('rules-')) return _ruleValue(key, original);
     if (key.startsWith('privacy-')) return _privacyValue(key, original);
     if (key.startsWith('safety-')) return _replacement(original, _safetyScreens?.text(key) ?? 'غير متاح');
     if(key.startsWith('support-'))return _replacement(original,_supportText(key));
@@ -3069,6 +3072,73 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
   }
 
+  DispatchRulesController? _rules;
+  static const _ruleFields = {'rules-eta': 2, 'rules-distance': 2, 'rules-rating': 2, 'rules-fairness': 2, 'rules-radius': 3, 'rules-timeout': 0};
+
+  void _fillRules() {
+    final r = _rules!.rule;
+    if (r == null) return;
+    final values = [r.etaWeightBasisPoints, r.distanceWeightBasisPoints, r.ratingWeightBasisPoints, r.fairnessWeightBasisPoints, r.radiusMeters, r.offerTimeoutSeconds];
+    for (final (i, e) in _ruleFields.entries.indexed) { field(e.key).text = e.value == 0 ? '${values[i]}' : plainNumber(values[i], e.value); }
+  }
+
+  Widget _ruleValue(String key, Text original) {
+    final x = _rules, r = x?.rule;
+    if (r == null) return _replacement(original, x?.busy == true ? 'جارٍ التحميل' : 'غير متاح');
+    if (_ruleFields.containsKey(key)) {
+      return _input(key, original, enabled: x!.canEdit && !x.busy, length: 6, keyboard: const TextInputType.numberWithOptions(decimal: true));
+    }
+    String weight(int v) => 'وزن ${plainNumber(v, 2)}%';
+    return _replacement(original, switch (key) {
+      'rules-view-eta' => weight(r.etaWeightBasisPoints),
+      'rules-view-distance' => weight(r.distanceWeightBasisPoints),
+      'rules-view-rating' => weight(r.ratingWeightBasisPoints),
+      'rules-view-fairness' => weight(r.fairnessWeightBasisPoints),
+      'rules-view-limit' => '${plainNumber(r.radiusMeters, 3)} كم • ${r.offerTimeoutSeconds} ثانية',
+      _ => '—',
+    });
+  }
+
+  /// Null when the tap belongs to another feature.
+  Future<bool?> _activateRules(BuildContext c, int screen, ScreenAction action) async {
+    final x = _rules;
+    if (x == null || action.target == null) return null;
+    if (screen == 49 && x.saved) { x.seen(); Navigator.of(c).pop(); return true; }
+    if (screen == 14) {
+      if (x.busy) return true;
+      if (x.rule == null) { await x.load(); if (x.rule == null && _currentRoute(c)) _notice(c, x.error ?? 'ليست لديك صلاحية عرض قواعد التوزيع'); return true; }
+      if (!x.canEdit) { _notice(c, 'ليست لديك صلاحية تعديل قواعد التوزيع'); return true; }
+      return false;
+    }
+    if (screen != 31) return null;
+    final rule = x.rule;
+    if (x.busy) return true;
+    if (rule == null || !x.canEdit) { _notice(c, 'ارجع إلى محرك التوزيع وحدّثه'); return true; }
+    final v = [for (final e in _ruleFields.entries) e.value == 0 ? int.tryParse(_text(e.key)) : scaledNumber(field(e.key).text, e.value)];
+    if (v.contains(null)) { _notice(c, 'أدخل أرقامًا صحيحة في كل الحقول'); return true; }
+    final total = v[0]! + v[1]! + v[2]! + v[3]!;
+    if (total != 10000) { _notice(c, 'مجموع الأوزان ${plainNumber(total, 2)}%، ويجب أن يكون 100%'); return true; }
+    if (v[4]! < 500 || v[4]! > 50000) { _notice(c, 'نطاق البحث من 0.5 إلى 50 كم'); return true; }
+    if (v[5]! < 10 || v[5]! > 120) { _notice(c, 'مهلة القبول من 10 إلى 120 ثانية'); return true; }
+    final input = DispatchRuleInput(radiusMeters: v[4]!, offerTimeoutSeconds: v[5]!, maxAttempts: rule.maxAttempts, etaWeightBasisPoints: v[0]!,
+        distanceWeightBasisPoints: v[1]!, ratingWeightBasisPoints: v[2]!, fairnessWeightBasisPoints: v[3]!);
+    final lines = dispatchDifferences(dispatchInput(rule), input);
+    if (lines.isEmpty) { _notice(c, 'لم تتغير أي قيمة'); return true; }
+    final answer = await confirmChange(c, 'مراجعة قواعد التوزيع', [...lines, 'تسري فورًا على العروض الجديدة في كل المدن'], const [('save', 'حفظ القواعد')]);
+    if (answer == null || !_currentRoute(c) || !identical(x.rule, rule)) return true;
+    final done = await x.save(input);
+    if (!_currentRoute(c)) return true;
+    if (!done) {
+      // Someone else changed the rules: show their values before another try.
+      if (!identical(x.rule, rule)) _fillRules();
+      _notice(c, x.error ?? 'تعذر حفظ القواعد');
+      return true;
+    }
+    Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name == '/screen/14');
+    _go(c, 49);
+    return true;
+  }
+
   AccountPrivacy? _privacy;
   Widget _privacyValue(String key, Text original) {
     final x = _privacy;
@@ -3236,6 +3306,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
+    if (_rules != null && screen == 14) unawaited(_rules!.load());
+    if (_rules != null && screen == 31) _fillRules();
     if (_privacy != null && role == 'rider' && screen == 52) { field('privacy-code').clear(); _privacy!.begin(); }
     if (_safety != null) {
       if (role == 'control' && screen == 20) unawaited(_safety!.loadSummary());
@@ -4037,6 +4109,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (await _activateRules(c, screen, action) case final handled?) return handled;
     if (await _activatePrivacy(c, screen, action) case final handled?) return handled;
     if (_lists != null) {
       final handled = await _lists!.activate(c, screen, action);
@@ -4670,6 +4743,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _rules?.removeListener(_changed);
+    _rules?.dispose();
     _privacy?.removeListener(_changed);
     _privacy?.dispose();
     _riders?.removeListener(_changed);
