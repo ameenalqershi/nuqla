@@ -33,11 +33,11 @@ public sealed class ReportExportWorkerTests
             Assert.Equal("createExport", rows.LastOperation);
             var path = Path.Combine(root, job.ArtifactKey!);
             var csv = await File.ReadAllTextAsync(path);
-            Assert.Contains("id,label,metric,value,unit", csv);
+            Assert.Equal([0xEF, 0xBB, 0xBF], (await File.ReadAllBytesAsync(path))[..3]);
+            Assert.Equal(2, csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
             Assert.Contains("\"'  =1+1\"", csv);
-            Assert.Contains("\"quote\"\"key\"", csv);
-            Assert.Contains(",12.5,", csv);
-            Assert.Contains("\"'@unit\"", csv);
+            Assert.Contains("\"'@quote\"\"key (unit)\"", csv);
+            Assert.EndsWith(",12.5", csv.TrimEnd());
             Assert.Single(Directory.GetFiles(root, "*", SearchOption.AllDirectories));
             await store.WriteAsync(job.ArtifactKey!, Encoding.UTF8.GetBytes("replacement"), default);
             Assert.Equal("replacement", await File.ReadAllTextAsync(path));
@@ -214,7 +214,7 @@ public sealed class ReportExportWorkerTests
             Calls++;
             LastOperation = operation;
             Assert.Equal("createExport", operation);
-            return Task.FromResult<IReadOnlyList<ReportRow>>([new(Guid.NewGuid(), "  =1+1", [new("quote\"key", 12.5, "@unit")])]);
+            return Task.FromResult<IReadOnlyList<ReportRow>>([new(Guid.NewGuid(), "  =1+1", [new("@quote\"key", 12.5, "unit")])]);
         }
     }
     private sealed class Store : IPrivateReportArtifacts

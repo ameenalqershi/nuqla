@@ -468,6 +468,19 @@ final class ReportingController extends ChangeNotifier {
     await loadDetails();
   }
 
+  /// Chooses what to export without touching an open report's figures.
+  void selectForExport(ReportRequest selection) {
+    if (_disposed) return;
+    ++_generation;
+    queryBusy = false;
+    summaryBusy = false;
+    detailBusy = false;
+    _overviewBusy.clear();
+    _clearExport();
+    _selection = _request(selection);
+    notifyListeners();
+  }
+
   Future<void> nextPage() async {
     if (!_allows('queryReport') || queryBusy || _cursor == null) return;
     await _page(_cursor);

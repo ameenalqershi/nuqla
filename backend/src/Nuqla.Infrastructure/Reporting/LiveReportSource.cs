@@ -29,7 +29,7 @@ public sealed record LiveReportPolicy(TimeZoneInfo Zone, TimeSpan Presence);
 /// repeatable-read snapshot, so its figures agree with each other; the session and
 /// city are checked again before it is returned. Revenue is collected money only:
 /// cash the captain confirmed, or an electronic payment that succeeded.</summary>
-public sealed class LiveReportSource(NuqlaDbContext db, TimeProvider clock, LiveReportPolicy policy,
+public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clock, LiveReportPolicy policy,
     CaptainRegistrationPolicy places, IReportSessionAuthority sessions)
     : IDashboardReportSource, ITripReportSource, IOperationalReportSource, IReportDataScope
 {
@@ -47,6 +47,7 @@ public sealed class LiveReportSource(NuqlaDbContext db, TimeProvider clock, Live
 
     public async Task<bool> AllowsAsync(AuthenticatedActor current, string operation, ReportSelection selection, CancellationToken ct)
     {
+        if (operation == "createExport") Exportable(selection);
         var staff = await StaffAsync(current.Id, ct);
         if (!staff.Found || staff.City is { } own && selection.CityId is { } asked && asked != own) return false;
         return selection.CityId is not { } city || places.Cities.Any(c => c.Id == city);
@@ -97,11 +98,12 @@ public sealed class LiveReportSource(NuqlaDbContext db, TimeProvider clock, Live
 
     private IQueryable<TripLifecycle> Trips(Guid? city) => db.Set<TripLifecycle>().AsNoTracking()
         .Where(t => city == null || db.Set<ServiceZoneRow>().Any(z => z.Id == t.ZoneId && z.CityId == city));
+    private static TripLifecycleStatus? ParseStatus(string? value) => value is null ? null
+        : Enum.TryParse<TripLifecycleStatus>(value, true, out var parsed) && Name(parsed) == value ? parsed
+        : throw AppFault.Invalid("حالة الرحلة غير معروفة");
     private IQueryable<TripLifecycle> Trips(Guid? city, ReportSelection s)
     {
-        TripLifecycleStatus? status = s.Status is null ? null
-            : Enum.TryParse<TripLifecycleStatus>(s.Status, true, out var parsed) && Name(parsed) == s.Status ? parsed
-            : throw AppFault.Invalid("حالة الرحلة غير معروفة");
+        var status = ParseStatus(s.Status);
         return Trips(city).Where(t => (s.ZoneId == null || t.ZoneId == s.ZoneId) && (s.CategoryId == null || t.CategoryId == s.CategoryId) &&
             (s.PaymentMethodId == null || t.PaymentMethodId == s.PaymentMethodId) && (status == null || t.Status == status));
     }

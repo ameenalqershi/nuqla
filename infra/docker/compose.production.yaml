@@ -14,10 +14,12 @@ x-api: &api
     Identity__KeyDirectory: /var/lib/nuqla/keys
     AllowedHosts: ${NUQLA_API_DOMAIN:?Set NUQLA_API_DOMAIN}
     Safety__ShareUrl: https://${NUQLA_API_DOMAIN}/share
+    Reporting__PublicOrigin: https://${NUQLA_API_DOMAIN}
     MalwareScanner__Host: clamav
     Push__FirebaseServiceAccountFile: /run/nuqla/firebase-service-account.json
   volumes:
     - keys:/var/lib/nuqla/keys
+    - reports:/var/lib/nuqla/reports
     - ${NUQLA_FIREBASE_SERVICE_ACCOUNT:-/dev/null}:/run/nuqla/firebase-service-account.json:ro
 services:
   postgres:
@@ -74,5 +76,6 @@ services:
 volumes:
   database:
   keys:
+  reports:
   signatures:
   certificates:

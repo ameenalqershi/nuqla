@@ -43,6 +43,20 @@ public static class ReportingServiceRegistration
         return services.AddReportingDashboardReads();
     }
 
+    /// <summary>Report files: written by the worker to a private directory and read back
+    /// only through the authenticated download route. Available for one hour.</summary>
+    public static IServiceCollection AddLiveReportExports(this IServiceCollection services, string directory, string? publicOrigin, bool worker)
+    {
+        if (!Uri.TryCreate(publicOrigin, UriKind.Absolute, out var origin))
+            throw new InvalidOperationException("Reporting:PublicOrigin must be the HTTPS address of this server.");
+        services.AddScoped<IReportRows>(s => s.GetRequiredService<LiveReportSource>());
+        services.AddReportingPrivateFiles(directory).AddReportingDownloadLinks(origin).AddReportingExports();
+        if (worker)
+            services.AddReportingWorkers(new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)),
+                new(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(5), 100));
+        return services;
+    }
+
     public static IServiceCollection AddReportingPrivateFiles(this IServiceCollection services, string trustedPrivateRoot)
     {
         Absent(services, typeof(PrivateFileReportArtifacts), typeof(IPrivateReportArtifacts),

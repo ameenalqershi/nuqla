@@ -84,7 +84,7 @@ jobs:
         working-directory: apps/${{ matrix.app }}
       # Maven Central answers 429 when every run downloads the same artifacts again.
       - name: Reuse downloaded Gradle artifacts
-        if: matrix.app == 'rider' || matrix.app == 'captain'
+        if: matrix.app == 'rider' || matrix.app == 'captain' || matrix.app == 'control'
         uses: actions/cache@v4
         with:
           path: |
@@ -93,7 +93,7 @@ jobs:
           key: gradle-${{ matrix.app }}-${{ hashFiles(format('apps/{0}/pubspec.lock', matrix.app), format('apps/{0}/android/**/*.gradle*', matrix.app), format('apps/{0}/android/gradle/wrapper/gradle-wrapper.properties', matrix.app)) }}
           restore-keys: gradle-${{ matrix.app }}-
       - name: Prepare pinned Android NDK with bounded retry
-        if: matrix.app == 'rider' || matrix.app == 'captain'
+        if: matrix.app == 'rider' || matrix.app == 'captain' || matrix.app == 'control'
         shell: bash
         run: |
           set -euo pipefail
@@ -120,6 +120,10 @@ jobs:
         if: matrix.app == 'captain'
         run: flutter build apk --debug --dart-define=NUQLA_CASH_CYCLE=true --dart-define=NUQLA_CAPTAIN_GPS=true --dart-define=NUQLA_TRIP_RECOVERY=true --dart-define=NUQLA_CAPTAIN_BACKGROUND_GPS=true --dart-define=NUQLA_TRIP_TRACKING=true --dart-define=NUQLA_TRIP_POLL_SECONDS=5 --dart-define=NUQLA_GOOGLE_TRIP_MAP=true --dart-define=NUQLA_TRIP_HISTORY=true --dart-define=NUQLA_GPS_INTERVAL_SECONDS=5 --dart-define=NUQLA_GPS_MAX_AGE_SECONDS=15 --dart-define=NUQLA_GPS_MAX_ACCURACY_METERS=10
         working-directory: apps/captain
+      - name: Compile the control Android app with its file sharing
+        if: matrix.app == 'control'
+        run: flutter build apk --debug --dart-define=NUQLA_REPORTS=true
+        working-directory: apps/control
       - name: Compile the rider Android pickup bridge
         if: matrix.app == 'rider'
         run: flutter build apk --debug --dart-define=NUQLA_CASH_CYCLE=true --dart-define=NUQLA_RIDER_GPS=true --dart-define=NUQLA_GOOGLE_PICKUP_MAP=true --dart-define=NUQLA_TRIP_RECOVERY=true --dart-define=NUQLA_TRIP_TRACKING=true --dart-define=NUQLA_TRIP_POLL_SECONDS=5 --dart-define=NUQLA_GOOGLE_TRIP_MAP=true --dart-define=NUQLA_TRIP_HISTORY=true --dart-define=NUQLA_RIDER_GPS_MAX_AGE_SECONDS=15 --dart-define=NUQLA_RIDER_GPS_MAX_ACCURACY_METERS=10 --dart-define=NUQLA_RIDER_PICKUP_MAX_SNAP_METERS=50 --dart-define=NUQLA_RIDER_PICKUP_LIFETIME_SECONDS=120 --dart-define=NUQLA_ECONOMY_CATEGORY_ID=55555555-5555-4555-8555-555555555555 --dart-define=NUQLA_TAXI_CATEGORY_ID=66666666-6666-4666-8666-666666666666 --dart-define=NUQLA_FAMILY_CATEGORY_ID=77777777-7777-4777-8777-777777777777

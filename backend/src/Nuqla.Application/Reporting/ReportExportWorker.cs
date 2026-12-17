@@ -66,10 +66,7 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         var actor = await ResolveAllowedAsync(export, ct);
         if (actor is null) return await FailAsync(work, ct);
 
-        using var buffer = new MemoryStream();
-        using var writer = new StreamWriter(buffer, new UTF8Encoding(false), 4096, leaveOpen: true);
-        var pdfRows = new List<ReportRow>();
-        if (format == "csv") await writer.WriteLineAsync("id,label,metric,value,unit".AsMemory(), ct);
+        var collected = new List<ReportRow>();
         Guid? after = null;
         var count = 0;
         var metricCount = 0;
@@ -101,17 +98,8 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
                         !double.IsFinite(metric.Value)) return await FailAsync(work, ct);
                     inputBytes += 32 + Encoding.UTF8.GetByteCount(metric.Key) + Encoding.UTF8.GetByteCount(metric.Unit);
                     if (inputBytes > MaxBytes) return await FailAsync(work, ct);
-                    if (format == "csv")
-                    {
-                        var line = string.Join(",", row.Id.ToString("D"), Cell(row.Label), Cell(metric.Key),
-                            metric.Value.ToString("R", CultureInfo.InvariantCulture), Cell(metric.Unit));
-                        if (Encoding.UTF8.GetByteCount(line) > MaxBytes) return await FailAsync(work, ct);
-                        await writer.WriteLineAsync(line.AsMemory(), ct);
-                        await writer.FlushAsync(ct);
-                        if (buffer.Length > MaxBytes) return await FailAsync(work, ct);
-                    }
                 }
-                if (format == "pdf") pdfRows.Add(row with { Metrics = row.Metrics.ToArray() });
+                collected.Add(row with { Metrics = row.Metrics.ToArray() });
             }
             if (page.Count < PageSize) break;
         }
@@ -119,7 +107,7 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         ReadOnlyMemory<byte> content;
         if (format == "pdf")
         {
-            content = await pdf!.RenderAsync(export.Selection, pdfRows.AsReadOnly(), MaxBytes, ct);
+            content = await pdf!.RenderAsync(export.Selection, collected.AsReadOnly(), MaxBytes, ct);
             // Minimal envelope check only; actual PDF correctness and Arabic
             // rendering require independent qualification of the configured engine.
             if (content.Length > MaxBytes || content.Length < 12 ||
@@ -129,8 +117,8 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         }
         else
         {
-            await writer.FlushAsync(ct);
-            content = buffer.ToArray();
+            if (await TableAsync(collected, ct) is not { } table) return await FailAsync(work, ct);
+            content = table;
         }
 
         // The same live session must still be authorized; a different session
@@ -144,6 +132,36 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         await artifacts.WriteAsync(export.ArtifactKey!, content, ct);
         await work.CommitAsync(ct);
         return true;
+    }
+
+    /// <summary>One line per row and one column per metric, in the order first seen. A metric
+    /// that a row does not have stays empty. Null when the file would be too large.</summary>
+    private static async Task<byte[]?> TableAsync(IReadOnlyList<ReportRow> rows, CancellationToken ct)
+    {
+        var columns = new Dictionary<(string Key, string Unit), int>();
+        foreach (var metric in rows.SelectMany(r => r.Metrics)) columns.TryAdd((metric.Key, metric.Unit), columns.Count);
+        using var buffer = new MemoryStream();
+        // With the byte order mark spreadsheet programs read the Arabic text correctly.
+        await using (var writer = new StreamWriter(buffer, new UTF8Encoding(true), 4096, leaveOpen: true))
+        {
+            var head = string.Join(",", columns.Keys.Select(c => Cell($"{c.Key} ({c.Unit})")).Prepend(Cell("البيان")).Prepend(Cell("المعرّف")));
+            await writer.WriteLineAsync(head.AsMemory(), ct);
+            foreach (var row in rows)
+            {
+                ct.ThrowIfCancellationRequested();
+                var cells = new string[columns.Count];
+                foreach (var metric in row.Metrics)
+                {
+                    ref var cell = ref cells[columns[(metric.Key, metric.Unit)]];
+                    if (cell is not null) throw new InvalidOperationException("Report source repeated a metric.");
+                    cell = metric.Value.ToString("R", CultureInfo.InvariantCulture);
+                }
+                await writer.WriteLineAsync(string.Join(",", cells.Prepend(Cell(row.Label)).Prepend(row.Id.ToString("D"))).AsMemory(), ct);
+                await writer.FlushAsync(ct);
+                if (buffer.Length > MaxBytes) return null;
+            }
+        }
+        return buffer.Length > MaxBytes ? null : buffer.ToArray();
     }
 
     private static async Task<bool> FailAsync(IReportExportWork work, CancellationToken ct)
