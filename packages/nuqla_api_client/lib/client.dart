@@ -375,10 +375,12 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/incidents', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Incident.fromJson(result!);
   }
-  Future<IncidentPage> listIncidents({String? cursor, int? limit}) async {
+  Future<IncidentPage> listIncidents({String? cursor, int? limit, String? category, String? status}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/incidents', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    if (category != null) WireValidator.requireParameter({"type":"string"}, category, "category");
+    if (status != null) WireValidator.requireParameter({"type":"string"}, status, "status");
+    final result = await _send('GET', '/api/v1/incidents', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (category != null) "category": category.toString(), if (status != null) "status": status.toString()});
     return IncidentPage.fromJson(result!);
   }
   Future<Incident> getIncident({required String id}) async {

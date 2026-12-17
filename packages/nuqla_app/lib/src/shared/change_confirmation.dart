@@ -26,3 +26,17 @@ Future<String?> askForValue(BuildContext context, String title, String initial) 
     ],
   )));
 }
+
+/// Asks for a description. The caller checks that something was written.
+Future<String?> askForText(BuildContext context, String title, String hint) {
+  var text = '';
+  return showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+    title: Text(title),
+    content: TextFormField(key: const ValueKey('change-value'), autofocus: true, minLines: 3, maxLines: 6, maxLength: 2000,
+      decoration: InputDecoration(hintText: hint), onChanged: (value) => text = value),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء')),
+      TextButton(key: const ValueKey('change-next'), onPressed: () => Navigator.pop(dialog, text), child: const Text('إرسال')),
+    ],
+  )));
+}

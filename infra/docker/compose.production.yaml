@@ -13,6 +13,7 @@ x-api: &api
     ConnectionStrings__Nuqla: Host=postgres;Database=nuqla;Username=nuqla;Password=${NUQLA_POSTGRES_PASSWORD:?Set NUQLA_POSTGRES_PASSWORD}
     Identity__KeyDirectory: /var/lib/nuqla/keys
     AllowedHosts: ${NUQLA_API_DOMAIN:?Set NUQLA_API_DOMAIN}
+    Safety__ShareUrl: https://${NUQLA_API_DOMAIN}/share
     MalwareScanner__Host: clamav
     Push__FirebaseServiceAccountFile: /run/nuqla/firebase-service-account.json
   volumes:

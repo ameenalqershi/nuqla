@@ -204,7 +204,8 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('Refund','referenceNumber:str reasonCode:str');
  extend('Notice','resourceId?:uuid resourceKind?:str');
  extend('Ticket','requesterDisplayName?:str assignedStaffName?:str tripReference?:str');
- extend('Incident','tripReference?:str assignedStaffName?:str');
+ extend('Incident','tripReference?:str assignedStaffName?:str description?:str location?:GeoPoint contactRole?:enum:rider|captain contactName?:str contactPhone?:str decisionReason?:str decisionNotes?:str');
+ params('listIncidents',[['category','str'],['status','str']]);
  extend('Document','reuploadInstructions?:str');
  extend('AuditEvent','actorDisplayName:str');
  extend('DemandForecast','forecastZones:ForecastZone[] historicalDaily:DailyEarnings[]');

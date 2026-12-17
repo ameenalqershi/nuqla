@@ -25,7 +25,8 @@ public static class StaffProvisioning
                 "fin-01.getFinancialDashboard","id-02.listApprovals","id-02.getApproval","id-02.decideApproval"]),
             ("موظف الدعم","التذاكر والعملاء",[..Trips,"cus-01.listRiders","cus-01.getRider","eng-02.listTickets","eng-02.getTicket",
                 "eng-02.updateTicket","eng-02.addTicketMessage","eng-02.closeTicket","eng-02.getSupportSummary",
-                "eng-02.createAttachmentUpload","eng-02.completeAttachmentUpload","eng-02.getAttachmentUploadState","eng-02.getAttachmentAccess"]),
+                "eng-02.createAttachmentUpload","eng-02.completeAttachmentUpload","eng-02.getAttachmentUploadState","eng-02.getAttachmentAccess",
+                "saf-01.listIncidents","saf-01.getIncident","saf-01.resolveIncident","saf-01.assignIncident","saf-01.getSafetySummary"]),
         ];
         var roles=await db.Set<StaffRoleRecord>().ToListAsync(ct);
         for(var i=0;i<defaults.Length;i++)

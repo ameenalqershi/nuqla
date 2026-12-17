@@ -5,6 +5,7 @@ using Nuqla.Domain.Finance;
 using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Safety;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Geography;
@@ -50,6 +51,10 @@ public static class StaffScope
                 .Any(d=>d.Id==p.SettlementId&&captains.Contains(d.CaptainId))).Select(p=>p.Id),
             "tariff"=>db.Set<FareTariff>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null||
                 db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==a.CityId))).Select(t=>t.Id).Distinct(),
+            // Like tickets: a rider without a trip has no city, so every city's safety staff sees the report.
+            "incident"=>db.Set<Incident>().AsNoTracking().Where(i=>staff.Any(a=>a.CityId==null)||staff.Any()&&(
+                i.TripId!=null?InCity(db,actor,"trip")!.Contains(i.TripId.Value):
+                i.ReporterRole=="rider"||captains.Contains(i.ReporterId!.Value))).Select(i=>i.Id),
             // Categories serve every city; the two-person rule limits who may decide.
             "category"=>db.Set<FleetCategory>().AsNoTracking().Where(_=>staff.Any()).Select(c=>c.Id),
             _=>null,

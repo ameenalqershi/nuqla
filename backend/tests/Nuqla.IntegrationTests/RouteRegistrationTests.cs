@@ -75,6 +75,8 @@ public class RouteRegistrationTests
         settings["Support:Enabled"]="true";settings["Support:TimeZone"]="Asia/Aden";settings["Support:WeekStartsOn"]="Saturday";
         settings["Reporting:Enabled"]="true";settings["Reporting:TimeZone"]="Asia/Aden";
         settings["Support:Phone"]="+9671000000";
+        settings["Safety:Enabled"]="true";settings["Safety:ShareUrl"]="https://api.example.test/share";
+        settings["Safety:ShareLifetimeSeconds"]="14400";settings["Safety:DeviationMarginMeters"]="1000";
         settings["CashCycle:SuspensionReasons:0"]="misconduct";
     }
 
@@ -161,7 +163,7 @@ public class RouteRegistrationTests
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
-        if(reassign)allowed.UnionWith(["reassignTrip","listDispatchCandidates","createDocumentUpload",
+        if(reassign)allowed.UnionWith(["shareTrip","revokeShare","resolveSharedTrip","createIncident","listIncidents","getIncident","resolveIncident","assignIncident","getSafetySummary","reassignTrip","listDispatchCandidates","createDocumentUpload",
             "completeDocumentUpload","getDocumentUploadState","submitDocument","listDocuments","getAttachmentAccess","reviewDocument","reviewCaptain",
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
@@ -175,7 +177,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?101:55,actual.Length);
+        Assert.Equal(reassign?110:55,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -270,6 +272,7 @@ public class RouteRegistrationTests
         settings["ConnectionStrings:Nuqla"]="Host=postgres;Database=nuqla;Username=nuqla;Password=unused";
         settings["Identity:KeyDirectory"]="/var/lib/nuqla/keys";
         settings["AllowedHosts"]="api.example.invalid";settings["MalwareScanner:Host"]="clamav";
+        settings["Safety:ShareUrl"]="https://api.example.invalid/share";
         var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Production"});
         builder.Configuration.AddInMemoryCollection(settings);
         builder.AddNuqla();builder.Services.AddFleetCatalog();
