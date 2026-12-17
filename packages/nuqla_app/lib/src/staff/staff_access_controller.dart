@@ -8,7 +8,7 @@ import '../shared/error_message.dart';
 /// stands for the exact server permissions it needs.
 const staffPermissionGroups=<List<String>>[
   ['trp-01.listTrips','trp-01.getTrip','map-01.getTripLocation','map-01.getTripRoute','trp-02.getReceipt','map-01.getFleetSnapshot'],
-  ['dsp-01.listDispatchCandidates','dsp-01.reassignTrip'],
+  ['dsp-01.listDispatchCandidates','dsp-01.reassignTrip','eng-02.previewNotification','eng-02.sendNotification'],
   ['prc-01.listPricing','prc-01.updatePricing','prc-01.requestPricingApproval','eng-01.listPromotions','eng-01.createPromotion','eng-01.updatePromotion',
     'map-01.listZones','map-01.createZone','map-01.updateZone','map-01.requestZoneApproval','map-01.listZoneRequests'],
   ['fin-01.getFinancialDashboard','fin-01.listSettlements','fin-01.getSettlement','fin-01.requestSettlementApproval','fin-01.decideSettlement','id-02.listApprovals','id-02.getApproval','id-02.decideApproval'],

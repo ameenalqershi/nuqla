@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Support;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.Persistence;
 
@@ -31,5 +32,8 @@ public sealed class NoticeBroadcastStore(DbContext db) : INoticeBroadcastStore
         // Publication ID uniquely identifies its outbox event.
         db.Set<OutboxMessage>().Add(new OutboxMessage(draft.Id,
             "support.notice.broadcast.requested", payload, now));
+        if (db.Model.FindEntityType(typeof(AuditEntry)) is not null)
+            db.Set<AuditEntry>().Add(new AuditEntry(draft.CreatorId, "notice.send", "notice", draft.Id, null,
+                $"{draft.Title} • {draft.Audience} • {draft.RecipientCount}", now));
     }
 }

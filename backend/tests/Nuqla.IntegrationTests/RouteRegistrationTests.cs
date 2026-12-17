@@ -172,7 +172,7 @@ public class RouteRegistrationTests
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
-            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
             "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard",
             "listPromotions","createPromotion","updatePromotion","checkCoupon","getReferral","listIncentives"]);
         var expected=new List<string>();
@@ -182,7 +182,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?147:64,actual.Length);
+        Assert.Equal(reassign?149:64,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
