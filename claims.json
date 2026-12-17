@@ -49,6 +49,10 @@
       "issue": 6,
       "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
+        "apps/control/lib/features/design/generated/screen_09.dart",
+        "apps/control/lib/features/design/generated/screen_10.dart",
+        "apps/control/lib/features/design/generated/screen_62.dart",
+        "apps/control/lib/features/design/generated/screen_65.dart",
         "apps/control/test/control_riders_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Identity/RiderAdministration.cs",
         "backend/src/Nuqla.Application/Profiles/ProfileService.cs",
