@@ -330,7 +330,7 @@
     },
     {
       "issue": 15,
-      "agent": "saf01-agent6-20261215-0035",
+      "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
         "backend/src/Nuqla.Application/Safety",
         "backend/src/Nuqla.Domain/Safety",
@@ -338,7 +338,9 @@
         "backend/tests/Nuqla.IntegrationTests/Safety",
         "backend/tests/Nuqla.UnitTests/Safety"
       ],
-      "claimedAt": "2026-12-14T21:36:48.553Z"
+      "claimedAt": "2026-12-14T21:36:48.553Z",
+      "recoveredFrom": "saf01-agent6-20261215-0035",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/15#issuecomment-7791199155"
     },
     {
       "issue": 16,
