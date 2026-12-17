@@ -58,6 +58,9 @@ void main() {
           case '/api/v1/payment-methods': return jsonResponse(const PaymentMethodPage(items: [method]).toJson());
           case '/api/v1/promotions': return jsonResponse(PromotionPage(items: offers).toJson());
           case '/api/v1/referral': return jsonResponse(const Referral(code: 'AB12', shareUrl: 'https://api.test/invite/AB12').toJson());
+          case '/api/v1/referral/redemptions':
+            if ((jsonDecode(r.body) as Map)['code'] == 'FRIEND7') return jsonResponse(const Referral(code: 'AB12', shareUrl: 'https://api.test/invite/AB12').toJson());
+            return http.Response(jsonEncode(const Problem(typeValue: 'https://nuqla.test/problems/missing', title: 'غير موجود', status: 404, code: 'resource_not_found', traceId: 't').toJson()), 404, headers: {'content-type': 'application/json; charset=utf-8'});
           case '/api/v1/coupons/check':
             final body = jsonDecode(r.body) as Map;
             if (body['code'] != 'NUQLA20') return jsonResponse(const CouponResult(eligible: false, reasonCode: 'coupon_not_found').toJson());
@@ -171,6 +174,19 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('design-field-promo-code')), '');
     await tapKey(tester, 'rider-19-fig-19:2110');
     expect(find.text('استخدم رمزًا ترويجيًا'), findsOneWidget);
+  });
+
+  testWidgets('the code of a friend is recorded as an invitation, and an unknown code is refused', (tester) async {
+    await open(tester);
+    await toOffers(tester);
+    await tapKey(tester, 'rider-27-fig-19:2104');
+    for (final (typed, answer) in const [('WRONG9', 'رمز الخصم غير صحيح'), ('FRIEND7', 'سُجّلت دعوة صديقك')]) {
+      await tester.enterText(find.byKey(const ValueKey('design-field-promo-code')), typed);
+      await tapKey(tester, 'rider-19-fig-19:2110');
+      expect(find.text(answer), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(screen(19))).clearSnackBars(); await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the invitation is shared or copied with the real link', (tester) async {

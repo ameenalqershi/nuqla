@@ -8,4 +8,5 @@ public sealed record PayoutMethod(
     [property: JsonPropertyName("providerId"), JsonRequired] Guid ProviderId,
     [property: JsonPropertyName("label"), JsonRequired] string Label,
     [property: JsonPropertyName("maskedAccount"), JsonRequired] string MaskedAccount,
-    [property: JsonPropertyName("active"), JsonRequired] bool Active);
+    [property: JsonPropertyName("active"), JsonRequired] bool Active,
+    [property: JsonPropertyName("version"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Version = null);

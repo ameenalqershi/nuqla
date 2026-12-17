@@ -17,17 +17,18 @@ final class AdminHost {
 
 const settingNames = {
   'support.phone': 'رقم الدعم', 'demand.levels': 'حدود الطلب المنخفض والمرتفع', 'demand.trips_per_captain': 'رحلات الكابتن في الساعة',
-  'captain.weekly_goal': 'هدف الكابتن الأسبوعي', 'collection.transfer': 'السداد عبر حوالة', 'collection.wallet': 'السداد عبر محفظة', 'collection.office': 'السداد في المكتب',
+  'captain.weekly_goal': 'هدف الكابتن الأسبوعي', 'invitation.reward': 'مكافأة دعوة صديق', 'collection.transfer': 'السداد عبر حوالة', 'collection.wallet': 'السداد عبر محفظة', 'collection.office': 'السداد في المكتب',
 };
 const _details = {'name': 'الجهة', 'beneficiary': 'اسم المستفيد', 'account': 'رقم الحساب أو الهاتف', 'address': 'العنوان', 'hours': 'أوقات الدوام'};
 const _asked = {'collection.transfer': ['name', 'beneficiary', 'account'], 'collection.wallet': ['name', 'beneficiary', 'account'], 'collection.office': ['address', 'hours']};
 
 /// What a stored value means, for the list, the confirmation and the audit log.
 String settingText(String key, String value) {
-  if (value.isEmpty) return key == 'captain.weekly_goal' ? 'لا يوجد هدف' : key == 'support.phone' ? 'غير مسجل' : 'غير معروض للكباتن';
+  if (value.isEmpty) return key == 'captain.weekly_goal' ? 'لا يوجد هدف' : key == 'invitation.reward' ? 'لا توجد مكافأة' : key == 'support.phone' ? 'غير مسجل' : 'غير معروض للكباتن';
   final pair = value.split(':').map(int.tryParse).toList();
   String ratio(int basis) => '${basis / 10000}'.replaceFirst(RegExp(r'\.0$'), '');
   switch (key) {
+    case 'invitation.reward' when pair.single != null: return 'خصم ${pair.single! ~/ 100} ر.ي لمن دعا';
     case 'support.phone': return '⁦$value⁩';
     case 'demand.levels' when pair.length == 2 && !pair.contains(null): return 'منخفض أقل من ${ratio(pair[0]!)} ومرتفع من ${ratio(pair[1]!)} طلب لكل كابتن متاح';
     case 'demand.trips_per_captain': return '$value في الساعة';
@@ -100,7 +101,7 @@ final class ServiceSettingsScreens {
     final name = settingNames[s.key]!, now = s.value.split(':');
     var value = '';
     if (s.value.isNotEmpty && !s.key.startsWith('demand.')) {
-      final what = await chooseFrom(c, name, [('edit', 'تعديل'), ('off', s.key == 'captain.weekly_goal' ? 'إيقاف الهدف' : 'إخفاء من التطبيقات')]);
+      final what = await chooseFrom(c, name, [('edit', 'تعديل'), ('off', s.key == 'captain.weekly_goal' ? 'إيقاف الهدف' : s.key == 'invitation.reward' ? 'إيقاف المكافأة' : 'إخفاء من التطبيقات')]);
       if (what == null || gone()) return true;
       if (what == 'off') return _send(c, s, '');
     }
@@ -134,6 +135,12 @@ final class ServiceSettingsScreens {
         final (trips, money) = (_whole(count), readRials(reward));
         if (trips == null || trips < 1 || trips > 1000 || money == null || money.minorUnits > 100000000) return say('اكتب عدد رحلات حتى 1000 ومكافأة حتى 1000000 ريال');
         value = '$trips:${money.minorUnits}';
+      case 'invitation.reward':
+        final typed = await ask('خصم الرحلة القادمة لمن دعا صديقًا، بالريال', s.value.isEmpty ? '' : '${(int.tryParse(s.value) ?? 0) ~/ 100}');
+        if (typed == null) return true;
+        final gift = readRials(typed);
+        if (gift == null || gift.minorUnits < 100 || gift.minorUnits > 100000000) return say('اكتب مبلغًا بالريال دون كسور');
+        value = '${gift.minorUnits}';
       default:
         final old = s.value.isEmpty ? const <String, dynamic>{} : jsonDecode(s.value) as Map<String, dynamic>, next = <String, String>{};
         for (final field in _asked[s.key] ?? const <String>[]) {
@@ -149,8 +156,9 @@ final class ServiceSettingsScreens {
   }
 
   Future<bool> _send(BuildContext c, Setting s, String value) async {
-    final second = s.key.startsWith('collection.') || s.key == 'captain.weekly_goal';
+    final second = s.key.startsWith('collection.') || s.key == 'captain.weekly_goal' || s.key == 'invitation.reward';
     final answer = await confirmChange(c, settingNames[s.key]!, ['الآن: ${settingText(s.key, s.value)}', 'الجديد: ${settingText(s.key, value)}',
+      if (s.key == 'invitation.reward' && value.isNotEmpty) 'يحصل عليها من دعا بعد أول رحلة مكتملة لصديقه، من لحظة الاعتماد.',
       if (s.key == 'captain.weekly_goal') 'يبدأ من الأسبوع القادم بعد الاعتماد.', second ? 'يمس هذا مال الشركة، فيلزم اعتماد موظف آخر.' : 'يطبق فورًا على كل المدن.'],
       [('save', second ? 'إرسال للاعتماد' : 'حفظ')]);
     if (answer == null || !c.mounted || !host.here(c)) return true;

@@ -50,7 +50,8 @@ public static class ReportingServiceRegistration
         if (!Uri.TryCreate(publicOrigin, UriKind.Absolute, out var origin))
             throw new InvalidOperationException("Reporting:PublicOrigin must be the HTTPS address of this server.");
         services.AddScoped<IReportRows>(s => s.GetRequiredService<LiveReportSource>());
-        services.AddReportingPrivateFiles(directory).AddReportingDownloadLinks(origin).AddReportingExports();
+        services.AddSingleton<IPdfReportRenderer, PdfReportRenderer>();
+        services.AddReportingPrivateFiles(directory).AddReportingDownloadLinks(origin).AddReportingExports().AddReportingQuery();
         if (worker)
             services.AddReportingWorkers(new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(5)),
                 new(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(5), 100));

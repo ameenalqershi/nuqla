@@ -3,7 +3,7 @@ import '../wire_validator.dart';
 import 'metric.dart';
 import 'money.dart';
 final class CaptainPerformance {
-  const CaptainPerformance({this.rating, this.acceptanceBasisPoints, this.cancellationBasisPoints, this.completionBasisPoints, required this.todayTrips, required this.todayNet, this.acceptanceChangeBasisPoints, this.cancellationChangeBasisPoints, required this.daily, required this.from, required this.to});
+  const CaptainPerformance({this.rating, this.acceptanceBasisPoints, this.cancellationBasisPoints, this.completionBasisPoints, required this.todayTrips, required this.todayNet, this.acceptanceChangeBasisPoints, this.cancellationChangeBasisPoints, required this.daily, required this.from, required this.to, this.tier, this.tierTrips, this.nextTierTrips});
   final double? rating;
   final int? acceptanceBasisPoints;
   final int? cancellationBasisPoints;
@@ -15,6 +15,9 @@ final class CaptainPerformance {
   final List<Metric> daily;
   final DateTime from;
   final DateTime to;
+  final String? tier;
+  final int? tierTrips;
+  final int? nextTierTrips;
   factory CaptainPerformance.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("CaptainPerformance", json);
     return CaptainPerformance(
@@ -29,6 +32,9 @@ final class CaptainPerformance {
     daily: (json["daily"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
     from: DateTime.parse(json["from"] as String),
     to: DateTime.parse(json["to"] as String),
+    tier: json["tier"] == null ? null : json["tier"] as String,
+    tierTrips: json["tierTrips"] == null ? null : json["tierTrips"] as int,
+    nextTierTrips: json["nextTierTrips"] == null ? null : json["nextTierTrips"] as int,
   );
   }
   Map<String, dynamic> toJson() {
@@ -44,6 +50,9 @@ final class CaptainPerformance {
     "daily": daily.map((e) => e.toJson()).toList(growable: false),
     "from": from.toUtc().toIso8601String(),
     "to": to.toUtc().toIso8601String(),
+    if (tier != null) "tier": tier!,
+    if (tierTrips != null) "tierTrips": tierTrips!,
+    if (nextTierTrips != null) "nextTierTrips": nextTierTrips!,
   };
     WireValidator.requireValid("CaptainPerformance", json);
     return json;

@@ -20810,6 +20810,285 @@
         ]
       }
     },
+    "/api/v1/riders/{id}/wallet": {
+      "get": {
+        "operationId": "getRiderWallet",
+        "tags": [
+          "PAY-01"
+        ],
+        "summary": "get Rider Wallet",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "PAY-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "pay-01.getRiderWallet",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        },
+        "x-domain-invariants": [
+          "Balance only, inside the staff member's city, with an audit entry."
+        ]
+      }
+    },
+    "/api/v1/referral/redemptions": {
+      "post": {
+        "operationId": "redeemReferral",
+        "tags": [
+          "ENG-01"
+        ],
+        "summary": "redeem Referral",
+        "x-roles": [
+          "rider"
+        ],
+        "x-work-item": "ENG-01",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Referral"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferralRedemption"
+              }
+            }
+          }
+        },
+        "x-domain-invariants": [
+          "Names who invited this rider, once, within 14 days of joining and before a first completed trip. Repeating the same code changes nothing. The inviter is rewarded only after that trip, with a personal single-use offer, and only while staff have set an amount."
+        ]
+      }
+    },
     "/api/v1/fraud-reviews": {
       "get": {
         "operationId": "listFraudReviews",
@@ -23127,7 +23406,10 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "Refused while a withdrawal to this account is open. Earlier withdrawals keep the account they were paid to."
+        ]
       }
     },
     "/api/v1/withdrawals/{id}": {
@@ -31580,6 +31862,23 @@
           "to": {
             "type": "string",
             "format": "date-time"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "bronze",
+              "silver",
+              "gold",
+              "platinum"
+            ]
+          },
+          "tierTrips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextTierTrips": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -34619,6 +34918,18 @@
           "items"
         ]
       },
+      "ReferralRedemption": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "FraudReviewPage": {
         "type": "object",
         "additionalProperties": false,
@@ -34763,6 +35074,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [

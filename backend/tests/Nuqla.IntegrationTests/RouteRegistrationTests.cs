@@ -181,11 +181,11 @@ public class RouteRegistrationTests
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
-            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification","getDemandForecast","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
-            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard",
-            "listPromotions","createPromotion","updatePromotion","checkCoupon","getReferral","listIncentives",
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification","getDemandForecast","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRiderWallet","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
+            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","queryReport","getFinancialDashboard",
+            "listPromotions","createPromotion","updatePromotion","checkCoupon","getReferral","redeemReferral","listIncentives",
             "listAvailablePaymentProviders","quoteTopUp","createTopUp","quoteTransfer","transferFunds","createPayment","createTip","listPayments","getPayment","getPaymentReceipt",
-            "listPayoutMethods","createPayoutMethod","requestWithdrawal","listWithdrawals","getWithdrawal","decideWithdrawal",
+            "getTripEvents","createTripContact","listPayoutMethods","createPayoutMethod","updatePayoutMethod","requestWithdrawal","listWithdrawals","getWithdrawal","decideWithdrawal",
             "createRefund","listRefunds","decideRefund","getPaymentOperationsSummary","listPaymentProviders","getPaymentProvider","updatePaymentProvider",
             "listReconciliations","getReconciliation","decideReconciliation",
             "listSettings","updateSetting","listFraudReviews","getFraudReview","decideFraudReview"]);
@@ -196,7 +196,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?181:64,actual.Length);
+        Assert.Equal(reassign?187:64,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

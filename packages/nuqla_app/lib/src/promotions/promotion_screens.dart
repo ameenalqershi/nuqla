@@ -53,6 +53,12 @@ final class PromotionScreens {
   Promotion? _row(int index) => _offset + index < desk.offers.length ? desk.offers[_offset + index] : null;
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
+  String _tier(CaptainPerformance? p) {
+    final name = const {'bronze': 'برونزي', 'silver': 'فضي', 'gold': 'ذهبي', 'platinum': 'بلاتيني'}[p?.tier];
+    if (name == null) return desk.loaded ? 'غير متاح الآن' : _waiting;
+    return p!.nextTierTrips == null ? '$name • أعلى مستوى' : '$name • ⁦${p.tierTrips} / ${p.nextTierTrips}⁩ رحلة';
+  }
+
   void enter(BuildContext c, int screen) {
     Future<void> show(Future<bool> work) async {
       if (!await work && c.mounted && host.here(c) && desk.error != null) host.notice(c, desk.error!);
@@ -101,7 +107,7 @@ final class PromotionScreens {
       'promo-reward-title' => 'مكافأة الهدف',
       'promo-reward' => goal == null ? desk.loaded ? 'لا توجد مكافأة حاليًا' : _waiting
           : goal.progress >= goal.target ? 'تحققت • ${_riyals(goal.reward)} تُخصم من عمولتك' : _riyals(goal.reward),
-      'promo-tier' => 'غير متاح بعد',
+      'promo-tier' => _tier(desk.performance),
       'promo-kind' => _kinds.firstWhere((k) => k.$1 == _kind).$2,
       'promo-max' => 'للنسبة المئوية فقط',
       'promo-end' => _end == null ? 'اختر آخر يوم للعرض' : _lastDay(_end!),

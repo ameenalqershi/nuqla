@@ -91,4 +91,36 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('original 26 corrects the number of a saved wallet', (tester) async {
+    final sent = <http.Request>[];
+    var account = PayoutMethod(id: id(8), providerId: id(5), label: 'جوالي (تجريبي)', maskedAccount: '•••• 567', active: true, version: 3);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final deps = AppDependencies(role: 'captain', enablePayments: true, baseUri: Uri.parse('https://api.test'), vault: MemoryVault()..value = session(),
+      transport: MockClient((r) async {
+        final path = r.url.path.substring('/api/v1/'.length);
+        if (r.method == 'PUT') {
+          sent.add(r); expect(path, 'payout-methods/${id(8)}');
+          account = PayoutMethod(id: id(8), providerId: id(5), label: 'جوالي (تجريبي)', maskedAccount: '•••• 568', active: true, version: 4);
+          return jsonResponse(account.toJson());
+        }
+        if (path == 'wallet') return jsonResponse(Wallet(id: session().actorId, available: yer(42500), held: yer(0), version: 1, updatedAt: DateTime.now().toUtc(), mode: 'sandbox').toJson());
+        if (path == 'payment-providers/available') return jsonResponse(RiderPaymentProviderPage(items: [RiderPaymentProvider(id: id(5), name: 'جوالي (تجريبي)', enabled: true)]).toJson());
+        if (path == 'payout-methods') return jsonResponse(PayoutMethodPage(items: [account]).toJson());
+        return http.Response('{}', 404);
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 20, home: 9, dependencies: deps));
+    await until(tester, find.text('تجريبي • محجوز: 0.00 ر.ي'));
+    await tapKey(tester, 'captain-09-fig-19:2156'); await until(tester, find.textContaining('•••• 567'));
+    await tapKey(tester, 'epay-out-wallet'); await until(tester, find.text('تعديل رقم جوالي (تجريبي)'));
+    await tester.tap(find.text('تعديل رقم جوالي (تجريبي)')); await until(tester, find.byKey(const ValueKey('change-value')));
+    await tester.enterText(find.byKey(const ValueKey('change-value')), '771234568');
+    await tester.tap(find.byKey(const ValueKey('change-next'))); await until(tester, find.text('عُدّل رقم المحفظة'));
+    expect(sent.single.headers['if-match'], '"3"');
+    expect(jsonDecode(sent.single.body), {'providerId': id(5), 'accountPhone': '+967771234568'});
+    expect(find.textContaining('•••• 568'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

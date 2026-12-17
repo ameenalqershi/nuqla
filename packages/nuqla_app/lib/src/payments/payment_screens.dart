@@ -371,7 +371,15 @@ final class CaptainPaymentScreens {
     if (a.id == 'epay-out-wallet') {
       final to = await chooseFrom<Object>(c, 'حوّل إلى', [
         for (final s in desk.accounts) (s, '${s.label} • \u2066${s.maskedAccount}\u2069'),
-        for (final p in desk.providers) (p, desk.accounts.isEmpty ? p.name : 'رقم جديد • ${p.name}')]);
+        for (final p in desk.providers) (p, desk.accounts.isEmpty ? p.name : 'رقم جديد • ${p.name}'),
+        if (desk.account != null) ('edit', 'تعديل رقم ${desk.account!.label}')]);
+      if (to == 'edit' && c.mounted) {
+        final typed = await askForValue(c, 'رقم المحفظة الجديد', '', length: 13), phone = typed == null ? null : host.phone(typed);
+        if (typed == null || !c.mounted || !host.here(c)) return true;
+        if (phone == null) { host.notice(c, 'اكتب رقم محفظة صحيحًا'); return true; }
+        final done = await desk.rename(desk.account!, phone);
+        if (c.mounted && host.here(c)) host.notice(c, done ? 'عُدّل رقم المحفظة' : desk.error ?? 'تعذر تعديل الرقم');
+      }
       if (to is PayoutMethod) desk.choose(saved: to);
       if (to is RiderPaymentProvider) desk.choose(other: to);
       return true;

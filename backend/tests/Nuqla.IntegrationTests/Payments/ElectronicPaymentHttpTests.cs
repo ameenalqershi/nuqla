@@ -31,6 +31,7 @@ using Nuqla.Infrastructure.Wallets;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using FareQuote = Nuqla.Domain.Pricing.FareQuote;
 using RefundRequest = Nuqla.Contracts.V1.RefundRequest;
 
 namespace Nuqla.IntegrationTests.Payments;
@@ -80,8 +81,19 @@ public sealed class ElectronicPaymentHttpTests
         var rider = Person("rider", "أحمد محمد"); var friend = Person("rider", "سالم علي حسن"); var captain = Person("captain", "كابتن أول");
         var settings = global::RouteRegistrationTests.QualificationSettings();
         global::RouteRegistrationTests.EnableDocuments(settings); global::RouteRegistrationTests.EnableJoining(settings); global::RouteRegistrationTests.EnablePayments(settings);
-        settings["Risk:PairTripsPerDay"] = "3";
-        var zone = Guid.NewGuid(); var trips = new List<TripLifecycle>();
+        settings["Risk:PairTripsPerDay"] = "3"; settings["Promotions:Enabled"] = "true"; settings["Promotions:MaximumUsesPerRider"] = "1"; settings["Promotions:InviteUrl"] = "https://api.example.test/invite/";
+        var zone = Guid.NewGuid(); var trips = new List<TripLifecycle>(); FareTariff tariff = null!;
+        (FareQuote, TripLifecycle, FareQuotePresentation) Assigned(DateTimeOffset at, Guid? who = null)
+        {
+            var id = Guid.NewGuid();
+            var quote = FareCalculator.Issue(who ?? rider.Id, Guid.NewGuid(), Guid.NewGuid(), zone, tariff.CategoryId, 4, 1500, 90, false, tariff, at, TimeSpan.FromMinutes(5));
+            quote.BindRouteEvidence(new(zone, 1, 10_000, zone, 1, 10_000, 1, 15.35, 44.2, 15.4, 44.3, at));
+            var shown = new FareQuotePresentation(quote, new(new(quote.PickupId, "Pickup", "Pickup", 15.35, 44.2), new(quote.DestinationId, "Destination", "Destination", 15.4, 44.3), "اقتصادي", 35, 60));
+            quote.MarkConsumed(id, at.AddSeconds(1));
+            var trip = TripLifecycle.CreateSearching(id, who ?? rider.Id, InitialCashPolicy.MethodId, quote);
+            trip.Assign(1, captain.Id, Guid.NewGuid(), at.AddSeconds(2));
+            return (quote, trip, shown);
+        }
         try
         {
             await using (var db = Context())
@@ -101,17 +113,12 @@ public sealed class ElectronicPaymentHttpTests
                     await work.CommitAsync(default);
                 }
                 var start = clock.Now.AddHours(-1);
-                var tariff = new FareTariff(Guid.NewGuid(), zone, Guid.NewGuid(), 1, 100_000, 0, 0, 0, 0, 10_000, 1000, start, true);
+                tariff = new FareTariff(Guid.NewGuid(), zone, Guid.NewGuid(), 1, 100_000, 0, 0, 0, 0, 10_000, 1000, start, true);
                 db.Add(tariff);
                 for (var i = 0; i < 3; i++)
                 {
-                    var at = start.AddMinutes(i * 10); var id = Guid.NewGuid();
-                    var quote = FareCalculator.Issue(rider.Id, Guid.NewGuid(), Guid.NewGuid(), zone, tariff.CategoryId, 4, 1500, 90, false, tariff, at, TimeSpan.FromMinutes(5));
-                    quote.BindRouteEvidence(new(zone, 1, 10_000, zone, 1, 10_000, 1, 15.35, 44.2, 15.4, 44.3, at));
-                    db.Add(new FareQuotePresentation(quote, new(new(quote.PickupId, "Pickup", "Pickup", 15.35, 44.2), new(quote.DestinationId, "Destination", "Destination", 15.4, 44.3), "اقتصادي", 35, 60)));
-                    quote.MarkConsumed(id, at.AddSeconds(1));
-                    var trip = TripLifecycle.CreateSearching(id, rider.Id, InitialCashPolicy.MethodId, quote);
-                    trip.Assign(1, captain.Id, Guid.NewGuid(), at.AddSeconds(2)); trip.MarkArrived(2, captain.Id, at.AddSeconds(3)); trip.MarkStarted(3, captain.Id, at.AddSeconds(4));
+                    var at = start.AddMinutes(i * 10); var (quote, trip, shown) = Assigned(at); var id = trip.Id;
+                    db.Add(shown); trip.MarkArrived(2, captain.Id, at.AddSeconds(3)); trip.MarkStarted(3, captain.Id, at.AddSeconds(4));
                     trip.MarkCompleted(4, captain.Id, new(id, 4, Guid.NewGuid(), Guid.NewGuid(), 2500, 60, false, at.AddSeconds(94)), tariff, at.AddSeconds(94));
                     db.AddRange(quote, trip); trips.Add(trip);
                 }
@@ -297,6 +304,53 @@ public sealed class ElectronicPaymentHttpTests
             var left = await Get<Wallet>(captain, "wallet"); Assert.Equal((Yer(450), Yer(0)), (left.Available, left.Held));
             Assert.DoesNotContain((await Get<LedgerEntryPage>(captain, "wallet/entries")).Items, e => e.Kind == "payout");
 
+            // A wrong wallet number is corrected by its owner, once for each version, and not under an open request.
+            Assert.Equal(1, account.Version);
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234568"), 1));
+            await Refused(HttpStatusCode.NotFound, Send(captain, HttpMethod.Put, $"payout-methods/{Guid.NewGuid()}", new PayoutMethodInput(jawali, "+967771234568"), 1));
+            await Refused(HttpStatusCode.PreconditionFailed, Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234568"), 7));
+            await Refused(HttpStatusCode.BadRequest, Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967123456789"), 1));
+            var corrected = await Ok<PayoutMethod>(Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234568"), 1));
+            Assert.Equal((account.Id, 2L, true), (corrected.Id, corrected.Version, corrected.MaskedAccount.EndsWith("568")));
+            var w4 = await Post<Withdrawal>(captain, "withdrawals", new WithdrawalRequest(Yer(100), account.Id));
+            await Refused(HttpStatusCode.Conflict, Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234569"), 2));
+            await Post<Withdrawal>(first, $"withdrawals/{w4.Id}/decision", new Decision("reject", "needs_review"), 1);
+
+            // Staff of the city see the balance of a customer, never the movements, and the look is recorded.
+            var balance = await Balance(rider);
+            Assert.Equal((rider.Id, Yer(balance)), await Get<Wallet>(first, $"riders/{rider.Id}/wallet") is var seen ? (seen.Id, seen.Available) : default);
+            await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Get, $"riders/{rider.Id}/wallet"));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, $"riders/{rider.Id}/wallet"));
+
+            // What happened to a trip, in pages, for staff only.
+            var events = await Get<TripStatusEventPage>(first, $"trips/{trips[0].Id}/events?limit=2");
+            Assert.Equal(2, events.Items.Count);
+            Assert.NotEqual(events.Items[0], (await Get<TripStatusEventPage>(first, $"trips/{trips[0].Id}/events?cursor={events.NextCursor}")).Items[0]);
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, $"trips/{trips[0].Id}/events"));
+            await Refused(HttpStatusCode.Forbidden, Send(far, HttpMethod.Get, $"trips/{trips[0].Id}/events"));
+
+            // The two people of a trip reach each other only while it runs.
+            await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, $"trips/{trips[0].Id}/contact", new ContactTarget("captain")));
+            Guid running;
+            await using (var db = Context())
+            {
+                var (quote, trip, shown) = Assigned(clock.Now.AddMinutes(-2)); running = trip.Id;
+                db.AddRange(quote, trip, shown); await db.SaveChangesAsync();
+            }
+            Assert.Equal("tel:" + captain.Phone, (await Post<ContactSession>(rider, $"trips/{running}/contact", new ContactTarget("captain"))).ContactUri);
+            Assert.Equal("tel:" + rider.Phone, (await Post<ContactSession>(captain, $"trips/{running}/contact", new ContactTarget("rider"))).ContactUri);
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider")));
+            await Refused(HttpStatusCode.NotFound, Send(friend, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("captain")));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider")));
+            await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider")));
+            Assert.Equal("tel:" + rider.Phone, (await Post<ContactSession>(first, $"trips/{running}/contact", new ContactTarget("rider"))).ContactUri);
+            await using (var db = Context())
+            {
+                Assert.Equal(["rider.wallet", "trip.contact"], await db.Set<AuditEntry>().Where(a => a.ActorId == first.Id && (a.Action == "rider.wallet" || a.Action == "trip.contact")).Select(a => a.Action).OrderBy(a => a).ToArrayAsync());
+                Assert.DoesNotContain(await db.Set<AuditEntry>().Select(a => a.After).ToListAsync(), x => x?.Contains(rider.Phone) == true);
+                await db.Set<TripLifecycle>().Where(t => t.Id == running).ExecuteDeleteAsync();
+            }
+
             // Providers, the day and matching.
             var state = await Get<PaymentProviderStatus>(first, $"payment-providers/{jawali}");
             Assert.Equal(("sandbox", true, 1L), (state.Mode, state.Enabled, state.Version));
@@ -311,6 +365,39 @@ public sealed class ElectronicPaymentHttpTests
             Assert.Equal(4, records.Count); Assert.Equal(4, records.Select(r => r.Id).Distinct().Count()); Assert.All(records, r => Assert.Equal("matched", r.Status));
             Assert.Equal("approved", (await Post<Reconciliation>(first, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 1)).Status);
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Post, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 2));
+
+            // An invitation is named once, before the first trip. The inviter earns a personal offer after it, while an amount is set.
+            var invited = Person("rider", "مدعو"); var late = Person("rider", "مدعو آخر");
+            clock.Now = clock.Now.AddMinutes(1);
+            await using (var db = Context()) { invited = new(invited.Id, invited.Phone, "rider", clock.Now); late = new(late.Id, late.Phone, "rider", clock.Now); db.AddRange(invited, late); await db.SaveChangesAsync(); }
+            await SignIn();
+            var invite = (await Get<Referral>(friend, "referral")).Code;
+            async Task<int> Reward() { await using var scope = app.Services.CreateAsyncScope(); return await scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Promotions.InvitationService>().RewardAsync(default); }
+            async Task Finish(UserAccount who)
+            {
+                await using var db = Context(); var at = clock.Now.AddMinutes(-3);
+                var (quote, trip, shown) = Assigned(at, who.Id);
+                trip.MarkArrived(2, captain.Id, at.AddSeconds(3)); trip.MarkStarted(3, captain.Id, at.AddSeconds(4));
+                trip.MarkCompleted(4, captain.Id, new(trip.Id, 4, Guid.NewGuid(), Guid.NewGuid(), 2500, 60, false, at.AddSeconds(94)), tariff, at.AddSeconds(94));
+                db.AddRange(quote, trip, shown); await db.SaveChangesAsync();
+            }
+            await Refused(HttpStatusCode.NotFound, Send(invited, HttpMethod.Post, "referral/redemptions", new ReferralRedemption("NOBODY")));
+            await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
+            await Refused(HttpStatusCode.Conflict, Send(friend, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
+            await Refused(HttpStatusCode.Forbidden, Send(captain, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
+            foreach (var who in new[] { invited, invited, late }) Assert.NotEqual(invite, (await Post<Referral>(who, "referral/redemptions", new ReferralRedemption(invite))).Code);
+            clock.Now = clock.Now.AddMinutes(5);
+            await Finish(late); Assert.Equal(0, await Reward());
+            await using (var db = Context()) { db.Add(new Nuqla.Domain.Administration.SettingRevision("invitation.reward", 2, "50000", first.Id, clock.Now)); await db.SaveChangesAsync(); }
+            Assert.Equal(0, await Reward());
+            clock.Now = clock.Now.AddMinutes(5);
+            await Finish(invited); Assert.Equal(1, await Reward()); Assert.Equal(0, await Reward());
+            var gift = Assert.Single((await Get<PromotionPage>(friend, "promotions")).Items);
+            Assert.Equal((Yer(500), "fixed"), (gift.DiscountAmount, gift.DiscountKind));
+            Assert.Empty((await Get<PromotionPage>(rider, "promotions")).Items); Assert.Empty((await Get<PromotionPage>(first, "promotions")).Items);
+            Assert.True((await Post<CouponResult>(friend, "coupons/check", new CouponCheck(gift.Code))).Eligible);
+            Assert.Equal("coupon_not_found", (await Post<CouponResult>(rider, "coupons/check", new CouponCheck(gift.Code))).ReasonCode);
+            await using (var db = Context()) await db.Set<TripLifecycle>().Where(t => t.RiderId == invited.Id || t.RiderId == late.Id).ExecuteDeleteAsync();
 
             // Three trips of one rider with one captain in a day are worth a look.
             await using (var scope = app.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Administration.RiskDetector>().ScanAsync(default);

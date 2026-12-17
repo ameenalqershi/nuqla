@@ -1937,7 +1937,10 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "tier": "bronze",
+      "tierTrips": 2,
+      "nextTierTrips": 2
     }
   },
   {
@@ -5827,6 +5830,20 @@
     }
   },
   {
+    "name": "ReferralRedemption",
+    "variant": "required",
+    "value": {
+      "code": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "ReferralRedemption",
+    "variant": "full",
+    "value": {
+      "code": "اختبار NUQLA"
+    }
+  },
+  {
     "name": "FraudReviewPage",
     "variant": "required",
     "value": {
@@ -6037,7 +6054,8 @@
       "providerId": "12345678-1234-4234-8234-123456789abc",
       "label": "اختبار NUQLA",
       "maskedAccount": "اختبار NUQLA",
-      "active": true
+      "active": true,
+      "version": 123456789
     }
   },
   {
@@ -6268,7 +6286,8 @@
           "providerId": "12345678-1234-4234-8234-123456789abc",
           "label": "اختبار NUQLA",
           "maskedAccount": "اختبار NUQLA",
-          "active": true
+          "active": true,
+          "version": 123456789
         }
       ],
       "nextCursor": "اختبار NUQLA"

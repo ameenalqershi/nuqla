@@ -136,7 +136,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         if(limits.Lifetime>TimeSpan.FromMinutes(15)||limits.MaximumRouteAge>TimeSpan.FromMinutes(5))
             throw new InvalidOperationException("Bounded fare lifetime and route age required.");
         services.AddVerifiedFareRequests(limits);
-        if(builder.Configuration.GetValue<bool?>("Promotions:Enabled")==true)services.AddPromotions(builder.Configuration.GetSection("Promotions"));
+        if(builder.Configuration.GetValue<bool?>("Promotions:Enabled")==true)services.AddPromotions(builder.Configuration.GetSection("Promotions"),Required<bool>(c,"EnableWorkers"));
         services.AddCashTripBooking();
         services.AddCashTripRatings();
         services.AddPreStartCancellation(new PreStartCancellationPolicy(
@@ -193,6 +193,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             services.AddPricingApproval();
             services.AddFleetCategoryApproval();
             services.AddServiceSettings(builder.Configuration);
+            services.AddScoped<Nuqla.Infrastructure.Trips.TripContactService>();
             if(builder.Configuration.GetValue<bool?>("Risk:Enabled")==true)
                 services.AddRiskReviews(builder.Configuration.GetSection("Risk"),Required<bool>(c,"EnableWorkers"));
             services.AddZoneApprovalAndDemand(new FleetDemandReadPolicy(presence,Required<int>(c,"DemandLowBelowBasisPoints"),
@@ -261,6 +262,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapFleetCategoryApproval();
                 app.MapZoneApprovalAndDemand();
                 app.MapServiceSettings();
+                app.MapTripFollowUp();
                 if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Administration.RiskReviewService)))app.MapRiskReviews();
             }
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
@@ -273,6 +275,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapFinancialDashboard();
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Reporting.ReportExportService)))
             {
+                app.MapReportingOperations("queryReport");
                 app.MapReportingExports();
                 app.MapReportingDownloadGateway();
             }

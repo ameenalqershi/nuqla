@@ -15,12 +15,13 @@ import 'trip_recovery_original_runtime_test.dart' show MemoryJournal, MemoryCanc
 void main() {
   late List<http.Request> sent;
   late List<Uri> opened;
+  late List<String> dialled;
   var loseReply = false;
   Incident incident() => Incident(id: tripId, status: 'open', category: 'sos', createdAt: DateTime.utc(2026), version: 1,
     referenceNumber: 'S-7', updatedAt: DateTime.utc(2026));
 
   Future<void> open(WidgetTester tester, {String? status = 'inProgress'}) async {
-    sent = []; opened = [];
+    sent = []; opened = []; dialled = [];
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -28,7 +29,7 @@ void main() {
       ..['status'] = status..remove('completedAt')..remove('finalFare'));
     final deps = AppDependencies(role: 'rider', enableCashCycle: true, enableTripRecovery: true, enableSupport: true, enableSafety: true, documentImages: ({required bool camera}) async => null,
       bookingJournal: MemoryJournal(), cancellationJournal: MemoryCancellationJournal(),
-      dial: (phone) async => true, openLink: (link) async { opened.add(link); return true; },
+      dial: (phone) async { dialled.add(phone); return true; }, openLink: (link) async { opened.add(link); return true; },
       baseUri: Uri.parse('https://api.test'), vault: MemoryVault()..value = session(),
       transport: MockClient((r) async {
         final path = r.url.path.replaceFirst('/api/v1', '');
@@ -38,6 +39,7 @@ void main() {
         if (path == '/me/places') return jsonResponse({'items': []});
         if (path == '/me') return jsonResponse(Profile(id: session().actorId, fullName: 'راكب', phone: '+967770000001', emergencyPhone: '+967770000009', status: 'active', version: 1).toJson());
         if (path == '/support/contact') return jsonResponse(const SupportContact(phone: '+9671000000').toJson());
+        if (path == '/trips/$tripId/contact') return jsonResponse(ContactSession(contactUri: 'tel:+967770000005', expiresAt: DateTime.now().toUtc()).toJson());
         if (path == '/incidents') {
           if (loseReply) { loseReply = false; throw http.ClientException('lost'); }
           return jsonResponse(incident().toJson());
@@ -55,8 +57,9 @@ void main() {
 
   testWidgets('original 57 shares one link with the trusted contact and stops it', (tester) async {
     await open(tester);
-    expect(find.text('مشاركة الرحلة'), findsOneWidget);
-    await tapKey(tester, 'safety-support');
+    expect(find.text('اتصال بالكابتن   •   مشاركة الرحلة'), findsOneWidget);
+    await tapKey(tester, 'safety-reach');
+    await tester.tap(find.text('الاتصال بالدعم')); await tester.pumpAndSettle();
     await until(tester, find.text('+9671000000'));
     await tester.tap(find.text('إغلاق')); await tester.pumpAndSettle();
     await tapKey(tester, 'rider-36-fig-32:2620');
@@ -93,8 +96,17 @@ void main() {
 
   testWidgets('original 33 opens sharing before the trip starts', (tester) async {
     await open(tester, status: 'assigned');
-    expect(find.text('مشاركة الرحلة'), findsOneWidget);
-    await tapKey(tester, 'safety-share-open');
+    expect(tester.getRect(find.byKey(const ValueKey('safety-reach'))).contains(tester.getCenter(find.text('اتصال بالكابتن   •   مشاركة الرحلة'))), isTrue);
+    await tapKey(tester, 'safety-reach');
+    await tester.tap(find.text('الاتصال بالكابتن')); await tester.pumpAndSettle();
+    for (var i = 0; i < 60 && dialled.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(dialled, ['+967770000005']);
+    expect(jsonDecode(sent.single.body), {'party': 'captain'});
+    await tapKey(tester, 'safety-reach');
+    await tester.tap(find.text('مشاركة الرحلة').last); await tester.pumpAndSettle();
     await until(tester, screen(57));
     expect(find.text('الكابتن في الطريق إليك'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

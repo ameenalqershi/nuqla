@@ -16,6 +16,7 @@ final class PromotionDesk extends ChangeNotifier {
   String? error;
   List<Promotion> offers = const [];
   Incentive? goal;
+  CaptainPerformance? performance;
   Referral? invitation;
   /// The code the rider applied, kept until it is used, refused or replaced.
   String? code;
@@ -47,7 +48,10 @@ final class PromotionDesk extends ChangeNotifier {
 
   Future<bool> loadGoal() async => _role('captain') && await _run((api) async {
     final page = await api.listIncentives(limit: 1);
-    return () { goal = page.items.firstOrNull; loaded = true; };
+    CaptainPerformance? work;
+    // The goal is shown even when the level cannot be read.
+    try { work = await api.getCaptainPerformance(); } on ApiException catch (_) {}
+    return () { performance = work; goal = page.items.firstOrNull; loaded = true; };
   });
 
   Future<bool> loadInvitation() async => _role('rider') && await _run((api) async {
@@ -65,6 +69,15 @@ final class PromotionDesk extends ChangeNotifier {
         if (result.eligible) { code = typed; _discounts.clear(); } else { refused = _refusal(result.reasonCode); }
       };
     });
+    // What is not an offer may be the invitation code of a friend.
+    if (done && refused == _refusal('coupon_not_found')) {
+      var friend = false;
+      await _run((api) async {
+        try { await api.redeemReferral(body: ReferralRedemption(code: typed)); friend = true; } on ApiException catch (e) { if (e.statusCode == 409) refused = errorMessage(e); }
+        return () {};
+      });
+      if (friend) refused = 'سُجّلت دعوة صديقك';
+    }
     if (refused != null) { error = refused; _tell(); }
     return done && refused == null;
   }

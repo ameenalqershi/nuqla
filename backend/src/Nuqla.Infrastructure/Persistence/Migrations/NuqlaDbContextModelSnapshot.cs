@@ -2508,6 +2508,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<long?>("MaximumMinor")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("PerActorQuota")
                         .HasColumnType("integer");
 
@@ -2533,6 +2536,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("OwnerId");
 
                     b.HasIndex("Enabled", "ValidFrom", "ValidTo");
 

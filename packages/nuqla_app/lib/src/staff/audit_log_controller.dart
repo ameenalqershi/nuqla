@@ -77,6 +77,7 @@ String auditAction(String action)=>switch(action){
   'settlement.approve'=>'اعتماد تسوية','settlement.reject'=>'رفض تسوية','refund.request'=>'طلب استرداد','refund.approve'=>'اعتماد استرداد','refund.reject'=>'رفض استرداد',
   'withdrawal.approve'=>'اعتماد سحب','withdrawal.reject'=>'رفض سحب','provider.update'=>'تعديل بوابة دفع','reconciliation.approve'=>'اعتماد مطابقة','trip.reassign'=>'إعادة تعيين كابتن الرحلة',
   'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات','category.propose'=>'اقتراح تعديل فئة',
+  'trip.contact'=>'عرض رقم طرف في رحلة','rider.wallet'=>'عرض رصيد عميل',
   'setting.update'=>'تعديل إعداد','setting.propose'=>'اقتراح تعديل إعداد','setting.approve'=>'اعتماد تعديل إعداد','setting.withdraw'=>'إلغاء اقتراح إعداد','risk.decide'=>'قرار مراجعة عملية مشبوهة',
   'security.update'=>'تعديل سياسة الأمان','dispatch.update'=>'تعديل قواعد التوزيع',
   'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة','zone.propose'=>'اقتراح منطقة خدمة','notice.send'=>'إرسال إشعار تشغيلي',

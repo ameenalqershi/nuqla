@@ -14,4 +14,7 @@ public sealed record CaptainPerformance(
     [property: JsonPropertyName("cancellationBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CancellationBasisPoints = null,
     [property: JsonPropertyName("completionBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CompletionBasisPoints = null,
     [property: JsonPropertyName("acceptanceChangeBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AcceptanceChangeBasisPoints = null,
-    [property: JsonPropertyName("cancellationChangeBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CancellationChangeBasisPoints = null);
+    [property: JsonPropertyName("cancellationChangeBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? CancellationChangeBasisPoints = null,
+    [property: JsonPropertyName("tier"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Tier = null,
+    [property: JsonPropertyName("tierTrips"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TierTrips = null,
+    [property: JsonPropertyName("nextTierTrips"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextTierTrips = null);

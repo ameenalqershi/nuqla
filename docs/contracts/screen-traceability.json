@@ -163,6 +163,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -423,6 +424,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -449,6 +451,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -475,7 +478,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -736,7 +740,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -760,7 +765,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1094,6 +1100,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -1192,7 +1199,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2258,7 +2266,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2553,6 +2562,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -2660,7 +2670,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3086,6 +3097,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -3110,7 +3122,8 @@
       "updatePromotion",
       "checkCoupon",
       "getReferral",
-      "listIncentives"
+      "listIncentives",
+      "redeemReferral"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4569,6 +4582,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -4632,6 +4646,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -5246,6 +5261,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],
@@ -5271,6 +5287,7 @@
       "listLedgerEntries",
       "createTopUp",
       "transferFunds",
+      "getRiderWallet",
       "quoteTopUp",
       "quoteTransfer"
     ],

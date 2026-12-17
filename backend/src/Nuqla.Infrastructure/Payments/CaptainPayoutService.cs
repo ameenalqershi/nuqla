@@ -44,6 +44,26 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
         }, ct);
     }
 
+    /// <summary>Corrects a wallet number. Earlier withdrawals keep the account they were paid to, and one
+    /// that is still open keeps the number from changing under the staff member who reviews it.</summary>
+    public async Task<PayoutMethod> UpdateAccountAsync(AuthenticatedActor actor, Guid id, PayoutMethodInput input, long version, CancellationToken ct)
+    {
+        RiderPaymentService.Require(actor, "captain");
+        await using var tx = await new EfUnitOfWork(db).BeginAsync("payout-accounts:" + actor.Id, ct);
+        await CheckAsync(input, ct);
+        var account = await db.Set<PayoutAccount>().SingleOrDefaultAsync(a => a.Id == id && a.CaptainId == actor.Id && a.Phone != "", ct) ?? throw AppFault.Missing();
+        if (account.Version != version) throw AppFault.Version();
+        if (account.ProviderId == input.ProviderId && account.Phone == input.AccountPhone) return Map(account, await SwitchedOffAsync(ct));
+        if (await db.Set<PayoutRequest>().AnyAsync(p => p.AccountId == id && (p.Status == PayoutStatus.Pending || p.Status == PayoutStatus.Processing), ct))
+            throw RiderPaymentService.Conflict("يوجد طلب سحب مفتوح إلى هذه المحفظة. عدّلها بعد انتهائه");
+        if (await db.Set<PayoutAccount>().AnyAsync(a => a.CaptainId == actor.Id && a.Id != id && a.ProviderId == input.ProviderId && a.Phone == input.AccountPhone, ct))
+            throw RiderPaymentService.Conflict("هذه المحفظة مسجلة لديك من قبل");
+        account.Change(input.ProviderId, input.AccountPhone);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Map(account, await SwitchedOffAsync(ct));
+    }
+
     public async Task<Withdrawal> RequestAsync(AuthenticatedActor actor, WithdrawalRequest request, string key, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "captain");
@@ -143,7 +163,7 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
     }
 
     private Task<List<Guid>> SwitchedOffAsync(CancellationToken ct) => db.Set<ProviderSwitch>().Where(s => !s.Enabled).Select(s => s.ProviderId).ToListAsync(ct);
-    private PayoutMethod Map(PayoutAccount a, List<Guid> off) => new(a.Id, a.ProviderId, settlement.ProviderName(a.ProviderId), a.Masked, !off.Contains(a.ProviderId));
+    private PayoutMethod Map(PayoutAccount a, List<Guid> off) => new(a.Id, a.ProviderId, settlement.ProviderName(a.ProviderId), a.Masked, !off.Contains(a.ProviderId), a.Version);
 }
 
 internal static class DecisionRules

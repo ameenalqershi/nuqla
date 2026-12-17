@@ -190,7 +190,12 @@ public sealed class PromotionSerialMigrationTests
                 PromotionEligibility.All, 1000, null, null, 3, null));
             var binding = new QuotedCoupon(campaign.Id, 1, "SERIALFK", quote.Id, rider,
                 quote.AmountMinorUnits, 49, quote.ExpiresAt);
-            setup.AddRange(tariff, quote, ordinary, campaign, binding);
+            // The offer is written as the older server wrote it, before personal offers existed.
+            await setup.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO promotions.catalog ("Id","Code","Title","ValidFrom","ValidTo","Enabled","Kind","Eligibility","BasisPoints","TotalQuota","Version")
+                VALUES ({campaign.Id},{campaign.Code},{campaign.Title},{campaign.ValidFrom},{campaign.ValidTo},true,'Percentage','All',1000,3,1)
+                """);
+            setup.AddRange(tariff, quote, ordinary, binding);
             await setup.SaveChangesAsync();
             await DatabaseMigrator.MigrateAsync(setup);
             await DatabaseMigrator.MigrateAsync(setup);
@@ -223,6 +228,7 @@ public sealed class PromotionSerialMigrationTests
                 await db.SaveChangesAsync();
             }
             await using var verify = Context();
+            Assert.Null((await verify.Set<VersionedPromotion>().SingleAsync()).OwnerId);
             Assert.Single(await verify.Set<CouponRedemption>().ToListAsync());
             Assert.Single(await verify.Set<QuotedCoupon>().ToListAsync());
         }

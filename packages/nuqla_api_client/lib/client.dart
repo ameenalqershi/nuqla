@@ -816,6 +816,15 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/zones/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Approval.fromJson(result!);
   }
+  Future<Wallet> getRiderWallet({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    final result = await _send('GET', '/api/v1/riders/${Uri.encodeComponent(id)}/wallet', authenticated: true);
+    return Wallet.fromJson(result!);
+  }
+  Future<Referral> redeemReferral({required ReferralRedemption body}) async {
+    final result = await _send('POST', '/api/v1/referral/redemptions', authenticated: true, body: body.toJson());
+    return Referral.fromJson(result!);
+  }
   Future<FraudReviewPage> listFraudReviews({String? cursor, int? limit}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");

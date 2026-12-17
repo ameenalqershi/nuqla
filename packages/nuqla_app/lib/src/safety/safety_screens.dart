@@ -60,7 +60,8 @@ final class SafetyScreens {
       'safety-decision-reference' => value((x) => x.referenceNumber),
       'safety-decision' => incidentDecisions.where((x) => x.$1 == desk.decision).firstOrNull?.$2 ?? 'اختر الإجراء',
       'safety-decider' => desk.decider?.$2 ?? 'أنا',
-      'safety-trip-row' => _trip?.status == 'assigned' || _trip?.status == 'arriving' ? 'مشاركة الرحلة' : 'الاتصال بالدعم',
+      'safety-trip-row' => _trip == null ? 'الاتصال بالدعم' : 'اتصال بالكابتن   •   مشاركة الرحلة',
+      'safety-call-rider' => _trip == null ? 'لا توجد رحلة جارية' : 'اتصال بالراكب',
       _ => '—',
     };
   }
@@ -68,10 +69,10 @@ final class SafetyScreens {
   List<ScreenAction> actions(int screen) {
     ScreenAction at(String id, String label, double y, [double h = 65]) => ScreenAction('safety-$id', label, Rect.fromLTWH(20, y, 350, h), screen);
     return switch ((host.role, screen)) {
-      ('rider', 33) when _trip != null => [at('share-open', 'مشاركة الرحلة', 615, 48)],
-      // 34 and 36 already have their own sharing button.
-      ('rider', 34 || 36) when _trip != null => [at('support', 'الاتصال بالدعم', 615, 48)],
+      ('rider', 33) when _trip != null => [at('reach', 'اتصال بالكابتن أو مشاركة الرحلة', 615, 48)],
+      ('rider', 34 || 36) when _trip != null => [at('reach', 'اتصال بالكابتن أو مشاركة الرحلة', 615, 48)],
       ('rider', 57) => [at('share-stop', 'إيقاف المشاركة', 196), at('share-trusted', 'إرسال إلى جهة الاتصال', 272)],
+      ('captain', 3 || 4 || 6) when _trip != null => [at('call-rider', 'اتصال بالراكب', 671, 48)],
       ('captain', 18) => [at('accident', 'إبلاغ عن حادث', 115), at('share', 'مشاركة حالة الرحلة', 191), at('emergency', 'رقم الطوارئ', 267)],
       ('control', 21) when desk.incident != null => [at('details', 'تفاصيل البلاغ', 115), at('contact', 'الاتصال بصاحب البلاغ', 343),
         if (_open && desk.may('assignIncident')) at('assign', 'تعيين مسؤول', 419)],
@@ -85,11 +86,16 @@ final class SafetyScreens {
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final t = action.target;
     if (host.role == 'rider') {
-      if (t == 57 && const [34, 36].contains(screen) || action.id == 'safety-share-open') {
+      if (action.id == 'safety-reach') {
+        final way = await chooseFrom(c, 'رحلتك الآن', const [('call', 'الاتصال بالكابتن'), ('share', 'مشاركة الرحلة'), ('support', 'الاتصال بالدعم')]);
+        if (way == null || !host.here(c)) return true;
+        if (way == 'call') { await _call(c, 'captain'); return true; }
+        if (way == 'support') { await host.callSupport(c); return true; }
+      }
+      if (t == 57 && const [34, 36].contains(screen) || action.id == 'safety-reach') {
         if (_trip == null) { host.notice(c, 'لا توجد رحلة جارية لمشاركتها'); return true; }
         host.go(c, 57); return true;
       }
-      if (action.id == 'safety-support') { await host.callSupport(c); return true; }
       if (screen == 36 && t == 41) return false;
       if (screen == 41 && action.id == 'rider-41-fig-32:2602') { await _emergency(c); return true; }
       if (screen == 57) {
@@ -103,6 +109,7 @@ final class SafetyScreens {
       return null;
     }
     if (host.role == 'captain') {
+      if (action.id == 'safety-call-rider') { await _call(c, 'rider'); return true; }
       if (screen == 15 && t == 18) return false;
       if (screen != 18 || t == null) return null;
       switch (action.id) {
@@ -178,8 +185,26 @@ final class SafetyScreens {
     if (host.here(c)) host.notice(c, sent == null ? desk.error ?? 'تعذر إرسال البلاغ' : 'وصل بلاغك ${sent.referenceNumber} إلى فريق السلامة');
   }
 
+  Future<void> _call(BuildContext c, String party) async {
+    final trip = _trip;
+    if (trip == null) { host.notice(c, 'الاتصال متاح أثناء الرحلة فقط'); return; }
+    if (desk.busy) return;
+    final phone = await desk.contact(trip, party);
+    if (!host.here(c)) return;
+    if (phone == null) { host.notice(c, desk.error ?? 'تعذر الاتصال الآن'); return; }
+    if (host.dial != null && await host.dial!(phone)) return;
+    if (host.here(c)) host.notice(c, 'تعذر فتح الاتصال. اطلب الرقم ${phoneText(phone)}');
+  }
+
   Future<bool?> _staff(BuildContext c, int screen, ScreenAction action) async {
     final t = action.target;
+    if (screen == 40 && action.id == 'control-40-fig-19:2222') {
+      if (!desk.may('createTripContact')) { host.notice(c, 'الاتصال بأطراف الرحلة خارج صلاحياتك'); return true; }
+      if (_trip == null) { host.notice(c, 'الاتصال متاح أثناء الرحلة فقط'); return true; }
+      final party = await chooseFrom(c, 'الاتصال بالطرفين', [('rider', 'الراكب ${_trip!.rider.displayName}'), ('captain', 'الكابتن ${_trip!.captain?.displayName ?? ''}')]);
+      if (party != null && host.here(c)) await _call(c, party);
+      return true;
+    }
     if (screen == 26 && t == 20) return false;
     if (screen == 20 && t != null) {
       if (desk.busy) return true;

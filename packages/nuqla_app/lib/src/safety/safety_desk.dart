@@ -61,6 +61,18 @@ final class SafetyDesk extends ChangeNotifier {
     return linkFor(trip);
   }
 
+  /// The number to call during this trip. It is used at once and never kept.
+  Future<String?> contact(Trip trip, String party) async {
+    String? phone;
+    await _run((api, current) async {
+      final reply = await api.createTripContact(id: trip.id, idempotencyKey: newRequestKey(), body: ContactTarget(party: party));
+      final uri = Uri.tryParse(reply.contactUri);
+      if (uri?.scheme != 'tel' || !RegExp(r'^\+\d{8,15}$').hasMatch(uri!.path)) throw const FormatException('Invalid contact');
+      if (current()) phone = uri.path;
+    });
+    return phone;
+  }
+
   /// Also stops links made before the app was restarted.
   Future<bool> stopSharing(Trip trip) => _run((api, current) async {
     await api.revokeShare(id: trip.id);

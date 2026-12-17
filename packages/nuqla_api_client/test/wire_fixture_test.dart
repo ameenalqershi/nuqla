@@ -174,6 +174,7 @@ Map<String,dynamic> roundTrip(String name, Map<String,dynamic> value) => switch(
   'ZoneChangeRequest' => ZoneChangeRequest.fromJson(value).toJson(),
   'ZoneProposal' => ZoneProposal.fromJson(value).toJson(),
   'ZoneProposalPage' => ZoneProposalPage.fromJson(value).toJson(),
+  'ReferralRedemption' => ReferralRedemption.fromJson(value).toJson(),
   'FraudReviewPage' => FraudReviewPage.fromJson(value).toJson(),
   'DispatchCandidatePage' => DispatchCandidatePage.fromJson(value).toJson(),
   'TopUpQuote' => TopUpQuote.fromJson(value).toJson(),

@@ -2293,6 +2293,38 @@ void main() {
   expect(result.toJson(),full("Approval"));
   expect(called,1);
  });
+ test("getRiderWallet HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/riders/12345678-1234-4234-8234-123456789abc/wallet");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("Wallet")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.getRiderWallet(id: "12345678-1234-4234-8234-123456789abc");
+  expect(result.toJson(),full("Wallet"));
+  expect(called,1);
+ });
+ test("redeemReferral HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/referral/redemptions");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(jsonDecode(r.body), full("ReferralRedemption"));
+   return http.Response(jsonEncode(full("Referral")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.redeemReferral(body: ReferralRedemption.fromJson(full("ReferralRedemption")));
+  expect(result.toJson(),full("Referral"));
+  expect(called,1);
+ });
  test("listFraudReviews HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

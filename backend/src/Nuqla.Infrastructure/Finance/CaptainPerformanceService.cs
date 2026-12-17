@@ -39,11 +39,24 @@ public sealed class CaptainPerformanceService(NuqlaDbContext db, TimeProvider cl
         var done = (await Completed(actor.Id, begin, end).Select(t => t.CompletedAt!.Value).ToListAsync(ct))
             .CountBy(at => at.ToOffset(Yemen).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToDictionary();
         var (trips, net) = await MoneyAsync(actor.Id, today, now, ct);
+        var month = await Completed(actor.Id, now.AddDays(-30), now).CountAsync(ct);
         await tx.CommitAsync(ct);
+        var (tier, next) = Tier(month, rating);
         return new(trips, new(net, "YER"), days.Select(d => new Metric(d, done.GetValueOrDefault(d), "trips")).ToArray(), begin, end,
             rating is { } mean ? Math.Round(mean, 1, MidpointRounding.AwayFromZero) : null,
-            current.Accepted, current.Cancelled, current.Completed, current.Accepted - before.Accepted, current.Cancelled - before.Cancelled);
+            current.Accepted, current.Cancelled, current.Completed, current.Accepted - before.Accepted, current.Cancelled - before.Cancelled,
+            Tier: tier, TierTrips: month, NextTierTrips: next);
     }
+
+    /// <summary>Recognition only: trips of the last 30 days together with the riders' rating. It changes no
+    /// commission, and a captain nobody has rated yet starts at bronze.</summary>
+    public static (string Tier, int? NextTrips) Tier(int trips, double? rating) => (trips, rating ?? 0) switch
+    {
+        ( >= 200, >= 4.8) => ("platinum", null),
+        ( >= 120, >= 4.6) => ("gold", 200),
+        ( >= 50, >= 4.4) => ("silver", 120),
+        _ => ("bronze", 50),
+    };
 
     /// <summary>The last stretch of work that ended: from going online until going offline.</summary>
     public async Task<ShiftSummary> LastShiftAsync(AuthenticatedActor actor, CancellationToken ct)
