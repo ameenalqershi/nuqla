@@ -48,6 +48,17 @@ final class CaptainDutyController extends ChangeNotifier {
       return result;
     });
   }
+  /// Null ends the homeward mode.
+  Future<bool> setHomeward(HomewardMode? mode) async {
+    final current = data;
+    if (busy || current == null || mode == null && current.homeward == null) return false;
+    final body = mode ?? HomewardMode(destination: current.homeward!.destination, until: current.homeward!.until, enabled: false);
+    return _run(() async {
+      final result = await api.setHomewardMode(body: body, ifMatch: '"${current.version}"');
+      if (result.enabled != body.enabled) throw const FormatException('Unexpected homeward receipt');
+      return api.getCaptain();
+    });
+  }
   Future<bool> _run(Future<Captain> Function() work) async {
     if (!live || busy) return false;
     final generation = _epoch;

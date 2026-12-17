@@ -29551,6 +29551,9 @@
           },
           "referenceNumber": {
             "type": "string"
+          },
+          "homeward": {
+            "$ref": "#/components/schemas/HomewardMode"
           }
         },
         "required": [

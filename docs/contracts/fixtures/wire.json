@@ -638,7 +638,15 @@
       "rating": 2,
       "version": 123456789,
       "cityId": "12345678-1234-4234-8234-123456789abc",
-      "referenceNumber": "اختبار NUQLA"
+      "referenceNumber": "اختبار NUQLA",
+      "homeward": {
+        "destination": {
+          "latitude": 2,
+          "longitude": 2
+        },
+        "until": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      }
     }
   },
   {
@@ -3559,7 +3567,15 @@
           "rating": 2,
           "version": 123456789,
           "cityId": "12345678-1234-4234-8234-123456789abc",
-          "referenceNumber": "اختبار NUQLA"
+          "referenceNumber": "اختبار NUQLA",
+          "homeward": {
+            "destination": {
+              "latitude": 2,
+              "longitude": 2
+            },
+            "until": "2026-12-13T01:00:00.000Z",
+            "enabled": true
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -6876,7 +6892,15 @@
         "rating": 2,
         "version": 123456789,
         "cityId": "12345678-1234-4234-8234-123456789abc",
-        "referenceNumber": "اختبار NUQLA"
+        "referenceNumber": "اختبار NUQLA",
+        "homeward": {
+          "destination": {
+            "latitude": 2,
+            "longitude": 2
+          },
+          "until": "2026-12-13T01:00:00.000Z",
+          "enabled": true
+        }
       },
       "acceptanceBasisPoints": 2,
       "payable": {

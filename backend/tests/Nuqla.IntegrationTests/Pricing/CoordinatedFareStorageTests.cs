@@ -553,6 +553,31 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal(0,(await Sweep(trip.Id)).Issued);
                 await db.Database.ExecuteSqlRawAsync("UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"-0.06");
             }
+            // A captain on the way home gets only trips that bring them closer, and nobody else learns the place.
+            async Task<HttpResponseMessage> GoHome(GeoPoint place,DateTimeOffset until,bool enabled,long version,string? bearer=null)
+            {
+                using var msg=new HttpRequestMessage(HttpMethod.Put,"/api/v1/captains/me/homeward-mode"){Content=JsonContent.Create(new HomewardMode(place,until,enabled))};
+                msg.Headers.Authorization=new AuthenticationHeaderValue("Bearer",bearer??captainToken);
+                msg.Headers.TryAddWithoutValidation("If-Match",$"\"{version}\"");
+                return await client.SendAsync(msg);
+            }
+            async Task<Captain> Me()
+            {
+                using var response=await CaptainState(captainToken);
+                response.EnsureSuccessStatusCode();
+                return captainWire.Decode<Captain>(await response.Content.ReadAsStringAsync());
+            }
+            var away=new GeoPoint(2*io.Pickup.Point.Latitude-io.Destination.Point.Latitude,2*io.Pickup.Point.Longitude-io.Destination.Point.Longitude);
+            var homeBy=clock.GetUtcNow().AddHours(2);
+            using(var foreign=await GoHome(away,homeBy,true,1,token))Assert.Equal(HttpStatusCode.Forbidden,foreign.StatusCode);
+            using(var late=await GoHome(away,clock.GetUtcNow().AddHours(13),true,(await Me()).Version))Assert.Equal(HttpStatusCode.BadRequest,late.StatusCode);
+            using(var stale=await GoHome(away,homeBy,true,(await Me()).Version+1))Assert.Equal(HttpStatusCode.PreconditionFailed,stale.StatusCode);
+            using(var set=await GoHome(away,homeBy,true,(await Me()).Version))set.EnsureSuccessStatusCode();
+            Assert.Equal(away,(await Me()).Homeward!.Destination);
+            Assert.Equal(0,(await Sweep(trip.Id)).Issued);
+            using(var off=await GoHome(away,homeBy,false,(await Me()).Version))off.EnsureSuccessStatusCode();
+            Assert.Null((await Me()).Homeward);
+            using(var set=await GoHome(io.Destination.Point,homeBy,true,(await Me()).Version))set.EnsureSuccessStatusCode();
             var sweep=await Task.WhenAll(Cycle(new()),Cycle(new()));
             Assert.Equal(1,sweep.Sum(x=>x.Issued));
             Assert.All(sweep,s=>{Assert.False(s.Wrapped);Assert.Equal(trip.Id,s.Next.AfterTrip);});

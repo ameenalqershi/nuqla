@@ -2009,7 +2009,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'duty-description' => _gps?.error != null ? _gps!.error! : data == null ? 'تعذر التحقق من حالة الكابتن'
           : data.availability == 'online' ? 'أنت متصل' : 'الحالة مؤكدة من الخادم',
       'duty-offers' => _gps!=null && !_gps!.fresh ? 'تحقق من الموقع لاستقبال الطلبات' :
-          _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : 'اضغط للتحقق من العروض',
+          _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : data?.homeward != null ? 'وضع العودة حتى ${_clock(data!.homeward!.until)}' : 'اضغط للتحقق من العروض',
       'duty-map' => 'خريطة غير حية',
       _ => '—',
     };
@@ -2780,6 +2780,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
+    if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
     if (key.startsWith('privacy-')) return _privacyValue(key, original);
     if (key.startsWith('safety-')) return _replacement(original, _safetyScreens?.text(key) ?? 'غير متاح');
@@ -3073,6 +3074,70 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       else
         _notice(c, auth.error ?? 'رمز غير صحيح');
     }
+  }
+
+  (String, GeoPoint)? _home;
+  int _homeHours = 2;
+
+  bool get _homewardReady => _duty != null && dependencies.enableHomeward;
+  Widget _homewardValue(String key, Text original) {
+    final active = _duty?.data?.homeward;
+    return _replacement(original, !_homewardReady ? 'غير متاح' : switch (key) {
+      'homeward-place' => _home?.$1 ?? (active != null ? 'الوجهة المحددة' : 'اختر وجهتك'),
+      'homeward-until' => active != null ? 'حتى ${_clock(active.until)}' : 'حتى ${_clock(DateTime.now().add(Duration(hours: _homeHours)))}',
+      'homeward-button' => active != null ? 'إيقاف وضع العودة' : 'تفعيل وضع العودة',
+      _ => '—',
+    });
+  }
+  static String _clock(DateTime at) {
+    final t = at.toUtc().add(const Duration(hours: 3));
+    return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  }
+  static String _hoursText(int h) => h == 1 ? 'ساعة واحدة' : h == 2 ? 'ساعتان' : '$h ساعات';
+
+  /// Null when the tap belongs to another feature.
+  Future<bool?> _activateHomeward(BuildContext c, int screen, ScreenAction action) async {
+    if (!_homewardReady || action.target == null) return null;
+    if (screen == 53 && action.target == 29) return false;
+    if (screen != 29) return null;
+    final duty = _duty!;
+    if (duty.busy || locations.busy || _dutyChanging) return true;
+    final active = duty.data?.homeward;
+    if (action.id == 'homeward-place' || action.id == 'homeward-until') {
+      if (active != null) { _notice(c, 'أوقف وضع العودة أولًا لتغيير الوجهة أو الوقت'); return true; }
+      if (action.id == 'homeward-until') {
+        final hours = await chooseFrom(c, 'مدة وضع العودة', [for (final h in const [1, 2, 3, 4, 6, 8]) (h, _hoursText(h))]);
+        if (hours != null) { _homeHours = hours; notifyListeners(); }
+        return true;
+      }
+      final query = await askForText(c, 'إلى أين تعود؟', 'اسم الحي أو الشارع', action: 'بحث', length: 100);
+      if (query == null || !_currentRoute(c)) return true;
+      if (query.trim().length < 2) { _notice(c, 'اكتب حرفين على الأقل'); return true; }
+      await locations.search(query);
+      if (!_currentRoute(c)) return true;
+      if (locations.items.isEmpty) { _notice(c, locations.error ?? 'لا توجد نتائج لهذا الاسم'); return true; }
+      final place = await chooseFrom(c, 'اختر وجهتك', [for (final a in locations.items) (a, a.formattedAddress.isEmpty || a.formattedAddress == a.label ? a.label : '${a.label} • ${a.formattedAddress}')]);
+      locations.clear();
+      if (place != null) { _home = (place.label, place.point); notifyListeners(); }
+      return true;
+    }
+    if (active == null && _home == null) { _notice(c, 'اختر وجهتك أولًا'); return true; }
+    _dutyChanging = true;
+    final gps = _gps;
+    try {
+      // Location updates change the version, so they wait until this is stored.
+      await gps?.hold();
+      final done = await duty.load() && (duty.data!.availability != 'online' ? false : await duty.setHomeward(
+        active != null ? null : HomewardMode(destination: _home!.$2, until: DateTime.now().toUtc().add(Duration(hours: _homeHours)), enabled: true)));
+      if (!_currentRoute(c)) return true;
+      if (!done) { _notice(c, duty.error ?? 'ابدأ العمل أولًا ثم فعّل وضع العودة'); return true; }
+      _notice(c, active != null ? 'توقف وضع العودة، وستصلك كل الطلبات' : 'ستصلك الطلبات التي تقرّبك من وجهتك فقط');
+      if (active == null) _go(c, 1, replace: true);
+    } finally {
+      _dutyChanging = false;
+      _syncGps(); gps?.release();
+    }
+    return true;
   }
 
   SystemController? _system;
@@ -3378,6 +3443,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
+    if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
       final x = _system!;
       unawaited((screen == 47 ? x.loadStatus() : x.loadPolicy()).then((done) {
@@ -3625,7 +3691,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number)];
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
+    if (role == 'captain' && screen.number == 29 && _homewardReady) ...const [
+      ScreenAction('homeward-place', 'الوجهة', Rect.fromLTWH(20, 125, 350, 75), 29),
+      ScreenAction('homeward-until', 'الوقت', Rect.fromLTWH(20, 216, 350, 75), 29),
+    ]];
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -4187,6 +4257,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
     if (await _activateRules(c, screen, action) case final handled?) return handled;
     if (await _activatePrivacy(c, screen, action) case final handled?) return handled;
