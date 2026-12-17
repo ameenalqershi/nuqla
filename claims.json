@@ -474,6 +474,7 @@
         "backend/tests/Nuqla.IntegrationTests/SerialSchemaMigrationTests.cs",
         "backend/tests/Nuqla.UnitTests/Reporting",
         "docs/architecture/module-activation-matrix.md",
+        "docs/contracts/fixtures",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
