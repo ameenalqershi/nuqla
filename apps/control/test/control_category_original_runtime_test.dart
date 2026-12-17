@@ -24,8 +24,13 @@ void main() {
     final deps = AppDependencies(role: 'control',
       controlPricingScope: ControlPricingScope(zoneId: id(0), economyCategoryId: id(1), taxiCategoryId: id(2), familyCategoryId: id(3)),
       baseUri: Uri.parse('https://api.test'), vault: MemoryVault()..value = controlSession(
-        ['cap-02.listCategories', 'cap-02.updateCategory', 'cap-02.requestCategoryApproval']),
+        ['cap-01.getVehicleFleetSummary', 'cap-02.listCategories', 'cap-02.updateCategory', 'cap-02.requestCategoryApproval']),
       transport: MockClient((r) async {
+        if (r.url.path == '/api/v1/vehicles/summary') {
+          return jsonResponse(VehicleFleetSummary(expiredDocumentVehicles: 2, categories: [
+            VehicleCategoryCount(categoryId: id(2), categoryName: 'فئة 2', vehicleCount: 9),
+            VehicleCategoryCount(categoryId: id(1), categoryName: 'فئة 1', vehicleCount: 5)]).toJson());
+        }
         if (r.method == 'GET') {
           return jsonResponse(VehicleCategoryPage(items: [for (var i = 1; i < 4; i++)
             VehicleCategory(id: id(i), name: 'فئة $i', seats: 4, enabled: true, version: 7, pendingChange: i == 1 ? pending : null)]).toJson());
@@ -42,6 +47,10 @@ void main() {
     await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 11, dependencies: deps));
     await ready(tester, screen(11));
     await ready(tester, find.text('فئة 1'));
+    await ready(tester, find.text('5 مركبة'));
+    expect(find.text('9 مركبة'), findsOneWidget);
+    expect(find.text('2 مركبة'), findsOneWidget);
+    expect(find.text('العدد غير متاح'), findsOneWidget);
     await tapKey(tester, 'control-11-fig-32:2832'); await ready(tester, screen(59));
   }
   setUp(() => pending = null);
@@ -95,6 +104,26 @@ void main() {
     expect(find.text('بانتظار اعتماد مدير آخر'), findsOneWidget);
     await tapKey(tester, save);
     expect(sent, isEmpty); expect(find.byType(AlertDialog), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 06 shows live counts and no sample', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final deps = AppDependencies(role: 'control', enableControlCaptains: true, documentKindLabels: const {'id': 'الهوية الشخصية'}, baseUri: Uri.parse('https://api.test'),
+      vault: MemoryVault()..value = controlSession(['cap-01.listCaptains', 'cap-01.getFleetManagementSummary']),
+      transport: MockClient((r) async {
+        expect(r.url.path, '/api/v1/captains/summary');
+        return jsonResponse(const FleetManagementSummary(availableCaptains: 4, pendingCaptains: 2, suspendedCaptains: 1,
+          expiredDocumentVehicles: 0).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 6, dependencies: deps));
+    await ready(tester, find.text('4 متاح الآن'));
+    for (final text in ['2 بانتظار المراجعة', '1 موقوف', 'لا توجد تقييمات']) {
+      expect(find.text(text), findsOneWidget);
+    }
+    expect(find.text('386 متصل الآن'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

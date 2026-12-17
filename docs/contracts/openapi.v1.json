@@ -34923,7 +34923,6 @@
           "availableCaptains",
           "pendingCaptains",
           "suspendedCaptains",
-          "averageRating",
           "expiredDocumentVehicles"
         ]
       },

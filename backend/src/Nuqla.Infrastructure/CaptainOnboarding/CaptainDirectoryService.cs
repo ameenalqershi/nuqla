@@ -100,30 +100,91 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
         return rating is null?captain:captain with{Rating=Math.Round(rating.Value,1,MidpointRounding.AwayFromZero)};
     }
 
+    /// <summary>Counts over every captain this staff member may list.</summary>
+    public async Task<FleetManagementSummary> SummaryAsync(AuthenticatedActor actor,CancellationToken ct)
+    {
+        const string permission="cap-01.getFleetManagementSummary";
+        Validate(actor,permission,1);
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
+        var now=clock.GetUtcNow();
+        await RequireLiveAsync(actor,permission,now,ct);
+        var scope=StaffScope.Resources(db,actor.Id,permission,"captain",now);
+        var captains=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&scope.Contains(a.Id));
+        var active=captains.Where(a=>a.Status=="active");
+        var approved=ApprovedCaptains(now);
+        var rating=await db.Set<TripParticipantRating>().AsNoTracking().Where(r=>r.ActorRole=="rider"&&scope.Contains(r.RecipientId))
+            .AverageAsync(r=>(double?)r.Score,ct);
+        var result=new FleetManagementSummary(
+            await db.Set<FleetDutyRecord>().AsNoTracking().CountAsync(d=>d.State==DutyState.Online&&active.Any(a=>a.Id==d.CaptainId),ct),
+            await active.CountAsync(a=>!approved.Contains(a.Id),ct),
+            await captains.CountAsync(a=>a.Status!="active",ct),
+            await ExpiredVehicles(Vehicles(scope),now).CountAsync(ct),
+            rating is null?null:Math.Round(rating.Value,2,MidpointRounding.AwayFromZero));
+        await RequireLiveAsync(actor,permission,clock.GetUtcNow(),ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    /// <summary>Registered vehicles by category, and those whose newest document of some kind has expired.</summary>
+    public async Task<VehicleFleetSummary> VehicleSummaryAsync(AuthenticatedActor actor,CancellationToken ct)
+    {
+        const string permission="cap-01.getVehicleFleetSummary";
+        Validate(actor,permission,1);
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
+        var now=clock.GetUtcNow();
+        await RequireLiveAsync(actor,permission,now,ct);
+        var vehicles=Vehicles(StaffScope.Resources(db,actor.Id,permission,"captain",now));
+        var counts=await db.Set<FleetCategory>().AsNoTracking().OrderBy(c=>c.Id)
+            .Select(c=>new{c.Id,c.Name,Count=vehicles.Count(v=>v.CategoryId==c.Id)}).ToListAsync(ct);
+        var result=new VehicleFleetSummary(counts.Select(c=>new VehicleCategoryCount(c.Id,c.Name,c.Count)).ToArray(),
+            await ExpiredVehicles(vehicles,now).CountAsync(ct));
+        await RequireLiveAsync(actor,permission,clock.GetUtcNow(),ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    private IQueryable<RegisteredVehicle> Vehicles(IQueryable<Guid> captains)=>
+        db.Set<RegisteredVehicle>().AsNoTracking().Where(v=>captains.Contains(v.CaptainId));
+
+    private IQueryable<RegisteredVehicle> ExpiredVehicles(IQueryable<RegisteredVehicle> vehicles,DateTimeOffset now)
+    {
+        var expired=Latest().Where(d=>(d.State==DocumentReviewState.Approved||d.State==DocumentReviewState.Pending)&&d.ExpiresAt<=now);
+        return vehicles.Where(v=>expired.Any(d=>d.VehicleId==v.Id&&d.DetailsVersion==v.DetailsVersion));
+    }
+
+    private IQueryable<Guid> ApprovedCaptains(DateTimeOffset now)
+    {
+        Guid policy=documents.Id;long revision=documents.Version;
+        var approved=db.Set<CaptainReviewRevision>().AsNoTracking()
+            .Where(r=>r.ApprovedPolicyId==policy&&r.ApprovedPolicyVersion==revision);
+        foreach(var kind in documents.CaptainKinds)
+            approved=approved.Where(r=>Latest().Any(d=>d.CaptainId==r.CaptainId&&d.VehicleId==null&&
+                d.Kind==kind&&d.State==DocumentReviewState.Approved&&d.ExpiresAt>now));
+        return approved.Select(r=>r.CaptainId);
+    }
+
+    private async Task RequireLiveAsync(AuthenticatedActor actor,string permission,DateTimeOffset now,CancellationToken ct)
+    {
+        if(!await (from account in db.Set<UserAccount>().AsNoTracking()
+            join session in db.Set<LoginSession>().AsNoTracking() on account.Id equals session.ActorId
+            where account.Id==actor.Id&&account.Role=="control"&&account.Status=="active"&&
+                account.Permissions.Contains(permission)&&session.Id==actor.SessionId&&
+                session.RevokedAt==null&&session.UsedAt==null&&session.CreatedAt<=now&&session.AccessExpiresAt>now
+            select account.Id).AnyAsync(ct))throw AppFault.Forbidden();
+    }
+
     private IQueryable<DocumentReview> Latest()=>CurrentCaptainDocuments.Latest(db);
 
     private async Task<List<Guid>> ScopeAsync(AuthenticatedActor actor,Guid? anchor,int limit,
         CaptainFilter filter,CancellationToken ct)
     {
         var now=clock.GetUtcNow();
-        var live=await (from account in db.Set<UserAccount>().AsNoTracking()
-            join session in db.Set<LoginSession>().AsNoTracking() on account.Id equals session.ActorId
-            where account.Id==actor.Id&&account.Role=="control"&&account.Status=="active"&&
-                account.Permissions.Contains(ListPermission)&&session.Id==actor.SessionId&&
-                session.RevokedAt==null&&session.UsedAt==null&&session.CreatedAt<=now&&session.AccessExpiresAt>now
-            select account.Id).AnyAsync(ct);
-        if(!live)throw AppFault.Forbidden();
+        await RequireLiveAsync(actor,ListPermission,now,ct);
         var granted=StaffScope.Resources(db,actor.Id,ListPermission,"captain",now);
         var query=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&granted.Contains(a.Id));
         if(filter.Status is "approved" or "pending")
         {
-            Guid policy=documents.Id;long revision=documents.Version;
-            var approved=db.Set<CaptainReviewRevision>().AsNoTracking()
-                .Where(r=>r.ApprovedPolicyId==policy&&r.ApprovedPolicyVersion==revision);
-            foreach(var kind in documents.CaptainKinds)
-                approved=approved.Where(r=>Latest().Any(d=>d.CaptainId==r.CaptainId&&d.VehicleId==null&&
-                    d.Kind==kind&&d.State==DocumentReviewState.Approved&&d.ExpiresAt>now));
-            var captains=approved.Select(r=>r.CaptainId);
+            var captains=ApprovedCaptains(now);
             query=filter.Status=="approved"?query.Where(a=>a.Status=="active"&&captains.Contains(a.Id)):
                 query.Where(a=>a.Status=="active"&&!captains.Contains(a.Id));
         }

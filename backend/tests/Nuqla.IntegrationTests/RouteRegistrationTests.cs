@@ -156,7 +156,7 @@ public class RouteRegistrationTests
             .ToArray();
         var allowed=new HashSet<string>(StringComparer.Ordinal)
         {
-            "getCaptain","listCaptains","listCaptainDocuments","getCaptainById","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
+            "getCaptain","listCaptains","getFleetManagementSummary","getVehicleFleetSummary","listCaptainDocuments","getCaptainById","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
             "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation","getTripLocation","getTripRoute","rateTrip","listReceivedRatings",
             "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
@@ -175,7 +175,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?99:53,actual.Length);
+        Assert.Equal(reassign?101:55,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
