@@ -245,7 +245,8 @@
         "packages/nuqla_app/lib/src/geography/zone_screens.dart",
         "packages/nuqla_app/test/location_search_controller_test.dart",
         "packages/nuqla_app/test/map_context_controller_test.dart",
-        "packages/nuqla_app/test/trip_tracking_controller_test.dart"
+        "packages/nuqla_app/test/trip_tracking_controller_test.dart",
+        "packages/nuqla_app/test/zone_boundary_test.dart"
       ],
       "claimedAt": "2026-12-13T03:51:23.688Z"
     },
