@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Administration;
 using Nuqla.Application.Common;
 using Nuqla.Application.Finance;
 using Nuqla.Application.Identity;
@@ -17,7 +18,7 @@ namespace Nuqla.Infrastructure.Finance;
 /// A closed period, persisted cash confirmations and exact membership are
 /// captured together. No public draft-create or direct approve/pay command.</summary>
 public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider clock,CashSettlementPolicy policy,CashCollectionChannels? channels=null,
-    CashWeeklyGoal? goal=null)
+    CashWeeklyGoal? goal=null,CashSettlementWeek? week=null,IServiceSettings? settings=null)
 {
     public async Task<Settlement> PrepareAsync(Guid captain,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)
     {
@@ -52,9 +53,10 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             await db.Set<PaymentOperation>().AnyAsync(p=>ids.Contains(p.TripId)&&p.Kind==PaymentKind.Fare&&p.Status!=PaymentStatus.Failed,ct)||
             await db.Set<CaptainEarning>().AnyAsync(e=>ids.Contains(e.TripId),ct))
             throw Conflict();
+        var target=await settings.GoalAsync(goal,week,from,ct);
         var draft=new CashSettlementDraft(captain,policy.Id,policy.Version,from,to,Persisted(clock.GetUtcNow()),
             rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count,
-            rows.Sum(t=>t.AppliedDiscountMinor),goal?.Earned(from,to,rows.Count)??0);
+            rows.Sum(t=>t.AppliedDiscountMinor),target?.Earned(from,to,rows.Count)??0);
         db.Add(draft);
         foreach(var trip in rows)
             db.Add(new CashSettlementLine(draft,trip.Id,captain,trip.FinalFareMinor!.Value,
@@ -161,6 +163,8 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         var name=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==draft.CaptainId).Select(a=>a.FullName).SingleAsync(ct);
         var paid=await db.Set<CashRemittance>().AsNoTracking().SingleOrDefaultAsync(r=>r.SettlementId==draft.Id,ct);
         var now=clock.GetUtcNow();
+        // Only an approved amount may be paid.
+        var pay=approved&&paid is null&&draft.DueMinor>=0?await settings.ChannelsAsync(channels,ct):[];
         var waiting=approved?null:await db.Set<CashSettlementApproval>().AsNoTracking().SingleOrDefaultAsync(p=>p.SettlementId==draft.Id&&p.ExpiresAt>now&&
             !db.Set<CashSettlementApprovalDecision>().Any(d=>d.ApprovalId==p.Id),ct);
         return new(draft.Id,draft.CaptainId,new(draft.GrossMinor,"YER"),new(draft.CommissionMinor,"YER"),new(draft.NetMinor,"YER"),
@@ -169,8 +173,7 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             new(draft.GrossMinor-draft.DiscountMinor,"YER"),draft.PeriodFrom,draft.PeriodTo,"NU-S-"+draft.Id.ToString("N"),
             CaptainName:string.IsNullOrWhiteSpace(name)?null:name,CollectionMethod:paid?.Method,ExternalReference:paid?.Reference,
             PaidAt:paid?.RecordedAt,PendingApproval:waiting is null?null:CashSettlementApprovalService.Wire(waiting,null),
-            // Only an approved amount may be paid.
-            CollectionChannels:approved&&paid is null&&draft.DueMinor>=0&&channels is {Items.Count:>0}?channels.Items:null,
+            CollectionChannels:pay.Count>0?pay:null,
             Discount:new(draft.DiscountMinor,"YER"),Bonus:new(draft.BonusMinor,"YER"),Due:new(Math.Abs(draft.DueMinor),"YER"),DueTo:draft.DueMinor<0?"captain":"company");
     }
     // Which staff member asked for the approval is not the captain's concern.

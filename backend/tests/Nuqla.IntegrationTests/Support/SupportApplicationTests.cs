@@ -277,16 +277,16 @@ public sealed class SupportApplicationTests
     }
 
     [Fact]
-    public void ContactReturnsOnlyExplicitPublicConfiguration()
+    public async Task ContactReturnsOnlyExplicitPublicConfiguration()
     {
         var actor = Actor(_owner);
         var options = new SupportInformationOptions("Asia/Aden", DayOfWeek.Sunday, null, null);
-        Assert.Equal(404, Assert.Throws<AppFault>(() => new SupportInformationService(_ports, options, new FixedClock()).Contact(actor)).Status);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() => new SupportInformationService(_ports, options, new FixedClock()).ContactAsync(actor, default))).Status);
         var configured = options with { Uri = "https://support.example.invalid/contact" };
         var service = new SupportInformationService(_ports, configured, new FixedClock());
-        Assert.Equal(configured.Uri, service.Contact(actor).Uri);
-        Assert.Equal(403, Assert.Throws<AppFault>(() => service.Contact(Actor(_owner, "control"))).Status);
-        Assert.Throws<InvalidOperationException>(() => new SupportInformationService(_ports, options with { Uri = "javascript:alert(1)" }, new FixedClock()).Contact(actor));
+        Assert.Equal(configured.Uri, (await service.ContactAsync(actor, default)).Uri);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => service.ContactAsync(Actor(_owner, "control"), default))).Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new SupportInformationService(_ports, options with { Uri = "javascript:alert(1)" }, new FixedClock()).ContactAsync(actor, default));
     }
 
     [Fact]

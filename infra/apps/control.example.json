@@ -3,6 +3,8 @@
   "NUQLA_SAFETY": true,
   "NUQLA_PROMOTIONS": true,
   "NUQLA_PAYMENTS": false,
+  "NUQLA_SERVICE_SETTINGS": true,
+  "NUQLA_RISK_REVIEWS": true,
   "NUQLA_ZONES": true,
   "NUQLA_NOTICES": true,
   "NUQLA_REPORTS": true,

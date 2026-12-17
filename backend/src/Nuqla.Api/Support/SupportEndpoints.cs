@@ -127,8 +127,8 @@ public static class SupportEndpoints
                     Results.Ok(await s.SummaryAsync(Actor(c), ct))).ForOperation("getSupportSummary").WithMetadata(new SupportOperation(operation));
                 break;
             case "getSupportContact":
-                app.MapGet("/api/v1/support/contact", (HttpContext c, SupportInformationService s) =>
-                    Results.Ok(s.Contact(Actor(c)))).ForOperation("getSupportContact").WithMetadata(new SupportOperation(operation));
+                app.MapGet("/api/v1/support/contact", async (HttpContext c, SupportInformationService s, CancellationToken ct) =>
+                    Results.Ok(await s.ContactAsync(Actor(c), ct))).ForOperation("getSupportContact").WithMetadata(new SupportOperation(operation));
                 break;
             case "previewNotification":
                 app.MapPost("/api/v1/notifications/preview", async (JsonElement body, HttpContext c,

@@ -76,6 +76,8 @@ public class RouteRegistrationTests
         settings["Reporting:Enabled"]="true";settings["Reporting:TimeZone"]="Asia/Aden";settings["Reporting:TripsPerCaptainPerHour"]="2";
         settings["Reporting:ExportDirectory"]=AppContext.BaseDirectory;settings["Reporting:PublicOrigin"]="https://api.example.test";
         settings["Support:Phone"]="+9671000000";
+        foreach(var (key,value) in new[]{("Enabled","true"),("FailedTopUps","5"),("DuplicateMinutes","3"),("QuickTransferMinutes","30"),("QuickTransferPercent","80"),
+            ("MinimumMinor","500000"),("WithdrawalMultiple","3"),("PairTripsPerDay","4")})settings["Risk:"+key]=value;
         settings["Safety:Enabled"]="true";settings["Safety:ShareUrl"]="https://api.example.test/share";
         settings["Safety:ShareLifetimeSeconds"]="14400";settings["Safety:DeviationMarginMeters"]="1000";
         settings["CashCycle:SuspensionReasons:0"]="misconduct";
@@ -185,7 +187,8 @@ public class RouteRegistrationTests
             "listAvailablePaymentProviders","quoteTopUp","createTopUp","quoteTransfer","transferFunds","createPayment","createTip","listPayments","getPayment","getPaymentReceipt",
             "listPayoutMethods","createPayoutMethod","requestWithdrawal","listWithdrawals","getWithdrawal","decideWithdrawal",
             "createRefund","listRefunds","decideRefund","getPaymentOperationsSummary","listPaymentProviders","getPaymentProvider","updatePaymentProvider",
-            "listReconciliations","getReconciliation","decideReconciliation"]);
+            "listReconciliations","getReconciliation","decideReconciliation",
+            "listSettings","updateSetting","listFraudReviews","getFraudReview","decideFraudReview"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -193,7 +196,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?176:64,actual.Length);
+        Assert.Equal(reassign?181:64,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

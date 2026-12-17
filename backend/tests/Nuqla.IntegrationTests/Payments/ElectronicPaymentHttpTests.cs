@@ -80,6 +80,7 @@ public sealed class ElectronicPaymentHttpTests
         var rider = Person("rider", "أحمد محمد"); var friend = Person("rider", "سالم علي حسن"); var captain = Person("captain", "كابتن أول");
         var settings = global::RouteRegistrationTests.QualificationSettings();
         global::RouteRegistrationTests.EnableDocuments(settings); global::RouteRegistrationTests.EnableJoining(settings); global::RouteRegistrationTests.EnablePayments(settings);
+        settings["Risk:PairTripsPerDay"] = "3";
         var zone = Guid.NewGuid(); var trips = new List<TripLifecycle>();
         try
         {
@@ -310,6 +311,11 @@ public sealed class ElectronicPaymentHttpTests
             Assert.Equal(4, records.Count); Assert.Equal(4, records.Select(r => r.Id).Distinct().Count()); Assert.All(records, r => Assert.Equal("matched", r.Status));
             Assert.Equal("approved", (await Post<Reconciliation>(first, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 1)).Status);
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Post, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 2));
+
+            // Three trips of one rider with one captain in a day are worth a look.
+            await using (var scope = app.Services.CreateAsyncScope()) await scope.ServiceProvider.GetRequiredService<Nuqla.Infrastructure.Administration.RiskDetector>().ScanAsync(default);
+            var pair = (await Get<FraudReviewPage>(first, "fraud-reviews?limit=50")).Items.Single(r => r.AlertType == "repeated_pair");
+            Assert.Equal((captain.Id, "captain", Yer(3000)), (pair.AccountId, pair.AccountRole, pair.Amount)); Assert.Contains(pair.PaymentId, trips.Select(t => t.Id));
 
             // The journal balances, refuses to end a hold twice, and an account with money cannot be deleted.
             await using (var db = Context())

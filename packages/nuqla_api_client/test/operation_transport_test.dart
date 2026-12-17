@@ -2293,6 +2293,22 @@ void main() {
   expect(result.toJson(),full("Approval"));
   expect(called,1);
  });
+ test("listFraudReviews HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "GET");
+   expect(r.url.path, "/api/v1/fraud-reviews");
+   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1"});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response(jsonEncode(full("FraudReviewPage")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.listFraudReviews(cursor: "fixture value", limit: 1);
+  expect(result.toJson(),full("FraudReviewPage"));
+  expect(called,1);
+ });
  test("quoteCancellation HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

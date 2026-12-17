@@ -61,6 +61,8 @@ import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
 import '../trips/operator_cancellation_controller.dart';
 import '../trips/trip_recovery.dart' show tripDue;
+import '../administration/risk_reviews.dart';
+import '../administration/service_settings.dart';
 import '../payments/money_desk.dart';
 import '../payments/payment_control.dart';
 import '../payments/payment_screens.dart';
@@ -83,6 +85,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSettlements && role != 'rider') {
       final desk = SettlementDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _settlements = SettlementScreens(desk, SettlementHost(role: role, captain: () => _captains?.selected, notice: _notice, go: _go, here: _currentRoute, money: _money));
+    }
+    if (role == 'control') {
+      final host = AdminHost(notice: _notice, go: _go, here: _currentRoute, money: _money, phone: _normalizePhone);
+      if (dependencies.enableServiceSettings) _serviceSettings = ServiceSettingsScreens(SettingsDesk(auth, dependencies.sessionApi)..addListener(_changed), host);
+      if (dependencies.enableRiskReviews) _risk = RiskReviewScreens(RiskDesk(auth, dependencies.sessionApi)..addListener(_changed), host);
     }
     if (dependencies.enablePayments) {
       final host = PaymentHost(role: role, notice: _notice, go: _go, here: _currentRoute, money: _money, field: field, phone: _normalizePhone, interval: dependencies.paymentPollInterval,
@@ -268,6 +275,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   RiderPaymentScreens? _riderMoney;
   CaptainPaymentScreens? _captainMoney;
   PaymentControlScreens? _controlMoney;
+  ServiceSettingsScreens? _serviceSettings;
+  RiskReviewScreens? _risk;
   Trip? get _finishedTrip {
     final trip = _historyViewing ? _history?.selected : _cashBooking?.trip;
     return trip?.status == 'completed' && trip?.finalFare != null ? trip : null;
@@ -3062,6 +3071,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
+    if (key.startsWith('risk-') || key == 'safety-count-fraud' && _risk != null) return _risk?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('epay-')) return _riderMoney?.value(key, original) ?? _captainMoney?.value(key, original) ?? _controlMoney?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key == 'settle-withdrawals-state' && _controlMoney != null) return _controlMoney!.value(key, original);
     if (key.startsWith('control-confirm-') && _controlMoney?.reviewing == true) return _controlMoney!.value(key, original);
@@ -3764,6 +3774,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _riderMoney?.enter(context, screen);
     _captainMoney?.enter(context, screen);
     _controlMoney?.enter(context, screen);
+    _risk?.enter(screen);
     _promotions?.enter(context, screen);
     _zones?.enter(context, screen);
     _notices?.enter(context, screen);
@@ -4608,6 +4619,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (_riderMoney != null) { if (await _riderMoney!.activate(c, screen, action) case final handled?) return handled; }
     if (_captainMoney != null) { if (await _captainMoney!.activate(c, screen, action) case final handled?) return handled; }
+    if (_risk != null) { if (await _risk!.activate(c, screen, action) case final handled?) return handled; }
+    if (_serviceSettings != null) { if (await _serviceSettings!.activate(c, screen, action) case final handled?) return handled; }
     if (_controlMoney != null) { if (await _controlMoney!.activate(c, screen, action) case final handled?) return handled; }
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
@@ -5320,7 +5333,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _cashEarnings?.dispose();
     _wallet?.removeListener(_changed);
     _wallet?.dispose();
-    for (final desk in [_riderMoney?.desk, _captainMoney?.desk, _controlMoney?.desk].nonNulls) { desk.removeListener(_changed); desk.dispose(); }
+    for (final desk in [_riderMoney?.desk, _captainMoney?.desk, _controlMoney?.desk, _serviceSettings?.desk, _risk?.desk].nonNulls) { desk.removeListener(_changed); desk.dispose(); }
     _settlements?.desk.removeListener(_changed);
     _settlements?.desk.dispose();
     if (_notices case final n?) n.x..removeListener(_changed)..dispose();

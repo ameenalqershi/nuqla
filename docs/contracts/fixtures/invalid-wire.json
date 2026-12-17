@@ -28918,6 +28918,56 @@
     }
   },
   {
+    "name": "Setting",
+    "variant": "pendingValue wrong type",
+    "value": {
+      "key": "اختبار NUQLA",
+      "value": "اختبار NUQLA",
+      "version": 123456789,
+      "pendingValue": false
+    }
+  },
+  {
+    "name": "Setting",
+    "variant": "pendingByName wrong type",
+    "value": {
+      "key": "اختبار NUQLA",
+      "value": "اختبار NUQLA",
+      "version": 123456789,
+      "pendingByName": false
+    }
+  },
+  {
+    "name": "Setting",
+    "variant": "pendingMine wrong type",
+    "value": {
+      "key": "اختبار NUQLA",
+      "value": "اختبار NUQLA",
+      "version": 123456789,
+      "pendingMine": 0
+    }
+  },
+  {
+    "name": "Setting",
+    "variant": "pendingExpiresAt wrong type",
+    "value": {
+      "key": "اختبار NUQLA",
+      "value": "اختبار NUQLA",
+      "version": 123456789,
+      "pendingExpiresAt": false
+    }
+  },
+  {
+    "name": "Setting",
+    "variant": "pendingExpiresAt date-time",
+    "value": {
+      "key": "اختبار NUQLA",
+      "value": "اختبار NUQLA",
+      "version": 123456789,
+      "pendingExpiresAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
     "name": "SettingInput",
     "variant": "missing value",
     "value": {}
@@ -28942,6 +28992,14 @@
     "variant": "value wrong type",
     "value": {
       "value": false
+    }
+  },
+  {
+    "name": "SettingInput",
+    "variant": "approve wrong type",
+    "value": {
+      "value": "اختبار NUQLA",
+      "approve": 0
     }
   },
   {
@@ -30123,7 +30181,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30141,7 +30202,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30158,7 +30222,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30176,7 +30243,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30193,7 +30263,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30211,7 +30284,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30228,7 +30304,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30246,7 +30325,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30260,7 +30342,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30275,7 +30360,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30292,7 +30380,10 @@
       },
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30310,7 +30401,10 @@
       "accountReference": null,
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30327,7 +30421,10 @@
       },
       "accountReference": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30345,7 +30442,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": null,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30362,7 +30462,10 @@
       },
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30380,7 +30483,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": null,
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30397,7 +30503,10 @@
       },
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
-      "status": "pending"
+      "status": "pending",
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30415,7 +30524,133 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": null
+      "version": null,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "missing accountId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "null accountId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": null,
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "missing accountRole",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "null accountRole",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": null,
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "missing createdAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "null createdAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": null
     }
   },
   {
@@ -30434,6 +30669,9 @@
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
       "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z",
       "unexpectedProperty": true
     }
   },
@@ -30452,7 +30690,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30470,7 +30711,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30488,7 +30732,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30506,7 +30753,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30524,7 +30774,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30542,7 +30795,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30557,7 +30813,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30575,7 +30834,10 @@
       "accountReference": false,
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30593,7 +30855,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": false,
       "status": "pending",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30611,7 +30876,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": false,
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30629,7 +30897,10 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "not-a-valid-enum",
-      "version": 123456789
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {
@@ -30647,7 +30918,202 @@
       "accountReference": "اختبار NUQLA",
       "evidenceSummary": "اختبار NUQLA",
       "status": "pending",
-      "version": "not-a-number"
+      "version": "not-a-number",
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "accountId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": false,
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "accountId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "not-a-uuid",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "accountRole wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": false,
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "accountRole enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "not-a-valid-enum",
+      "createdAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "createdAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": false
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "createdAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "reasonCode wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "reasonCode": false
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "decidedAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "decidedAt": false
+    }
+  },
+  {
+    "name": "FraudReview",
+    "variant": "decidedAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "reference": "اختبار NUQLA",
+      "alertType": "اختبار NUQLA",
+      "paymentId": "12345678-1234-4234-8234-123456789abc",
+      "amount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "accountReference": "اختبار NUQLA",
+      "evidenceSummary": "اختبار NUQLA",
+      "status": "pending",
+      "version": 123456789,
+      "accountId": "12345678-1234-4234-8234-123456789abc",
+      "accountRole": "rider",
+      "createdAt": "2026-12-13T01:00:00.000Z",
+      "decidedAt": "2026-02-30T00:00:00Z"
     }
   },
   {
@@ -40119,6 +40585,77 @@
             "priceMultiplierBasisPoints": 2
           },
           "expiresAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "nextCursor": false
+    }
+  },
+  {
+    "name": "FraudReviewPage",
+    "variant": "missing items",
+    "value": {}
+  },
+  {
+    "name": "FraudReviewPage",
+    "variant": "null items",
+    "value": {
+      "items": null
+    }
+  },
+  {
+    "name": "FraudReviewPage",
+    "variant": "unknown member",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "reference": "اختبار NUQLA",
+          "alertType": "اختبار NUQLA",
+          "paymentId": "12345678-1234-4234-8234-123456789abc",
+          "amount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "accountReference": "اختبار NUQLA",
+          "evidenceSummary": "اختبار NUQLA",
+          "status": "pending",
+          "version": 123456789,
+          "accountId": "12345678-1234-4234-8234-123456789abc",
+          "accountRole": "rider",
+          "createdAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "FraudReviewPage",
+    "variant": "items wrong type",
+    "value": {
+      "items": {}
+    }
+  },
+  {
+    "name": "FraudReviewPage",
+    "variant": "nextCursor wrong type",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "reference": "اختبار NUQLA",
+          "alertType": "اختبار NUQLA",
+          "paymentId": "12345678-1234-4234-8234-123456789abc",
+          "amount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "accountReference": "اختبار NUQLA",
+          "evidenceSummary": "اختبار NUQLA",
+          "status": "pending",
+          "version": 123456789,
+          "accountId": "12345678-1234-4234-8234-123456789abc",
+          "accountRole": "rider",
+          "createdAt": "2026-12-13T01:00:00.000Z"
         }
       ],
       "nextCursor": false
