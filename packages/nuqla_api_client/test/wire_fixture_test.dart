@@ -170,6 +170,7 @@ Map<String,dynamic> roundTrip(String name, Map<String,dynamic> value) => switch(
   'HomewardMode' => HomewardMode.fromJson(value).toJson(),
   'ShiftSummary' => ShiftSummary.fromJson(value).toJson(),
   'VehicleCategoryInput' => VehicleCategoryInput.fromJson(value).toJson(),
+  'CategoryProposal' => CategoryProposal.fromJson(value).toJson(),
   'DispatchCandidatePage' => DispatchCandidatePage.fromJson(value).toJson(),
   'TopUpQuote' => TopUpQuote.fromJson(value).toJson(),
   'TransferQuote' => TransferQuote.fromJson(value).toJson(),

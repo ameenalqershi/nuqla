@@ -5775,7 +5775,10 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "Apply only the exact unexpired change proposed by a different staff member, once, with an audit entry. One of the two must work for every city. Refused while a trip in the category is searching for a captain."
+        ]
       }
     },
     "/api/v1/captains/me/location": {
@@ -20291,6 +20294,176 @@
         ]
       }
     },
+    "/api/v1/vehicle-categories/{id}/approval-requests": {
+      "post": {
+        "operationId": "requestCategoryApproval",
+        "tags": [
+          "CAP-02"
+        ],
+        "summary": "request Category Approval",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "CAP-02",
+        "x-implementation-status": "planned",
+        "x-control-permission": "cap-02.requestCategoryApproval",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleCategoryInput"
+              }
+            }
+          }
+        },
+        "x-domain-invariants": [
+          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation. A newer request replaces the pending one."
+        ]
+      }
+    },
     "/api/v1/trips/{id}/cancellation-quote": {
       "post": {
         "operationId": "quoteCancellation",
@@ -29188,6 +29361,9 @@
           },
           "vehicleRequirements": {
             "type": "string"
+          },
+          "pendingChange": {
+            "$ref": "#/components/schemas/CategoryProposal"
           }
         },
         "required": [
@@ -33518,6 +33694,41 @@
           "name",
           "seats",
           "enabled"
+        ]
+      },
+      "CategoryProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/VehicleCategoryInput"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehiclesToReview": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "id",
+          "requesterId",
+          "input",
+          "expiresAt",
+          "vehiclesToReview"
         ]
       },
       "DispatchCandidatePage": {

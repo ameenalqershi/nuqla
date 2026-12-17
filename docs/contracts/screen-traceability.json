@@ -835,6 +835,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -1240,6 +1241,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -1399,6 +1401,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -1425,6 +1428,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -1450,6 +1454,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -1680,6 +1685,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode",
       "updateLocation",
       "getTripLocation",
@@ -2012,6 +2018,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -4220,6 +4227,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -4701,6 +4709,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -4784,6 +4793,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode"
     ],
     "integrationStatus": "planned",
@@ -5368,6 +5378,7 @@
       "reviewVehicle",
       "listCategories",
       "updateCategory",
+      "requestCategoryApproval",
       "setHomewardMode",
       "getDashboard",
       "queryReport",

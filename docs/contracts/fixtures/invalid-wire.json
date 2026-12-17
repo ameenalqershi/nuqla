@@ -3832,6 +3832,18 @@
     }
   },
   {
+    "name": "VehicleCategory",
+    "variant": "pendingChange wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "name": "اختبار NUQLA",
+      "seats": 2,
+      "enabled": true,
+      "version": 123456789,
+      "pendingChange": false
+    }
+  },
+  {
     "name": "Document",
     "variant": "missing id",
     "value": {
@@ -38541,6 +38553,306 @@
       "seats": 2,
       "enabled": true,
       "vehicleRequirements": false
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "missing id",
+    "value": {
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "missing requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "null requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": null,
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "missing input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "null input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": null,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "missing expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "null expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": null,
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "missing vehiclesToReview",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "null vehiclesToReview",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": null
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2,
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "id wrong type",
+    "value": {
+      "id": false,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "requesterId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": false,
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "requesterId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "not-a-uuid",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "requesterName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2,
+      "requesterName": false
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "input wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": false,
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "expiresAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": false,
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "expiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-02-30T00:00:00Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "vehiclesToReview wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": "not-a-number"
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "vehiclesToReview int32",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2147483648
     }
   },
   {

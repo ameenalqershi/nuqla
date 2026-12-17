@@ -36,7 +36,12 @@ public static class FleetEndpoints
     {
         app.MapGet("/api/v1/vehicle-categories", async (HttpContext c, FleetCatalogService service,
             string? cursor, int? limit, CancellationToken ct) =>
-            Results.Ok(await service.ListCategoriesAsync(Actor(c), cursor, limit ?? 25, ct)))
+        {
+            var page = await service.ListCategoriesAsync(Actor(c), cursor, limit ?? 25, ct);
+            // Hosts without category editing have no approval service and no pending changes.
+            return Results.Ok(c.RequestServices.GetService<CategoryApprovalService>() is { } approvals
+                ? await approvals.DescribeAsync(Actor(c), page, ct) : page);
+        })
             .ForOperation("listCategories");
     }
 
@@ -88,6 +93,24 @@ public static class FleetEndpoints
             c.Response.Headers.ETag = $"\"{vehicle.Version}\"";
             return Results.Ok(vehicle);
         }).ForOperation("reviewVehicle");
+    }
+
+    /// <summary>Category editing with two-person approval.</summary>
+    public static IServiceCollection AddFleetCategoryApproval(this IServiceCollection services)
+    {
+        services.AddScoped<CategoryApprovalService>();
+        services.AddScoped<IFleetCategoryAdministrationAuthority>(sp => sp.GetRequiredService<CategoryApprovalService>());
+        return services.AddScopedFleetCategoryAdministration();
+    }
+
+    public static void MapFleetCategoryApproval(this IEndpointRouteBuilder app)
+    {
+        app.MapScopedFleetCategoryAdministration();
+        app.MapPost("/api/v1/vehicle-categories/{id:guid}/approval-requests", async (Guid id, JsonElement body,
+            HttpContext c, CategoryApprovalService service, CancellationToken ct) =>
+            Results.Ok(await service.RequestAsync(Actor(c), id, RequestContracts.Decode<VehicleCategoryInput>(body),
+                c.Version(), c.Request.Headers["Idempotency-Key"].ToString(), ct)))
+            .ForOperation("requestCategoryApproval");
     }
 
     public static IServiceCollection AddScopedFleetCategoryAdministration(this IServiceCollection services)
