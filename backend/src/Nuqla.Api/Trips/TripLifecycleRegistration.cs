@@ -30,16 +30,17 @@ public static class TripLifecycleRegistration
             typeof(IZoneCatalogReadFence),typeof(IZoneRepository),typeof(LocationAcceptancePolicy),
             typeof(IFleetEligibilitySource),typeof(TimeProvider),typeof(TripCancellationService)})
             if(services.Count(x=>x.ServiceType==required)!=1)throw new InvalidOperationException($"Exactly one {required.Name} required.");
-        foreach(var owned in new[]{typeof(VerifiedTripArrivalPolicy),typeof(ITripArrivalAuthority),
+        foreach(var owned in new[]{typeof(VerifiedTripArrivalPolicy),typeof(TripStartCodePolicy),typeof(ITripArrivalAuthority),
             typeof(TripStartService),typeof(TripTransitionService),typeof(TripCompletionService)})
             if(services.Any(x=>x.ServiceType==owned))throw new InvalidOperationException($"Conflicting {owned.Name}.");
         if(services.Count(x=>x.ServiceType==typeof(ITripCompletionAuthority))>1)
             throw new InvalidOperationException("Conflicting completion authority.");
         var stableSecret=startSecret.ToArray();
         services.AddSingleton(arrivalPolicy);
+        services.AddSingleton(new TripStartCodePolicy(startLifetime));
         services.AddScoped<ITripArrivalAuthority,VerifiedTripArrivalAuthority>();
         services.AddScoped(s=>new TripStartService(s.GetRequiredService<NuqlaDbContext>(),
-            s.GetRequiredService<TimeProvider>(),stableSecret,startLifetime,attemptLimit));
+            s.GetRequiredService<TimeProvider>(),stableSecret,s.GetRequiredService<TripStartCodePolicy>().Lifetime,attemptLimit));
         if(services.Any(x=>x.ServiceType==typeof(ITripCompletionAuthority)))
             services.AddScoped(s=>new TripCompletionService(s.GetRequiredService<NuqlaDbContext>(),
                 s.GetRequiredService<TimeProvider>(),s.GetRequiredService<ITripCompletionAuthority>(),

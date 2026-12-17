@@ -14,6 +14,7 @@ using Nuqla.Application.Finance;
 using Nuqla.Application.Geography;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Reporting;
+using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Administration;
 using Nuqla.Domain.Authorization;
@@ -49,6 +50,21 @@ public sealed class ServiceSettingsAndRiskHttpTests
     [InlineData("collection.wallet", "{\"name\":\"n\",\"account\":\"1\"}", null)]
     [InlineData("collection.office", "{\"hours\":\"8-4\"}", null)]
     [InlineData("collection.office", "not json", null)]
+    [InlineData("trip.arrival_meters", "0150", "150")]
+    [InlineData("trip.arrival_meters", "49", null)]
+    [InlineData("trip.no_show_seconds", "330", null)]
+    [InlineData("invitation.join_days", "", null)]
+    [InlineData("payment.limits", "10000:50000", "10000:50000")]
+    [InlineData("payment.limits", "50000:10000", null)]
+    [InlineData("captain.levels", "40:430:100:450:150:470", "40:430:100:450:150:470")]
+    [InlineData("captain.levels", "40:430:30:450:150:470", null)]
+    [InlineData("captain.levels", "40:430:100:420:150:470", null)]
+    [InlineData("app.android_url", "https://play.google.com/store/apps/details?id=x", "https://play.google.com/store/apps/details?id=x")]
+    [InlineData("app.android_url", "https://example.com/app", null)]
+    [InlineData("app.apple_url", "", "")]
+    [InlineData("service.cities", "[]", null)]
+    [InlineData("service.cities", "[null]", null)]
+    [InlineData("service.cities", "[{\"id\":\"3c9b7c0e-5a0d-4c53-9a51-8f2d8c0e7a11\",\"name\":\"صنعاء\",\"enabled\":false}]", null)]
     [InlineData("unknown", "1", null)]
     public void OnlyCompleteValuesAreAccepted(string key, string typed, string? stored) => Assert.Equal(stored, ServiceSettings.Normalize(key, typed));
 
@@ -89,6 +105,8 @@ public sealed class ServiceSettingsAndRiskHttpTests
         var settings = global::RouteRegistrationTests.QualificationSettings();
         global::RouteRegistrationTests.EnableDocuments(settings); global::RouteRegistrationTests.EnableJoining(settings); global::RouteRegistrationTests.EnablePayments(settings);
         settings["CashFinance:Collection:Office:Address"] = "شارع حدة";
+        foreach (var (name, value) in new[] { ("EnableReportedNoShow", "true"), ("NoShowPolicyId", Guid.NewGuid().ToString()), ("NoShowPolicyVersion", "1"), ("NoShowMinimumWaitSeconds", "300"), ("EnableReassignment", "true"),
+            ("ReassignmentPolicyId", Guid.NewGuid().ToString()), ("ReassignmentPolicyVersion", "1"), ("MaximumReassignments", "2"), ("ReassignmentReasons:0", "rider_request"), ("MaximumOffersPerRevision", "5") }) settings["CashCycle:" + name] = value;
         try
         {
             await using (var db = Context())
@@ -115,6 +133,7 @@ public sealed class ServiceSettingsAndRiskHttpTests
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>(); builder.Services.AddScoped<Nuqla.Infrastructure.Wallets.WalletReadService>();
             builder.Services.AddScoped<Nuqla.Infrastructure.Payments.CashMethodCatalog>(); builder.Services.AddScoped<Nuqla.Infrastructure.Trips.CashConfirmationService>();
             var composition = CashCycleComposition.Configure(builder);
+            builder.Host.UseServiceProviderFactory(new DefaultServiceProviderFactory(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }));
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication(); app.UseRateLimiter(); app.UseAuthorization();
             composition.Map(app);
@@ -186,6 +205,40 @@ public sealed class ServiceSettingsAndRiskHttpTests
                 Assert.Equal(3, (await live.ApplyAsync(scope.ServiceProvider.GetRequiredService<ForecastPolicy>(), default)).TripsPerCaptainPerSlot);
             }
 
+            // Every other working value: shown as deployed, then used by the next request.
+            var page1 = await Ok<SettingPage>(Send(owner, HttpMethod.Get, "settings?limit=100"));
+            Assert.All(page1.Items, s => Assert.Equal(s.Value, ServiceSettings.Normalize(s.Key, s.Value)));
+            Assert.All(new[] { "captain.levels", "trip.arrival_meters", "trip.no_show_seconds", "trip.start_code_seconds", "trip.quote_seconds", "trip.reassignments", "payment.limits", "risk.pair_trips", "service.cities" },
+                key => Assert.Contains(page1.Items, s => s.Key == key));
+            await using (var scope = app.Services.CreateAsyncScope()) Assert.Equal(1, scope.ServiceProvider.GetRequiredService<VerifiedTripArrivalPolicy>().Version);
+            async Task Alone(string key, string value) => Assert.Null((await Ok<Setting>(Put(owner, key, value, 1))).PendingValue);
+            async Task Together(string key, string value)
+            {
+                Assert.Equal(value, (await Ok<Setting>(Put(owner, key, value, 1))).PendingValue);
+                Assert.Equal(value, (await Ok<Setting>(Put(second, key, value, 1, true))).Value);
+            }
+            await Alone("trip.arrival_meters", "150"); await Alone("trip.no_show_seconds", "600"); await Alone("trip.start_code_seconds", "300"); await Alone("trip.quote_seconds", "120");
+            await Alone("trip.reassignments", "3"); await Alone("captain.levels", "40:430:100:450:150:470");
+            await Together("payment.limits", "20000:900000"); await Together("risk.failed_top_ups", "4");
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                T Now<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
+                var arrival = Now<VerifiedTripArrivalPolicy>(); arrival.Validate(); Assert.Equal((150d, 1_000_002L), (arrival.RadiusMeters, arrival.Version));
+                Assert.Equal(600, Now<ReportedNoShowPolicy>().MinimumWaitSeconds); Assert.Equal(TimeSpan.FromMinutes(5), Now<TripStartCodePolicy>().Lifetime);
+                Assert.Equal(TimeSpan.FromMinutes(2), Now<Nuqla.Application.Pricing.FareRequestLimits>().Lifetime); Assert.Equal(3, Now<TripReassignmentPolicy>().MaximumReleases);
+                Assert.Equal(("silver", (int?)100), Now<CaptainLevels>().Of(40, 4.3)); Assert.Equal(4, Now<RiskPolicy>().FailedTopUps);
+                Assert.Equal((20_000L, 900_000L), (Now<Nuqla.Application.Payments.ElectronicPaymentPolicy>().MinimumMinor, Now<Nuqla.Application.Payments.ElectronicPaymentPolicy>().MaximumMinor));
+            }
+            await Ok<Setting>(Put(owner, "risk.failed_top_ups", "5", 2)); await Ok<Setting>(Put(second, "risk.failed_top_ups", "5", 2, true));
+
+            // A second city opens for captains at once. A city in use is switched off, never removed.
+            var aden = new City(Guid.NewGuid(), "عدن", true); var cities = OperatingValues.ReadCities((await Read(owner, "service.cities")).Value)!;
+            await Alone("service.cities", OperatingValues.Of([.. cities, aden]));
+            Assert.Contains((await Ok<CityPage>(Send(captain, HttpMethod.Get, "cities"))).Items, c => c.Name == "عدن");
+            await Refused(HttpStatusCode.BadRequest, Put(owner, "service.cities", OperatingValues.Of(cities), 2));
+            await Ok<Setting>(Put(owner, "service.cities", OperatingValues.Of([.. cities, aden with { Enabled = false }]), 2));
+            Assert.DoesNotContain((await Ok<CityPage>(Send(captain, HttpMethod.Get, "cities"))).Items, c => c.Name == "عدن");
+
             // Unusual operations of the last day.
             var provider = Guid.NewGuid();
             TopUp Add(UserAccount who, long rials, int minutesAgo, string? failure)
@@ -236,8 +289,8 @@ public sealed class ServiceSettingsAndRiskHttpTests
             {
                 Assert.Equal("active", (await db.Set<UserAccount>().SingleAsync(a => a.Id == captain.Id)).Status);
                 Assert.Equal(2, await db.Set<AuditEntry>().CountAsync(a => a.Action == "risk.decide"));
-                Assert.Equal(11, await db.Set<AuditEntry>().CountAsync(a => a.Action.StartsWith("setting.")));
-                Assert.Equal(6, await db.Set<SettingRevision>().CountAsync());
+                Assert.Equal(25, await db.Set<AuditEntry>().CountAsync(a => a.Action.StartsWith("setting.")));
+                Assert.Equal(17, await db.Set<SettingRevision>().CountAsync());
             }
         }
         finally { await using var db = Context(); await db.Database.GetService<IRelationalDatabaseCreator>().DeleteAsync(); }

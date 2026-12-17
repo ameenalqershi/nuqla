@@ -98,9 +98,11 @@ public sealed class TripReassignmentService(NuqlaDbContext db,TimeProvider clock
         await pickupGuard.RequireCurrentAsync(estimate,trip.PickupPoint,ct);
         var now=clock.GetUtcNow();
         if(!target.CanAccept(true,vehicle,trip.CategoryId,trip.Passengers,now,dispatch.Issuance.PresenceLimit))throw Conflict();
+        // The same waiting time staff set for every other offer.
+        var wait=TimeSpan.FromSeconds((await new Nuqla.Infrastructure.Dispatch.DispatchRuleService(db,dispatch,clock).CurrentAsync(ct)).Values.OfferTimeoutSeconds);
         trip.ReleaseForReassignment(version,old.CaptainId,old.OfferId,now);
         var offer=new DispatchOffer(newOfferId,id,trip.RiderId,request.CaptainId,vehicle.Id,trip.CategoryId,
-            trip.Version,trip.CategoryVersion,target.Snapshot.Version,trip.Passengers,trip.PickupPoint,now,now.Add(dispatch.Issuance.OfferLifetime));
+            trip.Version,trip.CategoryVersion,target.Snapshot.Version,trip.Passengers,trip.PickupPoint,now,now.Add(wait));
         offer.BindPickupMetrics(estimate.DistanceMeters,estimate.DurationSeconds,estimate.CalculatedAt);
         foreach(var prior in pending)prior.Supersede(prior.Version,now);
         var release=new TripAssignmentRelease(trip,old,offer,actor.Id,policy.Id,policy.Version,request.ReasonCode,request.Notes);

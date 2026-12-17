@@ -14,6 +14,8 @@ public sealed class InvitePage
         """;
     private static readonly string Policy = $"default-src 'none'; style-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style)))}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     private readonly string _html;
+    public string Android { get; private init; } = "";
+    public string Apple { get; private init; } = "";
     private InvitePage(string links) => _html = $"""
         <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex"><title>دعوة إلى نقلة</title><style>{Style}</style></head>
@@ -23,7 +25,7 @@ public sealed class InvitePage
     public static InvitePage Create(string? android, string? apple)
     {
         var links = Link(android, "play.google.com", "تنزيل التطبيق لهواتف أندرويد") + Link(apple, "apps.apple.com", "تنزيل التطبيق لهواتف آيفون");
-        return new(links.Length > 0 ? links : "<p>سيتوفر التطبيق للتنزيل قريبًا.</p>");
+        return new(links.Length > 0 ? links : "<p>سيتوفر التطبيق للتنزيل قريبًا.</p>") { Android = android?.Trim() ?? "", Apple = apple?.Trim() ?? "" };
     }
 
     private static string Link(string? address, string host, string label)

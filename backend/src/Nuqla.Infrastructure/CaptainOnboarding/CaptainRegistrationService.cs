@@ -31,6 +31,12 @@ public sealed class CaptainRegistrationPolicy
         if(FingerprintKey.Length<32)throw new InvalidOperationException("Identity:NationalNumberKey needs at least 32 bytes.");
         IdentityKind=identityKind;LicenseKind=licenseKind;
     }
+    private CaptainRegistrationPolicy(CaptainRegistrationPolicy configured,IReadOnlyList<City> cities)
+    {
+        Cities=cities;IdentityKind=configured.IdentityKind;LicenseKind=configured.LicenseKind;FingerprintKey=configured.FingerprintKey;
+    }
+    /// <summary>The same rules for the cities staff chose. They were checked when they were saved.</summary>
+    public CaptainRegistrationPolicy Serving(IReadOnlyList<City> cities)=>new(this,cities);
     public IReadOnlyList<City> Cities {get;}
     public string IdentityKind {get;}
     public string LicenseKind {get;}

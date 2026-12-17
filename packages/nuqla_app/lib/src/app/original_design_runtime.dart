@@ -915,7 +915,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final d=x?.detail;
       if(d==null)return key.endsWith('action')&&x?.busy==true?'جارٍ التحميل':'—';
       return switch(key){
-        'control-audit-detail-action'=>auditAction(d.event.action),
+        'control-audit-detail-action'=>auditTitle(d.event),
         'control-audit-detail-actor'=>d.actorDisplayName,
         'control-audit-detail-before'=>auditValue(d.event.action,d.previousValue),
         'control-audit-detail-after'=>auditValue(d.event.action,d.newValue),
@@ -925,7 +925,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final index=int.parse(key.split('-').last),rows=x?.rows??const <AuditEvent>[];
     if(index<rows.length){
       final e=rows[index];
-      return key.contains('-title-')?auditAction(e.action):'${e.actorDisplayName} • ${auditTime(e.occurredAt)}';
+      return key.contains('-title-')?auditTitle(e):'${e.actorDisplayName} • ${auditTime(e.occurredAt)}';
     }
     if(index!=0||!key.contains('-title-'))return '';
     return x?.busy==true?'جارٍ التحميل':x?.canList!=true?'سجل التدقيق غير متاح':x?.error!=null?'تعذر تحميل السجل':'لا توجد أحداث';
@@ -4685,7 +4685,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if(screen==75&&action.id.startsWith('control-75-value')){
         final d=_audit!.detail;
         if(d!=null)await showDialog<void>(context:c,builder:(dialog)=>Directionality(textDirection:TextDirection.rtl,child:AlertDialog(
-          scrollable:true,title:Text(auditAction(d.event.action)),
+          scrollable:true,title:Text(auditTitle(d.event)),
           content:SelectableText('قبل:\n${d.previousValue??'—'}\n\nبعد:\n${d.newValue??'—'}'),
           actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:const Text('إغلاق'))])));
         return true;
