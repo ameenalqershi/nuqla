@@ -436,6 +436,7 @@
         "apps/captain/lib/features/design/generated/screen_32.dart",
         "apps/captain/lib/features/design/generated/screen_33.dart",
         "apps/captain/lib/features/design/generated/screen_49.dart",
+        "apps/captain/test/captain_insight_original_runtime_test.dart",
         "apps/captain/test/cash_earnings_original_runtime_test.dart",
         "apps/captain/test/expenses_original_runtime_test.dart",
         "apps/captain/test/settlements_original_runtime_test.dart",
