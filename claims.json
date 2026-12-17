@@ -520,6 +520,7 @@
         "backend/src/Nuqla.Api/Promotions",
         "backend/src/Nuqla.Application/Promotions",
         "backend/src/Nuqla.Domain/Promotions",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PromotionConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Promotions",
         "backend/tests/Nuqla.IntegrationTests/Promotions",
         "backend/tests/Nuqla.UnitTests/Promotions",
