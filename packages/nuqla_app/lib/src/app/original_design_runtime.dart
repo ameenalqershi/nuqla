@@ -4463,7 +4463,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
-    if (await _zones?.activate(c, screen, action) case final handled?) return handled;
+    if (_zones != null) { if (await _zones!.activate(c, screen, action) case final handled?) return handled; }
     if (await _expenses?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
