@@ -506,7 +506,20 @@
       "seats": 2,
       "enabled": true,
       "version": 123456789,
-      "vehicleRequirements": "اختبار NUQLA"
+      "vehicleRequirements": "اختبار NUQLA",
+      "pendingChange": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "requesterId": "12345678-1234-4234-8234-123456789abc",
+        "requesterName": "اختبار NUQLA",
+        "input": {
+          "name": "اختبار NUQLA",
+          "seats": 2,
+          "enabled": true,
+          "vehicleRequirements": "اختبار NUQLA"
+        },
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "vehiclesToReview": 2
+      }
     }
   },
   {
@@ -3611,7 +3624,20 @@
           "seats": 2,
           "enabled": true,
           "version": 123456789,
-          "vehicleRequirements": "اختبار NUQLA"
+          "vehicleRequirements": "اختبار NUQLA",
+          "pendingChange": {
+            "id": "12345678-1234-4234-8234-123456789abc",
+            "requesterId": "12345678-1234-4234-8234-123456789abc",
+            "requesterName": "اختبار NUQLA",
+            "input": {
+              "name": "اختبار NUQLA",
+              "seats": 2,
+              "enabled": true,
+              "vehicleRequirements": "اختبار NUQLA"
+            },
+            "expiresAt": "2026-12-13T01:00:00.000Z",
+            "vehiclesToReview": 2
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -5439,6 +5465,38 @@
       "seats": 2,
       "enabled": true,
       "vehicleRequirements": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
+    }
+  },
+  {
+    "name": "CategoryProposal",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "requesterName": "اختبار NUQLA",
+      "input": {
+        "name": "اختبار NUQLA",
+        "seats": 2,
+        "enabled": true,
+        "vehicleRequirements": "اختبار NUQLA"
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "vehiclesToReview": 2
     }
   },
   {

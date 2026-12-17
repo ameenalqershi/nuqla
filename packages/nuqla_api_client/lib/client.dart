@@ -793,6 +793,13 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/attachments/${Uri.encodeComponent(id)}/access', authenticated: true);
     return AttachmentAccess.fromJson(result!);
   }
+  Future<Approval> requestCategoryApproval({required VehicleCategoryInput body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/vehicle-categories/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
+  }
   Future<CancellationQuote> quoteCancellation({required CancellationRequest body, required String id}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     final result = await _send('POST', '/api/v1/trips/${Uri.encodeComponent(id)}/cancellation-quote', authenticated: true, body: body.toJson());

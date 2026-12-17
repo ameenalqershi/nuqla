@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Finance;
+using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Support;
@@ -49,6 +50,8 @@ public static class StaffScope
                 .Any(d=>d.Id==p.SettlementId&&captains.Contains(d.CaptainId))).Select(p=>p.Id),
             "tariff"=>db.Set<FareTariff>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null||
                 db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==a.CityId))).Select(t=>t.Id).Distinct(),
+            // Categories serve every city; the two-person rule limits who may decide.
+            "category"=>db.Set<FleetCategory>().AsNoTracking().Where(_=>staff.Any()).Select(c=>c.Id),
             _=>null,
         };
     }

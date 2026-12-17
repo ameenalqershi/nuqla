@@ -80,6 +80,11 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('DispatchRule','etaWeightBasisPoints:int distanceWeightBasisPoints:int ratingWeightBasisPoints:int fairnessWeightBasisPoints:int');
  extend('VehicleCategory','vehicleRequirements?:str');
  define('VehicleCategoryInput','name:str seats:int enabled:bool vehicleRequirements?:str');
+ define('CategoryProposal','id:uuid requesterId:uuid requesterName?:str input:VehicleCategoryInput expiresAt:time vehiclesToReview:int');
+ extend('VehicleCategory','pendingChange?:CategoryProposal');
+ A('CAP-02','control','post','/vehicle-categories/{id}/approval-requests','requestCategoryApproval','VehicleCategoryInput','Approval',iv);
+ op('requestCategoryApproval')['x-domain-invariants']=['Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation. A newer request replaces the pending one.'];
+ op('updateCategory')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member, once, with an audit entry. One of the two must work for every city. Refused while a trip in the category is searching for a captain.'];
  req('updateCategory','VehicleCategoryInput');
  params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid']]);
  params('listZones',[['cityId','uuid']]);

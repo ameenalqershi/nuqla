@@ -165,6 +165,7 @@ export 'models/zone_demand_map.dart';
 export 'models/homeward_mode.dart';
 export 'models/shift_summary.dart';
 export 'models/vehicle_category_input.dart';
+export 'models/category_proposal.dart';
 export 'models/dispatch_candidate_page.dart';
 export 'models/top_up_quote.dart';
 export 'models/transfer_quote.dart';

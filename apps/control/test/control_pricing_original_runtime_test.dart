@@ -72,7 +72,7 @@ void main() {
       expect(find.textContaining('سعر الكيلومتر: من'), findsNothing);
       expect(sent, hasLength(attempt));
       lose = attempt == 0;
-      await tester.tap(find.byKey(const ValueKey('pricing-send')));
+      await tester.tap(find.byKey(const ValueKey('change-send')));
       await ready(tester, attempt == 0 ? find.byType(SnackBar) : screen(13));
       expect(sent, hasLength(attempt + 1));
       await tester.pumpAndSettle();
@@ -106,7 +106,7 @@ void main() {
       expect(find.text(line), findsOneWidget);
     }
     expect(sent, isEmpty);
-    await tester.tap(find.byKey(const ValueKey('pricing-approve'))); await ready(tester, screen(49));
+    await tester.tap(find.byKey(const ValueKey('change-approve'))); await ready(tester, screen(49));
     expect([sent.single.method, sent.single.url.path, sent.single.headers['if-match']], ['PUT', '/api/v1/pricing-rules/${id(0)}', '"4"']);
     expect(jsonDecode(sent.single.body), jsonDecode(jsonEncode(proposed)));
     await tapKey(tester, 'control-49-fig-32:2892'); await ready(tester, screen(13));
@@ -128,7 +128,7 @@ void main() {
     await tester.tap(find.textContaining('بعد أسبوع •')); await tester.pumpAndSettle();
     await tapKey(tester, review); await tester.pumpAndSettle();
     expect(find.text('العمولة: من 15% إلى 12.5%'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('pricing-send'))); await ready(tester, screen(13));
+    await tester.tap(find.byKey(const ValueKey('change-send'))); await ready(tester, screen(13));
     final body = jsonDecode(sent.single.body) as Map;
     expect([body['commissionBasisPoints'], body['baseFare']['minorUnits']], [1250, 40000]);
     await tester.pumpWidget(const SizedBox());

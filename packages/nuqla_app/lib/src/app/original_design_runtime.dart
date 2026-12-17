@@ -16,7 +16,9 @@ import '../reporting/report_screens.dart';
 import '../pricing/application/fare_options_controller.dart';
 import '../pricing/application/control_pricing_controller.dart';
 import '../pricing/application/pricing_edit_controller.dart';
-import '../pricing/pricing_confirmation.dart';
+import '../shared/change_confirmation.dart';
+import '../shared/proposal_controller.dart';
+import '../fleet/application/category_edit_controller.dart';
 import '../fleet/application/vehicle_category_controller.dart';
 import '../notifications/application/notice_inbox_controller.dart';
 import '../notifications/presentation/notice_inbox_slots.dart';
@@ -97,6 +99,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
       _controlPricing!.addListener(_changed);
       _pricingEdit = PricingEditController(auth, dependencies.sessionApi)..addListener(_changed);
+      _categoryEdit = CategoryEditController(auth, dependencies.sessionApi)..addListener(_changed);
     }
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
@@ -2130,8 +2133,92 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     return controller.items.where((x) => x.id.toLowerCase() == id).firstOrNull;
   }
 
+  CategoryEditController? _categoryEdit;
+  bool _categoryEnabled = true;
+
+  void _fillCategory() {
+    final shown = _categoryEdit?.shown;
+    field('category-name').text = shown?.name ?? '';
+    field('category-seats').text = shown == null ? '' : '${shown.seats}';
+    field('category-requirements').text = shown?.vehicleRequirements ?? '';
+    _categoryEnabled = shown?.enabled ?? true;
+  }
+
+  Widget _categoryValue(String key, Text original) {
+    final edit = _categoryEdit;
+    if (edit?.mode != ProposalMode.edit || !const ['category-name', 'category-seats', 'category-requirements'].contains(key)) {
+      return _replacement(original, _categoryText(key));
+    }
+    return _input(key, original, enabled: !edit!.busy, length: key == 'category-name' ? 120 : key == 'category-seats' ? 2 : 2000,
+        keyboard: key == 'category-seats' ? TextInputType.number : null, hint: key == 'category-requirements' ? 'دون متطلبات إضافية' : null);
+  }
+
+  /// Screen 59: propose a category change, or decide on a colleague's proposal.
+  Future<bool> _activateCategory(BuildContext c, ScreenAction action) async {
+    final edit = _categoryEdit!, item = edit.item;
+    if (edit.busy) return true;
+    if (item == null) { _notice(c, 'ارجع إلى إدارة المركبات وحدّثها'); return true; }
+    if (action.id == 'control-59-status') {
+      if (edit.mode != ProposalMode.edit) return true;
+      final enabled = await chooseFrom(c, 'حالة الخدمة', const [(true, 'مفعلة'), (false, 'متوقفة')]);
+      if (enabled != null && identical(edit.item, item)) { _categoryEnabled = enabled; notifyListeners(); }
+      return true;
+    }
+    final current = categoryInput(item);
+    switch (edit.mode) {
+      case ProposalMode.unavailable: _notice(c, 'ليست لديك صلاحية تعديل الفئات');
+      case ProposalMode.waiting:
+        _notice(c, 'أرسلتَ هذا التعديل، ويعتمده مدير آخر قبل ${pricingDay(item.pendingChange!.expiresAt)}');
+      case ProposalMode.review:
+        final change = item.pendingChange!;
+        final answer = await confirmChange(c, 'اعتماد تعديل ${item.name}', [
+          if (change.requesterName case final name?) 'اقترحه: $name',
+          ...categoryDifferences(current, change.input),
+          if (change.vehiclesToReview > 0) 'يتوقف ${change.vehiclesToReview} من المركبات المعتمدة حتى تُراجع من جديد',
+        ], const [('approve', 'اعتماد التعديل'), ('counter', 'اقتراح قيم أخرى')]);
+        if (answer == null || !_currentRoute(c) || !identical(edit.item, item)) return true;
+        if (answer == 'counter') { edit.counter(); _fillCategory(); notifyListeners(); return true; }
+        final done = await edit.approve();
+        if (!_currentRoute(c)) return true;
+        if (!done) { _notice(c, edit.error ?? 'تعذر اعتماد التعديل'); return true; }
+        _backToCategories(c);
+        _go(c, 49);
+      case ProposalMode.edit:
+        final name = _text('category-name'), seats = scaledNumber('${field('category-seats').text}.0', 1), needs = _text('category-requirements');
+        if (name.isEmpty || seats == null || seats < 10) { _notice(c, 'أدخل اسم الفئة وعدد الركاب'); return true; }
+        final input = VehicleCategoryInput(name: name, seats: seats ~/ 10, enabled: _categoryEnabled, vehicleRequirements: needs.isEmpty ? null : needs);
+        final lines = categoryDifferences(current, input);
+        if (lines.isEmpty) { _notice(c, 'لم تتغير أي قيمة'); return true; }
+        final answer = await confirmChange(c, 'مراجعة تعديل ${item.name}', [...lines,
+          if (input.vehicleRequirements != current.vehicleRequirements) 'تغيير المتطلبات يوقف كل مركبات الفئة حتى تُراجع من جديد'
+          else if (input.seats > current.seats) 'تتوقف المركبات التي تقل مقاعدها عن ${input.seats}',
+          'يسري فور اعتماد مدير آخر',
+        ], const [('send', 'إرسال للاعتماد')]);
+        if (answer == null || !_currentRoute(c) || !identical(edit.item, item)) return true;
+        final done = await edit.propose(input);
+        if (!_currentRoute(c)) return true;
+        _notice(c, done ? 'أُرسل التعديل، ولن يسري قبل أن يعتمده مدير آخر' : edit.error ?? 'تعذر إرسال التعديل');
+        if (done) _backToCategories(c);
+    }
+    return true;
+  }
+
+  void _backToCategories(BuildContext c) {
+    Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name == '/screen/11');
+    unawaited(_loadCategories());
+  }
+
   String _categoryText(String key) {
-    if (key == 'category-save') return 'التعديل غير متاح';
+    final edit = _categoryEdit;
+    if (key == 'category-save') {
+      if (edit?.busy == true) return 'جارٍ الإرسال';
+      return switch (edit?.mode) {
+        ProposalMode.edit => 'حفظ الفئة',
+        ProposalMode.waiting => 'بانتظار اعتماد مدير آخر',
+        ProposalMode.review => 'مراجعة الاقتراح',
+        _ => 'التعديل غير متاح',
+      };
+    }
     if (key == 'category-expired-count' || key.startsWith('category-count-')) {
       // Catalog counts are not registered vehicle or document counts.
       return 'العدد غير متاح';
@@ -2141,12 +2228,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if (_categoryLoading) return 'جارٍ التحميل';
       return _categoryAt(i)?.name ?? 'غير متاح';
     }
-    final item = _readSessionCurrent && _categoryComplete ? _categories?.selected : null;
+    final item = edit?.shown;
     if (item == null) return 'غير متاح';
     return switch (key) {
       'category-name' => item.name,
       'category-seats' => item.seats.toString(),
-      'category-status' => item.enabled ? 'مفعلة' : 'متوقفة',
+      'category-status' => (edit!.mode == ProposalMode.edit ? _categoryEnabled : item.enabled) ? 'مفعلة' : 'متوقفة',
       'category-requirements' => item.vehicleRequirements ?? 'غير محددة',
       _ => '—',
     };
@@ -2189,7 +2276,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (spec == null) return _replacement(original, _controlPricingText(key));
     final edit = _pricingEdit, shown = edit?.shown;
     if (shown == null) return _replacement(original, '—');
-    if (edit!.mode == PricingEditMode.edit) {
+    if (edit!.mode == ProposalMode.edit) {
       return _input(key, original, length: 12, enabled: !edit.busy, keyboard: const TextInputType.numberWithOptions(decimal: true));
     }
     final value = _pricingValues(shown)[spec.$3];
@@ -2204,10 +2291,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final edit = _pricingEdit!;
       if (edit.busy) return 'جارٍ الإرسال';
       return switch (edit.mode) {
-        PricingEditMode.edit => key == 'control-pricing-save' ? 'حفظ قواعد التسعير' : 'مراجعة التعديل',
-        PricingEditMode.waiting => 'بانتظار اعتماد مدير آخر',
-        PricingEditMode.review => 'مراجعة الاقتراح',
-        PricingEditMode.unavailable => 'التعديل غير متاح',
+        ProposalMode.edit => key == 'control-pricing-save' ? 'حفظ قواعد التسعير' : 'مراجعة التعديل',
+        ProposalMode.waiting => 'بانتظار اعتماد مدير آخر',
+        ProposalMode.review => 'مراجعة الاقتراح',
+        ProposalMode.unavailable => 'التعديل غير متاح',
       };
     }
     if (pricing.busy) return 'جارٍ التحميل';
@@ -2231,9 +2318,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         _ => '${plainNumber(r!.commissionBasisPoints, 2)}% من أجرة الرحلة',
       }));
     }
-    final rule = _pricingEdit?.rule;
+    final rule = _pricingEdit?.item;
     if (rule == null) return '—';
-    final start = _pricingEdit!.mode == PricingEditMode.edit ? _commissionStart : _pricingEdit!.shown!.effectiveFrom;
+    final start = _pricingEdit!.mode == ProposalMode.edit ? _commissionStart : _pricingEdit!.shown!.effectiveFrom;
     return switch (key) {
       'control-pricing-category' || 'control-commission-category' => _pricingLabels[_pricingIndex],
       'control-commission-city' => rule.zoneName ?? 'نطاق الخدمة',
@@ -2243,7 +2330,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   Future<DateTime?> _choosePricingStart(BuildContext c) {
-    final now = DateTime.now(), earliest = _pricingEdit!.rule!.effectiveFrom;
+    final now = DateTime.now(), earliest = _pricingEdit!.item!.effectiveFrom;
     return chooseFrom(c, 'بداية السريان', [
       for (final (days, label) in const [(1, 'غدًا'), (2, 'بعد يومين'), (3, 'بعد 3 أيام'), (7, 'بعد أسبوع'), (14, 'بعد أسبوعين'), (30, 'بعد 30 يومًا')])
         if (!pricingStart(now, days).isBefore(earliest)) (pricingStart(now, days), '$label • ${pricingDay(pricingStart(now, days))}'),
@@ -2252,7 +2339,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   /// Screens 30 and 58: propose a change, or decide on a colleague's proposal.
   Future<bool> _activatePricing(BuildContext c, int screen, ScreenAction action) async {
-    final edit = _pricingEdit!, rule = edit.rule;
+    final edit = _pricingEdit!, rule = edit.item;
     if (edit.busy) return true;
     if (rule == null) { _notice(c, 'ارجع إلى قواعد التسعير وحدّثها'); return true; }
     if (action.id == 'control-58-category') {
@@ -2261,30 +2348,30 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if (action.id == 'control-58-start') {
-      if (edit.mode != PricingEditMode.edit) return true;
+      if (edit.mode != ProposalMode.edit) return true;
       final start = await _choosePricingStart(c);
-      if (start != null && identical(edit.rule, rule)) { _commissionStart = start; notifyListeners(); }
+      if (start != null && identical(edit.item, rule)) { _commissionStart = start; notifyListeners(); }
       return true;
     }
     final current = pricingInput(rule);
     switch (edit.mode) {
-      case PricingEditMode.unavailable: _notice(c, 'ليست لديك صلاحية تعديل التسعير');
-      case PricingEditMode.waiting:
-        _notice(c, 'أرسلتَ هذا التعديل، ويعتمده مدير آخر قبل ${pricingDay(edit.pending!.expiresAt)}');
-      case PricingEditMode.review:
-        final change = edit.pending!;
-        final answer = await confirmPricing(c, 'اعتماد تعديل ${_pricingLabels[_pricingIndex]}', [
+      case ProposalMode.unavailable: _notice(c, 'ليست لديك صلاحية تعديل التسعير');
+      case ProposalMode.waiting:
+        _notice(c, 'أرسلتَ هذا التعديل، ويعتمده مدير آخر قبل ${pricingDay(rule.pendingChange!.expiresAt)}');
+      case ProposalMode.review:
+        final change = rule.pendingChange!;
+        final answer = await confirmChange(c, 'اعتماد تعديل ${_pricingLabels[_pricingIndex]}', [
           if (change.requesterName case final name?) 'اقترحه: $name',
           ...pricingDifferences(current, change.input), 'يسري من ${pricingDay(change.input.effectiveFrom)}',
         ], const [('approve', 'اعتماد التعديل'), ('counter', 'اقتراح قيم أخرى')]);
-        if (answer == null || !_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        if (answer == null || !_currentRoute(c) || !identical(edit.item, rule)) return true;
         if (answer == 'counter') { edit.counter(); _fillPricing(); notifyListeners(); return true; }
         final done = await edit.approve();
         if (!_currentRoute(c)) return true;
         if (!done) { _notice(c, edit.error ?? 'تعذر اعتماد التعديل'); return true; }
         _backToPricing(c);
         _go(c, 49);
-      case PricingEditMode.edit:
+      case ProposalMode.edit:
         final values = _pricingValues(current);
         for (final e in _pricingFields.entries) {
           if ((e.key == 'control-commission-rate') != (screen == 58)) continue;
@@ -2301,13 +2388,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           commissionBasisPoints: values[5], effectiveFrom: start, enabled: current.enabled);
         if (pricingDifferences(current, next(current.effectiveFrom)).isEmpty) { _notice(c, 'لم تتغير أي قيمة'); return true; }
         final start = screen == 58 ? _commissionStart : await _choosePricingStart(c);
-        if (!_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        if (!_currentRoute(c) || !identical(edit.item, rule)) return true;
         if (start == null) { if (screen == 58) _notice(c, 'اختر تاريخ التفعيل'); return true; }
         final input = next(start);
-        final answer = await confirmPricing(c, 'مراجعة تعديل ${_pricingLabels[_pricingIndex]}', [
+        final answer = await confirmChange(c, 'مراجعة تعديل ${_pricingLabels[_pricingIndex]}', [
           ...pricingDifferences(current, input), 'يسري من ${pricingDay(start)} بعد اعتماد مدير آخر',
         ], const [('send', 'إرسال للاعتماد')]);
-        if (answer == null || !_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        if (answer == null || !_currentRoute(c) || !identical(edit.item, rule)) return true;
         final done = await edit.propose(input);
         if (!_currentRoute(c)) return true;
         _notice(c, done ? 'أُرسل التعديل، ولن يسري قبل أن يعتمده مدير آخر' : edit.error ?? 'تعذر إرسال التعديل');
@@ -2657,7 +2744,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       return _replacement(original, _inboxSlots?.textFor(key, offset: _noticeOffset) ?? '');
     }
-    if (key.startsWith('category-')) return _replacement(original, _categoryText(key));
+    if (key.startsWith('category-')) return _categoryValue(key, original);
     if (key.startsWith('control-pricing-') || key.startsWith('control-commission-')) return _pricingValue(key, original);
     if (key.startsWith('fare-')) {
       final slots = _fareSlots;
@@ -3058,7 +3145,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (_categories != null) {
       if (screen == 11) {
         _loadCategories();
-      } else if (screen != 59) {
+      } else if (screen != 59 && screen != 49) {
         _resetCategories();
       }
     }
@@ -3247,6 +3334,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_account?.captain!=null&&!_account!.restoring&&screen.number==39)return [...list,
       const ScreenAction('control-39-reason','السبب',Rect.fromLTWH(20,218,350,75),39),
       const ScreenAction('control-39-period','المدة',Rect.fromLTWH(20,310,350,75),39)];
+    if(role=='control'&&screen.number==59)return [...list,
+      const ScreenAction('control-59-status','حالة الخدمة',Rect.fromLTWH(20,308,350,75),59)];
     if(role=='control'&&screen.number==58)return [...list,
       const ScreenAction('control-58-category','الفئة',Rect.fromLTWH(20,217,350,75),58),
       const ScreenAction('control-58-start','تاريخ التفعيل',Rect.fromLTWH(20,399,350,75),58)];
@@ -3912,15 +4001,18 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         if (index != null) {
           final category = _categoryAt(index);
           if (category != null && action.label == category.name &&
-              _categories?.select(category.id) == true) _go(c, 59);
+              _categories?.select(category.id) == true) {
+            _categoryEdit!.begin(category);
+            _fillCategory();
+            _go(c, 59);
+          }
           return true;
         }
         if (t == null) { _resetCategories(); return false; }
         return true;
       }
       if (screen == 59 && t != null) {
-        _notice(c, 'عرض فقط؛ تعديل الفئة غير متاح بعد');
-        return true;
+        return _activateCategory(c, action);
       }
       if (screen == 1 && action.id == 'control-01-fig-19:2431') return false;
       if (screen == 26 && action.id == 'control-26-fig-19:2374') return false;
@@ -3943,7 +4035,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         return true;
       }
       if ((screen == 30 || screen == 58) && t != null) return _activatePricing(c, screen, action);
-      if (screen == 49 && _pricingEdit?.rule != null) {
+      if (screen == 49 && (_pricingEdit?.item != null || _categoryEdit?.item != null)) {
         // Saved settings are reviewed on the refreshed pricing list.
         Navigator.of(c).pop();
         return true;
@@ -4357,6 +4449,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _controlPricing?.dispose();
     _pricingEdit?.removeListener(_changed);
     _pricingEdit?.dispose();
+    _categoryEdit?.removeListener(_changed);
+    _categoryEdit?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
     _ratings?.removeListener(_changed);

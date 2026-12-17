@@ -1,115 +1,29 @@
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
-import '../../authentication/application/auth_controller.dart';
-import '../../network/request_key.dart';
-import '../../shared/error_message.dart';
+import '../../shared/proposal_controller.dart';
 
-enum PricingEditMode { unavailable, edit, waiting, review }
+/// A price or commission change that a second staff member must approve.
+final class PricingEditController extends ProposalController<PricingRule, PricingRuleInput> {
+  PricingEditController(super.auth, super.client);
 
-/// One price or commission change. A staff member proposes it, and a different
-/// one applies exactly the proposed values. Nothing changes before that.
-final class PricingEditController extends ChangeNotifier {
-  PricingEditController(this.auth, this.client) : _session = auth.session {
-    auth.addListener(_sessionChanged);
-  }
+  @override String get readPermission => 'prc-01.listPricing';
+  @override String get requestPermission => 'prc-01.requestPricingApproval';
+  @override String get updatePermission => 'prc-01.updatePricing';
+  @override String? requesterOf(PricingRule item) => item.pendingChange?.requesterId;
+  @override PricingRuleInput? proposedOf(PricingRule item) => item.pendingChange?.input;
+  @override PricingRuleInput valuesOf(PricingRule item) => pricingInput(item);
+  @override String bodyOf(PricingRuleInput input) => jsonEncode(input.toJson());
 
-  final AuthController auth;
-  final NuqlaClient Function(Session) client;
-  Session? _session;
-  PricingRule? _rule;
-  (String, String)? _sent;
-  bool _disposed = false, busy = false, _counter = false;
-  int _generation = 0;
-  String? error;
-
-  bool _may(String permission) => !_disposed && !auth.busy && !auth.restoring && _session != null &&
-      identical(_session, auth.session) && _session!.role == 'control' && _session!.permissions.contains(permission);
-
-  PricingRule? get rule => _may('prc-01.listPricing') ? _rule : null;
-  PricingProposal? get pending => rule?.pendingChange;
-
-  PricingEditMode get mode {
-    if (rule == null) return PricingEditMode.unavailable;
-    final change = pending;
-    if (change != null && !_counter) {
-      if (change.requesterId == _session!.actorId) return PricingEditMode.waiting;
-      if (_may('prc-01.updatePricing')) return PricingEditMode.review;
-    }
-    return _may('prc-01.requestPricingApproval') ? PricingEditMode.edit : PricingEditMode.unavailable;
-  }
-
-  /// The values on the screen: the waiting proposal, otherwise the stored rule.
-  PricingRuleInput? get shown {
-    final current = rule;
-    if (current == null) return null;
-    return pending != null && !_counter ? pending!.input : pricingInput(current);
-  }
-
-  void begin(PricingRule value) {
-    ++_generation;
-    _rule = value; _counter = false; _sent = null; busy = false; error = null;
-    notifyListeners();
-  }
-
-  /// Propose other values instead of the waiting ones.
-  void counter() {
-    if (busy || pending == null) return;
-    _counter = true; error = null;
-    notifyListeners();
-  }
-
-  Future<bool> propose(PricingRuleInput input) => _run(PricingEditMode.edit, (api, target, current) async {
-    final body = input.toJson().toString();
-    // A lost reply is repeated as the same command.
-    if (_sent?.$2 != body) _sent = (newRequestKey(), body);
-    final result = await api.requestPricingApproval(id: target.id, idempotencyKey: _sent!.$1,
-        ifMatch: '"${target.version}"', body: input);
-    if (current() && (result.resourceId != target.id || result.status != 'pending')) {
-      throw const FormatException('Invalid approval request');
-    }
-  });
-
-  Future<bool> approve() => _run(PricingEditMode.review, (api, target, current) async {
-    final result = await api.updatePricing(id: target.id, ifMatch: '"${target.version}"', body: target.pendingChange!.input);
-    if (current() && (result.id != target.id || result.version != target.version + 1)) {
-      throw const FormatException('Invalid pricing result');
-    }
-  });
-
-  Future<bool> _run(PricingEditMode required,
-      Future<void> Function(NuqlaClient, PricingRule, bool Function()) work) async {
-    if (busy || mode != required) return false;
-    final generation = ++_generation, target = _rule!, api = client(_session!);
-    bool current() => generation == _generation && rule != null;
-    busy = true; error = null;
-    notifyListeners();
-    try {
-      await work(api, target, current);
-      return current();
-    } catch (e) {
-      if (current()) {
-        error = errorMessage(e);
-        if (e is ApiException && e.statusCode < 500) _sent = null;
-      }
-      return false;
-    } finally {
-      if (!_disposed && generation == _generation) { busy = false; notifyListeners(); }
-    }
-  }
-
-  void _sessionChanged() {
-    final next = auth.busy || auth.restoring ? null : auth.session;
-    if (_disposed || identical(next, _session)) return;
-    _session = next; ++_generation;
-    _rule = null; _sent = null; _counter = false; busy = false; error = null;
-    notifyListeners();
+  @override
+  Future<bool> sendProposal(NuqlaClient api, PricingRule item, PricingRuleInput input, String key) async {
+    final result = await api.requestPricingApproval(id: item.id, idempotencyKey: key, ifMatch: '"${item.version}"', body: input);
+    return result.resourceId == item.id && result.status == 'pending';
   }
 
   @override
-  void dispose() {
-    _disposed = true; ++_generation;
-    auth.removeListener(_sessionChanged);
-    super.dispose();
+  Future<bool> sendApproval(NuqlaClient api, PricingRule item, PricingRuleInput input) async {
+    final result = await api.updatePricing(id: item.id, ifMatch: '"${item.version}"', body: input);
+    return result.id == item.id && result.version == item.version + 1;
   }
 }
 

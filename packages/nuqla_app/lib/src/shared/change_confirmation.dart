@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Shows every changed value before anything is sent. Returns the chosen answer.
-Future<String?> confirmPricing(BuildContext context, String title, List<String> lines, List<(String, String)> answers) =>
+Future<String?> confirmChange(BuildContext context, String title, List<String> lines, List<(String, String)> answers) =>
     showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
       title: Text(title),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
@@ -9,6 +9,6 @@ Future<String?> confirmPricing(BuildContext context, String title, List<String> 
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء')),
         for (final (value, label) in answers)
-          TextButton(key: ValueKey('pricing-$value'), onPressed: () => Navigator.pop(dialog, value), child: Text(label)),
+          TextButton(key: ValueKey('change-$value'), onPressed: () => Navigator.pop(dialog, value), child: Text(label)),
       ],
     )));

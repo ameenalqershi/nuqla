@@ -73,7 +73,7 @@ String auditAction(String action)=>switch(action){
   'document.approve'=>'اعتماد وثيقة','document.reject'=>'رفض وثيقة','document.revoke'=>'إلغاء اعتماد وثيقة',
   'vehicle.approve'=>'اعتماد مركبة','vehicle.reject'=>'رفض مركبة',
   'settlement.approve'=>'اعتماد تسوية','settlement.reject'=>'رفض تسوية','trip.reassign'=>'إعادة تعيين كابتن الرحلة',
-  'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات',
+  'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات','category.propose'=>'اقتراح تعديل فئة',
   'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة',
   'tariff.create'=>'إضافة سعر','tariff.update'=>'تعديل سعر','tariff.propose'=>'اقتراح تعديل سعر',_=>action,
 };
