@@ -254,7 +254,7 @@
     },
     {
       "issue": 11,
-      "agent": "runtime-refactor-20261217",
+      "agent": "nuqla-claude-reassign-20261216",
       "paths": [
         "apps/control/lib/features/design/generated/screen_13.dart",
         "apps/control/lib/features/design/generated/screen_30.dart",
@@ -280,8 +280,8 @@
         "packages/nuqla_app/test/fare_options_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:50:12.269Z",
-      "recoveredFrom": "nuqla-claude-reassign-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/11#issuecomment-7818826958"
+      "recoveredFrom": "runtime-refactor-20261217",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/11#issuecomment-7819146671"
     },
     {
       "issue": 12,
