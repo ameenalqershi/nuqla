@@ -136,6 +136,7 @@
         "apps/captain/test/captain_duty_original_runtime_test.dart",
         "apps/control/lib/features/design/generated/screen_11.dart",
         "apps/control/lib/features/design/generated/screen_59.dart",
+        "apps/control/test/control_category_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Fleet",
         "backend/src/Nuqla.Application/Fleet",
         "backend/src/Nuqla.Domain/Fleet",
@@ -148,9 +149,7 @@
         "packages/nuqla_app/lib/src/fleet/application/vehicle_category_controller.dart",
         "packages/nuqla_app/test/vehicle_category_controller_test.dart"
       ],
-      "claimedAt": "2026-12-13T03:50:59.289Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/8#issuecomment-7782726671"
+      "claimedAt": "2026-12-13T03:50:59.289Z"
     },
     {
       "issue": 10,
