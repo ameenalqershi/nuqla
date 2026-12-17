@@ -460,12 +460,24 @@
       "issue": 19,
       "agent": "nuqla-claude-promotions-20261217",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_13.dart",
+        "apps/captain/test/promotions_original_runtime_test.dart",
+        "apps/control/lib/features/design/generated/screen_18.dart",
+        "apps/control/lib/features/design/generated/screen_32.dart",
+        "apps/control/test/control_promotions_original_runtime_test.dart",
+        "apps/rider/lib/features/design/generated/screen_19.dart",
+        "apps/rider/lib/features/design/generated/screen_27.dart",
+        "apps/rider/lib/features/design/generated/screen_28.dart",
+        "apps/rider/lib/features/design/generated/screen_40.dart",
+        "apps/rider/test/promotions_original_runtime_test.dart",
         "backend/src/Nuqla.Api/Promotions",
         "backend/src/Nuqla.Application/Promotions",
         "backend/src/Nuqla.Domain/Promotions",
         "backend/src/Nuqla.Infrastructure/Promotions",
         "backend/tests/Nuqla.IntegrationTests/Promotions",
-        "backend/tests/Nuqla.UnitTests/Promotions"
+        "backend/tests/Nuqla.UnitTests/Promotions",
+        "packages/nuqla_app/lib/src/promotions",
+        "packages/nuqla_app/test/trip_due_test.dart"
       ],
       "claimedAt": "2026-12-17T11:23:17.479Z"
     },
