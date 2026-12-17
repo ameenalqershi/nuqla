@@ -478,6 +478,7 @@
         "docs/contracts/fixtures",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
+        "docs/contracts/screen-traceability.json",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart",
         "tools/finalize-screen-contracts.mjs",
