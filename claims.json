@@ -445,6 +445,7 @@
         "backend/src/Nuqla.Application/Finance",
         "backend/src/Nuqla.Domain/Finance",
         "backend/src/Nuqla.Infrastructure/Finance",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/CaptainExpenseConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FinanceConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Finance",
         "backend/tests/Nuqla.UnitTests/Finance",
