@@ -16,7 +16,7 @@ namespace Nuqla.Infrastructure.Finance;
 /// <summary>Internal explicitly configured draft generation plus scoped read.
 /// A closed period, persisted cash confirmations and exact membership are
 /// captured together. No public draft-create or direct approve/pay command.</summary>
-public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider clock,CashSettlementPolicy policy)
+public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider clock,CashSettlementPolicy policy,CashCollectionChannels? channels=null)
 {
     public async Task<Settlement> PrepareAsync(Guid captain,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)
     {
@@ -57,8 +57,10 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         foreach(var trip in rows)
             db.Add(new CashSettlementLine(draft,trip.Id,captain,trip.FinalFareMinor!.Value,
                 trip.FinalCommissionMinor!.Value,trip.CashConfirmedAt!.Value));
+        await db.SaveChangesAsync(ct);
+        var result=await ProjectAsync(draft,ct);
         await tx.CommitAsync(ct);
-        return Wire(draft);
+        return result;
     }
 
     public async Task<Settlement> GetAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
@@ -83,12 +85,17 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         CheckSession(session);
         var draft=await db.Set<CashSettlementDraft>().AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id&&
             (actor.Role=="control"||s.CaptainId==actor.Id),ct)??throw AppFault.Missing();
-        var result=await ProjectAsync(draft,ct);
+        var result=For(actor,await ProjectAsync(draft,ct));
         CheckSession(session);
         return result;
     }
-    public async Task<SettlementPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,CancellationToken ct)
+    public Task<SettlementPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,CancellationToken ct)=>
+        ListAsync(actor,cursor,limit,null,null,ct);
+
+    /// <summary>Newest period first, optionally of one status or one captain.</summary>
+    public async Task<SettlementPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,string? status,Guid? captainId,CancellationToken ct)
     {
+        if(status is not (null or "pending" or "approved" or "paid" or "unpaid")||captainId==Guid.Empty)throw AppFault.Invalid("تصفية التسويات غير صالحة");
         if(actor.Role is not ("captain" or "control")||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)
             throw AppFault.Forbidden();
         var after=ScopedCashFinanceRead.Cursor(cursor,limit);
@@ -104,10 +111,20 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             var grants=ScopedCashFinanceRead.Grants(db,actor,permission,"settlement",clock.GetUtcNow());
             query=query.Where(d=>grants.Contains(d.Id));
         }
-        if(after is {} previous&&!await query.AnyAsync(d=>d.Id==previous,ct))
-            throw AppFault.Invalid("مؤشر الصفحة غير صالح");
-        var page=await query.Where(d=>after==null||d.Id.CompareTo(after.Value)>0)
-            .OrderBy(d=>d.Id).Take(limit+1).ToListAsync(ct);
+        DateTimeOffset end=default;
+        if(after is {} previous)
+            end=await query.Where(d=>d.Id==previous).Select(d=>(DateTimeOffset?)d.PeriodTo).SingleOrDefaultAsync(ct)
+                ??throw AppFault.Invalid("مؤشر الصفحة غير صالح");
+        // The cursor itself may have changed status since it was shown, so it is checked before the filter.
+        var paid=db.Set<CashRemittance>();
+        var approvals=db.Set<CashSettlementApprovalDecision>().Where(x=>x.Approved);
+        var page=await query.Where(d=>(captainId==null||d.CaptainId==captainId)&&(status==null||
+                status=="paid"&&paid.Any(r=>r.SettlementId==d.Id)||
+                status=="unpaid"&&!paid.Any(r=>r.SettlementId==d.Id)||
+                status=="approved"&&approvals.Any(x=>x.SettlementId==d.Id)&&!paid.Any(r=>r.SettlementId==d.Id)||
+                status=="pending"&&!approvals.Any(x=>x.SettlementId==d.Id)))
+            .Where(d=>after==null||d.PeriodTo<end||d.PeriodTo==end&&d.Id.CompareTo(after.Value)>0)
+            .OrderByDescending(d=>d.PeriodTo).ThenBy(d=>d.Id).Take(limit+1).ToListAsync(ct);
         if(actor.Role=="control")
         {
             var authorization=new PostgresResourceAuthorization(db,clock);
@@ -115,7 +132,7 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             foreach(var d in page)await authorization.RequireAsync(actor,permission,"settlement",d.Id,ct);
         }
         var items=new List<Settlement>();
-        foreach(var d in page.Take(limit))items.Add(await ProjectAsync(d,ct));
+        foreach(var d in page.Take(limit))items.Add(For(actor,await ProjectAsync(d,ct)));
         ScopedCashFinanceRead.Check(clock,session);
         return new(items,page.Count>limit?page[limit-1].Id.ToString("N"):null);
     }
@@ -137,11 +154,57 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
                 x.Trip.FinalCommissionMinor!=x.Line.CommissionMinor))
             throw Conflict();
         var approved=await db.Set<CashSettlementApprovalDecision>().AnyAsync(x=>x.SettlementId==draft.Id&&x.Approved,ct);
-        return Wire(draft,approved);
+        var name=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==draft.CaptainId).Select(a=>a.FullName).SingleAsync(ct);
+        var paid=await db.Set<CashRemittance>().AsNoTracking().SingleOrDefaultAsync(r=>r.SettlementId==draft.Id,ct);
+        var now=clock.GetUtcNow();
+        var waiting=approved?null:await db.Set<CashSettlementApproval>().AsNoTracking().SingleOrDefaultAsync(p=>p.SettlementId==draft.Id&&p.ExpiresAt>now&&
+            !db.Set<CashSettlementApprovalDecision>().Any(d=>d.ApprovalId==p.Id),ct);
+        return new(draft.Id,draft.CaptainId,new(draft.GrossMinor,"YER"),new(draft.CommissionMinor,"YER"),new(draft.NetMinor,"YER"),
+            paid is not null?"paid":approved?"approved":"pending",paid is not null?3:approved?2:1,
+            new(draft.GrossMinor,"YER"),draft.PeriodFrom,draft.PeriodTo,"NU-S-"+draft.Id.ToString("N"),
+            CaptainName:string.IsNullOrWhiteSpace(name)?null:name,CollectionMethod:paid?.Method,ExternalReference:paid?.Reference,
+            PaidAt:paid?.RecordedAt,PendingApproval:waiting is null?null:CashSettlementApprovalService.Wire(waiting,null),
+            // Only an approved amount may be paid.
+            CollectionChannels:approved&&paid is null&&channels is {Items.Count:>0}?channels.Items:null);
     }
-    private static Settlement Wire(CashSettlementDraft d,bool approved=false)=>new(d.Id,d.CaptainId,
-        new(d.GrossMinor,"YER"),new(d.CommissionMinor,"YER"),new(d.NetMinor,"YER"),approved?"approved":"pending",approved?2:1,
-        new(d.GrossMinor,"YER"),d.PeriodFrom,d.PeriodTo,"NU-S-"+d.Id.ToString("N"));
+    // Which staff member asked for the approval is not the captain's concern.
+    private static Settlement For(AuthenticatedActor actor,Settlement value)=>actor.Role=="captain"?value with{PendingApproval=null}:value;
+
+    /// <summary>Records that the captain paid the commission of an approved settlement. The
+    /// same entry sent twice is answered once; a different one is refused.</summary>
+    public async Task<Settlement> CollectAsync(AuthenticatedActor actor,Guid id,long version,SettlementDecision request,CancellationToken ct)
+    {
+        const string permission="fin-01.decideSettlement";
+        if(actor.Role!="control"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
+        var reference=request.ExternalReference?.Trim();
+        if(id==Guid.Empty||request.Decision!="approve"||request.ReasonCode is not null||request.PayoutMethodId is not null||
+            request.CollectionMethod is not ("transfer" or "wallet" or "office")||!CashRemittance.IsReference(reference))
+            throw AppFault.Invalid("أدخل طريقة السداد ورقم المرجع (3 أحرف على الأقل)");
+        Clean();
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(PaymentService.LockKey,ct);
+        await FinanceLock(ct);
+        var session=await ScopedCashFinanceRead.SessionAsync(db,clock,actor,permission,ct);
+        await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,permission,"settlement",id,ct);
+        var draft=await db.Set<CashSettlementDraft>().AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id,ct)??throw AppFault.Missing();
+        var before=await ProjectAsync(draft,ct);
+        if(before.Status=="paid")
+            return before.CollectionMethod==request.CollectionMethod&&before.ExternalReference==reference&&version==2?before
+                :throw new AppFault(409,"state_conflict","سُجّل سداد هذه التسوية من قبل");
+        if(before.Version!=version)throw AppFault.Version();
+        if(before.Status!="approved")throw new AppFault(409,"state_conflict","يلزم اعتماد التسوية قبل تسجيل السداد");
+        // One transfer may cover several weeks of the same captain, never of two captains.
+        if(await db.Set<CashRemittance>().AnyAsync(r=>r.Method==request.CollectionMethod&&r.Reference==reference&&r.CaptainId!=draft.CaptainId,ct))
+            throw new AppFault(409,"state_conflict","رقم المرجع مسجّل لكابتن آخر");
+        var now=Persisted(clock.GetUtcNow());
+        db.Add(new CashRemittance(draft,actor.Id,request.CollectionMethod!,reference!,now));
+        db.Add(new Nuqla.Domain.Authorization.AuditEntry(actor.Id,"settlement.collect","settlement",draft.Id,"approved",
+            $"paid • {request.CollectionMethod} • {reference}",now));
+        await db.SaveChangesAsync(ct);
+        var result=await ProjectAsync(draft,ct);
+        ScopedCashFinanceRead.Check(clock,session);
+        await tx.CommitAsync(ct);
+        return result;
+    }
     private Task FinanceLock(CancellationToken ct)=>db.Database.ExecuteSqlInterpolatedAsync(
         $"SELECT pg_advisory_xact_lock(hashtextextended({FinanceService.LockKey},0))",ct);
     private void Clean()

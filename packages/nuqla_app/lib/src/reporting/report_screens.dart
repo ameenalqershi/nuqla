@@ -101,7 +101,8 @@ String? reportText(String key, ReportingController r, String Function(Money) mon
 /// One day of the original chart: its letter, and above it the measured bar in the
 /// exact place, width, colour and radius of the sample bar, which it covers.
 class ReportChartDay extends StatelessWidget {
-  const ReportChartDay({super.key, required this.index, required this.days, required this.label});
+  const ReportChartDay({super.key, required this.index, required this.days, required this.label, this.describe});
+  final String Function(int)? describe;
   final int index;
   final List<(DateTime, int)> days;
   final Text label;
@@ -114,7 +115,7 @@ class ReportChartDay extends StatelessWidget {
     final day = index < week.length ? week[index] : null;
     final most = week.fold(0, (m, d) => d.$2 > m ? d.$2 : m);
     return Semantics(
-      label: day == null ? null : '${day.$1.day}/${day.$1.month}: ${day.$2} رحلة',
+      label: day == null ? null : '${day.$1.day}/${day.$1.month}: ${describe?.call(day.$2) ?? '${day.$2} رحلة'}',
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(
           // One pixel wider than the sample bar, whose soft edge would show.

@@ -59,7 +59,15 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 Required<int>(finance,"DefaultDays"),Seconds(finance,"PresenceSeconds")));
             builder.Services.AddCashSettlementApprovals(new CashSettlementPolicy(
                 Required<Guid>(finance,"SettlementPolicyId"),Required<long>(finance,"SettlementPolicyVersion"),
-                Required<int>(finance,"MaximumSettlementTrips")),Seconds(finance,"ApprovalLifetimeSeconds"));
+                Required<int>(finance,"MaximumSettlementTrips")),Seconds(finance,"ApprovalLifetimeSeconds"),
+                CashCollectionChannels.Read(key=>finance["Collection:"+key]));
+            if(finance["SettlementTimeZone"] is {Length:>0} settlementZone)
+            {
+                if(!TimeZoneInfo.TryFindSystemTimeZoneById(settlementZone,out var zone))
+                    throw new InvalidOperationException("CashFinance:SettlementTimeZone must name a known time zone.");
+                builder.Services.AddCashSettlementCycle(new CashSettlementWeek(zone,Required<DayOfWeek>(finance,"SettlementWeekStartsOn")),
+                    trips&&Required<bool>(cycle,"EnableWorkers"));
+            }
         }
         return new(trips,financial);
     }
@@ -224,6 +232,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
                 app.MapReportingOperations("getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport",
                     "getPaymentReport","getCaptainReport","getRiderReport");
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
+                app.MapFinancialDashboard();
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Reporting.ReportExportService)))
             {
                 app.MapReportingExports();

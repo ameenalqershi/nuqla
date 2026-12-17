@@ -56,6 +56,14 @@ public static class ReportingEndpoints
         foreach (var operation in selected) MapOne(app, operation);
     }
 
+    public static void MapFinancialDashboard(this IEndpointRouteBuilder app) =>
+        app.MapGet("/api/v1/dashboard/financial", async (HttpContext c, Nuqla.Infrastructure.Reporting.LiveReportSource source,
+            Guid? cityId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
+        {
+            c.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(await source.FinancialAsync(Actor(c), cityId, from, to, ct));
+        }).ForOperation("getFinancialDashboard");
+
     public static void MapReportingQueries(this IEndpointRouteBuilder app) =>
         app.MapReportingOperations("queryReport", "getTripReport");
     public static void MapOperationalReports(this IEndpointRouteBuilder app) =>

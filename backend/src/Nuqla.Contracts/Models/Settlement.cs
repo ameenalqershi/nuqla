@@ -14,4 +14,10 @@ public sealed record Settlement(
     [property: JsonPropertyName("cashCollected"), JsonRequired] Money CashCollected,
     [property: JsonPropertyName("periodFrom"), JsonRequired] DateTimeOffset PeriodFrom,
     [property: JsonPropertyName("periodTo"), JsonRequired] DateTimeOffset PeriodTo,
-    [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber);
+    [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber,
+    [property: JsonPropertyName("captainName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CaptainName = null,
+    [property: JsonPropertyName("collectionMethod"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CollectionMethod = null,
+    [property: JsonPropertyName("externalReference"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExternalReference = null,
+    [property: JsonPropertyName("paidAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? PaidAt = null,
+    [property: JsonPropertyName("pendingApproval"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Approval? PendingApproval = null,
+    [property: JsonPropertyName("collectionChannels"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CollectionChannel>? CollectionChannels = null);

@@ -484,10 +484,12 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/withdrawals/${Uri.encodeComponent(id)}/decision', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
     return Withdrawal.fromJson(result!);
   }
-  Future<SettlementPage> listSettlements({String? cursor, int? limit}) async {
+  Future<SettlementPage> listSettlements({String? cursor, int? limit, String? status, String? captainId}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/settlements', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    if (status != null) WireValidator.requireParameter({"type":"string"}, status, "status");
+    if (captainId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, captainId, "captainId");
+    final result = await _send('GET', '/api/v1/settlements', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (status != null) "status": status.toString(), if (captainId != null) "captainId": captainId.toString()});
     return SettlementPage.fromJson(result!);
   }
   Future<Settlement> getSettlement({required String id}) async {

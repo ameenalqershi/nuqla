@@ -105,7 +105,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('PayoutMethod','id:uuid providerId:uuid label:str maskedAccount:str active:bool');
  define('PayoutMethodInput','providerId:uuid accountPhone:str');
  define('PaymentReceipt','paymentId:uuid reference:str amount:Money fee:Money total:Money providerName?:str status:str occurredAt:time');
- define('SettlementDecision','decision:enum:approve|reject reasonCode?:str payoutMethodId?:uuid externalReference?:str');
+ define('SettlementDecision','decision:enum:approve|reject reasonCode?:str payoutMethodId?:uuid externalReference?:str collectionMethod?:enum:transfer|wallet|office');
  define('ExpenseInput','amount:Money category:str incurredAt:time notes?:str');
  define('ExpenseSummary','totalExpenses:Money netAfterExpenses:Money from:time to:time');
  define('RiderPaymentProvider','id:uuid name:str enabled:bool');
@@ -240,6 +240,9 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  res('listRiders','RiderAdminSummaryPage'); define('RiderAdminSummaryPage','items:RiderAdminSummary[] nextCursor?:str');
  A('ADM-01','control','get','/dashboard/analytics','getAnalyticsSummary',null,'AnalyticsSummary',{filter:[['cityId','uuid'],['from','time'],['to','time']]});
  A('FIN-01','control','get','/dashboard/financial','getFinancialDashboard',null,'FinancialDashboard',{filter:[['cityId','uuid'],['from','time'],['to','time']]});
+ define('CollectionChannel','method:enum:transfer|wallet|office name:str beneficiary?:str account?:str address?:str hours?:str');
+ extend('Settlement','captainName?:str collectionMethod?:enum:transfer|wallet|office externalReference?:str paidAt?:time pendingApproval?:Approval collectionChannels?:CollectionChannel[]');
+ params('listSettlements',[['status','str'],['captainId','uuid']]);
  A('ADM-01','control','post','/reports/trips/summary','getTripReport','ReportFilter','TripReportSummary');
  A('ADM-01','control','post','/reports/revenue/summary','getRevenueReport','ReportFilter','RevenueReportSummary');
  A('ADM-01','control','post','/reports/captains/summary','getCaptainReport','ReportFilter','CaptainReportSummary');

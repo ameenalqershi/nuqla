@@ -919,6 +919,48 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashRemittance", b =>
+                {
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CaptainId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("SettlementId");
+
+                    b.HasIndex("RecordedBy");
+
+                    b.HasIndex("Method", "Reference");
+
+                    b.HasIndex("SettlementId", "CaptainId")
+                        .IsUnique();
+
+                    b.ToTable("cash_remittances", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_cash_remittance", " \"AmountMinor\">=0 AND \"Method\" IN ('transfer','wallet','office') AND length(\"Reference\") BETWEEN 3 AND 60 AND \"RecordedBy\"<>\"CaptainId\" ");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Finance.CashSettlementApproval", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3586,6 +3628,22 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("CaptainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Finance.CashRemittance", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Nuqla.Domain.Finance.CashSettlementDraft", null)
+                        .WithOne()
+                        .HasForeignKey("Nuqla.Domain.Finance.CashRemittance", "SettlementId", "CaptainId")
+                        .HasPrincipalKey("Nuqla.Domain.Finance.CashSettlementDraft", "Id", "CaptainId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

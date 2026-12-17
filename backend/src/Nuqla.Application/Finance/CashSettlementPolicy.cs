@@ -10,3 +10,14 @@ public sealed record CashSettlementPolicy(Guid Id,long Version,int MaximumTrips)
             throw new ArgumentException("Explicit draft settlement policy required.");
     }
 }
+
+/// <summary>The settlement week: seven local days that begin at midnight.</summary>
+public sealed record CashSettlementWeek(TimeZoneInfo Zone,DayOfWeek Starts)
+{
+    public DateTimeOffset StartOf(DateTimeOffset at)
+    {
+        var day=TimeZoneInfo.ConvertTime(at,Zone).Date;
+        day=day.AddDays(-(((int)day.DayOfWeek-(int)Starts+7)%7));
+        return new DateTimeOffset(day,Zone.GetUtcOffset(day)).ToUniversalTime();
+    }
+}

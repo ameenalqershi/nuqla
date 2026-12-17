@@ -26,6 +26,8 @@ import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
+import '../finance/settlement_desk.dart';
+import '../finance/settlement_screens.dart';
 import '../trips/rider_cash_booking_controller.dart';
 import '../trips/trip_history_controller.dart';
 import '../trips/trip_rating_controller.dart';
@@ -66,6 +68,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSystemMonitoring && role == 'control') _system = SystemController(auth, dependencies.sessionApi)..addListener(_changed);
     if (dependencies.enableDispatchRules && role == 'control') _rules = DispatchRulesController(auth, dependencies.sessionApi)..addListener(_changed);
     if (dependencies.enableAccountPrivacy && role != 'control') _privacy = AccountPrivacy(auth, dependencies.sessionApi)..addListener(_changed);
+    if (dependencies.enableSettlements && role != 'rider') {
+      final desk = SettlementDesk(auth, dependencies.sessionApi)..addListener(_changed);
+      _settlements = SettlementScreens(desk, SettlementHost(role: role, captain: () => _captains?.selected, notice: _notice, go: _go, here: _currentRoute, money: _money));
+    }
     places = PlacesController(ApiPlacesRepository(dependencies.api));
     final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
     locations = LocationSearchController(dependencies.api, auth: fareConfig == null ? null : auth);
@@ -215,6 +221,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _pollForeground=state==null||state==AppLifecycleState.resumed;
     }
   }
+  SettlementScreens? _settlements;
   final String role;
   final AppDependencies dependencies;
   AuthController get auth => dependencies.auth;
@@ -628,6 +635,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       return title?dependencies.documentKindLabels[rows[index].kind]??rows[index].kind:_documentState(rows[index]);
     }
+    if(key=='control-captain-unavailable-0'&&c!=null&&_settlements?.desk.canList==true)return 'كشف الحساب';
     if(key.startsWith('control-captain-unavailable-'))return 'غير متاح';
     if(c==null)return key=='control-captain-name'?'الكابتن غير متاح':'—';
     final v=c.vehicle;
@@ -2875,6 +2883,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
+    if (key.startsWith('settle-')) return _settlements?.value(key, original) ?? _replacement(original, 'غير متاح');
+    if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
     if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
     if (key.startsWith('privacy-')) return _privacyValue(key, original);
@@ -3538,6 +3548,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
+    _settlements?.enter(context, screen);
     if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
       final x = _system!;
@@ -3786,7 +3797,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_settlements?.actions(screen.number,_screenActions(screen))??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
     if (role == 'captain' && screen.number == 29 && _homewardReady) ...const [
       ScreenAction('homeward-place', 'الوجهة', Rect.fromLTWH(20, 125, 350, 75), 29),
       ScreenAction('homeward-until', 'الوقت', Rect.fromLTWH(20, 216, 350, 75), 29),
@@ -4148,6 +4159,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
+    if (_settlements?.swipe(screen, velocity) == true) return;
     if(_ownDocuments!=null&&screen==16){
       if(velocity<=-100&&_documentOffset+4<_documentKinds.length)_documentOffset+=4;
       if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
@@ -4353,6 +4365,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
     if (await _activateRules(c, screen, action) case final handled?) return handled;
@@ -5027,6 +5040,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _cashEarnings?.dispose();
     _wallet?.removeListener(_changed);
     _wallet?.dispose();
+    _settlements?.desk.removeListener(_changed);
+    _settlements?.desk.dispose();
     auth.removeListener(_syncReadSessions);
     _inbox?.removeListener(_changed);
     _inbox?.dispose();

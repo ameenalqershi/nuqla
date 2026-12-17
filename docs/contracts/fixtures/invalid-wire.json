@@ -23094,6 +23094,246 @@
     }
   },
   {
+    "name": "Settlement",
+    "variant": "captainName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "captainName": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "collectionMethod wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "collectionMethod": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "collectionMethod enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "collectionMethod": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "externalReference wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "externalReference": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "paidAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "paidAt": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "paidAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "paidAt": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "pendingApproval wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "pendingApproval": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "collectionChannels wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "collectionChannels": {}
+    }
+  },
+  {
     "name": "Expense",
     "variant": "missing id",
     "value": {
@@ -40500,6 +40740,22 @@
     }
   },
   {
+    "name": "SettlementDecision",
+    "variant": "collectionMethod wrong type",
+    "value": {
+      "decision": "approve",
+      "collectionMethod": false
+    }
+  },
+  {
+    "name": "SettlementDecision",
+    "variant": "collectionMethod enum",
+    "value": {
+      "decision": "approve",
+      "collectionMethod": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "ExpenseInput",
     "variant": "missing amount",
     "value": {
@@ -53555,6 +53811,105 @@
         }
       ],
       "nextCursor": false
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "missing method",
+    "value": {
+      "name": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "null method",
+    "value": {
+      "method": null,
+      "name": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "missing name",
+    "value": {
+      "method": "transfer"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "null name",
+    "value": {
+      "method": "transfer",
+      "name": null
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "unknown member",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "method wrong type",
+    "value": {
+      "method": false,
+      "name": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "method enum",
+    "value": {
+      "method": "not-a-valid-enum",
+      "name": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "name wrong type",
+    "value": {
+      "method": "transfer",
+      "name": false
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "beneficiary wrong type",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "beneficiary": false
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "account wrong type",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "account": false
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "address wrong type",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "address": false
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "hours wrong type",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "hours": false
     }
   },
   {

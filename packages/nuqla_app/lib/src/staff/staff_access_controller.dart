@@ -10,7 +10,7 @@ const staffPermissionGroups=<List<String>>[
   ['trp-01.listTrips','trp-01.getTrip','map-01.getTripLocation','map-01.getTripRoute','trp-02.getReceipt'],
   ['dsp-01.listDispatchCandidates','dsp-01.reassignTrip'],
   ['prc-01.listPricing','prc-01.updatePricing','prc-01.requestPricingApproval'],
-  ['fin-01.listSettlements','fin-01.getSettlement','fin-01.requestSettlementApproval','id-02.listApprovals','id-02.getApproval','id-02.decideApproval'],
+  ['fin-01.getFinancialDashboard','fin-01.listSettlements','fin-01.getSettlement','fin-01.requestSettlementApproval','fin-01.decideSettlement','id-02.listApprovals','id-02.getApproval','id-02.decideApproval'],
   ['adm-01.getDashboard','adm-01.getReportSummary','adm-01.getAnalyticsSummary','adm-01.getTripReport','adm-01.getRevenueReport',
     'adm-01.getCaptainReport','adm-01.getRiderReport','adm-01.getPaymentReport','adm-01.queryReport'],
   ['cap-01.listCaptains','cap-01.getCaptainById','cap-01.listCaptainDocuments','cap-01.reviewDocument','cap-01.reviewCaptain',
