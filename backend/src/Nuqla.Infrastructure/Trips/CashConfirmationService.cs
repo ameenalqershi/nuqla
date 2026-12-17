@@ -60,7 +60,7 @@ public sealed class CashConfirmationService(NuqlaDbContext db,TimeProvider clock
         return Receipt(trip);
     }
     private static TripCashConfirmation Receipt(TripLifecycle trip)=>
-        new(trip.Id,new Money(trip.FinalFareMinor!.Value,"YER"),trip.CashConfirmedAt!.Value);
+        new(trip.Id,new Money(trip.AmountDueMinor!.Value,"YER"),trip.CashConfirmedAt!.Value);
     private void CheckSession(LoginSession s)
     {
         var now=clock.GetUtcNow();

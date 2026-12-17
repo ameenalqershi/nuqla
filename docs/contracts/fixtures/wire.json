@@ -1012,7 +1012,11 @@
           "longitude": 2
         }
       },
-      "couponCode": "اختبار NUQLA"
+      "couponCode": "اختبار NUQLA",
+      "couponDiscount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -1233,7 +1237,11 @@
       "waitStartedAt": "2026-12-13T01:00:00.000Z",
       "cancellationReasonCode": "اختبار NUQLA",
       "pickupDistanceMeters": 123456789,
-      "remainingDistanceMeters": 123456789
+      "remainingDistanceMeters": 123456789,
+      "discount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      }
     }
   },
   {
@@ -2070,7 +2078,20 @@
           "address": "اختبار NUQLA",
           "hours": "اختبار NUQLA"
         }
-      ]
+      ],
+      "discount": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "bonus": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "due": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "dueTo": "company"
     }
   },
   {
@@ -4139,7 +4160,11 @@
           "waitStartedAt": "2026-12-13T01:00:00.000Z",
           "cancellationReasonCode": "اختبار NUQLA",
           "pickupDistanceMeters": 123456789,
-          "remainingDistanceMeters": 123456789
+          "remainingDistanceMeters": 123456789,
+          "discount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          }
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4486,7 +4511,20 @@
               "address": "اختبار NUQLA",
               "hours": "اختبار NUQLA"
             }
-          ]
+          ],
+          "discount": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "bonus": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "due": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "dueTo": "company"
         }
       ],
       "nextCursor": "اختبار NUQLA"

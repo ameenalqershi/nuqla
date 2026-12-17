@@ -93,6 +93,12 @@ public sealed class TripCancellationService(NuqlaDbContext db,TimeProvider clock
             throw new AppFault(409,"cancellation_quote_expired","انتهت صلاحية عرض الإلغاء");
         trip.CancelBeforeStart(version,quote,actor.Id,actor.Role,request.ReasonCode!,policy.Id,policy.Version,now);
         foreach(var offer in pending)offer.Supersede(offer.Version,now);
+        // The ride never happened, so the rider may use the coupon again. The trip keeps the promised discount.
+        if(trip.DiscountMinor>0)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({Nuqla.Application.Promotions.PromotionCatalogService.CatalogLock},0))",ct);
+            await db.Set<Nuqla.Application.Promotions.CouponRedemption>().Where(r=>r.BookingId==tripId).ExecuteDeleteAsync(ct);
+        }
         var fare=await db.Set<StoredQuote>().AsNoTracking().SingleOrDefaultAsync(q=>q.Id==trip.QuoteId &&
             q.RiderId==trip.RiderId && q.ConsumedBookingId==trip.Id,ct);
         var presentation=await db.Set<FareQuotePresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.QuoteId==trip.QuoteId,ct);

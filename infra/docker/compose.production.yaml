@@ -14,6 +14,7 @@ x-api: &api
     Identity__KeyDirectory: /var/lib/nuqla/keys
     AllowedHosts: ${NUQLA_API_DOMAIN:?Set NUQLA_API_DOMAIN}
     Safety__ShareUrl: https://${NUQLA_API_DOMAIN}/share
+    Promotions__InviteUrl: https://${NUQLA_API_DOMAIN}/invite/
     Reporting__PublicOrigin: https://${NUQLA_API_DOMAIN}
     MalwareScanner__Host: clamav
     Push__FirebaseServiceAccountFile: /run/nuqla/firebase-service-account.json

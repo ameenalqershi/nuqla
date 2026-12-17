@@ -83,10 +83,6 @@ public sealed class TripMeteringAuthority(NuqlaDbContext db,TimeProvider clock,M
             meter.CaptainId!=actor.Id||meter.VehicleId!=vehicleId||meter.TripVersion!=tripVersion||
             meter.PolicyId!=policy.Id||meter.PolicyVersion!=policy.Version||meter.PolicyHash!=policy.Fingerprint())
             return null;
-        // Reject a coupon-bound quote; this simple metered policy deliberately
-        // excludes coupons, waiting surcharges and other adjustments.
-        if(await db.Set<Nuqla.Application.Promotions.QuotedCoupon>().AsNoTracking().AnyAsync(q=>q.QuoteId==trip.QuoteId,ct))
-            return null;
         await fence.AcquireLocationAsync(actor.Id,ct);
         var latest=await location.LockLatestAsync(actor.Id,ct);
         var now=clock.GetUtcNow();

@@ -7844,7 +7844,8 @@
               "quote_expired",
               "quote_unavailable",
               "active_trip_exists",
-              "idempotency_conflict"
+              "idempotency_conflict",
+              "coupon_unavailable"
             ]
           },
           "412": {
@@ -29949,6 +29950,9 @@
           },
           "couponCode": {
             "type": "string"
+          },
+          "couponDiscount": {
+            "$ref": "#/components/schemas/Money"
           }
         },
         "required": [
@@ -30157,6 +30161,9 @@
           "remainingDistanceMeters": {
             "type": "integer",
             "format": "int64"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
           }
         },
         "required": [
@@ -31107,6 +31114,22 @@
             "items": {
               "$ref": "#/components/schemas/CollectionChannel"
             }
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "bonus": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "due": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "dueTo": {
+            "type": "string",
+            "enum": [
+              "company",
+              "captain"
+            ]
           }
         },
         "required": [

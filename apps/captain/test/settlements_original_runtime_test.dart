@@ -9,8 +9,8 @@ import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_captain/navigation_registry.dart';
 
 const actor = '11111111-1111-4111-8111-111111111111';
-class _Vault implements SessionVault {
-  _Vault(this.value);
+class MemoryVault implements SessionVault {
+  MemoryVault(this.value);
   Session? value;
   @override Future<Session?> read() async => value;
   @override Future<void> write(Session s) async { value = s; }
@@ -53,7 +53,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final now = DateTime.now().toUtc();
     final deps = AppDependencies(role: 'captain', enableSettlements: true, baseUri: Uri.parse('https://api.test'),
-      vault: _Vault(Session(accessToken: 'live', refreshToken: 'refresh', expiresAt: now.add(const Duration(hours: 1)), actorId: actor, role: 'captain', permissions: const [])),
+      vault: MemoryVault(Session(accessToken: 'live', refreshToken: 'refresh', expiresAt: now.add(const Duration(hours: 1)), actorId: actor, role: 'captain', permissions: const [])),
       transport: MockClient((r) async {
         sent.add('${r.method} ${r.url.path}');
         final path = r.url.path;
@@ -132,6 +132,30 @@ void main() {
     await until(tester, screen(32));
     await press(tester, 'settle-pay');
     await until(tester, find.text('طرق السداد غير متاحة الآن. تواصل مع الدعم.'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('discounts and the weekly reward reduce the commission, and may leave the company owing the captain', (tester) async {
+    Settlement reduced(int week, int discount, int bonus) {
+      final due = 15000 + week * 100 - discount - bonus;
+      return Settlement.fromJson({...settlement(week, 'approved').toJson(), 'cashCollected': yer(100000 - discount).toJson(), 'discount': yer(discount).toJson(),
+        'bonus': yer(bonus).toJson(), 'due': yer(due.abs()).toJson(), 'dueTo': due < 0 ? 'captain' : 'company'});
+    }
+    rows = [reduced(0, 20000, 5000), reduced(1, 4000, 0)];
+    await open(tester);
+    await press(tester, 'captain-09-fig-19:2158');
+    await until(tester, find.text('بانتظار السداد • 100.00 ر.ي لك'));
+    expect(find.text('بانتظار السداد • 111.00 ر.ي'), findsOneWidget);
+    expect(find.text('عليك 111.00 ر.ي • لك 100.00 ر.ي'), findsOneWidget);
+    await press(tester, 'captain-14-fig-19:2170');
+    await until(tester, find.text('لك مبلغ مستحق • اضغط للتفاصيل'));
+    expect(find.text('150.00 ر.ي • لك 100.00 ر.ي بعد الخصومات'), findsOneWidget);
+    await press(tester, 'settle-pay');
+    await until(tester, find.text('لك 100.00 ر.ي'));
+    expect(find.textContaining('ناقص خصومات الركاب 200.00 ر.ي'), findsOneWidget);
+    expect(find.textContaining('ناقص مكافأة الهدف 50.00 ر.ي'), findsOneWidget);
+    // Nobody is told to pay when the company is the one who owes.
+    expect(find.textContaining('شركة الاختبار'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

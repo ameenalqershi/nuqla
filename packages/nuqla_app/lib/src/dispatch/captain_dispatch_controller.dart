@@ -199,7 +199,7 @@ final class CaptainDispatchController extends ChangeNotifier {
     final result=await client.getTrip(id:pending.tripId);
     _validate(result);
     if(!current()||result.id!=pending.tripId||result.quote.id!=pending.fareQuoteId||
-        result.status!='completed'||result.finalFare?.minorUnits!=pending.minorUnits||
+        result.status!='completed'||result.finalFare==null||tripDue(result).minorUnits!=pending.minorUnits||
         result.version<=pending.version||!['pending','succeeded'].contains(result.paymentStatus)||
         (receipt!=null&&(result.paymentStatus!='succeeded'||
           (result.completedAt!=null&&receipt.confirmedAt.isBefore(result.completedAt!))))) {
@@ -327,7 +327,7 @@ final class CaptainDispatchController extends ChangeNotifier {
           if(session==null||current==null||current.id!=command.id||current.finalFare==null)
             throw const FormatException('Missing cash confirmation source');
           final pending=PendingCashConfirmation(current.id,current.quote.id,command.version,
-              current.finalFare!.minorUnits,command.key);
+              tripDue(current).minorUnits,command.key);
           await cashJournal!.write(session.actorId,pending);
           if(!_current(generation))throw StateError('Session changed');
           final result=await _reconcileCash(client,session,pending,()=>_current(generation));
@@ -341,7 +341,7 @@ final class CaptainDispatchController extends ChangeNotifier {
         final current = _trip;
         if (current == null || receipt.tripId != current.id ||
             receipt.amount.currency != 'YER' ||
-            receipt.amount.minorUnits != current.finalFare?.minorUnits) {
+            current.finalFare == null || receipt.amount.minorUnits != tripDue(current).minorUnits) {
           throw const FormatException('Invalid cash receipt');
         }
         return () { cashConfirmed = true; _clearCommand(); };
@@ -449,6 +449,7 @@ final class CaptainDispatchController extends ChangeNotifier {
         result.paymentMethod.kind != 'cash' || result.quote.amount.currency != 'YER' ||
         result.quote.amount.minorUnits < 0 || result.vehicle == null ||
         !['assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
+        !validDiscount(result) ||
         (result.status == 'completed' && (result.finalFare == null ||
           result.finalFare!.currency != 'YER' || result.finalFare!.minorUnits < 0))) {
       throw const FormatException('Inconsistent owned trip');

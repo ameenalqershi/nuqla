@@ -96,7 +96,12 @@ final class RiderCashBookingController extends ChangeNotifier {
     return () { _cash = options.single; };
   });
 
-  Future<bool> book(FareQuote quote, Address pickup, Address destination) async {
+  /// The server refused the discount the rider was shown, so nothing was booked.
+  bool couponRefused = false;
+  static bool _refused(Object e, List<String> codes) => e is ApiException && e.statusCode == 409 && codes.contains(e.problem?.code);
+
+  Future<bool> book(FareQuote quote, Address pickup, Address destination, {String? couponCode, Money? couponDiscount}) async {
+    couponRefused = false;
     if (!live || busy || cancellationUnresolved || recoveryRequired) return false;
     if (_trip != null && !['completed', 'cancelled','noShow'].contains(_trip!.status)) {
       error = 'توجد رحلة جارية'; notifyListeners(); return false;
@@ -110,7 +115,7 @@ final class RiderCashBookingController extends ChangeNotifier {
         error = 'اختر عرضاً صالحاً وطريقة الدفع النقدي'; notifyListeners(); return false;
       }
       _pending = BookingRequest(quoteId: quote.id, paymentMethodId: method.id,
-          pickup: pickup, destination: destination);
+          pickup: pickup, destination: destination, couponCode: couponCode, couponDiscount: couponDiscount);
       _key = newRequestKey();
     }
     final request = _pending!;
@@ -151,7 +156,7 @@ final class RiderCashBookingController extends ChangeNotifier {
         } on ApiException catch(e) {
           // Server checks the exact replay before quote expiration. An expired
           // uncommitted quote may be abandoned only after this definitive reply.
-          if(e.statusCode!=409||e.problem?.code!='quote_expired')rethrow;
+          if(!_refused(e,const ['quote_expired','coupon_unavailable']))rethrow;
           if(!current())throw StateError('Session changed');
           await journal!.clear(session.actorId);
           _pending=null;_key=null;
@@ -186,7 +191,17 @@ final class RiderCashBookingController extends ChangeNotifier {
       if(session==null)throw StateError('No session');
       if(journal!=null)await journal!.write(session.actorId,PendingBooking(request,key));
       if(!_current(generation))throw StateError('Session changed');
-      final result = await (scopedApi?.call(session)??api).bookTrip(body: request, idempotencyKey: key);
+      final Trip result;
+      try {
+        result = await (scopedApi?.call(session)??api).bookTrip(body: request, idempotencyKey: key);
+      } on ApiException catch (e) {
+        // A definitive reply, given after the server looked for a replay: no trip exists.
+        if (_refused(e, const ['coupon_unavailable']) && _current(generation)) {
+          if(journal!=null)await journal!.clear(session.actorId);
+          if(_current(generation)) { _pending = null; _key = null; couponRefused = true; }
+        }
+        rethrow;
+      }
       _validate(result);
       if (result.quote.id != request.quoteId ||
           result.paymentMethod.id != request.paymentMethodId ||
@@ -355,9 +370,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       final money = [result.fare,result.waitingFee,result.tip,result.discount,result.paid];
       if (result.tripId != current.id || result.paymentMethod.id != current.paymentMethod.id ||
           result.paymentMethod.kind != 'cash' || money.any((m)=>m.currency != 'YER' || m.minorUnits < 0) ||
-          result.fare.minorUnits != current.finalFare!.minorUnits ||
-          result.waitingFee.minorUnits != 0 || result.tip.minorUnits != 0 ||
-          result.discount.minorUnits != 0 || result.paid.minorUnits != result.fare.minorUnits ||
+          !receiptMatches(result, current) ||
           (current.completedAt != null && result.issuedAt.isBefore(current.completedAt!))) {
         throw const FormatException('Invalid cash receipt');
       }
@@ -367,7 +380,7 @@ final class RiderCashBookingController extends ChangeNotifier {
 
   void _validate(Trip result) {
     if (result.riderId != _session?.actorId || result.rider.id != result.riderId ||
-        result.version < 1 || result.paymentMethod.kind != 'cash' ||
+        result.version < 1 || result.paymentMethod.kind != 'cash' || !validDiscount(result) ||
         !['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
         result.quote.amount.currency != 'YER' || result.quote.amount.minorUnits < 0 ||
         (result.finalFare != null && (result.finalFare!.currency != 'YER' ||

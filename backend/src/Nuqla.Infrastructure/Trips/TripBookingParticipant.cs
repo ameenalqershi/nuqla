@@ -17,11 +17,21 @@ namespace Nuqla.Infrastructure.Trips;
 /// the same scoped DbContext and caller-owned transaction. No activation,
 /// payment settlement, independent commit or default payment authority.</summary>
 public sealed class TripBookingParticipant(NuqlaDbContext db, PricingService pricing,
-    ITripBookingPaymentAuthority payments, TimeProvider clock) : ITripBookingParticipant
+    ITripBookingPaymentAuthority payments, TimeProvider clock,
+    CoordinatedCouponFareParticipant? coupons = null) : ITripBookingParticipant
 {
-    public async Task<TripLifecycle> StagePlainBookingAsync(AuthenticatedActor actor, Guid tripId,
+    public Task<TripLifecycle> StagePlainBookingAsync(AuthenticatedActor actor, Guid tripId,
         Guid quoteId, Guid paymentMethodId, ResolvedFareContext current, TimeSpan maximumRouteAge,
-        CancellationToken ct)
+        CancellationToken ct) => StageAsync(actor, tripId, quoteId, paymentMethodId, current, maximumRouteAge, null, 0, ct);
+
+    public Task<TripLifecycle> StageCouponBookingAsync(AuthenticatedActor actor, Guid tripId,
+        Guid quoteId, Guid paymentMethodId, ResolvedFareContext current, TimeSpan maximumRouteAge,
+        string couponCode, long expectedDiscountMinor, CancellationToken ct) =>
+        StageAsync(actor, tripId, quoteId, paymentMethodId, current, maximumRouteAge, couponCode, expectedDiscountMinor, ct);
+
+    private async Task<TripLifecycle> StageAsync(AuthenticatedActor actor, Guid tripId,
+        Guid quoteId, Guid paymentMethodId, ResolvedFareContext current, TimeSpan maximumRouteAge,
+        string? couponCode, long expectedDiscountMinor, CancellationToken ct)
     {
         if (actor.Role != "rider" || actor.Id == Guid.Empty || actor.SessionId == Guid.Empty)
             throw AppFault.Forbidden();
@@ -46,8 +56,18 @@ public sealed class TripBookingParticipant(NuqlaDbContext db, PricingService pri
             throw new AppFault(409,"active_trip_exists","لديك رحلة نشطة بالفعل");
         var owned = await new PricingRepository(db).FindQuoteAsync(actor.Id,quoteId,ct) ?? throw AppFault.Missing();
         // Seats come from the persisted quote, not from the public booking DTO.
-        var consumed = await pricing.ConsumeVerifiedForBookingAsync(actor,quoteId,tripId,
-            current,owned.Seats,maximumRouteAge,ct);
+        FareQuote consumed;
+        long discount = 0;
+        if (couponCode is null)
+            consumed = await pricing.ConsumeVerifiedForBookingAsync(actor,quoteId,tripId,
+                current,owned.Seats,maximumRouteAge,ct);
+        else
+        {
+            var used = await (coupons ?? throw new AppFault(409,"coupon_unavailable","القسائم غير متاحة حاليًا"))
+                .StageNewCouponBookingAsync(actor,owned,tripId,couponCode,expectedDiscountMinor,current,owned.Seats,maximumRouteAge,ct);
+            consumed = used.Quote;
+            discount = used.Redemption.DiscountMinor;
+        }
         db.ChangeTracker.DetectChanges();
         var entry = db.Entry(consumed);
         if (entry.State != EntityState.Modified ||
@@ -55,10 +75,10 @@ public sealed class TripBookingParticipant(NuqlaDbContext db, PricingService pri
             consumed.ConsumedBookingId != tripId || consumed.Id != quoteId ||
             consumed.RiderId != actor.Id || consumed.Seats != owned.Seats)
             throw new InvalidOperationException("Pricing must stage consumption in the same scoped context.");
-        // Plain pricing consumption invokes the mandatory coupon guard. No
-        // discount is silently treated as zero in a coupon booking.
+        // Plain pricing consumption invokes the mandatory coupon guard, which refuses a
+        // quote that already carries a coupon.
         await RequireLiveRiderAsync(actor,ct);
-        var trip = TripLifecycle.CreateSearching(tripId,actor.Id,paymentMethodId,consumed);
+        var trip = TripLifecycle.CreateSearching(tripId,actor.Id,paymentMethodId,consumed,discount);
         db.Add(trip);
         return trip;
     }

@@ -15,14 +15,15 @@ public static class FinanceConfiguration
             "PolicyVersion">0 AND "PeriodFrom"<"PeriodTo" AND "PeriodTo"<="CreatedAt"
             AND "GrossMinor">0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor"
             AND "NetMinor"="GrossMinor"-"CommissionMinor" AND "TripCount" BETWEEN 1 AND 10000
+            AND "DiscountMinor" BETWEEN 0 AND "GrossMinor" AND "BonusMinor">=0
             """));
-        d.HasKey(x=>x.Id);d.Property(x=>x.Id).ValueGeneratedNever();
+        d.Ignore(x=>x.DueMinor);d.HasKey(x=>x.Id);d.Property(x=>x.Id).ValueGeneratedNever();
         d.HasAlternateKey(x=>new{x.Id,x.CaptainId});
         d.HasIndex(x=>new{x.CaptainId,x.PeriodFrom,x.PeriodTo}).IsUnique();
         d.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.CaptainId).OnDelete(DeleteBehavior.Restrict);
         var l=model.Entity<CashSettlementLine>();
         l.ToTable("cash_settlement_lines","finance",t=>t.HasCheckConstraint("ck_cash_settlement_line",
-            """ "GrossMinor">0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor" """));
+            """ "GrossMinor">0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor" AND "DiscountMinor" BETWEEN 0 AND "GrossMinor" """));
         l.HasKey(x=>x.TripId);l.Property(x=>x.TripId).ValueGeneratedNever();
         l.HasOne<TripLifecycle>().WithOne().HasForeignKey<CashSettlementLine>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
         l.HasOne<CashSettlementDraft>().WithMany().HasForeignKey(x=>new{x.SettlementId,x.CaptainId})
@@ -52,7 +53,7 @@ public static class FinanceConfiguration
         decision.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
         var remittance=model.Entity<CashRemittance>();
         remittance.ToTable("cash_remittances","finance",t=>t.HasCheckConstraint("ck_cash_remittance",
-            """ "AmountMinor">=0 AND "Method" IN ('transfer','wallet','office') AND length("Reference") BETWEEN 3 AND 60 AND "RecordedBy"<>"CaptainId" """));
+            """ "Method" IN ('transfer','wallet','office') AND length("Reference") BETWEEN 3 AND 60 AND "RecordedBy"<>"CaptainId" """));
         remittance.HasKey(x=>x.SettlementId);remittance.Property(x=>x.SettlementId).ValueGeneratedNever();
         remittance.Property(x=>x.Method).HasMaxLength(10);remittance.Property(x=>x.Reference).HasMaxLength(60);
         remittance.HasIndex(x=>new{x.Method,x.Reference});

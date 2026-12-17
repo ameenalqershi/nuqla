@@ -161,6 +161,7 @@ public sealed class CashSettlementApprovalService(NuqlaDbContext db,TimeProvider
     {
         action="approveCashReconciliation.v1",settlementId=d.Id,requester,resourceVersion=1,
         d.CaptainId,d.PolicyId,d.PolicyVersion,d.PeriodFrom,d.PeriodTo,d.GrossMinor,d.CommissionMinor,d.NetMinor,d.TripCount
-    }));
+    })+(d.DiscountMinor==0?"":"|discount:"+d.DiscountMinor.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        +(d.BonusMinor==0?"":"|bonus:"+d.BonusMinor.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     private static AppFault Conflict(string code="state_conflict")=>new(409,code,"طلب الاعتماد أو أدلة المطابقة غير متطابقة");
 }

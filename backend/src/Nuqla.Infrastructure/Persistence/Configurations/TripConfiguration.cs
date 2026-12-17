@@ -67,6 +67,7 @@ public static class TripConfiguration
                 """);
             t.HasCheckConstraint("ck_trip_quote_amounts", """
                 "QuotedFareMinor" >= 0 AND "QuotedCommissionMinor" BETWEEN 0 AND "QuotedFareMinor"
+                AND "DiscountMinor" BETWEEN 0 AND "QuotedFareMinor"
                 """);
             t.HasCheckConstraint("ck_trip_points", """
                 "PickupLatitude" BETWEEN -90 AND 90 AND "DestinationLatitude" BETWEEN -90 AND 90
@@ -156,6 +157,8 @@ public static class TripConfiguration
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         b.Ignore(x => x.Currency);
         b.Ignore(x => x.CanCancelBeforeStart);
+        b.Ignore(x => x.AppliedDiscountMinor);
+        b.Ignore(x => x.AmountDueMinor);
         b.Property(x=>x.CancellationReasonCode).HasMaxLength(128);
         b.HasIndex(x=>x.CancellationQuoteId).IsUnique();
 

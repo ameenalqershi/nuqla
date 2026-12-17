@@ -41,6 +41,8 @@ import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
 import '../dispatch/dispatch_rules_controller.dart';
 import '../profiles/account_privacy.dart';
+import '../promotions/promotion_desk.dart';
+import '../promotions/promotion_screens.dart';
 import '../riders/control_list_screens.dart';
 import '../staff/system_screens.dart';
 import '../riders/list_filter.dart';
@@ -52,6 +54,7 @@ import '../captains/control_captains_controller.dart';
 import '../captains/document_review_controller.dart';
 import '../captains/private_files.dart';
 import '../trips/operator_cancellation_controller.dart';
+import '../trips/trip_recovery.dart' show tripDue;
 import '../fleet/application/captain_duty_controller.dart';
 import '../dispatch/captain_dispatch_controller.dart';
 import '../dispatch/trip_reassignment_controller.dart';
@@ -71,6 +74,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSettlements && role != 'rider') {
       final desk = SettlementDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _settlements = SettlementScreens(desk, SettlementHost(role: role, captain: () => _captains?.selected, notice: _notice, go: _go, here: _currentRoute, money: _money));
+    }
+    if (dependencies.enablePromotions) {
+      final desk = PromotionDesk(auth, dependencies.sessionApi)..addListener(_changed);
+      _promotions = PromotionScreens(desk, PromotionHost(role: role, notice: _notice, go: _go, here: _currentRoute, field: field, openLink: dependencies.openLink,
+        input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
     }
     places = PlacesController(ApiPlacesRepository(dependencies.api));
     final fareConfig = role == 'rider' ? dependencies.riderFareQualification : null;
@@ -222,6 +230,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
   }
   SettlementScreens? _settlements;
+  PromotionScreens? _promotions;
   final String role;
   final AppDependencies dependencies;
   AuthController get auth => dependencies.auth;
@@ -326,6 +335,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _fare?.reset();
   }
 
+  String _fareEta(int screen) {
+    final eta = _fareSlots?.etaText(screen) ?? '—', desk = _promotions?.desk, quote = _fareSlots?.quoteForScreen(screen);
+    if (desk?.code == null || quote == null || !desk!.checked(quote)) return eta;
+    final discount = desk.discountFor(quote);
+    return discount == null ? '$eta • الرمز لا ينطبق' : '$eta • بعد خصم ${plainNumber(discount.minorUnits, 2)}';
+  }
+
   void _syncFareSession() {
     if (_disposed) return;
     final session = auth.busy ? null : auth.session;
@@ -385,6 +401,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       final screen = slots.firstAvailableScreen;
       if (screen != null) {
+        final desk = _promotions?.desk;
+        if (desk?.code != null && !await desk!.price(controller.quotes) && _fareCurrent(c, generation, session)) {
+          _notice(c, desk.error ?? 'تعذر التحقق من رمز الخصم. الأسعار دون خصم');
+        }
+        if (!_fareCurrent(c, generation, session)) return;
         _go(c, screen, replace: replace);
       } else if (slots.showNoVehicles) {
         _go(c, 42, replace: replace);
@@ -1317,7 +1338,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return h?.busy==true?'جارٍ تحميل الرحلات':h?.error!=null?'تعذر تحميل الرحلات':'لا توجد رحلات';
     }
     return title?_historyTitle(t):
-      t.status=='completed'&&t.finalFare!=null?'${_historyStatus(t)} • ${_money(t.finalFare!)}':_historyStatus(t);
+      t.status=='completed'&&t.finalFare!=null?'${_historyStatus(t)} • ${_money(role=='rider'?tripDue(t):t.finalFare!)}':_historyStatus(t);
   }
   int? _historyIndex(ScreenAction a){
     return (role=='rider'?const {'rider-26-fig-19:2096':0,'rider-26-fig-19:2098':1,'rider-26-fig-19:2100':2}:
@@ -1620,8 +1641,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'captain-trip-eta' => dependencies.enableTripTracking ? (_trackingDistanceEta??'المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds!+59)~/60} دقائق',
       'captain-trip-wait' => 'مدة الانتظار غير متاحة',
       'captain-trip-remaining' => _trackingDistanceEta??'المسار غير متاح',
-      'captain-trip-fare' => trip.finalFare == null ? '—' : _money(trip.finalFare!),
-      'captain-trip-payment' => trip.paymentMethod.label,
+      'captain-trip-fare' => trip.finalFare == null ? '—' : _money(tripDue(trip)),
+      'captain-trip-payment' => trip.discount == null ? trip.paymentMethod.label : '${trip.paymentMethod.label} • خصم ${plainNumber(trip.discount!.minorUnits, 2)} على نقلة',
       'captain-trip-measurement' => trip.actualDistanceMeters == null || trip.actualDurationSeconds == null ? '—'
           : '${(trip.actualDistanceMeters!/1000).toStringAsFixed(1)} كم • ${(trip.actualDurationSeconds!+59)~/60} دقائق',
       'captain-trip-state' => switch(trip.status) {
@@ -1992,7 +2013,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (trip == null) return '—';
     final vehicle = trip.vehicle;
     return switch (key) {
-      'trip-quote' => '${trip.quote.categoryName} • ${_money(trip.quote.amount)}',
+      'trip-quote' => '${trip.quote.categoryName} • ${_money(tripDue(trip))}',
       'trip-pickup' => trip.pickup.label,
       'trip-destination' => trip.destination.label,
       'trip-captain' => trip.captain?.displayName ?? '—',
@@ -2000,7 +2021,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'trip-pickup-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.pickupEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
       'trip-dropoff-eta' => dependencies.enableTripTracking ? (_trackingEta??'الموقع أو المسار غير متاح') : trip.dropoffEtaSeconds == null ? 'وقت الوصول غير متاح' : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
       'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
-      'trip-total' => _historyViewing&&trip.finalFare==null?'—':_money(trip.finalFare ?? trip.quote.amount),
+      'trip-total' => _historyViewing&&trip.finalFare==null?'—':_money(tripDue(trip)),
       'trip-info' => _historyViewing?'عرض سجل الرحلة':booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
       'trip-unavailable-action' => _safetyScreens?.text('safety-trip-row') ?? 'الخدمة غير متاحة',
       _ => '—',
@@ -2810,11 +2831,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     notifyListeners();
   }
 
+  /// Sample amounts were Latin; a real one ends with the Arabic currency, which
+  /// left-to-right text would put before the number.
   Widget _replacement(Text original, String text) => Text(
     text,
     style: original.style,
-    textDirection: original.textDirection,
-    textAlign: original.textAlign,
+    textDirection: text.contains('ر.ي') ? TextDirection.rtl : original.textDirection,
+    textAlign: original.textAlign ?? (original.textDirection == TextDirection.ltr ? TextAlign.left : null),
     textHeightBehavior: original.textHeightBehavior,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
@@ -2885,6 +2908,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
     if (key.startsWith('settle-')) return _settlements?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
+    if (key.startsWith('promo-')) return _promotions?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
     if (key.startsWith('privacy-')) return _privacyValue(key, original);
@@ -2969,8 +2993,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         'fare-pickup' => _farePickup?.label ?? '—',
         'fare-destination' => _fareDestination?.label ?? '—',
         'fare-payment' => _cashBooking == null ? 'الدفع غير متاح' : _cashBooking!.cashConfirmed ? _cashBooking!.cash!.label : 'اختر طريقة الدفع',
-        _ when screen != null && parts[1] == 'price' => slots?.priceText(screen) ?? '—',
-        _ when screen != null && parts[1] == 'eta' => slots?.etaText(screen) ?? '—',
+        _ when screen != null && parts[1] == 'price' => slots?.priceText(screen, discount: _promotions?.desk.discountFor(slots.quoteForScreen(screen))) ?? '—',
+        _ when screen != null && parts[1] == 'eta' => _fareEta(screen),
         _ => '—',
       };
       return _replacement(original, text);
@@ -3549,6 +3573,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
     _settlements?.enter(context, screen);
+    _promotions?.enter(context, screen);
     if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
       final x = _system!;
@@ -3797,11 +3822,13 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_settlements?.actions(screen.number,_screenActions(screen))??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_settlements?.actions(screen.number,_promoted(screen))??_promoted(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
     if (role == 'captain' && screen.number == 29 && _homewardReady) ...const [
       ScreenAction('homeward-place', 'الوجهة', Rect.fromLTWH(20, 125, 350, 75), 29),
       ScreenAction('homeward-until', 'الوقت', Rect.fromLTWH(20, 216, 350, 75), 29),
     ]];
+
+  List<ScreenAction> _promoted(ScreenSpec screen) => _promotions?.actions(screen.number, _screenActions(screen)) ?? _screenActions(screen);
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -4160,6 +4187,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void swipe(BuildContext c, int screen, double velocity) async {
     if (_settlements?.swipe(screen, velocity) == true) return;
+    if (_promotions?.swipe(screen, velocity) == true) return;
     if(_ownDocuments!=null&&screen==16){
       if(velocity<=-100&&_documentOffset+4<_documentKinds.length)_documentOffset+=4;
       if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
@@ -4366,6 +4394,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
+    if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
     if (await _activateRules(c, screen, action) case final handled?) return handled;
@@ -4764,6 +4793,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         }
         if (_cashBooking != null && t == 32) {
           final booking = _cashBooking!;
+          final desk = _promotions?.desk;
           bool success = false;
           if (booking.unresolved) {
             success = await booking.retryBooking();
@@ -4776,8 +4806,16 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
             if (!booking.cashConfirmed) {
               _go(c, 22); return true;
             }
-            success = await booking.book(quote,pickup,destination);
+            // Never book at a price the rider has not seen.
+            if (desk != null && !desk.checked(quote)) {
+              final priced = await desk.price([quote]);
+              if (_currentRoute(c)) _notice(c, priced ? 'راجع السعر بعد التحقق من الرمز ثم أكد الحجز' : desk.error ?? 'تعذر التحقق من رمز الخصم');
+              return true;
+            }
+            final discount = desk?.discountFor(quote);
+            success = await booking.book(quote,pickup,destination,couponCode:discount==null?null:desk!.code,couponDiscount:discount);
           }
+          if (success || booking.couponRefused) desk?.forget();
           if (_currentRoute(c)) {
             final next = _riderTripScreen();
             if (success && next != null) {
@@ -5042,6 +5080,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _wallet?.dispose();
     _settlements?.desk.removeListener(_changed);
     _settlements?.desk.dispose();
+    _promotions?.desk.removeListener(_changed);
+    _promotions?.desk.dispose();
     auth.removeListener(_syncReadSessions);
     _inbox?.removeListener(_changed);
     _inbox?.dispose();

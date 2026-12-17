@@ -16,17 +16,23 @@ public sealed class CashSettlementDraft
     public long GrossMinor {get;private set;}
     public long CommissionMinor {get;private set;}
     public long NetMinor {get;private set;}
+    /// <summary>Coupon discounts the captain did not collect from riders. The company bears them.</summary>
+    public long DiscountMinor {get;private set;}
+    /// <summary>The weekly goal reward, earned when the week's trips reached the goal.</summary>
+    public long BonusMinor {get;private set;}
+    /// <summary>What the captain owes the company; negative when the company owes the captain.</summary>
+    public long DueMinor=>CommissionMinor-DiscountMinor-BonusMinor;
     public int TripCount {get;private set;}
 
     public CashSettlementDraft(Guid captain,Guid policy,long policyVersion,DateTimeOffset from,DateTimeOffset to,
-        DateTimeOffset now,long gross,long commission,int count)
+        DateTimeOffset now,long gross,long commission,int count,long discount=0,long bonus=0)
     {
         if(captain==Guid.Empty||policy==Guid.Empty||policyVersion<1||from>=to||to>now||
-            to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||count is <1 or >10000)
+            to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||discount<0||discount>gross||bonus<0||count is <1 or >10000)
             throw new ArgumentException("Explicit closed cash settlement period and valid totals required.");
         Id=Guid.NewGuid();CaptainId=captain;PolicyId=policy;PolicyVersion=policyVersion;
         PeriodFrom=from;PeriodTo=to;CreatedAt=now;GrossMinor=gross;CommissionMinor=commission;
-        NetMinor=gross-commission;TripCount=count;
+        NetMinor=gross-commission;DiscountMinor=discount;BonusMinor=bonus;TripCount=count;
     }
 }
 
@@ -38,14 +44,15 @@ public sealed class CashSettlementLine
     public Guid CaptainId {get;private set;}
     public long GrossMinor {get;private set;}
     public long CommissionMinor {get;private set;}
+    public long DiscountMinor {get;private set;}
     public DateTimeOffset ConfirmedAt {get;private set;}
 
-    public CashSettlementLine(CashSettlementDraft draft,Guid trip,Guid captain,long gross,long commission,DateTimeOffset at)
+    public CashSettlementLine(CashSettlementDraft draft,Guid trip,Guid captain,long gross,long commission,DateTimeOffset at,long discount=0)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        if(trip==Guid.Empty||captain!=draft.CaptainId||gross<=0||commission<0||commission>gross||
+        if(trip==Guid.Empty||captain!=draft.CaptainId||gross<=0||commission<0||commission>gross||discount<0||discount>gross||
             at<draft.PeriodFrom||at>=draft.PeriodTo)
             throw new ArgumentException("Settlement line must belong to the closed cash period.");
-        TripId=trip;SettlementId=draft.Id;CaptainId=captain;GrossMinor=gross;CommissionMinor=commission;ConfirmedAt=at;
+        TripId=trip;SettlementId=draft.Id;CaptainId=captain;GrossMinor=gross;CommissionMinor=commission;DiscountMinor=discount;ConfirmedAt=at;
     }
 }

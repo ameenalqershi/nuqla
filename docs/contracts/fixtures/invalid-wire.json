@@ -9505,6 +9505,33 @@
     }
   },
   {
+    "name": "BookingRequest",
+    "variant": "couponDiscount wrong type",
+    "value": {
+      "quoteId": "12345678-1234-4234-8234-123456789abc",
+      "paymentMethodId": "12345678-1234-4234-8234-123456789abc",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "couponDiscount": false
+    }
+  },
+  {
     "name": "TripParty",
     "variant": "missing id",
     "value": {
@@ -14436,6 +14463,72 @@
       "version": 123456789,
       "updatedAt": "2026-12-13T01:00:00.000Z",
       "remainingDistanceMeters": "not-a-number"
+    }
+  },
+  {
+    "name": "Trip",
+    "variant": "discount wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "discount": false
     }
   },
   {
@@ -23331,6 +23424,156 @@
       "periodTo": "2026-12-13T01:00:00.000Z",
       "referenceNumber": "اختبار NUQLA",
       "collectionChannels": {}
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "discount wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "discount": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "bonus wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "bonus": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "due wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "due": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "dueTo wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "dueTo": false
+    }
+  },
+  {
+    "name": "Settlement",
+    "variant": "dueTo enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "captainId": "12345678-1234-4234-8234-123456789abc",
+      "gross": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commission": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "net": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "status": "pending",
+      "version": 123456789,
+      "cashCollected": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "periodFrom": "2026-12-13T01:00:00.000Z",
+      "periodTo": "2026-12-13T01:00:00.000Z",
+      "referenceNumber": "اختبار NUQLA",
+      "dueTo": "not-a-valid-enum"
     }
   },
   {

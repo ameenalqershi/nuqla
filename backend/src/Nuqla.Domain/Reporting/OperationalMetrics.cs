@@ -17,7 +17,10 @@ public static class OperationalMetrics
     public static (int Electronic, int Cash) Revenue(RevenueFacts f)
     {
         Currency(f.Currency);
-        if (f.GrossMinor < 0 || f.CommissionMinor < 0 || f.CaptainPayableMinor < 0 ||
+        // The commission is what the company keeps after coupon discounts, so it can be negative,
+        // but then the captains' share must explain it.
+        if (f.GrossMinor < 0 || f.CaptainPayableMinor < 0 ||
+            f.CommissionMinor < 0 && f.CommissionMinor != f.GrossMinor - f.CaptainPayableMinor ||
             f.RefundMinor < 0 || f.CashCollectedMinor < 0 || f.ElectronicCollectedMinor < 0)
             throw new InvalidOperationException("Invalid revenue facts.");
         // Shares are by actual collected amount, not trip count or quoted fare.
