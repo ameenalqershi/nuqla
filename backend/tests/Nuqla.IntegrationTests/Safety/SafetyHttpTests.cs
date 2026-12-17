@@ -236,6 +236,7 @@ public sealed class SafetyHttpTests
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("resolve", "handled"), 3));
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("resolve", "escalated", Notes: "x"), 3));
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("escalate", "escalated", near.Id, "Needs a manager"), 3));
+            clock.Now = clock.Now.AddSeconds(1);
             var up = await Ok<Incident>(Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("escalate", "escalated", owner.Id, "Needs a manager"), 3));
             Assert.Equal(("investigating", owner.Id), (up.Status, up.AssignedStaffId!.Value));
             Assert.Equal(["بلاغ طوارئ جديد", "بلاغ أمني مُسند إليك"], await Notices(owner));
