@@ -12,10 +12,23 @@ public interface ISupportNoticeStore
 {
     Task<SupportNoticePreferences?> GetActivePreferencesAsync(Guid recipientId, CancellationToken ct);
     void Stage(RecipientNotice notice, bool requestPush);
+    /// <summary>Support staff whose queue will show this new ticket.</summary>
+    Task<IReadOnlyList<Guid>> GetTicketStaffAsync(SupportTicket ticket, CancellationToken ct);
 }
 
 public sealed class SupportNoticePublisher(ISupportNoticeStore store)
 {
+    /// <summary>A ticket about safety cannot wait until somebody opens the queue.</summary>
+    public async Task StageUrgentAsync(SupportTicket ticket, DateTimeOffset now, CancellationToken ct)
+    {
+        if (ticket.Category != SupportTicket.SafetyCategory) return;
+        foreach (var person in await store.GetTicketStaffAsync(ticket, ct))
+            if (await store.GetActivePreferencesAsync(person, ct) is { } p)
+                store.Stage(p.Language == "en"
+                    ? new RecipientNotice(person, "Urgent support ticket", "A safety ticket is waiting in the support queue.", "support", now, ticket.Id, "ticket")
+                    : new RecipientNotice(person, "تذكرة دعم عاجلة", "تذكرة عن السلامة تنتظر في قائمة الدعم.", "support", now, ticket.Id, "ticket"), p.PushEnabled);
+    }
+
     public async Task StageAsync(SupportTicket ticket, SupportNoticeKind kind,
         DateTimeOffset now, CancellationToken ct)
     {

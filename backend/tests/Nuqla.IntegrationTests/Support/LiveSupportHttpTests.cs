@@ -184,6 +184,14 @@ public sealed class LiveSupportHttpTests
             clock.Now = clock.Now.AddSeconds(1);
             await Ok<Ticket>(Send(HttpMethod.Post, "/tickets", other, new TicketInput("Aden captain", "payment", "Fee")));
 
+            // Only the safety ticket interrupts people, and only those whose queue shows it.
+            await using (var db = Context())
+            {
+                var alerts = await db.Set<Nuqla.Domain.Support.RecipientNotice>().AsNoTracking().Where(n => n.Title == "تذكرة دعم عاجلة").ToListAsync();
+                Assert.Equal(new[] { agent.Id, owner.Id }.Order(), alerts.Select(n => n.RecipientId).Order());
+                Assert.All(alerts, n => { Assert.Equal(danger.Id, n.ResourceId); Assert.DoesNotContain("Help", n.Body); });
+            }
+
             // Own tickets are newest first; staff see safety first, then whoever waited longest.
             Assert.Equal(["Aden trip", "Lost bag"], Names(await Ok<TicketPage>(Send(HttpMethod.Get, "/tickets", ask))));
             Assert.Equal(["Danger", "Lost bag"], Names(await Ok<TicketPage>(Send(HttpMethod.Get, "/tickets", desk))));

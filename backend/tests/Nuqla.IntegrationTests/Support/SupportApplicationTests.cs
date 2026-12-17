@@ -361,6 +361,7 @@ public sealed class SupportApplicationTests
         public SupportNoticePreferences? Preferences { get; set; } = new("ar", false);
         public List<bool> PushRequests { get; } = [];
         public Task<SupportNoticePreferences?> GetActivePreferencesAsync(Guid recipientId, CancellationToken ct) => Task.FromResult(Preferences);
+        public Task<IReadOnlyList<Guid>> GetTicketStaffAsync(SupportTicket ticket, CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([]);
         public void Stage(RecipientNotice notice, bool requestPush) { Notices.Add(notice); PushRequests.Add(requestPush); }
         public Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct) =>
             Task.FromResult(Tickets.SingleOrDefault(t => t.Id == id));
