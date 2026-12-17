@@ -35,7 +35,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         }, ct);
     }
 
-    public async Task<TicketPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct, string? status = null)
+    public async Task<TicketPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct, string? status = null, Guid? requesterId = null)
     {
         if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain" or "control") ||
             (actor.Role == "control" && !actor.Permissions.Contains("eng-02.listTickets", StringComparer.Ordinal)))
@@ -46,6 +46,9 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             null => null, "open" => TicketStatus.Open, "inProgress" => TicketStatus.InProgress,
             "closed" => TicketStatus.Closed, _ => throw AppFault.Invalid("حالة التذكرة غير صالحة")
         };
+        if (requesterId == Guid.Empty) throw AppFault.Invalid("معرف صاحب التذكرة غير صحيح");
+        // Only staff may look at one person; everybody else already sees their own only.
+        if (requesterId is { } wanted && actor.Role != "control" && wanted != actor.Id) throw AppFault.Forbidden();
         Guid? after = null;
         if (cursor is not null)
         {
@@ -59,7 +62,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             "captain" => TicketRequesterRole.Captain,
             _ => null
         };
-        var rows = await repository.ListTicketsAsync(actor.Id, role, after, limit + 1, ct, filter);
+        var rows = await repository.ListTicketsAsync(actor.Id, role, after, limit + 1, ct, filter, requesterId);
         var items = new List<Ticket>();
         foreach (var ticket in rows.Take(limit))
         {

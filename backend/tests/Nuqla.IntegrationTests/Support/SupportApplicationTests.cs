@@ -364,7 +364,7 @@ public sealed class SupportApplicationTests
         public Task<SupportTicket?> GetTicketAsync(Guid id, bool forUpdate, CancellationToken ct) =>
             Task.FromResult(Tickets.SingleOrDefault(t => t.Id == id));
         public void AddTicket(SupportTicket ticket) => Tickets.Add(ticket);
-        public Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId, TicketRequesterRole? role, Guid? after, int take, CancellationToken ct, TicketStatus? status = null) =>
+        public Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId, TicketRequesterRole? role, Guid? after, int take, CancellationToken ct, TicketStatus? status = null, Guid? requesterId = null) =>
             Task.FromResult<IReadOnlyList<SupportTicket>>(Tickets.Where(t => role is { } r
                 ? t.RequesterId == actorId && t.RequesterRole == r : t.AssignedStaffId == actorId)
                 .Where(t => after is null || t.Id.CompareTo(after.Value) > 0).OrderBy(t => t.Id).Take(take).ToArray());

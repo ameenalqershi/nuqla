@@ -161,7 +161,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(c.GetValue<bool?>("EnableDocumentReview")!=true)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
-            services.AddStaff(RequiredArray(c,"SuspensionReasons"));
+            services.AddStaff(RequiredArray(c,"SuspensionReasons"));services.AddRiderAdministration();
             services.AddPricingApproval();
             services.AddFleetCategoryApproval();
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
@@ -208,7 +208,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainRegistrationService)))
             {
                 app.MapCaptainJoining();
-                app.MapStaff();
+                app.MapStaff();app.MapRiderAdministration();
                 app.MapPricingApproval();
                 app.MapFleetCategoryApproval();
             }

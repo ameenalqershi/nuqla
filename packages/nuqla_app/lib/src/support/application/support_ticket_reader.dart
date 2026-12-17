@@ -24,7 +24,7 @@ final class SupportTicketReader extends ChangeNotifier {
   List<Ticket> _items = const [];
   Ticket? _selected;
   String? _cursor;
-  String? _status;
+  String? _status, _requesterId;
   final Set<String> _seenCursors = {};
   bool busy = false;
   bool loaded = false;
@@ -54,8 +54,8 @@ final class SupportTicketReader extends ChangeNotifier {
     reset();
   }
 
-  Future<void> load({bool more = false, String? status}) async {
-    if (!more) _status = status;
+  Future<void> load({bool more = false, String? status, String? requesterId}) async {
+    if (!more) { _status = status; _requesterId = requesterId; }
     if (!canList || (more && (busy || _cursor == null))) return;
     final cursor = more ? _cursor : null;
     final generation = ++_generation;
@@ -66,7 +66,7 @@ final class SupportTicketReader extends ChangeNotifier {
     notifyListeners();
     if (!_current(generation) || !canList) return;
     try {
-      final page = await api.listTickets(cursor: cursor, limit: 25, status: _status);
+      final page = await api.listTickets(cursor: cursor, limit: 25, status: _status, requesterId: _requesterId);
       if (!_current(generation)) return;
       final ids = _items.map((t) => t.id).toSet();
       final next = page.nextCursor;

@@ -137,7 +137,8 @@ class ControlScreen39 extends StatelessWidget {
                         child: SizedBox(
                           width: 314,
                           height: 16,
-                          child: Text(
+                          child: DesignText(
+                            "control-account-role",
                             "الكابتن",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,

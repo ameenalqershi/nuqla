@@ -168,7 +168,7 @@ public class RouteRegistrationTests
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
-            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval",
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval",
             "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
@@ -177,7 +177,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?110:55,actual.Length);
+        Assert.Equal(reassign?113:55,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

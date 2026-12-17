@@ -69,6 +69,7 @@ final class AuditLogController extends ChangeNotifier {
 String auditAction(String action)=>switch(action){
   'staff.create'=>'إضافة موظف','staff.update'=>'تعديل حساب موظف','staff.resetAccess'=>'إصدار رمز دخول لموظف',
   'role.update'=>'تغيير الصلاحيات','captain.approve'=>'اعتماد كابتن',
+  'rider.suspend'=>'تعليق حساب عميل','rider.reactivate'=>'إعادة تفعيل عميل',
   'captain.suspend'=>'تعليق حساب كابتن','captain.reactivate'=>'إعادة تفعيل كابتن',
   'document.approve'=>'اعتماد وثيقة','document.reject'=>'رفض وثيقة','document.revoke'=>'إلغاء اعتماد وثيقة',
   'vehicle.approve'=>'اعتماد مركبة','vehicle.reject'=>'رفض مركبة',

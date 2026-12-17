@@ -14216,6 +14216,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "requesterId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -33438,7 +33446,6 @@
         },
         "required": [
           "profile",
-          "wallet",
           "tripCount",
           "cancelledTripCount",
           "openTicketCount",

@@ -5141,19 +5141,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -7191,19 +7178,6 @@
             "phone": "+967700000000",
             "status": "active",
             "version": 123456789
-          },
-          "wallet": {
-            "id": "12345678-1234-4234-8234-123456789abc",
-            "available": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "held": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "version": 123456789,
-            "updatedAt": "2026-12-13T01:00:00.000Z"
           },
           "tripCount": 2,
           "cancelledTripCount": 2,

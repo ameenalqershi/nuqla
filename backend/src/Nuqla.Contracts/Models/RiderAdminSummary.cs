@@ -5,9 +5,9 @@ namespace Nuqla.Contracts.V1;
 
 public sealed record RiderAdminSummary(
     [property: JsonPropertyName("profile"), JsonRequired] Profile Profile,
-    [property: JsonPropertyName("wallet"), JsonRequired] Wallet Wallet,
     [property: JsonPropertyName("tripCount"), JsonRequired] int TripCount,
     [property: JsonPropertyName("cancelledTripCount"), JsonRequired] int CancelledTripCount,
     [property: JsonPropertyName("openTicketCount"), JsonRequired] int OpenTicketCount,
     [property: JsonPropertyName("referenceNumber"), JsonRequired] string ReferenceNumber,
+    [property: JsonPropertyName("wallet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Wallet? Wallet = null,
     [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null);

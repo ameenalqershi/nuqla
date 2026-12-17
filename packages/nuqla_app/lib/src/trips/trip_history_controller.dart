@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
+import '../riders/list_filter.dart';
 import '../shared/error_message.dart';
 
 /// Read-only history, never writes into the live journey controller.
@@ -37,7 +38,7 @@ final class TripHistoryController extends ChangeNotifier {
   void _sessionChanged(){
     if(_disposed)return;
     final next=auth.busy||auth.restoring?null:auth.session;
-    if(!identical(next,_session)||!live){_session=next;reset();}
+    if(!identical(next,_session)||!live){_session=next;filter=ListFilter();reset();}
   }
   void reset(){
     if(_disposed)return;
@@ -61,7 +62,13 @@ final class TripHistoryController extends ChangeNotifier {
         trip.pickup.label.trim().isEmpty||trip.destination.label.trim().isEmpty)
       throw const FormatException('Invalid owned trip history');
   }
-  Future<void> load()async{reset();await _page(null);}
+  /// What staff chose on the trip filter; a person's own history is never filtered.
+  ListFilter filter=ListFilter();
+  DateTime? _since;
+  Future<void> load([ListFilter? next])async{
+    reset();filter=next??ListFilter();_since=filter.since(DateTime.now());
+    await _page(null);
+  }
   Future<void> next()async{
     if(!live||busy||_next==null)return;
     final previous=_cursor,target=_next;
@@ -76,13 +83,15 @@ final class TripHistoryController extends ChangeNotifier {
     final g=++_generation,session=_session!;
     busy=true;error=null;_rows=const [];_selected=null;_receipt=null;notifyListeners();
     try{
-      final page=await client(session).listTrips(cursor:cursor,limit:_pageSize);
+      final page=await client(session).listTrips(cursor:cursor,limit:_pageSize,status:filter.status,
+          from:_since,cityId:filter.city?.id,categoryId:filter.category?.id,riderId:filter.rider?.profile.id);
       if(!_current(g))return;
       final ids=<String>{};
       DateTime? prior;
       if(page.items.length>_pageSize)throw const FormatException('Oversized trip page');
       for(final trip in page.items){
         _validate(trip);
+        if(filter.rider!=null&&trip.riderId!=filter.rider!.profile.id)throw const FormatException('Unexpected customer trip');
         if(!ids.add(trip.id)||prior!=null&&trip.bookedAt.isAfter(prior))
           throw const FormatException('Invalid history order');
         prior=trip.bookedAt;

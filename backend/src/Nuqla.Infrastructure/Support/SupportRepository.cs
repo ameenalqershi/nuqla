@@ -19,7 +19,7 @@ public sealed class SupportRepository(DbContext db) : ISupportRepository
     public void AddTicket(SupportTicket ticket) => db.Set<SupportTicket>().Add(ticket);
 
     public async Task<IReadOnlyList<SupportTicket>> ListTicketsAsync(Guid actorId,
-        TicketRequesterRole? requesterRole, Guid? after, int take, CancellationToken ct, TicketStatus? status = null)
+        TicketRequesterRole? requesterRole, Guid? after, int take, CancellationToken ct, TicketStatus? status = null, Guid? requesterId = null)
     {
         var query = db.Set<SupportTicket>().AsNoTracking();
         if (requesterRole is { } role) query = query.Where(t => t.RequesterId == actorId && t.RequesterRole == role);
@@ -31,6 +31,7 @@ public sealed class SupportRepository(DbContext db) : ISupportRepository
                 : query.Where(t => t.AssignedStaffId == actorId || scope.Contains(t.Id));
         }
         if (status is { } wanted) query = query.Where(t => t.Status == wanted);
+        if (requesterId is { } person) query = query.Where(t => t.RequesterId == person);
         // Rank: safety, waiting, in progress, closed. A requester simply sees the newest first.
         var ranked = query.Select(t => new { Ticket = t, Rank = requesterRole != null ? 0 : t.Status == TicketStatus.Closed ? 3 :
             t.Category == SupportTicket.SafetyCategory ? 0 : t.Status == TicketStatus.Open ? 1 : 2 });

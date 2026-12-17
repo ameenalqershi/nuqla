@@ -37,6 +37,9 @@ import '../support/ticket_conversation.dart';
 import '../staff/staff_access_controller.dart';
 import '../staff/staff_sheets.dart';
 import '../captains/captain_account_controller.dart';
+import '../riders/control_list_screens.dart';
+import '../riders/list_filter.dart';
+import '../riders/rider_directory.dart';
 import '../captains/fleet_summary_controller.dart';
 import '../safety/safety_desk.dart';
 import '../safety/safety_screens.dart';
@@ -150,6 +153,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           dependencies.documentKindLabels,dependencies.vehicleDocumentKinds,
           scanInterval:dependencies.documentScanInterval);
       _ownDocuments!.addListener(_changed);
+    }
+    if (role == 'control' && (dependencies.enableControlRiders || dependencies.enableControlTripRead || dependencies.enableControlCaptains)) {
+      if (dependencies.enableControlRiders) _riders = RiderDirectory(auth, dependencies.sessionApi)..addListener(_changed);
+      _lists = ControlListScreens(_riders, ControlListHost(api: () => auth.session == null ? null : dependencies.sessionApi(auth.session!),
+        trips: () => _controlTrips, captains: () => _captains, account: () => _account, support: () => _support,
+        accountNotes: () => field('control-account-notes'), notice: _notice, go: _go, here: _currentRoute), _changed);
     }
     if (dependencies.enableSafety) {
       final desk = _safety = SafetyDesk(auth, dependencies.sessionApi, alertInterval: role == 'control' ? dependencies.safetyAlertInterval : null)..addListener(_changed);
@@ -452,7 +461,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   String _controlTripText(String key){
     final h=_controlTrips,t=h?.selected;
-    if(key=='control-trip-list-scope')return h?.canList==true?'ضمن صلاحياتك • كل الفترات':'الرحلات غير متاحة';
+    if(key=='control-trip-list-scope')return h?.canList==true?h!.filter.summary(tripStates,'ضمن صلاحياتك • كل الفترات'):'الرحلات غير متاحة';
     if(key=='control-trip-management-unavailable')return 'الإجراء غير متاح';
     if(key=='control-trip-cancel-state'){
       final x=_operatorCancel,q=x?.quoteFor(t);
@@ -493,17 +502,20 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   ControlCaptainsController? _captains;
   CaptainAccountController? _account;
+  RiderDirectory? _riders;
+  ControlListScreens? _lists;
   bool _suspendedList=false;
   String _accountText(String key){
-    final x=_account,c=x?.captain;
+    final x=_account,c=x?.target,rider=c?.role=='rider';
     final period=c==null?'—':x!.restoring?'فورًا':suspensionPeriods[x.period]?.$1??(x.period=='open'?'حتى إعادة التفعيل':'اختر المدة');
     return switch(key){
-      'control-account-title'=>c!=null&&x!.restoring?'إعادة تفعيل حساب الكابتن':'تعليق حساب الكابتن',
-      'control-account-captain'=>c==null?'الكابتن غير متاح':_captainName(c),
+      'control-account-title'=>'${c!=null&&x!.restoring?'إعادة تفعيل حساب':'تعليق حساب'} ${rider?'العميل':'الكابتن'}',
+      'control-account-role'=>rider?'العميل':'الكابتن',
+      'control-account-captain'=>c?.name??'الحساب غير متاح',
       'control-account-reason'=>c==null?'—':x!.restoring?'اكتملت المراجعة':x.reasons[x.reason]??'اختر السبب',
       'control-account-period'||'control-confirm-amount'=>period,
-      'control-confirm-operation'=>c==null?'لا يوجد إجراء للمراجعة':x!.busy?'جارٍ التنفيذ':x.restoring?'إعادة تفعيل كابتن':'تعليق حساب كابتن',
-      'control-confirm-reference'=>c==null?'—':_captainName(c),
+      'control-confirm-operation'=>c==null?'لا يوجد إجراء للمراجعة':x!.busy?'جارٍ التنفيذ':'${x.restoring?'إعادة تفعيل':'تعليق حساب'} ${rider?'عميل':'كابتن'}',
+      'control-confirm-reference'=>c?.name??'—',
       'control-confirm-amount-label'=>'المدة',
       'control-confirm-reason'=>c==null?'—':x!.restoring?'اكتملت المراجعة':x.reasons[x.reason]??'—',
       _=>'—',
@@ -511,7 +523,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   Future<bool> _activateAccount(BuildContext c,int screen,ScreenAction action)async{
     final x=_account!;
-    if(x.busy||x.captain==null)return true;
+    final target=x.target;
+    if(x.busy||target==null)return true;
     if(action.id=='control-39-reason'){
       final value=await chooseFrom(c,'سبب التعليق',[for(final e in x.reasons.entries)(e.key,e.value)]);
       if(value!=null)x.chooseReason(value);
@@ -529,11 +542,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     final result=await x.submit();
     if(!_currentRoute(c))return true;
-    if(result==null){_notice(c,x.error??'تعذر تنفيذ الإجراء');return true;}
+    if(!result){_notice(c,x.error??'تعذر تنفيذ الإجراء');return true;}
     field('control-account-notes').clear();
-    _captains?.replaceSelected(result);
-    final navigator=Navigator.of(c);
-    navigator.popUntil((r)=>r.isFirst||r.settings.name=='/screen/7');
+    if(x.captain case final captain?)_captains?.replaceSelected(captain);
+    if(target.role=='rider')unawaited(_riders?.open(target.id));
+    final navigator=Navigator.of(c),origin=target.role=='rider'?10:7;
+    navigator.popUntil((r)=>r.isFirst||r.settings.name=='/screen/$origin');
     unawaited(navigator.pushNamed('/screen/55'));
     return true;
   }
@@ -561,8 +575,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   String _captainsText(String key){
     final x=_captains,c=x?.selected;
-    if(key=='control-captains-title')return _suspendedList?'الحسابات الموقوفة':'الكباتن النشطون';
-    if(key=='control-captain-unavailable-1'&&c!=null&&_account?.canChange==true)return c.status=='suspended'?'إعادة تفعيل الحساب':'تعليق الحساب';
+    if(key=='control-captains-title')return x?.filtered==true?x!.applied.summary(captainStates,'كل الكباتن'):_suspendedList?'الحسابات الموقوفة':'الكباتن النشطون';
+    if(key=='control-captain-unavailable-1'&&c!=null&&_account?.mayChange('captain')==true)return c.status=='suspended'?'إعادة تفعيل الحساب':'تعليق الحساب';
     final fleet=key.startsWith('control-captains-menu-')?_fleetSummary?.captains:null;
     if(fleet!=null){
       final text=switch(key){
@@ -643,7 +657,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'support-message'=>_text('support-message').isEmpty?'اضغط للكتابة':_text('support-message').replaceAll('\n',' '),
       'support-attachment'=>x.image==null?'إرفاق صورة (اختياري)':'صورة جاهزة للإرسال',
       'support-closed-title'=>x.closedList?'العودة إلى التذاكر الجارية':'التذاكر المغلقة',
-      'support-closed-note'=>x.closedThisWeek==null?'':'أغلقت ${x.closedThisWeek} هذا الأسبوع',
+      'support-closed-note'=>x.requester!=null?'تذاكر ${ControlListScreens.nameOf(x.requester!)} فقط':x.closedThisWeek==null?'':'أغلقت ${x.closedThisWeek} هذا الأسبوع',
       'support-ticket-title'=>t==null?'التذكرة':'تذكرة ${t.referenceNumber}',
       'support-ticket-reference'=>t?.referenceNumber??'—',
       'support-ticket-status'=>t==null?(x.busy?'جارٍ التحميل':'—'):supportStatus(t),
@@ -753,7 +767,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _beginSupport(null);return false;
     }
     if(role=='control'&&screen==19){
-      if(action.id=='control-19-fig-19:2324'){await x.load(closed:!x.closedList);if(x.error!=null)failed('');return true;}
+      if(action.id=='control-19-fig-19:2324'){await x.load(closed:!x.closedList,of:x.requester);if(x.error!=null)failed('');return true;}
       final rows=x.window(3),index=const{'control-19-fig-19:2318':0,'control-19-fig-19:2320':1,'control-19-fig-19:2322':2}[action.id]??9;
       if(index>=rows.length)return true;
       if(await x.open(rows[index].id)){if(_currentRoute(c))_go(c,41);}else{failed('تعذر فتح التذكرة');}
@@ -2098,6 +2112,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final next = auth.busy || auth.restoring ? null : auth.session;
     if (identical(next, _readSession)) return;
     _fields['rating-comment']?.clear();
+    _lists?.clear();
     _readSession = next;
     _noticeOffset = 0;
     ++_categoryGeneration;
@@ -2763,7 +2778,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('control-audit-'))return _replacement(original,_auditText(key));
     if(key.startsWith('control-staff-')||key.startsWith('control-role-'))return _staffValue(key,original);
     if(key.startsWith('captain-join-')||key.startsWith('captain-vehicle-'))return _joiningValue(key,original);
-    if(key=='control-account-notes'&&_account?.captain!=null)return _input(key,original,length:500,enabled:!_account!.busy);
+    if(key=='control-account-notes'&&_account?.target!=null)return _input(key,original,length:500,enabled:!_account!.busy);
+    if(key.startsWith('control-rider-')||key.startsWith('control-filter-'))return _replacement(original,_lists?.text(key)??'غير متاح');
     if(key.startsWith('control-account-')||key.startsWith('control-confirm-'))return _replacement(original,_accountText(key));
     if(key.startsWith('control-document-'))return _reviewValue(key,original);
     if(key.startsWith('control-captain'))return _replacement(original,_captainsText(key));
@@ -3132,7 +3148,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if ((role == 'rider' && const [41, 57].contains(screen) || role == 'captain' && screen == 18) && profile.profile == null) unawaited(_loadProfile(context));
     }
     if(_support!=null&&(role=='rider'&&screen==59||role=='control'&&screen==19)){
-      unawaited(_support!.load().then((_){if(_support!.error!=null&&_currentRoute(context))_notice(context,_support!.error!);}));
+      unawaited((_lists?.enter(screen)??_support!.load()).then((_){if(_support!.error!=null&&_currentRoute(context))_notice(context,_support!.error!);}));
     }
     if(_audit!=null&&(screen==24||screen==75)){
       final x=_audit!;
@@ -3144,7 +3160,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(role=='control'&&_captains!=null){
       if(screen==6){_suspendedList=false;unawaited(_fleetSummary?.loadCaptains());}
-      if(screen==67)unawaited(_readCaptains(context,()=>_captains!.load(_suspendedList?'suspended':'approved')));
+      if(screen==67)unawaited(_readCaptains(context,()=>_lists?.enter(67)??_captains!.load(_suspendedList?'suspended':'approved')));
       if(screen==68)unawaited(_readCaptains(context,()=>_captains!.load('pending')));
       if(screen==8){
         final captain=_captains!.selected;
@@ -3155,7 +3171,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if(_ownDocuments!=null&&screen==16){_documentOffset=0;unawaited(_loadOwnDocuments(context));}
     if(_joining!=null&&auth.session!=null&&[23,24,25,53].contains(screen))unawaited(_enterJoining(context,screen));
-    if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_controlTrips!.load());
+    if(role=='control'&&screen==3&&_controlTrips!=null)unawaited(_lists?.enter(3)??_controlTrips!.load());
+    if(screen==9&&_riders!=null)unawaited(_lists!.enter(9)!.then((_){if(_riders!.error!=null&&_currentRoute(context))_notice(context,_riders!.error!);}));
     if(role=='control'&&screen==5&&_reassign!=null){
       final selected=_controlTrips?.selected;
       if(selected!=null&&_reassign!.open(selected)){unawaited(_loadReassignment(context,_reassign!.load));}
@@ -3364,7 +3381,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [..._screenActions(screen), ...?_safetyScreens?.actions(screen.number)];
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number)];
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -3391,7 +3408,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           if (category != null) {
             result.add(ScreenAction(a.id, category.name, a.rect, null, visible: a.visible));
           }
-        } else if (a.target == null) {
+        } else if (a.target == null || a.target == 8 && _captains?.canList == true) {
           result.add(a);
         }
       }
@@ -3416,7 +3433,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       };
       if(extra.isNotEmpty)return [...list,...extra];
     }
-    if(_account?.captain!=null&&!_account!.restoring&&screen.number==39)return [...list,
+    if(_account?.target!=null&&!_account!.restoring&&screen.number==39)return [...list,
       const ScreenAction('control-39-reason','السبب',Rect.fromLTWH(20,218,350,75),39),
       const ScreenAction('control-39-period','المدة',Rect.fromLTWH(20,310,350,75),39)];
     if(role=='control'&&screen.number==59)return [...list,
@@ -3459,7 +3476,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       final h=_controlTrips;
       if(screen.number==3){
         return list.expand<ScreenAction>((a){
-          if(a.target==null)return [a];
+          if(a.target==null||a.target==62&&h?.canList==true)return [a];
           final index=_controlTripRows[a.id],trip=index==null?null:_controlTripAt(index);
           if(trip==null||h?.canDetail!=true||h?.busy==true)return <ScreenAction>[];
           return [ScreenAction(a.id,_controlTripTitle(trip),a.rect,4,visible:a.visible)];
@@ -3753,6 +3770,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       }
       return;
     }
+    if(role=='control'&&screen==9){if(_currentRoute(c))await _lists?.swipe(c,velocity);return;}
     if(role=='control'&&[3,69].contains(screen)){
       final h=_controlTrips;
       if(h!=null&&velocity.abs()>=100&&_currentRoute(c)){
@@ -3925,6 +3943,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (_lists != null) {
+      final handled = await _lists!.activate(c, screen, action);
+      if (handled != null) return handled;
+    }
     if (_safetyScreens != null) {
       final handled = await _safetyScreens!.activate(c, screen, action);
       if (handled != null) return handled;
@@ -3989,7 +4011,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           _go(c,67);return true;
         }
         if(t==null||screen==6&&t==68)return false;
-        if(screen==7&&t==39&&x.selected!=null&&_account?.canChange==true){
+        if(screen==7&&t==39&&x.selected!=null&&_account?.mayChange('captain')==true){
           if(!const{'approved','pending','suspended'}.contains(x.selected!.status))return true;
           _account!.begin(x.selected!);field('control-account-notes').clear();return false;
         }
@@ -4553,6 +4575,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _riders?.removeListener(_changed);
+    _riders?.dispose();
     _account?.removeListener(_changed);
     _account?.dispose();
     _captains?.removeListener(_changed);

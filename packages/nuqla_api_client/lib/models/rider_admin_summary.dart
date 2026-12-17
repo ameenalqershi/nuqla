@@ -3,9 +3,9 @@ import '../wire_validator.dart';
 import 'profile.dart';
 import 'wallet.dart';
 final class RiderAdminSummary {
-  const RiderAdminSummary({required this.profile, required this.wallet, required this.tripCount, required this.cancelledTripCount, required this.openTicketCount, this.rating, required this.referenceNumber});
+  const RiderAdminSummary({required this.profile, this.wallet, required this.tripCount, required this.cancelledTripCount, required this.openTicketCount, this.rating, required this.referenceNumber});
   final Profile profile;
-  final Wallet wallet;
+  final Wallet? wallet;
   final int tripCount;
   final int cancelledTripCount;
   final int openTicketCount;
@@ -15,7 +15,7 @@ final class RiderAdminSummary {
     WireValidator.requireValid("RiderAdminSummary", json);
     return RiderAdminSummary(
     profile: Profile.fromJson(json["profile"] as Map<String, dynamic>),
-    wallet: Wallet.fromJson(json["wallet"] as Map<String, dynamic>),
+    wallet: json["wallet"] == null ? null : Wallet.fromJson(json["wallet"] as Map<String, dynamic>),
     tripCount: json["tripCount"] as int,
     cancelledTripCount: json["cancelledTripCount"] as int,
     openTicketCount: json["openTicketCount"] as int,
@@ -26,7 +26,7 @@ final class RiderAdminSummary {
   Map<String, dynamic> toJson() {
     final json = <String,dynamic>{
     "profile": profile.toJson(),
-    "wallet": wallet.toJson(),
+    if (wallet != null) "wallet": wallet!.toJson(),
     "tripCount": tripCount,
     "cancelledTripCount": cancelledTripCount,
     "openTicketCount": openTicketCount,
