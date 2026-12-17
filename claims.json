@@ -146,7 +146,10 @@
         "backend/tests/Nuqla.IntegrationTests/Fleet",
         "backend/tests/Nuqla.UnitTests/Fleet",
         "packages/nuqla_app/lib/src/fleet/application/captain_duty_controller.dart",
+        "packages/nuqla_app/lib/src/fleet/application/category_edit_controller.dart",
         "packages/nuqla_app/lib/src/fleet/application/vehicle_category_controller.dart",
+        "packages/nuqla_app/lib/src/shared/change_confirmation.dart",
+        "packages/nuqla_app/lib/src/shared/proposal_controller.dart",
         "packages/nuqla_app/test/vehicle_category_controller_test.dart"
       ],
       "claimedAt": "2026-12-13T03:50:59.289Z"
