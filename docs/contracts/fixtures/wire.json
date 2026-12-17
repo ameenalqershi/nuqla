@@ -2040,7 +2040,37 @@
       },
       "periodFrom": "2026-12-13T01:00:00.000Z",
       "periodTo": "2026-12-13T01:00:00.000Z",
-      "referenceNumber": "اختبار NUQLA"
+      "referenceNumber": "اختبار NUQLA",
+      "captainName": "اختبار NUQLA",
+      "collectionMethod": "transfer",
+      "externalReference": "اختبار NUQLA",
+      "paidAt": "2026-12-13T01:00:00.000Z",
+      "pendingApproval": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "actionType": "اختبار NUQLA",
+        "resourceId": "12345678-1234-4234-8234-123456789abc",
+        "requesterId": "12345678-1234-4234-8234-123456789abc",
+        "status": "pending",
+        "version": 123456789,
+        "referenceNumber": "اختبار NUQLA",
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "commandDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "resourceVersion": 123456789
+      },
+      "collectionChannels": [
+        {
+          "method": "transfer",
+          "name": "اختبار NUQLA",
+          "beneficiary": "اختبار NUQLA",
+          "account": "اختبار NUQLA",
+          "address": "اختبار NUQLA",
+          "hours": "اختبار NUQLA"
+        }
+      ]
     }
   },
   {
@@ -4426,7 +4456,37 @@
           },
           "periodFrom": "2026-12-13T01:00:00.000Z",
           "periodTo": "2026-12-13T01:00:00.000Z",
-          "referenceNumber": "اختبار NUQLA"
+          "referenceNumber": "اختبار NUQLA",
+          "captainName": "اختبار NUQLA",
+          "collectionMethod": "transfer",
+          "externalReference": "اختبار NUQLA",
+          "paidAt": "2026-12-13T01:00:00.000Z",
+          "pendingApproval": {
+            "id": "12345678-1234-4234-8234-123456789abc",
+            "actionType": "اختبار NUQLA",
+            "resourceId": "12345678-1234-4234-8234-123456789abc",
+            "requesterId": "12345678-1234-4234-8234-123456789abc",
+            "status": "pending",
+            "version": 123456789,
+            "referenceNumber": "اختبار NUQLA",
+            "amount": {
+              "minorUnits": 123456789,
+              "currency": "YER"
+            },
+            "commandDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "expiresAt": "2026-12-13T01:00:00.000Z",
+            "resourceVersion": 123456789
+          },
+          "collectionChannels": [
+            {
+              "method": "transfer",
+              "name": "اختبار NUQLA",
+              "beneficiary": "اختبار NUQLA",
+              "account": "اختبار NUQLA",
+              "address": "اختبار NUQLA",
+              "hours": "اختبار NUQLA"
+            }
+          ]
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -5758,7 +5818,8 @@
       "decision": "approve",
       "reasonCode": "اختبار NUQLA",
       "payoutMethodId": "12345678-1234-4234-8234-123456789abc",
-      "externalReference": "اختبار NUQLA"
+      "externalReference": "اختبار NUQLA",
+      "collectionMethod": "transfer"
     }
   },
   {
@@ -7248,6 +7309,26 @@
         }
       ],
       "nextCursor": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "required",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "CollectionChannel",
+    "variant": "full",
+    "value": {
+      "method": "transfer",
+      "name": "اختبار NUQLA",
+      "beneficiary": "اختبار NUQLA",
+      "account": "اختبار NUQLA",
+      "address": "اختبار NUQLA",
+      "hours": "اختبار NUQLA"
     }
   },
   {

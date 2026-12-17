@@ -129,6 +129,7 @@ public class RouteRegistrationTests
         ["CashFinance:SettlementPolicyId"]=Guid.NewGuid().ToString(),
         ["CashFinance:SettlementPolicyVersion"]="1",
         ["CashFinance:MaximumSettlementTrips"]="100",
+        ["CashFinance:SettlementTimeZone"]="Asia/Aden",["CashFinance:SettlementWeekStartsOn"]="Saturday",
         ["CashFinance:ApprovalLifetimeSeconds"]="120"
     };
 
@@ -161,7 +162,7 @@ public class RouteRegistrationTests
         {
             "getCaptain","setHomewardMode","listCaptains","getFleetManagementSummary","getVehicleFleetSummary","listCaptainDocuments","getCaptainById","setAvailability","quoteFare","quoteFareOptions","bookTrip","quoteCancellation",
             "transitionTrip","listTrips","listOffers","acceptOffer","rejectOffer","getTripStartCode","updateLocation","getTripLocation","getTripRoute","rateTrip","listReceivedRatings",
-            "getReceipt","getEarnings","getSettlement","listSettlements","requestSettlementApproval",
+            "getReceipt","getEarnings","getSettlement","listSettlements","decideSettlement","requestSettlementApproval",
             "getApproval","listApprovals","decideApproval"
         };
         if(reassign)allowed.UnionWith(["shareTrip","revokeShare","resolveSharedTrip","createIncident","listIncidents","getIncident","resolveIncident","assignIncident","getSafetySummary","reassignTrip","listDispatchCandidates","createDocumentUpload",
@@ -170,7 +171,7 @@ public class RouteRegistrationTests
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
             "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval",
-            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport"]);
+            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -178,7 +179,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?125:56,actual.Length);
+        Assert.Equal(reassign?127:57,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -187,7 +188,8 @@ public class RouteRegistrationTests
             "/api/v1/settlements","/api/v1/approvals",$"/api/v1/trips/{Guid.NewGuid()}/receipt",
             $"/api/v1/trips/{Guid.NewGuid()}/location",$"/api/v1/trips/{Guid.NewGuid()}/route"})
             Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync($"/api/v1/settlements/{Guid.NewGuid()}/decision",null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PostAsync($"/api/v1/settlements/{Guid.NewGuid()}/decision",null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/withdrawals",null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,(await client.PostAsync("/api/v1/payments",null)).StatusCode);
         await using var scope=factory.Services.CreateAsyncScope();
         // Verify the real dependency graph, not only route registration.
@@ -264,6 +266,7 @@ public class RouteRegistrationTests
             ["Storage:Endpoint"]="https://storage.example.invalid",["Storage:Bucket"]="nuqla-private",
             ["Storage:AccessKeyId"]="unused",["Storage:SecretAccessKey"]="unused",
             ["Support:Phone"]="+9671000000",["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
+            ["CashFinance:Collection:Transfer:Name"]="شركة حوالات",["CashFinance:Collection:Transfer:Beneficiary"]="نقلة",["CashFinance:Collection:Transfer:Account"]="0000",["CashFinance:Collection:Wallet:Name"]="محفظة",["CashFinance:Collection:Wallet:Beneficiary"]="نقلة",["CashFinance:Collection:Wallet:Account"]="0000",["CashFinance:Collection:Office:Address"]="صنعاء",["CashFinance:Collection:Office:Hours"]="8 - 4",
             ["CashCycle:ProductionApproved"]="true"
         };
         Assert.All(entered.Keys,k=>Assert.Contains(k,template.Keys));

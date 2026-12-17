@@ -3,6 +3,7 @@
   "NUQLA_SAFETY": true,
   "NUQLA_ACCOUNT_PRIVACY": true,
   "NUQLA_CAPTAIN_HOMEWARD": true,
+  "NUQLA_SETTLEMENTS": true,
   "NUQLA_API_URL": "https://",
   "NUQLA_PUSH": false,
   "NUQLA_FIREBASE_PROJECT_ID": "",

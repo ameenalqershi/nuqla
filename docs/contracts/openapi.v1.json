@@ -11996,6 +11996,21 @@
               "maximum": 100,
               "default": 25
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "captainId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -31065,6 +31080,33 @@
           },
           "referenceNumber": {
             "type": "string"
+          },
+          "captainName": {
+            "type": "string"
+          },
+          "collectionMethod": {
+            "type": "string",
+            "enum": [
+              "transfer",
+              "wallet",
+              "office"
+            ]
+          },
+          "externalReference": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pendingApproval": {
+            "$ref": "#/components/schemas/Approval"
+          },
+          "collectionChannels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionChannel"
+            }
           }
         },
         "required": [
@@ -33995,6 +34037,14 @@
           },
           "externalReference": {
             "type": "string"
+          },
+          "collectionMethod": {
+            "type": "string",
+            "enum": [
+              "transfer",
+              "wallet",
+              "office"
+            ]
           }
         },
         "required": [
@@ -35445,6 +35495,39 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "CollectionChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "transfer",
+              "wallet",
+              "office"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "beneficiary": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "name"
         ]
       },
       "FieldError": {

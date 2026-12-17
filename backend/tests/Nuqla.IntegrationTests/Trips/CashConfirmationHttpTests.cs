@@ -353,6 +353,11 @@ public sealed class CashConfirmationHttpTests
                 Assert.Equal("approved",reconciled.Status);Assert.Equal(2,reconciled.Version);
                 Assert.Equal(draft.Commission,reconciled.Commission);
                 Assert.Equal(reconciled,Assert.Single((await settlements.ListAsync(captainActor,null,1,default)).Items));
+                await CashRemittanceChecks.RunAsync(check,setup,()=>new NuqlaDbContext(options.Options),settlementPolicy,reportClock,
+                    captainActor,reviewer,issuer.Id,cash.Id,reconciled);
+                reconciled=await settlements.GetAsync(captainActor,draft.Id,default);
+                // The checks gave the reviewer the collection permission only.
+                reviewerAccount=await setup.Set<UserAccount>().SingleAsync(x=>x.Id==reviewer.Id);
                 Assert.Equal(400,(await Assert.ThrowsAsync<AppFault>(()=>settlements.ListAsync(captainActor,Guid.NewGuid().ToString("N"),1,default))).Status);
                 Assert.Equal(403,(await Assert.ThrowsAsync<AppFault>(()=>approvals.ListAsync(reviewer,null,1,default))).Status);
                 reviewerAccount.SetPermissions(["id-02.decideApproval","id-02.getApproval","id-02.listApprovals","fin-01.listSettlements"]);

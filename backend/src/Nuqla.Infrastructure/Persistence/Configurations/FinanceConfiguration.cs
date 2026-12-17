@@ -50,6 +50,15 @@ public static class FinanceConfiguration
         decision.HasOne<CashSettlementApproval>().WithMany().HasForeignKey(x=>new{x.ApprovalId,x.SettlementId})
             .HasPrincipalKey(x=>new{x.Id,x.SettlementId}).OnDelete(DeleteBehavior.Restrict);
         decision.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
+        var remittance=model.Entity<CashRemittance>();
+        remittance.ToTable("cash_remittances","finance",t=>t.HasCheckConstraint("ck_cash_remittance",
+            """ "AmountMinor">=0 AND "Method" IN ('transfer','wallet','office') AND length("Reference") BETWEEN 3 AND 60 AND "RecordedBy"<>"CaptainId" """));
+        remittance.HasKey(x=>x.SettlementId);remittance.Property(x=>x.SettlementId).ValueGeneratedNever();
+        remittance.Property(x=>x.Method).HasMaxLength(10);remittance.Property(x=>x.Reference).HasMaxLength(60);
+        remittance.HasIndex(x=>new{x.Method,x.Reference});
+        remittance.HasOne<CashSettlementDraft>().WithOne().HasForeignKey<CashRemittance>(x=>new{x.SettlementId,x.CaptainId})
+            .HasPrincipalKey<CashSettlementDraft>(x=>new{x.Id,x.CaptainId}).OnDelete(DeleteBehavior.Restrict);
+        remittance.HasOne<UserAccount>().WithMany().HasForeignKey(x=>x.RecordedBy).OnDelete(DeleteBehavior.Restrict);
         var e=model.Entity<CaptainEarning>();
         e.ToTable("earnings","finance",t=>t.HasCheckConstraint("ck_earning_amount","""
             "GrossMinor" > 0 AND "CommissionMinor" BETWEEN 0 AND "GrossMinor"

@@ -1,5 +1,6 @@
 using Nuqla.Application.CaptainOnboarding;
 using Nuqla.Application.Common;
+using Nuqla.Application.Finance;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Reporting;
 using Nuqla.Contracts.V1;
@@ -8,6 +9,7 @@ using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Reporting;
 using Nuqla.Infrastructure.CaptainOnboarding;
+using Nuqla.Infrastructure.Finance;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Reporting;
 
@@ -21,7 +23,7 @@ internal static class LiveReportChecks
         Guid trip, Guid captain, Money fare, long commission)
     {
         string[] permissions = ["adm-01.getDashboard", "adm-01.getAnalyticsSummary", "adm-01.getTripReport", "adm-01.getRevenueReport",
-            "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport", "adm-01.createExport", "adm-01.getExport"];
+            "adm-01.getPaymentReport", "adm-01.getCaptainReport", "adm-01.getRiderReport", "adm-01.createExport", "adm-01.getExport", "fin-01.getFinancialDashboard"];
         var now = clock.GetUtcNow();
         var staff = new UserAccount(Guid.NewGuid(), "admin:reports", "control", now);
         staff.SetPermissions(permissions);
@@ -130,6 +132,30 @@ internal static class LiveReportChecks
         Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => scope.AllowsAsync(actor, "createExport", new("trips", filter.To.AddDays(-93), filter.To), default))).Status);
         Assert.False(await scope.AllowsAsync(actor, "createExport", new("trips", filter.From, filter.To, cityId: empty), default));
 
+        // The financial centre, before and after the week of this trip closes.
+        var money = await source.FinancialAsync(actor, null, null, null, default);
+        Assert.Equal((fare, new Money(commission, "YER"), fare, 0L), (money.Revenue, money.Commission, money.Cash, money.Electronic.MinorUnits));
+        Assert.Equal((10000, 0, 0, 0, 0), (money.CashBasisPoints, money.ElectronicBasisPoints, money.ReconciliationMismatchCount, money.FailedPayments, money.PendingRefunds));
+        Assert.Equal((7, fare, board.TodayTrips), (money.Daily.Count, money.Daily[^1].Amount, money.Daily[^1].Trips));
+        Assert.Equal((0L, 0L), (money.PendingSettlement.MinorUnits, money.PaidSettlement.MinorUnits));
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => source.FinancialAsync(actor, empty, null, null, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => source.FinancialAsync(actor with { Role = "captain" }, null, null, null, default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => source.FinancialAsync(actor, null, now, null, default))).Status);
+        var week = new CashSettlementWeek(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), DayOfWeek.Saturday);
+        var policy = new CashSettlementPolicy(Guid.NewGuid(), 1, 100);
+        async Task<(int, int)> Cycle(DateTimeOffset at)
+        {
+            await using var db = context();
+            var then = new At(at);
+            return await new CashSettlementCycleService(db, then, week, new(db, then, policy)).PrepareDueAsync(default);
+        }
+        var closes = week.StartOf(week.StartOf(now).AddDays(8));
+        Assert.Equal((0, 0), await Cycle(closes.AddMinutes(5)));
+        Assert.Equal((1, 0), await Cycle(closes.AddMinutes(11)));
+        Assert.Equal((0, 0), await Cycle(closes.AddMinutes(41)));
+        money = await source.FinancialAsync(actor, null, null, null, default);
+        Assert.Equal((commission, 0L), (money.PendingSettlement.MinorUnits, money.PaidSettlement.MinorUnits));
+
         // Losing the assignment closes every report at once.
         await using (var db = context())
         {
@@ -138,5 +164,8 @@ internal static class LiveReportChecks
         }
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => boards.DashboardAsync(actor, default))).Status);
         Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => operational.RevenueAsync(actor, filter, default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => source.FinancialAsync(actor, null, null, null, default))).Status);
     }
+
+    private sealed class At(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
 }

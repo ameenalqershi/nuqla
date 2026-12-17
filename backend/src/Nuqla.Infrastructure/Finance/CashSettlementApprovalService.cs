@@ -140,7 +140,7 @@ public sealed class CashSettlementApprovalService(NuqlaDbContext db,TimeProvider
     private async Task<Approval> Project(CashSettlementApproval proposal,CancellationToken ct)=>
         Wire(proposal,await db.Set<CashSettlementApprovalDecision>().AsNoTracking()
             .SingleOrDefaultAsync(d=>d.ApprovalId==proposal.Id,ct));
-    private static Approval Wire(CashSettlementApproval p,CashSettlementApprovalDecision? d)=>
+    internal static Approval Wire(CashSettlementApproval p,CashSettlementApprovalDecision? d)=>
         new(p.Id,"cashSettlementReconciliation",p.SettlementId,p.RequesterId,
             d is null?"pending":d.Approved?"approved":"rejected",d is null?1:2,p.CommandDigest,p.ExpiresAt,
             p.ResourceVersion,"NU-A-"+p.Id.ToString("N"),new(p.CommissionMinor,"YER"));

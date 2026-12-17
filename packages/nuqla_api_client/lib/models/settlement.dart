@@ -1,8 +1,10 @@
 // Generated transport model. Do not hand-edit.
 import '../wire_validator.dart';
+import 'approval.dart';
+import 'collection_channel.dart';
 import 'money.dart';
 final class Settlement {
-  const Settlement({required this.id, required this.captainId, required this.gross, required this.commission, required this.net, required this.status, required this.version, required this.cashCollected, required this.periodFrom, required this.periodTo, required this.referenceNumber});
+  const Settlement({required this.id, required this.captainId, required this.gross, required this.commission, required this.net, required this.status, required this.version, required this.cashCollected, required this.periodFrom, required this.periodTo, required this.referenceNumber, this.captainName, this.collectionMethod, this.externalReference, this.paidAt, this.pendingApproval, this.collectionChannels});
   final String id;
   final String captainId;
   final Money gross;
@@ -14,6 +16,12 @@ final class Settlement {
   final DateTime periodFrom;
   final DateTime periodTo;
   final String referenceNumber;
+  final String? captainName;
+  final String? collectionMethod;
+  final String? externalReference;
+  final DateTime? paidAt;
+  final Approval? pendingApproval;
+  final List<CollectionChannel>? collectionChannels;
   factory Settlement.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("Settlement", json);
     return Settlement(
@@ -28,6 +36,12 @@ final class Settlement {
     periodFrom: DateTime.parse(json["periodFrom"] as String),
     periodTo: DateTime.parse(json["periodTo"] as String),
     referenceNumber: json["referenceNumber"] as String,
+    captainName: json["captainName"] == null ? null : json["captainName"] as String,
+    collectionMethod: json["collectionMethod"] == null ? null : json["collectionMethod"] as String,
+    externalReference: json["externalReference"] == null ? null : json["externalReference"] as String,
+    paidAt: json["paidAt"] == null ? null : DateTime.parse(json["paidAt"] as String),
+    pendingApproval: json["pendingApproval"] == null ? null : Approval.fromJson(json["pendingApproval"] as Map<String, dynamic>),
+    collectionChannels: json["collectionChannels"] == null ? null : (json["collectionChannels"] as List<dynamic>).map((e) => CollectionChannel.fromJson(e as Map<String, dynamic>)).toList(growable: false),
   );
   }
   Map<String, dynamic> toJson() {
@@ -43,6 +57,12 @@ final class Settlement {
     "periodFrom": periodFrom.toUtc().toIso8601String(),
     "periodTo": periodTo.toUtc().toIso8601String(),
     "referenceNumber": referenceNumber,
+    if (captainName != null) "captainName": captainName!,
+    if (collectionMethod != null) "collectionMethod": collectionMethod!,
+    if (externalReference != null) "externalReference": externalReference!,
+    if (paidAt != null) "paidAt": paidAt!.toUtc().toIso8601String(),
+    if (pendingApproval != null) "pendingApproval": pendingApproval!.toJson(),
+    if (collectionChannels != null) "collectionChannels": collectionChannels!.map((e) => e.toJson()).toList(growable: false),
   };
     WireValidator.requireValid("Settlement", json);
     return json;
