@@ -8,13 +8,13 @@ import '../shared/error_message.dart';
 /// stands for the exact server permissions it needs.
 const staffPermissionGroups=<List<String>>[
   ['trp-01.listTrips','trp-01.getTrip','map-01.getTripLocation','map-01.getTripRoute','trp-02.getReceipt','map-01.getFleetSnapshot'],
-  ['dsp-01.listDispatchCandidates','dsp-01.reassignTrip','eng-02.previewNotification','eng-02.sendNotification'],
+  ['dsp-01.listDispatchCandidates','dsp-01.reassignTrip'],
   ['prc-01.listPricing','prc-01.updatePricing','prc-01.requestPricingApproval','eng-01.listPromotions','eng-01.createPromotion','eng-01.updatePromotion',
     'map-01.listZones','map-01.createZone','map-01.updateZone','map-01.requestZoneApproval','map-01.listZoneRequests'],
   ['fin-01.getFinancialDashboard','fin-01.listSettlements','fin-01.getSettlement','fin-01.requestSettlementApproval','fin-01.decideSettlement','id-02.listApprovals','id-02.getApproval','id-02.decideApproval'],
   ['adm-01.getDashboard','adm-01.getReportSummary','adm-01.getAnalyticsSummary','adm-01.getDemandForecast','adm-01.getTripReport','adm-01.getRevenueReport',
     'adm-01.getCaptainReport','adm-01.getRiderReport','adm-01.getPaymentReport','adm-01.queryReport'],
-  ['cap-01.listCaptains','cap-01.getCaptainById','cap-01.listCaptainDocuments','cap-01.reviewDocument','cap-01.reviewCaptain',
+  ['eng-02.previewNotification','eng-02.sendNotification','cap-01.listCaptains','cap-01.getCaptainById','cap-01.listCaptainDocuments','cap-01.reviewDocument','cap-01.reviewCaptain',
     'cap-01.getFleetManagementSummary','cap-01.getVehicleFleetSummary','cap-02.reviewVehicle','cap-02.listCategories','cap-02.updateCategory','cap-02.requestCategoryApproval','eng-02.getAttachmentAccess','cus-01.listRiders','cus-01.getRider','id-02.changeRiderAccount','id-02.changeCaptainAccount'],
 ];
 

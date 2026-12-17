@@ -194,7 +194,7 @@ final class NoticeScreens {
   Widget value(String key, Text original) {
     if (key == 'notice-title') return host.input(key, original, length: 200, hint: 'عنوان الإشعار');
     return Text(text(key, original.data ?? ''), style: original.style, textDirection: TextDirection.rtl, textAlign: original.textAlign,
-        textHeightBehavior: original.textHeightBehavior, maxLines: key == 'saved-note' ? 2 : 1, overflow: TextOverflow.ellipsis);
+        textHeightBehavior: original.textHeightBehavior, maxLines: key == 'outcome-note' ? 2 : 1, overflow: TextOverflow.ellipsis);
   }
 
   String text(String key, String original) {
@@ -207,9 +207,9 @@ final class NoticeScreens {
       'notice-time' => 'الآن',
       'notice-sent-body' => x.reviewedBody.replaceAll('\n', ' '),
       'notice-confirm' => x.busy ? 'جارٍ الإرسال' : 'تأكيد الإرسال',
-      'saved-title' when x.sent != null => 'تم إرسال الإشعار',
-      'saved-note' when x.sent != null => 'يصل إلى ${people(x.audience, x.sent!)} خلال لحظات. سُجّل الإرسال في سجل التدقيق.',
-      'saved-action' when x.sent != null => 'العودة للإدارة',
+      'outcome-title' when x.sent != null => 'تم إرسال الإشعار',
+      'outcome-note' when x.sent != null => 'يصل إلى ${people(x.audience, x.sent!)} خلال لحظات. سُجّل الإرسال في سجل التدقيق.',
+      'outcome-action' when x.sent != null => 'العودة للإدارة',
       _ => original,
     };
   }

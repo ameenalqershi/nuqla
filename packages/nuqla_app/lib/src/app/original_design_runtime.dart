@@ -3030,7 +3030,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
     if (key.startsWith('expense-')) return _expenses?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('zone-') || key.startsWith('fleet-') || key.startsWith('demand-')) return _zones?.value(key, original) ?? _replacement(original, 'غير متاح');
-    if (key.startsWith('saved-')) return _notices?.value(key, original) ?? original;
+    if (key.startsWith('outcome-')) return _notices?.value(key, original) ?? original;
     if (key.startsWith('notice-')) return _notices?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('promo-')) return _promotions?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('homeward-')) return _homewardValue(key, original);

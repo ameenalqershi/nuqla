@@ -97,7 +97,7 @@ class ControlScreen49 extends StatelessWidget {
                   width: 302,
                   height: 31,
                   child: DesignText(
-                    "saved-title", "تم حفظ التعديلات",
+                    "outcome-title", "تم حفظ التعديلات",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -161,7 +161,7 @@ class ControlScreen49 extends StatelessWidget {
                   width: 350,
                   height: 31,
                   child: DesignText(
-                    "saved-title", "تم حفظ التعديلات",
+                    "outcome-title", "تم حفظ التعديلات",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.center,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -184,7 +184,7 @@ class ControlScreen49 extends StatelessWidget {
                   width: 326,
                   height: 44,
                   child: DesignText(
-                    "saved-note", "سُجّل الإجراء في سجل التدقيق. راجع الإعدادات المحدثة.",
+                    "outcome-note", "سُجّل الإجراء في سجل التدقيق. راجع الإعدادات المحدثة.",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.center,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -220,7 +220,7 @@ class ControlScreen49 extends StatelessWidget {
                           width: 120,
                           height: 22,
                           child: DesignText(
-                            "saved-action", "عرض الإعدادات",
+                            "outcome-action", "عرض الإعدادات",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.left,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
