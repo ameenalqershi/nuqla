@@ -56,6 +56,8 @@ final class OriginalDesignRuntime extends DesignRuntime {
   Future<bool> activate(BuildContext context, int screen, ScreenAction action) async {
     final shell = _app.shell;
     if (shell.auth.restoring || shell.auth.busy || shell.locked) return true;
+    // The touch itself ends first, so no feature ever answers inside the gesture.
+    await null;
     for (final feature in _features) {
       if (feature.pressScreens?.contains(screen) == false) continue;
       final answer = feature.activate(context, screen, action);

@@ -35,7 +35,7 @@ final class SignOutScreens extends ScreenFeature {
   }
 
   @override
-  Set<int>? get pressScreens => const {1, 20, 31};
+  Set<int>? get pressScreens => const {1, 10, 20};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {

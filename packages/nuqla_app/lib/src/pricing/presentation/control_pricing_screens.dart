@@ -138,7 +138,7 @@ final class ControlPricingScreens extends ScreenFeature {
         ),
       );
     }
-    final rule = editor?.item;
+    final rule = editor.item;
     if (rule == null) return '—';
     final start = editor.mode == ProposalMode.edit ? _start : editor.shown!.effectiveFrom;
     return switch (key) {

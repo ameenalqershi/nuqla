@@ -15,7 +15,8 @@ import '../../dispatch/presentation/dispatch_rules_screens.dart';
 import '../../dispatch/presentation/reassignment_screens.dart';
 import '../../dispatch/trip_reassignment_controller.dart';
 import '../../documents/document_picker.dart';
-import '../../finance/presentation/settlement_screens.dart';
+import '../../finance/presentation/control_settlement_screens.dart';
+import '../../finance/presentation/finance_board_screens.dart';
 import '../../finance/settlement_desk.dart';
 import '../../fleet/application/category_edit_controller.dart';
 import '../../fleet/application/fleet_summary_controller.dart';
@@ -24,14 +25,21 @@ import '../../fleet/application/vehicle_category_controller.dart';
 import '../../fleet/presentation/category_screens.dart';
 import '../../geography/application/zone_desk.dart';
 import '../../geography/data/service_catalog.dart';
+import '../../geography/presentation/live_fleet_screens.dart';
 import '../../geography/presentation/zone_screens.dart';
 import '../../payments/payment_operations.dart';
-import '../../payments/presentation/payment_control_screens.dart';
+import '../../payments/presentation/payment_day_screens.dart';
+import '../../payments/presentation/payment_gateway_screens.dart';
+import '../../payments/presentation/payment_review_screens.dart';
+import '../../payments/presentation/reconciliation_screens.dart';
+import '../../payments/presentation/refund_screens.dart';
+import '../../payments/presentation/withdrawal_screens.dart';
 import '../../pricing/application/control_pricing_controller.dart';
 import '../../pricing/application/pricing_edit_controller.dart';
 import '../../pricing/presentation/control_pricing_screens.dart';
+import '../../promotions/presentation/control_promotion_screens.dart';
+import '../../promotions/presentation/promotion_editor_screens.dart';
 import '../../promotions/promotion_desk.dart';
-import '../../promotions/presentation/promotion_screens.dart';
 import '../../reporting/application/reporting_controller.dart';
 import '../../reporting/presentation/dashboard_screens.dart';
 import '../../reporting/presentation/forecast_screens.dart';
@@ -40,8 +48,9 @@ import '../../reporting/presentation/report_screens.dart';
 import '../../reporting/presentation/report_selection.dart';
 import '../../riders/presentation/control_list_screens.dart';
 import '../../riders/rider_directory.dart';
+import '../../safety/presentation/incident_screens.dart';
 import '../../safety/presentation/safety_alert_banner.dart';
-import '../../safety/presentation/safety_screens.dart';
+import '../../safety/presentation/trip_contact.dart';
 import '../../safety/safety_desk.dart';
 import '../../shared/list_handoff.dart';
 import '../../shell/screen_feature.dart';
@@ -105,13 +114,13 @@ final class ControlComposition extends AppComposition {
     final settlements = d.enableSettlements ? shell.watch(SettlementDesk(auth, d.sessionApi)) : null;
     return [
       SignInScreens(shell, d.api),
+      SignOutScreens(shell, beforeSignOut: selection?.close),
       ..._reports(selection),
       ..._money(settlements),
       ..._administration(),
       ..._people(settlements),
       ..._journeys(),
       ..._services(),
-      SignOutScreens(shell, beforeSignOut: selection?.close),
       const SwitchedOffSlots(),
     ];
   }
@@ -133,10 +142,34 @@ final class ControlComposition extends AppComposition {
     return [
       if (d.enableRiskReviews) RiskReviewScreens(shell, shell.watch(RiskDesk(auth, client))),
       if (d.enableServiceSettings) ServiceSettingsScreens(shell, shell.watch(SettingsDesk(auth, client))),
-      if (d.enablePayments) PaymentControlScreens(shell, shell.watch(PaymentOperations(auth, client))),
-      if (settlements != null) SettlementScreens(shell, settlements, captain: () => _captains?.selected),
-      if (d.enablePromotions) PromotionScreens(shell, shell.watch(PromotionDesk(auth, client)), openLink: d.openLink),
+      if (d.enablePayments) ..._payments(),
+      if (settlements != null) ...[
+        FinanceBoardScreens(shell, settlements),
+        ControlSettlementScreens(shell, settlements, captain: () => _captains?.selected),
+      ],
+      if (d.enablePromotions) ..._promotions(),
     ];
+  }
+
+  /// Every decision about money passes the same review before it is sent.
+  List<ScreenFeature> _payments() {
+    final desk = shell.watch(PaymentOperations(auth, dependencies.sessionApi));
+    final reviews = PaymentReviewScreens(shell, desk);
+    final matching = ReconciliationScreens(shell, desk, reviews);
+    return [
+      reviews,
+      PaymentDayScreens(shell, desk, matching),
+      RefundScreens(shell, desk, reviews, matching),
+      WithdrawalScreens(shell, desk, reviews),
+      matching,
+      PaymentGatewayScreens(shell, desk),
+    ];
+  }
+
+  List<ScreenFeature> _promotions() {
+    final desk = shell.watch(PromotionDesk(auth, dependencies.sessionApi));
+    final editor = PromotionEditorScreens(shell, desk);
+    return [ControlPromotionScreens(shell, desk, editor), editor];
   }
 
   List<ScreenFeature> _administration() {
@@ -160,14 +193,15 @@ final class ControlComposition extends AppComposition {
       zoneName: (id) => desk?.entries?.where((e) => e.zone?.id == id).firstOrNull?.zone?.name,
     );
     return [
-      if (desk != null)
+      if (desk != null) ...[
+        LiveFleetScreens(shell, desk),
         ZoneScreens(
           shell,
           desk,
           shell.watch(ZoneEditController(auth, client)),
-          openLink: d.openLink,
           openPrices: d.controlPricingScope == null ? null : prices.openZone,
         ),
+      ],
       prices,
     ];
   }
@@ -199,7 +233,7 @@ final class ControlComposition extends AppComposition {
           captains: _captains,
           account: _account,
         ),
-      if (d.enableSafety) _safety(supportScreens),
+      if (d.enableSafety) _safety(),
       ?supportScreens,
       DocumentReviewScreens(shell, _captains, reviews, kinds: d.documentKindLabels),
       if (d.enableStaffAccess) ...[
@@ -226,17 +260,14 @@ final class ControlComposition extends AppComposition {
     ];
   }
 
-  SafetyScreens _safety(ControlSupportScreens? support) {
+  ScreenFeature _safety() {
     final d = dependencies;
     final desk = shell.watch(SafetyDesk(auth, d.sessionApi, alertInterval: d.safetyAlertInterval));
     SafetyAlertBanner(shell, desk);
-    return SafetyScreens(
+    return IncidentScreens(
       shell,
       desk,
-      trip: () => _trips?.selected,
-      trustedPhone: () => null,
-      callSupport: (c) async => support == null ? shell.notice(c, 'رقم الدعم غير متاح الآن') : await support.contact(c),
-      dial: d.dial,
+      TripContact(shell, desk, trip: () => _trips?.selected, dial: d.dial),
       openLink: d.openLink,
     );
   }

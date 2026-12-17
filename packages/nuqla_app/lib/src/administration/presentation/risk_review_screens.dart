@@ -57,7 +57,7 @@ final class RiskReviewScreens extends ScreenFeature {
   }
 
   @override
-  Set<int>? get pressScreens => const {20};
+  Set<int>? get pressScreens => const {20, 42};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {

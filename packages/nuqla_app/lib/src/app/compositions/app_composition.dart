@@ -1,5 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../authentication/application/auth_controller.dart';
+import '../../safety/presentation/trip_contact.dart';
+import '../../safety/presentation/trip_safety.dart';
+import '../../safety/safety_desk.dart';
 import '../../shell/app_foreground.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -29,6 +33,24 @@ abstract class AppComposition {
 
   /// Whether a press that no feature owns may open its original [target].
   bool opens(int? target);
+
+  /// What a rider and a captain can both do for their safety during a trip.
+  @protected
+  TripSafety tripSafety({
+    required Trip? Function() trip,
+    required String? Function() trustedPhone,
+    required Future<void> Function(BuildContext)? contactSupport,
+  }) {
+    final desk = shell.watch(SafetyDesk(auth, dependencies.sessionApi));
+    return TripSafety(
+      shell,
+      desk,
+      TripContact(shell, desk, trip: trip, dial: dependencies.dial),
+      trustedPhone: trustedPhone,
+      callSupport: contactSupport ?? (c) async => shell.notice(c, 'رقم الدعم غير متاح الآن'),
+      openLink: dependencies.openLink,
+    );
+  }
 
   void dispose() {
     foreground.dispose();

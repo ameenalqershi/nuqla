@@ -15,15 +15,15 @@ import '../../documents/document_picker.dart';
 import '../../finance/captain_insight.dart';
 import '../../finance/cash_earnings_controller.dart';
 import '../../finance/expense_desk.dart';
+import '../../finance/presentation/captain_settlement_screens.dart';
 import '../../finance/presentation/earnings_screens.dart';
 import '../../finance/presentation/expense_screens.dart';
 import '../../finance/presentation/performance_screens.dart';
-import '../../finance/presentation/settlement_screens.dart';
 import '../../finance/settlement_desk.dart';
 import '../../fleet/application/captain_duty_controller.dart';
 import '../../geography/application/location_search_controller.dart';
 import '../../geography/application/zone_desk.dart';
-import '../../geography/presentation/zone_screens.dart';
+import '../../geography/presentation/demand_screens.dart';
 import '../../notifications/application/notice_inbox_controller.dart';
 import '../../notifications/presentation/inbox_screens.dart';
 import '../../payments/money_desk.dart';
@@ -35,10 +35,9 @@ import '../../profiles/data/profile_repository.dart';
 import '../../profiles/presentation/preference_screens.dart';
 import '../../profiles/presentation/privacy_screens.dart';
 import '../../profiles/presentation/profile_screens.dart';
+import '../../promotions/presentation/captain_goal_screens.dart';
 import '../../promotions/promotion_desk.dart';
-import '../../promotions/presentation/promotion_screens.dart';
-import '../../safety/safety_desk.dart';
-import '../../safety/presentation/safety_screens.dart';
+import '../../safety/presentation/captain_safety_screens.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/switched_off_slots.dart';
 import '../../support/presentation/captain_support_screens.dart';
@@ -49,8 +48,8 @@ import '../../trips/presentation/trip_tracking_screens.dart';
 import '../../trips/trip_history_controller.dart';
 import '../../trips/trip_rating_controller.dart';
 import '../../trips/viewed_trip.dart';
-import '../../wallets/wallet_read_controller.dart';
 import '../../wallets/presentation/wallet_screens.dart';
+import '../../wallets/wallet_read_controller.dart';
 import 'app_composition.dart';
 
 /// The 53 original captain screens.
@@ -108,15 +107,12 @@ final class CaptainComposition extends AppComposition {
           )
         : null;
     final safety = d.enableSafety
-        ? SafetyScreens(
-            shell,
-            shell.watch(SafetyDesk(auth, client)),
-            trip: () => shift.trackedTrip,
-            trustedPhone: () => profile.profile?.emergencyPhone,
-            callSupport: (c) async =>
-                support == null ? shell.notice(c, 'رقم الدعم غير متاح الآن') : await support.contact(c),
-            dial: d.dial,
-            openLink: d.openLink,
+        ? CaptainSafetyScreens(
+            tripSafety(
+              trip: () => shift.trackedTrip,
+              trustedPhone: () => profile.profile?.emergencyPhone,
+              contactSupport: support?.contact,
+            ),
           )
         : null;
     final trips = CaptainTripScreens(
@@ -125,22 +121,16 @@ final class CaptainComposition extends AppComposition {
       ratings: ratings,
       tracking: tracking,
       money: insight?.tripMoney,
-      callText: safety == null ? null : () => safety.text('safety-call-rider'),
+      callText: safety == null ? null : () => safety.callText,
       reportsNoShow: d.enableReportedNoShow,
     );
 
     return [
       SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
       if (d.enablePayments) CaptainPaymentScreens(shell, shell.watch(CaptainMoney(auth, client))),
-      if (d.enableSettlements) SettlementScreens(shell, shell.watch(SettlementDesk(auth, client))),
-      if (d.enablePromotions) PromotionScreens(shell, shell.watch(PromotionDesk(auth, client)), openLink: d.openLink),
-      if (d.enableZones)
-        ZoneScreens(
-          shell,
-          shell.watch(ZoneDesk(auth, client)),
-          shell.watch(ZoneEditController(auth, client)),
-          openLink: d.openLink,
-        ),
+      if (d.enableSettlements) CaptainSettlementScreens(shell, shell.watch(SettlementDesk(auth, client))),
+      if (d.enablePromotions) CaptainGoalScreens(shell, shell.watch(PromotionDesk(auth, client))),
+      if (d.enableZones) DemandScreens(shell, shell.watch(ZoneDesk(auth, client)), openLink: d.openLink),
       if (d.enableSettlements) ExpenseScreens(shell, shell.watch(ExpenseDesk(auth, client))),
       if (d.enableHomeward && shift.duty != null)
         HomewardScreens(shell, shift, shift.duty!, shell.watch(LocationSearchController(d.api))),
