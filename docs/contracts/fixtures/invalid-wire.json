@@ -8392,6 +8392,76 @@
     }
   },
   {
+    "name": "PricingRule",
+    "variant": "pendingChange wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z",
+      "pendingChange": false
+    }
+  },
+  {
+    "name": "PricingRule",
+    "variant": "zoneName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "zoneId": "12345678-1234-4234-8234-123456789abc",
+      "categoryId": "12345678-1234-4234-8234-123456789abc",
+      "baseFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perKm": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "perMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "minimumFare": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "commissionBasisPoints": 2,
+      "enabled": true,
+      "version": 123456789,
+      "waitingPerMinute": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "peakMultiplierBasisPoints": 2,
+      "effectiveFrom": "2026-12-13T01:00:00.000Z",
+      "zoneName": false
+    }
+  },
+  {
     "name": "DispatchRule",
     "variant": "missing id",
     "value": {
@@ -52804,6 +52874,524 @@
     "value": {
       "totpSecret": "اختبار NUQLA",
       "totpUri": false
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "missing id",
+    "value": {
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "null id",
+    "value": {
+      "id": null,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "missing requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "null requesterId",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": null,
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "missing input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "null input",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": null,
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "missing expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      }
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "null expiresAt",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": null
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "unknown member",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "unexpectedProperty": true
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "id wrong type",
+    "value": {
+      "id": false,
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "id uuid",
+    "value": {
+      "id": "not-a-uuid",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "requesterId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": false,
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "requesterId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "not-a-uuid",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "requesterName wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z",
+      "requesterName": false
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "input wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": false,
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "expiresAt wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": false
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "expiresAt date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-02-30T00:00:00Z"
     }
   },
   {

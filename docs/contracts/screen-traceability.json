@@ -85,7 +85,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -109,7 +110,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -133,7 +135,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2061,7 +2064,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2571,7 +2575,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3713,6 +3718,7 @@
       "listPricing",
       "updatePricing",
       "quoteFareOptions",
+      "requestPricingApproval",
       "listOffers",
       "acceptOffer",
       "rejectOffer",
@@ -4750,7 +4756,8 @@
       "quoteFare",
       "listPricing",
       "updatePricing",
-      "quoteFareOptions"
+      "quoteFareOptions",
+      "requestPricingApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [

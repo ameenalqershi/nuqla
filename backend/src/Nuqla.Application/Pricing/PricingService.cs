@@ -45,29 +45,9 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
             throw AppFault.Forbidden();
         var previous = await repository.LatestAsync(id, ct) ?? throw AppFault.Missing();
         if (previous.Version != expectedVersion) throw AppFault.Version();
-        // The approval digest must describe the exact persisted effective instant.
-        // PostgreSQL stores microseconds; reject rather than silently backdate
-        // an approved tariff by truncating a sub-microsecond timestamp.
-        if (input.EffectiveFrom.UtcTicks % 10 != 0)
-            throw AppFault.Invalid("دقة تاريخ سريان التعرفة تتجاوز دقة التخزين");
-        // An effective revision cannot be backdated or precede the prior revision.
-        var now = clock.GetUtcNow();
-        if (input.EffectiveFrom < now || input.EffectiveFrom < previous.EffectiveFrom)
-            throw AppFault.Invalid("تاريخ سريان التعرفة غير صحيح");
-        FareTariff next;
-        try
-        {
-            next = new(id, previous.ZoneId, previous.CategoryId, checked(previous.Version + 1),
-                Minor(input.BaseFare), Minor(input.PerKm), Minor(input.PerMinute), Minor(input.MinimumFare),
-                Minor(input.WaitingPerMinute), input.PeakMultiplierBasisPoints, input.CommissionBasisPoints,
-                input.EffectiveFrom, input.Enabled);
-        }
-        catch (ArgumentException) { throw AppFault.Invalid("قيم التعرفة غير صحيحة"); }
-        catch (OverflowException) { throw AppFault.Version(); }
-        var before = Map(previous);
-        var after = Map(next);
-        var digest = ScopedPricingAdministration.ComputeDigest(before, after);
-        var receipt = await authority.StageApprovedChangeAsync(actor, new(digest, before, after), ct);
+        var (next, change) = Revise(previous, input, clock.GetUtcNow());
+        var digest = change.Digest;
+        var receipt = await authority.StageApprovedChangeAsync(actor, change, ct);
         if (receipt is null || receipt.ProposalId == Guid.Empty || receipt.AuditId == Guid.Empty ||
             receipt.RequesterId == Guid.Empty || receipt.RequesterId == actor.Id ||
             receipt.ApproverId != actor.Id || receipt.Digest != digest ||
@@ -79,6 +59,32 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         repository.AddTariff(next);
         await tx.CommitAsync(ct);
         return Map(next);
+    }
+
+    /// <summary>The exact next revision and its approval digest. Requesting and
+    /// approving a change both use it, so they always describe the same values.</summary>
+    public static (FareTariff Next, PricingChange Change) Revise(FareTariff previous, PricingRuleInput input, DateTimeOffset now)
+    {
+        // PostgreSQL stores microseconds; reject rather than silently backdate
+        // an approved tariff by truncating a sub-microsecond timestamp.
+        if (input.EffectiveFrom.UtcTicks % 10 != 0)
+            throw AppFault.Invalid("دقة تاريخ سريان التعرفة تتجاوز دقة التخزين");
+        // An effective revision cannot be backdated or precede the prior revision.
+        if (input.EffectiveFrom < now || input.EffectiveFrom < previous.EffectiveFrom)
+            throw AppFault.Invalid("تاريخ سريان التعرفة غير صحيح");
+        FareTariff next;
+        try
+        {
+            next = new(previous.Id, previous.ZoneId, previous.CategoryId, checked(previous.Version + 1),
+                Minor(input.BaseFare), Minor(input.PerKm), Minor(input.PerMinute), Minor(input.MinimumFare),
+                Minor(input.WaitingPerMinute), input.PeakMultiplierBasisPoints, input.CommissionBasisPoints,
+                input.EffectiveFrom, input.Enabled);
+        }
+        catch (ArgumentException) { throw AppFault.Invalid("قيم التعرفة غير صحيحة"); }
+        catch (OverflowException) { throw AppFault.Version(); }
+        var before = Map(previous);
+        var after = Map(next);
+        return (next, new(ScopedPricingAdministration.ComputeDigest(before, after), before, after));
     }
 
     public async Task<DomainQuote> IssueResolvedAsync(AuthenticatedActor actor, ResolvedFareContext context,

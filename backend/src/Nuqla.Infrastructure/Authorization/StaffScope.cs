@@ -3,6 +3,7 @@ using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Finance;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Geography;
@@ -46,6 +47,8 @@ public static class StaffScope
             "settlement"=>db.Set<CashSettlementDraft>().AsNoTracking().Where(d=>captains.Contains(d.CaptainId)).Select(d=>d.Id),
             "approval"=>db.Set<CashSettlementApproval>().AsNoTracking().Where(p=>db.Set<CashSettlementDraft>()
                 .Any(d=>d.Id==p.SettlementId&&captains.Contains(d.CaptainId))).Select(p=>p.Id),
+            "tariff"=>db.Set<FareTariff>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null||
+                db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==a.CityId))).Select(t=>t.Id).Distinct(),
             _=>null,
         };
     }

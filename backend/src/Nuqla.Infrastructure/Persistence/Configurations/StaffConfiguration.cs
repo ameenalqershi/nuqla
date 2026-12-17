@@ -31,6 +31,15 @@ public static class StaffConfiguration
         staff.Property(x => x.Version).IsConcurrencyToken();
         staff.HasOne<StaffRoleRecord>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Restrict);
         staff.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.Restrict);
+        var proposal = model.Entity<ChangeProposal>();
+        proposal.ToTable("change_proposals", "authorization", t =>
+            t.HasCheckConstraint("ck_change_proposal", "\"ResourceVersion\" > 0 AND \"ExpiresAt\" > \"CreatedAt\" AND \"Digest\" ~ '^[0-9a-f]{64}$'"));
+        proposal.HasKey(x => new { x.Kind, x.ResourceId });
+        proposal.Property(x => x.Kind).HasMaxLength(64);
+        proposal.Property(x => x.ProposalId).IsConcurrencyToken();
+        proposal.Property(x => x.Digest).HasMaxLength(64);
+        proposal.Property(x => x.Payload).HasMaxLength(4000);
+        proposal.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.Restrict);
         var audit = model.Entity<AuditEntry>();
         audit.ToTable("audit_entries", "authorization");
         audit.HasKey(x => x.Id);

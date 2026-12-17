@@ -2717,6 +2717,24 @@ void main() {
   expect(result.toJson(),full("StaffActivation"));
   expect(called,1);
  });
+ test("requestPricingApproval HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "POST");
+   expect(r.url.path, "/api/v1/pricing-rules/12345678-1234-4234-8234-123456789abc/approval-requests");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
+   expect(r.headers["If-Match"], "\"v1\"");
+   expect(jsonDecode(r.body), full("PricingRuleInput"));
+   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  final result=await client.requestPricingApproval(body: PricingRuleInput.fromJson(full("PricingRuleInput")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
+  expect(result.toJson(),full("Approval"));
+  expect(called,1);
+ });
  test("getAnalyticsSummary HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

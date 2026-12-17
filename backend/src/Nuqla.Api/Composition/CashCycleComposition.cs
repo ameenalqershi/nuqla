@@ -161,6 +161,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
             services.AddStaff(RequiredArray(c,"SuspensionReasons"));
+            services.AddPricingApproval();
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
             var support=builder.Configuration.GetSection("Support");
             if(support.GetValue<bool?>("Enabled")==true)services.AddLiveSupport(support);
@@ -203,6 +204,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             {
                 app.MapCaptainJoining();
                 app.MapStaff();
+                app.MapPricingApproval();
             }
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Support.SupportTicketService)))
                 app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",

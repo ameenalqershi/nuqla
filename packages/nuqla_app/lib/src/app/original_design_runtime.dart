@@ -15,6 +15,8 @@ import '../reporting/application/reporting_controller.dart';
 import '../reporting/report_screens.dart';
 import '../pricing/application/fare_options_controller.dart';
 import '../pricing/application/control_pricing_controller.dart';
+import '../pricing/application/pricing_edit_controller.dart';
+import '../pricing/pricing_confirmation.dart';
 import '../fleet/application/vehicle_category_controller.dart';
 import '../notifications/application/notice_inbox_controller.dart';
 import '../notifications/presentation/notice_inbox_slots.dart';
@@ -94,6 +96,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (role == 'control') {
       _controlPricing = ControlPricingController(dependencies.api, auth, dependencies.controlPricingScope);
       _controlPricing!.addListener(_changed);
+      _pricingEdit = PricingEditController(auth, dependencies.sessionApi)..addListener(_changed);
     }
     if (role == 'control' && dependencies.enableReportingDashboard) {
       _reportSession = auth.busy ? null : auth.session;
@@ -2152,40 +2155,170 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   ControlPricingController? _controlPricing;
   static const _pricingLabels = ['اقتصادي', 'تاكسي', 'عائلي'];
 
+  PricingEditController? _pricingEdit;
+  DateTime? _commissionStart;
+  // Exact value slots of original 30: label, unit decimals, reader.
+  static const _pricingFields = <String, (String, int, int)>{
+    'control-pricing-detail-base': ('سعر البداية', 2, 0), 'control-pricing-detail-km': ('سعر الكيلومتر', 2, 1),
+    'control-pricing-detail-minute': ('سعر الدقيقة', 2, 2), 'control-pricing-detail-minimum': ('الحد الأدنى', 2, 3),
+    'control-pricing-detail-peak': ('معامل الذروة', 4, 4), 'control-commission-rate': ('نسبة العمولة', 2, 5),
+  };
+  List<int> _pricingValues(PricingRuleInput v) => [v.baseFare.minorUnits, v.perKm.minorUnits, v.perMinute.minorUnits,
+    v.minimumFare.minorUnits, v.peakMultiplierBasisPoints, v.commissionBasisPoints];
+
+  void _fillPricing() {
+    final shown = _pricingEdit?.shown;
+    for (final e in _pricingFields.entries) {
+      field(e.key).text = shown == null ? '' : plainNumber(_pricingValues(shown)[e.value.$3], e.value.$2);
+    }
+    _commissionStart = null;
+  }
+
+  bool _beginPricing(int index) {
+    final rule = _controlPricing?.latestAt(index);
+    if (rule == null) return false;
+    _pricingIndex = index;
+    _pricingEdit!.begin(rule);
+    _fillPricing();
+    return true;
+  }
+  int _pricingIndex = 0;
+
+  Widget _pricingValue(String key, Text original) {
+    final spec = _pricingFields[key];
+    if (spec == null) return _replacement(original, _controlPricingText(key));
+    final edit = _pricingEdit, shown = edit?.shown;
+    if (shown == null) return _replacement(original, '—');
+    if (edit!.mode == PricingEditMode.edit) {
+      return _input(key, original, length: 12, enabled: !edit.busy, keyboard: const TextInputType.numberWithOptions(decimal: true));
+    }
+    final value = _pricingValues(shown)[spec.$3];
+    return _replacement(original, spec.$2 == 4 ? _pricingMultiplier(value) : spec.$3 == 5 ? '${plainNumber(value, 2)}%'
+        : _money(Money(minorUnits: value, currency: 'YER')));
+  }
+
   String _controlPricingText(String key) {
     final pricing = _controlPricing;
-    if (key == 'control-pricing-save' || key == 'control-pricing-commission') {
-      return 'التعديل غير متاح';
-    }
     if (pricing == null || !pricing.canRead) return 'غير متاح';
+    if (key == 'control-pricing-save' || key == 'control-commission-review') {
+      final edit = _pricingEdit!;
+      if (edit.busy) return 'جارٍ الإرسال';
+      return switch (edit.mode) {
+        PricingEditMode.edit => key == 'control-pricing-save' ? 'حفظ قواعد التسعير' : 'مراجعة التعديل',
+        PricingEditMode.waiting => 'بانتظار اعتماد مدير آخر',
+        PricingEditMode.review => 'مراجعة الاقتراح',
+        PricingEditMode.unavailable => 'التعديل غير متاح',
+      };
+    }
     if (pricing.busy) return 'جارٍ التحميل';
     if (pricing.error != null) return 'تعذر التحميل';
     if (key.startsWith('control-pricing-base-')) {
       final index = int.parse(key.split('-').last);
-      final rule = pricing.ruleAt(index);
-      return rule == null ? 'غير متاح' : 'سعر البداية ${_money(rule.baseFare)}';
+      final rule = pricing.ruleAt(index) ?? pricing.latestAt(index);
+      if (rule == null) return 'غير متاح';
+      if (rule.pendingChange != null) return '${_money(rule.baseFare)} • تعديل بانتظار الاعتماد';
+      if (!rule.enabled) return 'متوقف';
+      return pricing.ruleAt(index) == null ? '${_money(rule.baseFare)} • يسري ${pricingDay(rule.effectiveFrom)}'
+          : 'سعر البداية ${_money(rule.baseFare)}';
     }
-    if (key == 'control-pricing-waiting' || key == 'control-pricing-peak') {
+    if (const ['control-pricing-waiting', 'control-pricing-peak', 'control-pricing-commission'].contains(key)) {
       final rows = [for (var i = 0; i < 3; i++) pricing.ruleAt(i)];
-      if (rows.any((r) => r == null)) return 'غير متاح';
-      if (key == 'control-pricing-waiting') {
-        final values = rows.map((r) => r!.waitingPerMinute.minorUnits).toSet();
-        return values.length == 1 ? '${_money(rows.first!.waitingPerMinute)} / دقيقة' : 'حسب الفئة';
-      }
-      final values = rows.map((r) => r!.peakMultiplierBasisPoints).toSet();
-      return values.length == 1 ? _pricingMultiplier(values.single) : 'حسب الفئة';
+      if (rows.any((r) => r == null)) return key == 'control-pricing-commission' ? 'تعديل عمولة المنصة' : 'غير متاح';
+      String one(Iterable<String> values) => values.toSet().length == 1 ? values.first : 'حسب الفئة';
+      return one(rows.map((r) => switch (key) {
+        'control-pricing-waiting' => '${_money(r!.waitingPerMinute)} / دقيقة',
+        'control-pricing-peak' => _pricingMultiplier(r!.peakMultiplierBasisPoints),
+        _ => '${plainNumber(r!.commissionBasisPoints, 2)}% من أجرة الرحلة',
+      }));
     }
-    final rule = pricing.selected;
+    final rule = _pricingEdit?.rule;
     if (rule == null) return '—';
+    final start = _pricingEdit!.mode == PricingEditMode.edit ? _commissionStart : _pricingEdit!.shown!.effectiveFrom;
     return switch (key) {
-      'control-pricing-category' => _pricingLabels[pricing.selectedIndex!],
-      'control-pricing-detail-base' => _money(rule.baseFare),
-      'control-pricing-detail-km' => _money(rule.perKm),
-      'control-pricing-detail-minute' => _money(rule.perMinute),
-      'control-pricing-detail-minimum' => _money(rule.minimumFare),
-      'control-pricing-detail-peak' => _pricingMultiplier(rule.peakMultiplierBasisPoints),
+      'control-pricing-category' || 'control-commission-category' => _pricingLabels[_pricingIndex],
+      'control-commission-city' => rule.zoneName ?? 'نطاق الخدمة',
+      'control-commission-start' => start == null ? 'اختر تاريخاً' : pricingDay(start),
       _ => '—',
     };
+  }
+
+  Future<DateTime?> _choosePricingStart(BuildContext c) {
+    final now = DateTime.now(), earliest = _pricingEdit!.rule!.effectiveFrom;
+    return chooseFrom(c, 'بداية السريان', [
+      for (final (days, label) in const [(1, 'غدًا'), (2, 'بعد يومين'), (3, 'بعد 3 أيام'), (7, 'بعد أسبوع'), (14, 'بعد أسبوعين'), (30, 'بعد 30 يومًا')])
+        if (!pricingStart(now, days).isBefore(earliest)) (pricingStart(now, days), '$label • ${pricingDay(pricingStart(now, days))}'),
+    ]);
+  }
+
+  /// Screens 30 and 58: propose a change, or decide on a colleague's proposal.
+  Future<bool> _activatePricing(BuildContext c, int screen, ScreenAction action) async {
+    final edit = _pricingEdit!, rule = edit.rule;
+    if (edit.busy) return true;
+    if (rule == null) { _notice(c, 'ارجع إلى قواعد التسعير وحدّثها'); return true; }
+    if (action.id == 'control-58-category') {
+      final index = await chooseFrom(c, 'الفئة', [for (var i = 0; i < 3; i++) if (_controlPricing?.latestAt(i) != null) (i, _pricingLabels[i])]);
+      if (index != null && _currentRoute(c)) { _beginPricing(index); notifyListeners(); }
+      return true;
+    }
+    if (action.id == 'control-58-start') {
+      if (edit.mode != PricingEditMode.edit) return true;
+      final start = await _choosePricingStart(c);
+      if (start != null && identical(edit.rule, rule)) { _commissionStart = start; notifyListeners(); }
+      return true;
+    }
+    final current = pricingInput(rule);
+    switch (edit.mode) {
+      case PricingEditMode.unavailable: _notice(c, 'ليست لديك صلاحية تعديل التسعير');
+      case PricingEditMode.waiting:
+        _notice(c, 'أرسلتَ هذا التعديل، ويعتمده مدير آخر قبل ${pricingDay(edit.pending!.expiresAt)}');
+      case PricingEditMode.review:
+        final change = edit.pending!;
+        final answer = await confirmPricing(c, 'اعتماد تعديل ${_pricingLabels[_pricingIndex]}', [
+          if (change.requesterName case final name?) 'اقترحه: $name',
+          ...pricingDifferences(current, change.input), 'يسري من ${pricingDay(change.input.effectiveFrom)}',
+        ], const [('approve', 'اعتماد التعديل'), ('counter', 'اقتراح قيم أخرى')]);
+        if (answer == null || !_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        if (answer == 'counter') { edit.counter(); _fillPricing(); notifyListeners(); return true; }
+        final done = await edit.approve();
+        if (!_currentRoute(c)) return true;
+        if (!done) { _notice(c, edit.error ?? 'تعذر اعتماد التعديل'); return true; }
+        _backToPricing(c);
+        _go(c, 49);
+      case PricingEditMode.edit:
+        final values = _pricingValues(current);
+        for (final e in _pricingFields.entries) {
+          if ((e.key == 'control-commission-rate') != (screen == 58)) continue;
+          final value = scaledNumber(field(e.key).text, e.value.$2);
+          if (value == null || screen == 58 && value > 10000 || e.value.$3 == 4 && (value < 10000 || value > 100000)) {
+            _notice(c, '${e.value.$1}: ${screen == 58 ? 'أدخل نسبة من 0 إلى 100' : e.value.$3 == 4 ? 'أدخل رقمًا من 1 إلى 10' : 'أدخل رقمًا صحيحًا'}');
+            return true;
+          }
+          values[e.value.$3] = value;
+        }
+        Money money(int units) => Money(minorUnits: units, currency: 'YER');
+        PricingRuleInput next(DateTime start) => PricingRuleInput(baseFare: money(values[0]), perKm: money(values[1]), perMinute: money(values[2]),
+          minimumFare: money(values[3]), waitingPerMinute: current.waitingPerMinute, peakMultiplierBasisPoints: values[4],
+          commissionBasisPoints: values[5], effectiveFrom: start, enabled: current.enabled);
+        if (pricingDifferences(current, next(current.effectiveFrom)).isEmpty) { _notice(c, 'لم تتغير أي قيمة'); return true; }
+        final start = screen == 58 ? _commissionStart : await _choosePricingStart(c);
+        if (!_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        if (start == null) { if (screen == 58) _notice(c, 'اختر تاريخ التفعيل'); return true; }
+        final input = next(start);
+        final answer = await confirmPricing(c, 'مراجعة تعديل ${_pricingLabels[_pricingIndex]}', [
+          ...pricingDifferences(current, input), 'يسري من ${pricingDay(start)} بعد اعتماد مدير آخر',
+        ], const [('send', 'إرسال للاعتماد')]);
+        if (answer == null || !_currentRoute(c) || !identical(edit.rule, rule)) return true;
+        final done = await edit.propose(input);
+        if (!_currentRoute(c)) return true;
+        _notice(c, done ? 'أُرسل التعديل، ولن يسري قبل أن يعتمده مدير آخر' : edit.error ?? 'تعذر إرسال التعديل');
+        if (done) _backToPricing(c);
+    }
+    return true;
+  }
+
+  void _backToPricing(BuildContext c) {
+    Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name == '/screen/13');
+    unawaited(_controlPricing!.load());
   }
 
   String _pricingMultiplier(int basisPoints) =>
@@ -2525,7 +2658,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return _replacement(original, _inboxSlots?.textFor(key, offset: _noticeOffset) ?? '');
     }
     if (key.startsWith('category-')) return _replacement(original, _categoryText(key));
-    if (key.startsWith('control-pricing-')) return _replacement(original, _controlPricingText(key));
+    if (key.startsWith('control-pricing-') || key.startsWith('control-commission-')) return _pricingValue(key, original);
     if (key.startsWith('fare-')) {
       final slots = _fareSlots;
       if (key == 'fare-empty-title' || key == 'fare-empty-description') {
@@ -2932,7 +3065,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (role == 'control' && _controlPricing != null) {
       if (screen == 13) {
         _controlPricing!.load();
-      } else if (screen != 30) {
+      } else if (![30, 58, 49].contains(screen)) {
         _controlPricing!.reset();
       }
     }
@@ -3114,6 +3247,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(_account?.captain!=null&&!_account!.restoring&&screen.number==39)return [...list,
       const ScreenAction('control-39-reason','السبب',Rect.fromLTWH(20,218,350,75),39),
       const ScreenAction('control-39-period','المدة',Rect.fromLTWH(20,310,350,75),39)];
+    if(role=='control'&&screen.number==58)return [...list,
+      const ScreenAction('control-58-category','الفئة',Rect.fromLTWH(20,217,350,75),58),
+      const ScreenAction('control-58-start','تاريخ التفعيل',Rect.fromLTWH(20,399,350,75),58)];
     if(_audit!=null&&screen.number==75)return [...list,
       const ScreenAction('control-75-value-before','القيمة السابقة كاملة',Rect.fromLTWH(20,272,350,65),75),
       const ScreenAction('control-75-value-after','القيمة الجديدة كاملة',Rect.fromLTWH(20,348,350,65),75)];
@@ -3794,15 +3930,22 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           'control-13-fig-19:2274': 1,
           'control-13-fig-19:2276': 2,
         }[action.id];
-        if (index != null && _controlPricing?.select(index) == true) {
+        if (index != null && _beginPricing(index)) {
           _go(c, 30);
+        } else if (index == null && action.id != 'control-13-fig-32:2830') {
+          // Waiting price and peak factor belong to each category's own rule.
+          _notice(c, action.label == 'سعر الانتظار' ? 'تعديل سعر الانتظار غير متاح بعد' : 'افتح الفئة لتعديل معامل الذروة');
+        } else if (index == null && [0, 1, 2].any(_beginPricing)) {
+          _go(c, 58);
         } else {
-          _notice(c, 'هذه البيانات أو التعديلات غير متاحة بعد');
+          _notice(c, 'بيانات التسعير غير متاحة');
         }
         return true;
       }
-      if (screen == 30 && t != null) {
-        _notice(c, 'عرض فقط؛ تعديل التسعير غير متاح بعد');
+      if ((screen == 30 || screen == 58) && t != null) return _activatePricing(c, screen, action);
+      if (screen == 49 && _pricingEdit?.rule != null) {
+        // Saved settings are reviewed on the refreshed pricing list.
+        Navigator.of(c).pop();
         return true;
       }
     }
@@ -4212,6 +4355,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _devicePickup?.dispose();
     _controlPricing?.removeListener(_changed);
     _controlPricing?.dispose();
+    _pricingEdit?.removeListener(_changed);
+    _pricingEdit?.dispose();
     _cashBooking?.removeListener(_changed);
     _cashBooking?.dispose();
     _ratings?.removeListener(_changed);
