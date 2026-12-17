@@ -1,8 +1,9 @@
-import '../administration/service_settings.dart' show settingNames;
+import '../administration/setting_text.dart' show settingNames;
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/error_message.dart';
+export '../shared/yemen_time.dart' show auditTime;
 
 /// Read-only pages of the server's immutable audit log, newest first.
 final class AuditLogController extends ChangeNotifier {
@@ -90,15 +91,6 @@ String auditTitle(AuditEvent e)=>switch((auditAction(e.action),settingNames[e.re
   (final action,final name?) when e.action.startsWith('setting.')=>'$action: $name',
   (final action,_)=>action,
 };
-
-/// Times are shown in Yemen time, which has no daylight saving.
-String auditTime(DateTime value,{DateTime? now}){
-  const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  final t=value.toUtc().add(const Duration(hours:3)),today=(now??DateTime.now()).toUtc().add(const Duration(hours:3));
-  final clock='${t.hour.toString().padLeft(2,'0')}:${t.minute.toString().padLeft(2,'0')}';
-  if(t.year==today.year&&t.month==today.month&&t.day==today.day)return clock;
-  return '${t.day} ${months[t.month-1]}${t.year==today.year?'':' ${t.year}'} • $clock';
-}
 
 /// One line for the card; the full stored value opens when the card is tapped.
 String auditValue(String action,String? value){

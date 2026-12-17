@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
-import '../payments/money_desk.dart';
 import '../shared/change_confirmation.dart';
-import '../staff/staff_sheets.dart' show chooseFrom;
+import '../shared/money_text.dart';
+import '../shared/choice_sheet.dart';
 
 /// The groups control 25 opens, each with its values in order. A value the server does not list
 /// belongs to a feature that is switched off, so it is not shown.

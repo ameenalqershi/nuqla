@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../authentication/application/auth_controller.dart';
 import '../../shared/error_message.dart';
-import '../../shared/proposal_controller.dart';
+import '../../proposals/proposal_controller.dart';
 
 /// A stored zone, a waiting change of it, or a proposed zone that does not exist yet.
 final class ZoneEntry {

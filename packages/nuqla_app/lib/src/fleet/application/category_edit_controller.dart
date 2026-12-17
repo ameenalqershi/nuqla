@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
-import '../../shared/proposal_controller.dart';
+import '../../proposals/proposal_controller.dart';
 
 /// A vehicle category change that a second staff member must approve.
 final class CategoryEditController extends ProposalController<VehicleCategory, VehicleCategoryInput> {

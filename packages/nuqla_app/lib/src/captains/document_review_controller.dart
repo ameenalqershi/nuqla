@@ -1,10 +1,9 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
 import '../shared/error_message.dart';
-import 'private_files.dart';
+import '../documents/private_files.dart';
 
 enum ApprovalResult{failed,documentsOnly,captain}
 

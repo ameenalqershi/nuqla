@@ -1,0 +1,241 @@
+import '../../authentication/presentation/sign_in_screens.dart';
+import '../../authentication/presentation/sign_out_screens.dart';
+import '../../captains/captain_documents_controller.dart';
+import '../../captains/captain_joining_controller.dart';
+import '../../captains/presentation/joining_screens.dart';
+import '../../captains/presentation/own_document_screens.dart';
+import '../../device_location/captain_location_publisher.dart';
+import '../../dispatch/captain_dispatch_controller.dart';
+import '../../dispatch/presentation/captain_shift.dart';
+import '../../dispatch/presentation/captain_trip_screens.dart';
+import '../../dispatch/presentation/duty_screens.dart';
+import '../../dispatch/presentation/homeward_screens.dart';
+import '../../dispatch/presentation/offer_screens.dart';
+import '../../documents/document_picker.dart';
+import '../../finance/captain_insight.dart';
+import '../../finance/cash_earnings_controller.dart';
+import '../../finance/expense_desk.dart';
+import '../../finance/presentation/earnings_screens.dart';
+import '../../finance/presentation/expense_screens.dart';
+import '../../finance/presentation/performance_screens.dart';
+import '../../finance/presentation/settlement_screens.dart';
+import '../../finance/settlement_desk.dart';
+import '../../fleet/application/captain_duty_controller.dart';
+import '../../geography/application/location_search_controller.dart';
+import '../../geography/application/zone_desk.dart';
+import '../../geography/presentation/zone_screens.dart';
+import '../../notifications/application/notice_inbox_controller.dart';
+import '../../notifications/presentation/inbox_screens.dart';
+import '../../payments/money_desk.dart';
+import '../../payments/presentation/captain_payment_screens.dart';
+import '../../profiles/account_privacy.dart';
+import '../../profiles/application/profile_controller.dart';
+import '../../profiles/data/preferences_repository.dart';
+import '../../profiles/data/profile_repository.dart';
+import '../../profiles/presentation/preference_screens.dart';
+import '../../profiles/presentation/privacy_screens.dart';
+import '../../profiles/presentation/profile_screens.dart';
+import '../../promotions/promotion_desk.dart';
+import '../../promotions/presentation/promotion_screens.dart';
+import '../../safety/safety_desk.dart';
+import '../../safety/presentation/safety_screens.dart';
+import '../../shell/screen_feature.dart';
+import '../../shell/switched_off_slots.dart';
+import '../../support/presentation/captain_support_screens.dart';
+import '../../trips/presentation/rating_screens.dart';
+import '../../trips/presentation/trip_history_screens.dart';
+import '../../trips/presentation/trip_poller.dart';
+import '../../trips/presentation/trip_tracking_screens.dart';
+import '../../trips/trip_history_controller.dart';
+import '../../trips/trip_rating_controller.dart';
+import '../../trips/viewed_trip.dart';
+import '../../wallets/wallet_read_controller.dart';
+import '../../wallets/presentation/wallet_screens.dart';
+import 'app_composition.dart';
+
+/// The 53 original captain screens.
+final class CaptainComposition extends AppComposition {
+  CaptainComposition(super.dependencies, super.redraw) : super(role: 'captain');
+
+  static const _targets = {15, 20, 21, 45, 53};
+
+  @override
+  bool opens(int? target) => target == null || _targets.contains(target);
+
+  @override
+  List<ScreenFeature> compose() {
+    final d = dependencies, client = d.sessionApi;
+    final profile = shell.watch(ProfileController(ProfileRepository(d.api)));
+    shell.holdFieldsWhile(() => profile.busy);
+    final profiles = ProfileScreens(shell, profile, trustedPhoneScreens: d.enableSafety ? const {18} : const {});
+    final wallet = shell.watch(WalletReadController(d.api, auth, 'captain'));
+
+    final shift = _shift();
+    final history = d.enableTripHistory ? shell.watch(TripHistoryController(auth, client, 'captain')) : null;
+    final viewed = ViewedTrip(history: history);
+    final insight = d.enableSettlements ? shell.watch(CaptainInsight(auth, client)) : null;
+    String? endedTrip() => shift.trackedTrip?.status == 'completed' ? shift.trackedTrip!.id : null;
+    if (insight != null) {
+      // The money of a trip is read as soon as the trip ends.
+      shift.dispatch?.addListener(() {
+        if (!viewed.fromHistory) insight.loadTrip(endedTrip());
+      });
+    }
+    final ratings = RatingScreens(
+      shell,
+      d.enableTripRatings ? shell.watch(TripRatingController(auth, client, 'captain')) : null,
+      viewed,
+      gate,
+    );
+    final tracking = d.enableTripTracking
+        ? TripTrackingScreens(
+            shell,
+            shift,
+            foreground: foreground,
+            sessionApi: client,
+            showsMap: d.enableGoogleTripMap,
+            mapBuilder: d.tripMapBuilder,
+          )
+        : null;
+    final picker = d.documentImages == null ? null : DocumentPicker(shell, d.documentImages!);
+    final support = d.enableSupport
+        ? CaptainSupportScreens(
+            shell,
+            shell.watch(d.supportDesk()),
+            picker!,
+            dial: d.dial,
+            viewedTrip: () => viewed.trip,
+          )
+        : null;
+    final safety = d.enableSafety
+        ? SafetyScreens(
+            shell,
+            shell.watch(SafetyDesk(auth, client)),
+            trip: () => shift.trackedTrip,
+            trustedPhone: () => profile.profile?.emergencyPhone,
+            callSupport: (c) async =>
+                support == null ? shell.notice(c, 'رقم الدعم غير متاح الآن') : await support.contact(c),
+            dial: d.dial,
+            openLink: d.openLink,
+          )
+        : null;
+    final trips = CaptainTripScreens(
+      shell,
+      shift,
+      ratings: ratings,
+      tracking: tracking,
+      money: insight?.tripMoney,
+      callText: safety == null ? null : () => safety.text('safety-call-rider'),
+      reportsNoShow: d.enableReportedNoShow,
+    );
+
+    return [
+      SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
+      if (d.enablePayments) CaptainPaymentScreens(shell, shell.watch(CaptainMoney(auth, client))),
+      if (d.enableSettlements) SettlementScreens(shell, shell.watch(SettlementDesk(auth, client))),
+      if (d.enablePromotions) PromotionScreens(shell, shell.watch(PromotionDesk(auth, client)), openLink: d.openLink),
+      if (d.enableZones)
+        ZoneScreens(
+          shell,
+          shell.watch(ZoneDesk(auth, client)),
+          shell.watch(ZoneEditController(auth, client)),
+          openLink: d.openLink,
+        ),
+      if (d.enableSettlements) ExpenseScreens(shell, shell.watch(ExpenseDesk(auth, client))),
+      if (d.enableHomeward && shift.duty != null)
+        HomewardScreens(shell, shift, shift.duty!, shell.watch(LocationSearchController(d.api))),
+      if (d.enableAccountPrivacy) PrivacyScreens(shell, shell.watch(AccountPrivacy(auth, client)), profiles, wallet),
+      ?safety,
+      ?support,
+      if (d.enableCaptainRegistration)
+        JoiningScreens(
+          shell,
+          shell.watch(CaptainJoiningController(auth, client, d.privateFiles, scanInterval: d.documentScanInterval)),
+          picker!,
+        ),
+      if (d.enableCaptainDocuments)
+        OwnDocumentScreens(
+          shell,
+          shell.watch(
+            CaptainDocumentsController(
+              auth,
+              client,
+              d.privateFiles,
+              d.documentKindLabels,
+              d.vehicleDocumentKinds,
+              scanInterval: d.documentScanInterval,
+            ),
+          ),
+          picker!,
+          refusals: d.documentRejectionReasons,
+        ),
+      WalletScreens(shell, wallet),
+      InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
+      ratings,
+      TripHistoryScreens(
+        shell,
+        viewed,
+        ratings: ratings,
+        reports: support != null,
+        captainMoney: insight?.tripMoney,
+        onOpened: (trip) {
+          if (trip.status == 'completed') insight?.loadTrip(trip.id, again: true);
+        },
+      ),
+      SignOutScreens(shell),
+      PreferenceScreens(shell, PreferencesRepository(d.api)),
+      OfferScreens(shell, shift),
+      trips,
+      ?tracking,
+      if (insight != null) PerformanceScreens(insight, endedTrip: endedTrip),
+      DutyScreens(shell, shift, insight: insight),
+      EarningsScreens(d.enableCashEarnings ? shell.watch(CashEarningsController(d.api, auth)) : null),
+      profiles,
+      if (d.tripPollInterval case final interval?)
+        TripPoller(
+          shell,
+          interval: interval,
+          foreground: foreground,
+          screens: const {3, 4, 5, 6, 7},
+          paused: (_) => shift.recovery.running,
+          poll: trips.poll,
+        ),
+      const SwitchedOffSlots(),
+    ];
+  }
+
+  CaptainShift _shift() {
+    final d = dependencies;
+    if (!d.enableCashCycle) return CaptainShift(shell, recovers: false);
+    final source = d.locationSource, policy = d.locationPolicy;
+    return CaptainShift(
+      shell,
+      recovers: d.enableTripRecovery,
+      duty: shell.watch(CaptainDutyController(d.api, auth)),
+      dispatch: shell.watch(
+        CaptainDispatchController(
+          d.api,
+          auth,
+          scopedApi: d.enableTripRecovery ? d.sessionApi : null,
+          cashJournal: d.cashConfirmationJournal,
+          commandJournal: d.captainCommandJournal,
+        ),
+      ),
+      gps: source == null || policy == null
+          ? null
+          : shell.watch(
+              CaptainLocationPublisher(
+                d.sendCaptainLocation,
+                auth,
+                source,
+                policy,
+                // The meter only trusts a trip that the server still runs.
+                verifyMeteredTrip: (session, id) async {
+                  final trip = await d.sessionApi(session).getTrip(id: id);
+                  return trip.id == id && trip.captainId == session.actorId && trip.status == 'inProgress';
+                },
+              ),
+            ),
+    );
+  }
+}

@@ -1,0 +1,248 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
+import '../../device_location/google_trip_map.dart';
+import '../../shared/list_filter.dart';
+import '../../shared/list_handoff.dart';
+import '../../shared/money_text.dart';
+import '../../shared/yemen_time.dart';
+import '../../shell/screen_feature.dart';
+import '../../shell/screen_shell.dart';
+import '../../shell/slot_text.dart';
+import '../trip_history_controller.dart';
+import '../trip_text.dart';
+import 'operator_cancellation.dart';
+
+/// All trips on the original control 3, one of them on 4 and 40, and its
+/// events on 69.
+final class ControlTripScreens extends ScreenFeature {
+  ControlTripScreens(
+    this.shell,
+    this.handoff,
+    this.trips, {
+    this.cancellation,
+    required this.mayReassign,
+    this.safety = false,
+  });
+
+  final ScreenShell shell;
+  final ListHandoff handoff;
+
+  /// Null while trips are not read here; then nothing is shown or opened.
+  final TripHistoryController? trips;
+  final OperatorCancellation? cancellation;
+  final bool Function(Trip?) mayReassign;
+  final bool safety;
+
+  static const _screens = [3, 4, 40, 62, 69];
+  static const _cancelRow = 'control-40-local-5-69-20-272', _proceed = 'control-40-local-5-69-20-754';
+  int _eventOffset = 0;
+  static const _rows = {
+    'control-03-fig-19:2208': 0,
+    'control-03-fig-19:2210': 1,
+    'control-03-fig-19:2212': 2,
+    'control-03-fig-19:2214': 3,
+    'control-03-fig-19:2216': 4,
+  };
+  Trip? _rowAt(int index) {
+    final rows = trips?.rows ?? const <Trip>[];
+    return index >= 0 && index < rows.length ? rows[index] : null;
+  }
+
+  String _title(Trip trip) => '${trip.referenceNumber} • ${tripStatusText(trip)}';
+  String _eventStatus(String status) => switch (status) {
+    'searching' => 'تم الحجز',
+    'assigned' => 'قبول الكابتن',
+    'arriving' => 'الكابتن في الطريق',
+    'arrived' => 'الوصول للراكب',
+    'inProgress' => 'بدء الرحلة',
+    'completed' => 'إنهاء الرحلة',
+    'cancelled' => 'إلغاء الرحلة',
+    'noShow' => 'بلاغ عدم حضور',
+    _ => 'حالة غير متاحة',
+  };
+
+  @override
+  Widget? value(String key, Text original) => key.startsWith('control-trip-') ? slotText(original, _text(key)) : null;
+
+  String _text(String key) {
+    final t = trips?.selected;
+    switch (key) {
+      case 'control-trip-list-scope':
+        return trips?.canList == true
+            ? trips!.filter.summary(tripStates, 'ضمن صلاحياتك • كل الفترات')
+            : 'الرحلات غير متاحة';
+      case 'control-trip-management-unavailable':
+        return 'الإجراء غير متاح';
+      case 'control-trip-cancel-state':
+        return cancellation?.stateText(t) ?? 'الإجراء غير متاح';
+      case 'control-trip-proceed':
+        return cancellation?.proceedText(t) ?? 'متابعة الإجراء';
+      case 'control-trip-reassign-state':
+        return mayReassign(t) ? 'للطلبات المؤهلة' : 'الإجراء غير متاح';
+    }
+    if (key.startsWith('control-trip-row-') || key.startsWith('control-trip-sub-')) return _rowText(key);
+    if (key.startsWith('control-trip-event-')) return _eventText(key);
+    if (t == null) return key == 'control-trip-reference' ? 'الرحلة غير متاحة' : '—';
+    return switch (key) {
+      'control-trip-reference' => 'الرحلة ${t.referenceNumber}',
+      'control-trip-status' => tripStatusText(t),
+      'control-trip-rider' => t.rider.displayName,
+      'control-trip-captain' => t.captain?.displayName ?? 'لم يُسند كابتن',
+      'control-trip-fare' =>
+        t.finalFare == null ? 'تقديري • ${moneyText(t.quote.amount)}' : 'نهائي • ${moneyText(t.finalFare!)}',
+      'control-trip-timeline-summary' => t.timeline.isEmpty ? 'لا توجد أحداث' : _event(t.timeline.last),
+      _ => '—',
+    };
+  }
+
+  String _rowText(String key) {
+    final index = int.tryParse(key.split('-').last) ?? -1, trip = _rowAt(index), x = trips;
+    final title = key.startsWith('control-trip-row-');
+    if (trip != null) return title ? _title(trip) : '${trip.pickup.label} ← ${trip.destination.label}';
+    if (!title || index != 0) return '';
+    if (x?.busy == true) return 'جارٍ تحميل الرحلات';
+    if (x?.error != null) return 'تعذر تحميل الرحلات';
+    return x?.canList == true ? 'لا توجد رحلات' : 'الرحلات غير متاحة';
+  }
+
+  String _event(TripStatusEvent event) =>
+      event.eventKind == 'assignment_released' ? 'تحرير الإسناد السابق' : _eventStatus(event.status);
+
+  String _eventText(String key) {
+    final index = (int.tryParse(key.split('-').last) ?? -1) + _eventOffset;
+    final timeline = trips?.selected?.timeline ?? const <TripStatusEvent>[];
+    if (index < 0 || index >= timeline.length) return '';
+    return key.startsWith('control-trip-event-time-')
+        ? yemenClock(timeline[index].occurredAt)
+        : _event(timeline[index]);
+  }
+
+  /// The position of a running trip is not read here, and the original picture
+  /// would look like one.
+  @override
+  Widget? mapSlot(BuildContext context, String key, Container original) => key != 'control-trip-map-04'
+      ? null
+      : SizedBox(
+          width: original.constraints!.maxWidth,
+          height: original.constraints!.maxHeight,
+          child: unavailableTripMap('الخريطة الحية غير متاحة'),
+        );
+
+  @override
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) {
+    final x = trips, number = screen.number, selected = x?.busy == true ? null : x?.selected;
+    if (!_screens.contains(number)) return shown;
+    if (number == 3) {
+      return [
+        for (final a in shown)
+          if (a.target == null || a.target == 62 && x?.canList == true)
+            a
+          else if (_rowAt(_rows[a.id] ?? -1) case final trip? when x!.canDetail && !x.busy)
+            ScreenAction(a.id, _title(trip), a.rect, 4, visible: a.visible),
+      ];
+    }
+    if (selected == null || number == 62 || number == 69)
+      return [
+        for (final a in shown)
+          if (a.target == null) a,
+      ];
+    if (number == 4)
+      return [
+        for (final a in shown)
+          if (a.target == null || a.target == 69 || a.target == 40) a,
+      ];
+    return [for (final a in shown) ?_manage(a, selected)];
+  }
+
+  /// One action of the original 40, or null when this trip does not allow it.
+  ScreenAction? _manage(ScreenAction a, Trip trip) {
+    final x = cancellation?.controller, quoted = x?.quoteFor(trip) != null;
+    if (a.target == null || a.target == 5 && !quoted && mayReassign(trip)) return a;
+    if (a.id == _cancelRow)
+      return x?.canQuote(trip) == true ? ScreenAction(a.id, 'إلغاء الرحلة', a.rect, a.target) : null;
+    if (a.id == _proceed && quoted) {
+      return x!.canConfirm(trip) ? ScreenAction(a.id, cancellation!.proceedText(trip), a.rect, a.target) : null;
+    }
+    return a.target == 69 || a.id == 'control-40-fig-19:2222' && safety ? a : null;
+  }
+
+  @override
+  void enter(BuildContext context, int screen) {
+    if (screen == 3) unawaited(trips?.load(handoff.takeTrips()));
+  }
+
+  @override
+  Future<bool> swipe(BuildContext c, int screen, double velocity) async {
+    if (screen != 3 && screen != 69) return false;
+    final x = trips;
+    if (x == null || velocity.abs() < 100 || !shell.here(c)) return true;
+    if (screen == 3) {
+      await (velocity < 0 ? x.next() : x.previous());
+      return true;
+    }
+    final count = x.selected?.timeline.length ?? 0;
+    if (velocity < 0 && _eventOffset + 5 < count) _eventOffset += 5;
+    if (velocity > 0) _eventOffset = (_eventOffset - 5).clamp(0, count);
+    shell.redraw();
+    return true;
+  }
+
+  @override
+  Set<int>? get pressScreens => const {1, 3, 4, 40, 62, 69};
+
+  @override
+  Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
+    final t = action.target;
+    if (screen == 1 && t == 3 && trips != null) return false;
+    if (!_screens.contains(screen)) return null;
+    if (t == null) return false;
+    final trip = trips?.selected;
+    if (screen == 3) {
+      final row = _rowAt(_rows[action.id] ?? -1);
+      if (row != null && action.label == _title(row)) await _open(c, row);
+    } else if (trip == null || screen != 4 && screen != 40) {
+      return true;
+    } else if (screen == 40 && action.id == _cancelRow) {
+      await cancellation?.choose(c, trip);
+    } else if (screen == 40 && action.id == _proceed && cancellation?.controller.quoteFor(trip) != null) {
+      await cancellation!.confirm(c, trip);
+    } else if (t == 69 || screen == 4 && t == 40 || screen == 40 && t == 5 && mayReassign(trip)) {
+      await _openSection(c, t);
+    }
+    return true;
+  }
+
+  Future<void> _open(BuildContext c, Trip row) async {
+    final h = trips;
+    if (h == null || !h.canDetail || h.busy || !shell.here(c)) return;
+    if (!await h.select(row)) {
+      if (shell.here(c)) shell.notice(c, h.error ?? 'الرحلة غير متاحة');
+      return;
+    }
+    if (!shell.here(c) || h.selected == null) return;
+    try {
+      await Navigator.of(c).pushNamed('/screen/4');
+    } finally {
+      if (!shell.disposed) {
+        h.clearSelection();
+        await h.load();
+      }
+    }
+  }
+
+  Future<void> _openSection(BuildContext c, int screen) async {
+    final h = trips;
+    if (h == null || !h.canDetail || h.busy || !shell.here(c)) return;
+    if (!await h.refreshSelected()) {
+      if (shell.here(c)) shell.notice(c, h.error ?? 'الرحلة غير متاحة');
+      return;
+    }
+    if (!shell.here(c) || h.selected == null) return;
+    _eventOffset = 0;
+    shell.redraw();
+    await Navigator.of(c).pushNamed('/screen/$screen');
+    if (shell.here(c) && !shell.disposed) await h.refreshSelected();
+  }
+}

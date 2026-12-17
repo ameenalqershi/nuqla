@@ -1,5 +1,5 @@
 import '../support/support_desk.dart';
-import '../captains/private_files.dart';
+import '../documents/private_files.dart';
 import '../notifications/application/push_registration_controller.dart';
 import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -19,7 +19,7 @@ import '../trips/trip_recovery.dart';
 export '../trips/trip_recovery.dart' show BookingJournal, PendingBooking, CancellationJournal, PendingCancellation, CashConfirmationJournal, PendingCashConfirmation, CaptainCommandJournal, PendingCaptainCommand;
 export '../device_location/captain_location_publisher.dart' show DeviceLocationSource, BackgroundTripLocationSource, CaptainLocationPolicy;
 import '../pricing/application/control_pricing_controller.dart';
-import '../dispatch/trip_reassignment_controller.dart';
+import '../shared/reasons.dart';
 export '../pricing/application/control_pricing_controller.dart' show ControlPricingScope;
 
 /// Qualification-only configuration. The caller must provide a pickup
@@ -47,43 +47,43 @@ final class AppDependencies {
     }
     this.tripPollInterval=poll;
     if(enableControlTripRead&&role!='control')throw ArgumentError('Control trip reads require the control role');
-    this.suspensionReasons=suspensionReasons??TripReassignmentController.parseReasons(
+    this.suspensionReasons=suspensionReasons??parseReasons(
         const String.fromEnvironment('NUQLA_SUSPENSION_REASONS'));
-    if(this.suspensionReasons.isNotEmpty&&(!enableControlCaptains||!TripReassignmentController.validReasons(this.suspensionReasons))) {
+    if(this.suspensionReasons.isNotEmpty&&(!enableControlCaptains||!validReasons(this.suspensionReasons))) {
       throw ArgumentError('Captain suspension requires control captains and valid reasons');
     }
-    this.reassignmentReasons=reassignmentReasons??TripReassignmentController.parseReasons(
+    this.reassignmentReasons=reassignmentReasons??parseReasons(
         const String.fromEnvironment('NUQLA_REASSIGNMENT_REASONS'));
     if(enableControlReassignment&&(!enableControlTripRead||
-        !TripReassignmentController.validReasons(this.reassignmentReasons))) {
+        !validReasons(this.reassignmentReasons))) {
       throw ArgumentError('Control reassignment requires control trip reads and configured reasons');
     }
-    this.documentKindLabels=documentKindLabels??TripReassignmentController.parseReasons(
+    this.documentKindLabels=documentKindLabels??parseReasons(
         const String.fromEnvironment('NUQLA_DOCUMENT_KINDS'));
-    if(enableControlCaptains&&!TripReassignmentController.validReasons(this.documentKindLabels)) {
+    if(enableControlCaptains&&!validReasons(this.documentKindLabels)) {
       throw ArgumentError('Control captains require configured document kind labels');
     }
-    this.documentRejectionReasons=documentRejectionReasons??TripReassignmentController.parseReasons(
+    this.documentRejectionReasons=documentRejectionReasons??parseReasons(
         const String.fromEnvironment('NUQLA_DOCUMENT_REJECTION_REASONS'));
     this.vehicleDocumentKinds=vehicleDocumentKinds??const String.fromEnvironment('NUQLA_VEHICLE_DOCUMENT_KINDS')
         .split(',').map((k)=>k.trim()).where((k)=>k.isNotEmpty).toSet();
     if(enableDocumentReview&&(!enableControlCaptains||
-        !TripReassignmentController.validReasons(this.documentRejectionReasons))) {
+        !validReasons(this.documentRejectionReasons))) {
       throw ArgumentError('Document review requires control captains and configured rejection reasons');
     }
     if(enableCaptainDocuments&&(role!='captain'||documentImages==null||
-        !TripReassignmentController.validReasons(this.documentKindLabels)||
+        !validReasons(this.documentKindLabels)||
         !this.documentKindLabels.keys.toSet().containsAll(this.vehicleDocumentKinds)||
-        !TripReassignmentController.validReasons(this.documentRejectionReasons))) {
+        !validReasons(this.documentRejectionReasons))) {
       throw ArgumentError('Captain documents require an image source, document kinds and rejection reasons');
     }
     if(enableSupport&&role!='control'&&documentImages==null)throw ArgumentError('Support requires an image source');
     if(enableStaffAccess&&role!='control')throw ArgumentError('Staff access requires the control role');
     if(enableCaptainRegistration&&!enableCaptainDocuments)throw ArgumentError('Captain registration requires captain documents');
-    this.operatorCancellationReasons=operatorCancellationReasons??TripReassignmentController.parseReasons(
+    this.operatorCancellationReasons=operatorCancellationReasons??parseReasons(
         const String.fromEnvironment('NUQLA_CONTROL_CANCELLATION_REASONS'));
     if(enableControlCancellation&&(!enableControlTripRead||
-        !TripReassignmentController.validReasons(this.operatorCancellationReasons))) {
+        !validReasons(this.operatorCancellationReasons))) {
       throw ArgumentError('Control cancellation requires control trip reads and configured reasons');
     }
     if(enableTripRatings&&(!enableCashCycle||!['rider','captain'].contains(role))) {
@@ -132,7 +132,7 @@ final class AppDependencies {
           taxiCategoryId:const String.fromEnvironment('NUQLA_TAXI_CATEGORY_ID'),
           familyCategoryId:const String.fromEnvironment('NUQLA_FAMILY_CATEGORY_ID'),
           confirmedPickup:(_)async=>null,
-          cancellationReasons:TripReassignmentController.parseReasons(
+          cancellationReasons:parseReasons(
               const String.fromEnvironment('NUQLA_RIDER_CANCELLATION_REASONS')));
       }
     }

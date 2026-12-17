@@ -1,10 +1,9 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
-import '../captains/document_upload.dart';
-import '../captains/private_files.dart';
+import '../documents/document_upload.dart';
+import '../documents/private_files.dart';
 import '../shared/error_message.dart';
 import 'application/support_ticket_commands.dart';
 import 'application/support_ticket_reader.dart';

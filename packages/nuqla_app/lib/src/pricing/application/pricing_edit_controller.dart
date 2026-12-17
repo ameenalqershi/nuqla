@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
-import '../../shared/proposal_controller.dart';
+import '../../proposals/proposal_controller.dart';
+import '../../shared/numbers.dart';
+export '../../shared/numbers.dart';
 
 /// A price or commission change that a second staff member must approve.
 final class PricingEditController extends ProposalController<PricingRule, PricingRuleInput> {
@@ -30,21 +32,6 @@ final class PricingEditController extends ProposalController<PricingRule, Pricin
 PricingRuleInput pricingInput(PricingRule r) => PricingRuleInput(baseFare: r.baseFare, perKm: r.perKm, perMinute: r.perMinute,
     minimumFare: r.minimumFare, waitingPerMinute: r.waitingPerMinute, peakMultiplierBasisPoints: r.peakMultiplierBasisPoints,
     commissionBasisPoints: r.commissionBasisPoints, effectiveFrom: r.effectiveFrom, enabled: r.enabled);
-
-/// A typed number with up to [places] decimals as an integer, or null.
-/// Arabic digits are accepted and nothing is rounded.
-int? scaledNumber(String text, int places) {
-  final plain = text.trim().replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}').replaceAll('٫', '.');
-  final match = RegExp('^([0-9]{1,9})(?:\\.([0-9]{1,$places}))?\$').firstMatch(plain);
-  return match == null ? null : int.parse(match[1]! + (match[2] ?? '').padRight(places, '0'));
-}
-
-/// The reverse of [scaledNumber], without useless zeros.
-String plainNumber(int value, int places) {
-  final digits = value.toString().padLeft(places + 1, '0'), split = digits.length - places;
-  final decimals = digits.substring(split).replaceFirst(RegExp(r'0+$'), '');
-  return decimals.isEmpty ? digits.substring(0, split) : '${digits.substring(0, split)}.$decimals';
-}
 
 /// Changes start at the beginning of a day in Yemen (UTC+3, no daylight saving).
 DateTime pricingStart(DateTime now, int days) {

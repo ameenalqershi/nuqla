@@ -3,6 +3,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../pricing/application/pricing_edit_controller.dart';
 import '../shared/error_message.dart';
+import '../shared/numbers.dart';
 
 /// The rules that choose which captains are offered a trip (original control screens 14 and 31).
 final class DispatchRulesController extends ChangeNotifier {

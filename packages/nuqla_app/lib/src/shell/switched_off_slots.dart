@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'screen_feature.dart';
+import 'slot_text.dart';
+
+/// The last feature of every app. A slot whose service is switched off says so;
+/// it never shows the sample value of the design as if it were real.
+final class SwitchedOffSlots extends ScreenFeature {
+  const SwitchedOffSlots();
+
+  static const _services = [
+    'risk-',
+    'epay-',
+    'settle-',
+    'expense-',
+    'zone-',
+    'fleet-',
+    'demand-',
+    'notice-',
+    'promo-',
+    'homeward-',
+    'rules-',
+    'privacy-',
+    'safety-',
+    'system-',
+    'security-',
+    'control-staff-',
+    'control-role-',
+    'control-rider-',
+    'control-filter-',
+    'captain-join-',
+    'captain-vehicle-',
+    'captain-document-',
+    'performance-unavailable',
+  ];
+
+  /// Facts the service does not provide at all.
+  static const _unknown = ['unavailable', 'current-location', 'recent-'];
+
+  @override
+  Widget? value(String key, Text original) {
+    if (key.startsWith('system-dot-')) {
+      return Text(
+        original.data ?? '',
+        textDirection: original.textDirection,
+        textAlign: original.textAlign,
+        style: original.style?.copyWith(color: const Color(0xFF9AAAB5)),
+      );
+    }
+    final text = _text(key, original.data ?? '');
+    return text == null ? null : slotText(original, text);
+  }
+
+  static String? _text(String key, String sample) {
+    // Only the first row of an empty list explains why it is empty.
+    if (key.startsWith('support-')) return key.endsWith('-0') || !key.contains('-row-') ? 'غير متاح' : '';
+    if (key.startsWith('control-audit-detail-')) return '—';
+    if (key.startsWith('control-audit-')) return key == 'control-audit-title-0' ? 'سجل التدقيق غير متاح' : '';
+    if (key == 'captain-join-submit' || key.startsWith('captain-document-title-')) return sample;
+    if (_unknown.any(key.startsWith)) return '—';
+    return _services.any(key.startsWith) ? 'غير متاح' : null;
+  }
+}
