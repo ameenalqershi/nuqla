@@ -211,6 +211,9 @@
       "paths": [
         "apps/control/lib/features/design/generated/screen_13.dart",
         "apps/control/lib/features/design/generated/screen_30.dart",
+        "apps/control/lib/features/design/generated/screen_49.dart",
+        "apps/control/lib/features/design/generated/screen_58.dart",
+        "apps/control/test/control_pricing_original_runtime_test.dart",
         "apps/rider/lib/features/design/generated/screen_04.dart",
         "apps/rider/lib/features/design/generated/screen_05.dart",
         "apps/rider/lib/features/design/generated/screen_06.dart",
@@ -229,9 +232,7 @@
         "packages/nuqla_app/test/control_pricing_controller_test.dart",
         "packages/nuqla_app/test/fare_options_controller_test.dart"
       ],
-      "claimedAt": "2026-12-13T03:50:12.269Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7782312805"
+      "claimedAt": "2026-12-13T03:50:12.269Z"
     },
     {
       "issue": 12,
