@@ -47,12 +47,14 @@
     },
     {
       "issue": 6,
-      "agent": "cus01-agent4-20261215-0034",
+      "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
         "backend/src/Nuqla.Application/Profiles/ProfileService.cs",
         "backend/tests/Nuqla.IntegrationTests/ProfileValidationTests.cs"
       ],
-      "claimedAt": "2026-12-14T21:35:47.424Z"
+      "claimedAt": "2026-12-14T21:35:47.424Z",
+      "recoveredFrom": "cus01-agent4-20261215-0034",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/6#issuecomment-7791200446"
     },
     {
       "issue": 7,
