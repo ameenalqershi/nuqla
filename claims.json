@@ -163,7 +163,9 @@
       "paths": [
         "apps/captain/lib/features/design/generated/screen_01.dart",
         "apps/captain/lib/features/design/generated/screen_21.dart",
+        "apps/captain/lib/features/design/generated/screen_29.dart",
         "apps/captain/test/captain_duty_original_runtime_test.dart",
+        "apps/captain/test/homeward_original_runtime_test.dart",
         "apps/control/lib/features/design/generated/screen_11.dart",
         "apps/control/lib/features/design/generated/screen_59.dart",
         "apps/control/test/control_category_original_runtime_test.dart",
