@@ -16,4 +16,6 @@ public sealed record PricingRule(
     [property: JsonPropertyName("version"), JsonRequired] long Version,
     [property: JsonPropertyName("waitingPerMinute"), JsonRequired] Money WaitingPerMinute,
     [property: JsonPropertyName("peakMultiplierBasisPoints"), JsonRequired] int PeakMultiplierBasisPoints,
-    [property: JsonPropertyName("effectiveFrom"), JsonRequired] DateTimeOffset EffectiveFrom);
+    [property: JsonPropertyName("effectiveFrom"), JsonRequired] DateTimeOffset EffectiveFrom,
+    [property: JsonPropertyName("pendingChange"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PricingProposal? PendingChange = null,
+    [property: JsonPropertyName("zoneName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ZoneName = null);

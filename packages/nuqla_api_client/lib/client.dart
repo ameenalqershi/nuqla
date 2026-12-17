@@ -946,6 +946,13 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/auth/admin/activate', authenticated: false, body: body.toJson());
     return StaffActivation.fromJson(result!);
   }
+  Future<Approval> requestPricingApproval({required PricingRuleInput body, required String id, required String idempotencyKey, required String ifMatch}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
+    WireValidator.requireParameter({"type":"string","minLength":1,"maxLength":128}, ifMatch, "If-Match");
+    final result = await _send('POST', '/api/v1/pricing-rules/${Uri.encodeComponent(id)}/approval-requests', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
+    return Approval.fromJson(result!);
+  }
   Future<AnalyticsSummary> getAnalyticsSummary({String? cityId, DateTime? from, DateTime? to}) async {
     if (cityId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, cityId, "cityId");
     if (from != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, from.toUtc().toIso8601String(), "from");

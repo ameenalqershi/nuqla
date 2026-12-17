@@ -241,6 +241,51 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_entries", "authorization");
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Authorization.ChangeProposal", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("ProposalId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ResourceVersion")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Kind", "ResourceId");
+
+                    b.HasIndex("RequesterId");
+
+                    b.ToTable("change_proposals", "authorization", t =>
+                        {
+                            t.HasCheckConstraint("ck_change_proposal", "\"ResourceVersion\" > 0 AND \"ExpiresAt\" > \"CreatedAt\" AND \"Digest\" ~ '^[0-9a-f]{64}$'");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Authorization.ResourceGrant", b =>
                 {
                     b.Property<Guid>("ActorId")
@@ -3142,6 +3187,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuoteId", "RiderId", "GrossFareMinor")
                         .HasPrincipalKey("Id", "RiderId", "AmountMinorUnits")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Authorization.ChangeProposal", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

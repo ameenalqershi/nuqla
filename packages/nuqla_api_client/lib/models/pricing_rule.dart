@@ -1,8 +1,9 @@
 // Generated transport model. Do not hand-edit.
 import '../wire_validator.dart';
 import 'money.dart';
+import 'pricing_proposal.dart';
 final class PricingRule {
-  const PricingRule({required this.id, required this.zoneId, required this.categoryId, required this.baseFare, required this.perKm, required this.perMinute, required this.minimumFare, required this.commissionBasisPoints, required this.enabled, required this.version, required this.waitingPerMinute, required this.peakMultiplierBasisPoints, required this.effectiveFrom});
+  const PricingRule({required this.id, required this.zoneId, required this.categoryId, required this.baseFare, required this.perKm, required this.perMinute, required this.minimumFare, required this.commissionBasisPoints, required this.enabled, required this.version, required this.waitingPerMinute, required this.peakMultiplierBasisPoints, required this.effectiveFrom, this.pendingChange, this.zoneName});
   final String id;
   final String zoneId;
   final String categoryId;
@@ -16,6 +17,8 @@ final class PricingRule {
   final Money waitingPerMinute;
   final int peakMultiplierBasisPoints;
   final DateTime effectiveFrom;
+  final PricingProposal? pendingChange;
+  final String? zoneName;
   factory PricingRule.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("PricingRule", json);
     return PricingRule(
@@ -32,6 +35,8 @@ final class PricingRule {
     waitingPerMinute: Money.fromJson(json["waitingPerMinute"] as Map<String, dynamic>),
     peakMultiplierBasisPoints: json["peakMultiplierBasisPoints"] as int,
     effectiveFrom: DateTime.parse(json["effectiveFrom"] as String),
+    pendingChange: json["pendingChange"] == null ? null : PricingProposal.fromJson(json["pendingChange"] as Map<String, dynamic>),
+    zoneName: json["zoneName"] == null ? null : json["zoneName"] as String,
   );
   }
   Map<String, dynamic> toJson() {
@@ -49,6 +54,8 @@ final class PricingRule {
     "waitingPerMinute": waitingPerMinute.toJson(),
     "peakMultiplierBasisPoints": peakMultiplierBasisPoints,
     "effectiveFrom": effectiveFrom.toUtc().toIso8601String(),
+    if (pendingChange != null) "pendingChange": pendingChange!.toJson(),
+    if (zoneName != null) "zoneName": zoneName!,
   };
     WireValidator.requireValid("PricingRule", json);
     return json;

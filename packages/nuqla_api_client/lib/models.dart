@@ -220,6 +220,7 @@ export 'models/pricing_rule_input.dart';
 export 'models/dispatch_rule_input.dart';
 export 'models/staff_activation_request.dart';
 export 'models/staff_activation.dart';
+export 'models/pricing_proposal.dart';
 export 'models/rider_admin_summary_page.dart';
 export 'models/field_error.dart';
 export 'models/route_geometry.dart';

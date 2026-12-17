@@ -875,7 +875,40 @@
         "currency": "YER"
       },
       "peakMultiplierBasisPoints": 2,
-      "effectiveFrom": "2026-12-13T01:00:00.000Z"
+      "effectiveFrom": "2026-12-13T01:00:00.000Z",
+      "pendingChange": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "requesterId": "12345678-1234-4234-8234-123456789abc",
+        "requesterName": "اختبار NUQLA",
+        "input": {
+          "baseFare": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "perKm": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "perMinute": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "minimumFare": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "waitingPerMinute": {
+            "minorUnits": 123456789,
+            "currency": "YER"
+          },
+          "peakMultiplierBasisPoints": 2,
+          "commissionBasisPoints": 2,
+          "effectiveFrom": "2026-12-13T01:00:00.000Z",
+          "enabled": true
+        },
+        "expiresAt": "2026-12-13T01:00:00.000Z"
+      },
+      "zoneName": "اختبار NUQLA"
     }
   },
   {
@@ -3701,7 +3734,40 @@
             "currency": "YER"
           },
           "peakMultiplierBasisPoints": 2,
-          "effectiveFrom": "2026-12-13T01:00:00.000Z"
+          "effectiveFrom": "2026-12-13T01:00:00.000Z",
+          "pendingChange": {
+            "id": "12345678-1234-4234-8234-123456789abc",
+            "requesterId": "12345678-1234-4234-8234-123456789abc",
+            "requesterName": "اختبار NUQLA",
+            "input": {
+              "baseFare": {
+                "minorUnits": 123456789,
+                "currency": "YER"
+              },
+              "perKm": {
+                "minorUnits": 123456789,
+                "currency": "YER"
+              },
+              "perMinute": {
+                "minorUnits": 123456789,
+                "currency": "YER"
+              },
+              "minimumFare": {
+                "minorUnits": 123456789,
+                "currency": "YER"
+              },
+              "waitingPerMinute": {
+                "minorUnits": 123456789,
+                "currency": "YER"
+              },
+              "peakMultiplierBasisPoints": 2,
+              "commissionBasisPoints": 2,
+              "effectiveFrom": "2026-12-13T01:00:00.000Z",
+              "enabled": true
+            },
+            "expiresAt": "2026-12-13T01:00:00.000Z"
+          },
+          "zoneName": "اختبار NUQLA"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -6963,6 +7029,77 @@
     "value": {
       "totpSecret": "اختبار NUQLA",
       "totpUri": "اختبار NUQLA"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "required",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "PricingProposal",
+    "variant": "full",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "requesterId": "12345678-1234-4234-8234-123456789abc",
+      "requesterName": "اختبار NUQLA",
+      "input": {
+        "baseFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perKm": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "perMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "minimumFare": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "waitingPerMinute": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "peakMultiplierBasisPoints": 2,
+        "commissionBasisPoints": 2,
+        "effectiveFrom": "2026-12-13T01:00:00.000Z",
+        "enabled": true
+      },
+      "expiresAt": "2026-12-13T01:00:00.000Z"
     }
   },
   {

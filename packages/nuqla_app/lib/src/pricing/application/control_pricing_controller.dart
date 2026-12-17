@@ -57,6 +57,7 @@ final class ControlPricingController extends ChangeNotifier {
   bool loaded = false;
   String? error;
   List<PricingRule?> _rows = const [null, null, null];
+  List<PricingRule?> _latest = const [null, null, null];
   int? _selected;
 
   bool get canRead => !_disposed && scope?.valid == true &&
@@ -70,6 +71,12 @@ final class ControlPricingController extends ChangeNotifier {
   PricingRule? ruleAt(int index) =>
       canRead && !busy && error == null && index >= 0 && index < 3
           ? _rows[index] : null;
+
+  /// The newest approved revision, which may start later. Use it for editing
+  /// and always show its start; [ruleAt] is the one in force.
+  PricingRule? latestAt(int index) =>
+      canRead && !busy && error == null && index >= 0 && index < 3
+          ? _latest[index] : null;
 
   int? get selectedIndex => _selected != null && ruleAt(_selected!) != null
       ? _selected : null;
@@ -95,6 +102,7 @@ final class ControlPricingController extends ChangeNotifier {
 
   void _clear() {
     _rows = const [null, null, null];
+    _latest = const [null, null, null];
     _selected = null;
     loaded = false;
   }
@@ -155,6 +163,7 @@ final class ControlPricingController extends ChangeNotifier {
       }
       if (!_current(generation)) return;
       final now = _now();
+      _latest = List.unmodifiable(matches.map((rows) => rows.length == 1 ? rows.single : null));
       _rows = List.unmodifiable(matches.map((rows) {
         if (rows.length != 1) return null;
         final rule = rows.single;

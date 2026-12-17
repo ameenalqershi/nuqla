@@ -220,6 +220,11 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('ID-02','anonymous','post','/auth/admin/activate','activateStaff','StaffActivationRequest','StaffActivation');
  replace('TransferRequest','quoteId:uuid');
  replace('TopUpRequest','quoteId:uuid');
+ define('PricingProposal','id:uuid requesterId:uuid requesterName?:str input:PricingRuleInput expiresAt:time');
+ extend('PricingRule','pendingChange?:PricingProposal zoneName?:str');
+ A('PRC-01','control','post','/pricing-rules/{id}/approval-requests','requestPricingApproval','PricingRuleInput','Approval',iv);
+ op('requestPricingApproval')['x-domain-invariants']=['Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation. A newer request replaces the pending one.'];
+ op('updatePricing')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member, once, with an audit entry.'];
  req('updatePricing','PricingRuleInput');req('updateDispatch','DispatchRuleInput');
  req('createTripContact','ContactTarget');
  res('getDashboard','OperationsDashboard');

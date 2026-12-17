@@ -6962,7 +6962,10 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "Apply only the exact unexpired change proposed by a different staff member, once, with an audit entry."
+        ]
       }
     },
     "/api/v1/offers": {
@@ -24484,6 +24487,176 @@
         }
       }
     },
+    "/api/v1/pricing-rules/{id}/approval-requests": {
+      "post": {
+        "operationId": "requestPricingApproval",
+        "tags": [
+          "PRC-01"
+        ],
+        "summary": "request Pricing Approval",
+        "x-roles": [
+          "control"
+        ],
+        "x-work-item": "PRC-01",
+        "x-implementation-status": "planned",
+        "x-control-permission": "prc-01.requestPricingApproval",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "validation_failed"
+            ]
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "authentication_required",
+              "invalid_or_expired_token"
+            ]
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "forbidden",
+              "resource_scope_denied"
+            ]
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "not_found"
+            ]
+          },
+          "409": {
+            "description": "State conflict or idempotency mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "state_conflict",
+              "idempotency_conflict"
+            ]
+          },
+          "412": {
+            "description": "Version mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "version_conflict"
+            ]
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "x-error-codes": [
+              "rate_limited"
+            ]
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricingRuleInput"
+              }
+            }
+          }
+        },
+        "x-domain-invariants": [
+          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation. A newer request replaces the pending one."
+        ]
+      }
+    },
     "/api/v1/dashboard/analytics": {
       "get": {
         "operationId": "getAnalyticsSummary",
@@ -29455,6 +29628,12 @@
           "effectiveFrom": {
             "type": "string",
             "format": "date-time"
+          },
+          "pendingChange": {
+            "$ref": "#/components/schemas/PricingProposal"
+          },
+          "zoneName": {
+            "type": "string"
           }
         },
         "required": [
@@ -34959,6 +35138,36 @@
         "required": [
           "totpSecret",
           "totpUri"
+        ]
+      },
+      "PricingProposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/PricingRuleInput"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "requesterId",
+          "input",
+          "expiresAt"
         ]
       },
       "RiderAdminSummaryPage": {
