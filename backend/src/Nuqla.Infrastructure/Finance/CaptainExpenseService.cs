@@ -43,9 +43,10 @@ public sealed class CaptainExpenseService(NuqlaDbContext db, IIdempotentCommand 
         {
             var last = Guid.TryParseExact(cursor, "N", out var id) ? await Own(actor).SingleOrDefaultAsync(x => x.Id == id, ct) : null;
             if (last is null) throw AppFault.Invalid("مؤشر الصفحة غير صالح");
-            rows = rows.Where(x => x.IncurredAt < last.IncurredAt || x.IncurredAt == last.IncurredAt && x.Id.CompareTo(last.Id) < 0);
+            rows = rows.Where(x => x.IncurredAt < last.IncurredAt || x.IncurredAt == last.IncurredAt &&
+                (x.CreatedAt < last.CreatedAt || x.CreatedAt == last.CreatedAt && x.Id.CompareTo(last.Id) < 0));
         }
-        var page = await rows.OrderByDescending(x => x.IncurredAt).ThenByDescending(x => x.Id).Take(limit + 1).ToListAsync(ct);
+        var page = await rows.OrderByDescending(x => x.IncurredAt).ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(limit + 1).ToListAsync(ct);
         return new(page.Take(limit).Select(Map).ToArray(), page.Count > limit ? page[limit - 1].Id.ToString("N") : null);
     }
 
