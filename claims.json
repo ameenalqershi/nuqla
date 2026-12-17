@@ -457,6 +457,7 @@
         "backend/src/Nuqla.Api/Payments",
         "backend/src/Nuqla.Application/Payments",
         "backend/src/Nuqla.Domain/Payments",
+        "backend/src/Nuqla.Infrastructure/Nuqla.Infrastructure.csproj",
         "backend/src/Nuqla.Infrastructure/Payments",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ElectronicMoneyConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PaymentConfiguration.cs",
