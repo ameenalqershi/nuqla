@@ -32,7 +32,9 @@ public sealed class TripBookingCommand(NuqlaDbContext db,TimeProvider clock,
         if(request.QuoteId==Guid.Empty || request.Pickup is null || request.Destination is null ||
             request.PaymentMethodId!=InitialCashPolicy.MethodId || !Regex.IsMatch(key,@"\A[!-~]{16,128}\z"))
             throw AppFault.Invalid("بيانات الحجز النقدي غير صحيحة");
-        if(request.CouponCode is not null)throw new AppFault(409,"quote_unavailable","الحجز بقسيمة غير متاح");
+        if((request.CouponCode is null)!=(request.CouponDiscount is null)||request.CouponCode is {} code&&
+            (string.IsNullOrWhiteSpace(code)||code.Length>128||request.CouponDiscount is not {Currency:"YER",MinorUnits:>0}))
+            throw AppFault.Invalid("بيانات القسيمة غير صحيحة");
         if(db.Database.CurrentTransaction is not null || db.ChangeTracker.HasChanges())
             throw new InvalidOperationException("Booking owns a clean transaction.");
         db.ChangeTracker.Clear();
@@ -102,8 +104,11 @@ public sealed class TripBookingCommand(NuqlaDbContext db,TimeProvider clock,
             tariff,quote.IssuedAt,quote.ExpiresAt-quote.IssuedAt);
         if(expected.AmountMinorUnits!=quote.AmountMinorUnits || expected.CommissionMinorUnits!=quote.CommissionMinorUnits)
             throw new AppFault(409,"quote_unavailable","تغيرت سياسة الأجرة؛ اطلب عرضاً جديداً");
-        var trip=await participant.StagePlainBookingAsync(actor,Guid.NewGuid(),quote.Id,request.PaymentMethodId,
-            current.Fare,limits.MaximumRouteAge,ct);
+        var trip=request.CouponCode is {} coupon
+            ?await participant.StageCouponBookingAsync(actor,Guid.NewGuid(),quote.Id,request.PaymentMethodId,
+                current.Fare,limits.MaximumRouteAge,coupon.Trim(),request.CouponDiscount!.MinorUnits,ct)
+            :await participant.StagePlainBookingAsync(actor,Guid.NewGuid(),quote.Id,request.PaymentMethodId,
+                current.Fare,limits.MaximumRouteAge,ct);
         if(current.Fare.AvailabilityValidUntil is not {} deadline || deadline<=clock.GetUtcNow())
             throw new AppFault(409,"quote_unavailable","انتهت صلاحية التوفر");
         var consumed=db.Set<StoredQuote>().Local.Single(q=>q.Id==quote.Id);

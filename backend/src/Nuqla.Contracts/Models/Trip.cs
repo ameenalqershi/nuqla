@@ -32,4 +32,5 @@ public sealed record Trip(
     [property: JsonPropertyName("waitStartedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? WaitStartedAt = null,
     [property: JsonPropertyName("cancellationReasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CancellationReasonCode = null,
     [property: JsonPropertyName("pickupDistanceMeters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? PickupDistanceMeters = null,
-    [property: JsonPropertyName("remainingDistanceMeters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RemainingDistanceMeters = null);
+    [property: JsonPropertyName("remainingDistanceMeters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RemainingDistanceMeters = null,
+    [property: JsonPropertyName("discount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? Discount = null);

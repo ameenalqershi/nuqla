@@ -176,7 +176,10 @@ public sealed class CoordinatedFareStorageTests
     [PostgresFact]
     public Task ReassignmentPreservesHistoryAndRequiresReplacementAcceptance()=>RunCashJourney(false,true);
 
-    private async Task RunCashJourney(bool reportNoShow,bool reassign=false)
+    [PostgresFact]
+    public Task CouponIsFundedByTheCompanyFromBookingToSettlement()=>RunCashJourney(false,coupon:true);
+
+    private async Task RunCashJourney(bool reportNoShow,bool reassign=false,bool coupon=false)
     {
         var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
         Assert.False(string.IsNullOrWhiteSpace(raw));
@@ -291,6 +294,7 @@ public sealed class CoordinatedFareStorageTests
                 configuration["CashCycle:MaximumReassignments"]="2";
                 configuration["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
             }
+            if(coupon)Promotions.CouponJourneyChecks.Configure(configuration);
             builder.Configuration.AddInMemoryCollection(configuration);
             builder.AddNuqla();
             Nuqla.Api.Messaging.MessagingComposition.AddTripNotices(builder.Services);
@@ -427,8 +431,8 @@ public sealed class CoordinatedFareStorageTests
             var selected = request with { CategoryId = a.Id };
             using (var noKey = await Post(quotePath, selected, token))
                 Assert.Equal(HttpStatusCode.BadRequest, noKey.StatusCode);
-            using (var coupon = await Post(quotePath, selected with { CouponCode = "TEST" }, token, Guid.NewGuid().ToString("N")))
-                Assert.Equal(HttpStatusCode.Conflict, coupon.StatusCode);
+            using (var refusedCoupon = await Post(quotePath, selected with { CouponCode = "TEST" }, token, Guid.NewGuid().ToString("N")))
+                Assert.Equal(HttpStatusCode.Conflict, refusedCoupon.StatusCode);
             var key = Guid.NewGuid().ToString("N");
             using var quoteResponse = await Post(quotePath, selected, token, key);
             quoteResponse.EnsureSuccessStatusCode();
@@ -476,6 +480,12 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(2, await verify.IdempotencyRecords.CountAsync(r => r.ActorId == rider.Id && r.OperationId == "quoteFare"));
             // Complete the real quote->cash booking transaction through HTTP.
             var booking=new BookingRequest(quote.Id,InitialCashPolicy.MethodId,io.Pickup,io.Destination);
+            if(coupon)
+            {
+                await Promotions.CouponJourneyChecks.OfferAsync(app.Services,client,operatorAccount.Id,token,quote,now,
+                    changed=>Book(booking with{CouponCode=changed.Code,CouponDiscount=changed.Discount},Guid.NewGuid().ToString("N"),token));
+                booking=booking with{CouponCode=Promotions.CouponJourneyChecks.Code,CouponDiscount=new(98,"YER")};
+            }
             async Task<HttpResponseMessage> Book(BookingRequest payload,string requestKey,string bearer)
             {
                 using var msg=new HttpRequestMessage(HttpMethod.Post,"/api/v1/trips"){Content=JsonContent.Create(payload)};
@@ -1220,7 +1230,7 @@ public sealed class CoordinatedFareStorageTests
             using(var obsoleteReplay=await RespondOffer(nextOffer.Id,"accept",captainToken,acceptKey))
                 Assert.Equal(HttpStatusCode.Conflict,obsoleteReplay.StatusCode);
             Trip third;
-            using(var thirdBooking=await Book(booking with{QuoteId=result.Quotes.Single(q=>q.CategoryId==b.Id).Id},
+            using(var thirdBooking=await Book(booking with{QuoteId=result.Quotes.Single(q=>q.CategoryId==b.Id).Id,CouponDiscount=coupon?new(148,"YER"):null},
                 Guid.NewGuid().ToString("N"),token))
             {
                 thirdBooking.EnsureSuccessStatusCode();
@@ -1475,7 +1485,7 @@ public sealed class CoordinatedFareStorageTests
                 cash.Headers.Add("Idempotency-Key",Guid.NewGuid().ToString("N"));
                 using var response=await client.SendAsync(cash);
                 response.EnsureSuccessStatusCode();
-                Assert.Equal(completed.FinalFare,wire.Decode<TripCashConfirmation>(await response.Content.ReadAsStringAsync()).Amount);
+                Assert.Equal(new Money(completed.FinalFare!.MinorUnits-(completed.Discount?.MinorUnits??0),"YER"),wire.Decode<TripCashConfirmation>(await response.Content.ReadAsStringAsync()).Amount);
             }
             using(var read=new HttpRequestMessage(HttpMethod.Get,$"/api/v1/trips/{fourth.Id}"))
             {
@@ -1499,9 +1509,17 @@ public sealed class CoordinatedFareStorageTests
                 receiptResponse.EnsureSuccessStatusCode();
                 Assert.True(receiptResponse.Headers.CacheControl?.NoStore);
                 var receipt=wire.Decode<TripReceipt>(await receiptResponse.Content.ReadAsStringAsync());
-                Assert.Equal(completed.FinalFare,receipt.Paid);
+                Assert.Equal(completed.FinalFare,receipt.Fare);
+                Assert.Equal(completed.FinalFare.MinorUnits-receipt.Discount.MinorUnits,receipt.Paid.MinorUnits);
                 Assert.Equal("NU-R-"+fourth.Id.ToString("N"),receipt.ReceiptNumber);
-                Assert.Equal(0,receipt.Discount.MinorUnits);
+                Assert.Equal(coupon?98:0,receipt.Discount.MinorUnits);
+            }
+            if(coupon)
+            {
+                Assert.Equal(new Money(98,"YER"),completed.Discount);
+                await Promotions.CouponJourneyChecks.SettleAsync(Context,app.Services,client,clock,token,captainToken,fourth.Id,
+                    fourthOffer.CaptainId,expectedFare.AmountMinorUnits,expectedFare.CommissionMinorUnits);
+                return;
             }
             async Task<HttpResponseMessage> Rate(Guid id,string bearer,string key,TripRating rating)
             {

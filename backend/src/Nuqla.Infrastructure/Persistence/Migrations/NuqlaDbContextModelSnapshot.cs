@@ -957,7 +957,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cash_remittances", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_cash_remittance", " \"AmountMinor\">=0 AND \"Method\" IN ('transfer','wallet','office') AND length(\"Reference\") BETWEEN 3 AND 60 AND \"RecordedBy\"<>\"CaptainId\" ");
+                            t.HasCheckConstraint("ck_cash_remittance", " \"Method\" IN ('transfer','wallet','office') AND length(\"Reference\") BETWEEN 3 AND 60 AND \"RecordedBy\"<>\"CaptainId\" ");
                         });
                 });
 
@@ -1062,6 +1062,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<long>("BonusMinor")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("CaptainId")
                         .HasColumnType("uuid");
 
@@ -1070,6 +1073,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("GrossMinor")
                         .HasColumnType("bigint");
@@ -1099,7 +1105,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cash_settlement_drafts", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_cash_settlement_draft", "\"PolicyVersion\">0 AND \"PeriodFrom\"<\"PeriodTo\" AND \"PeriodTo\"<=\"CreatedAt\"\nAND \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\"\nAND \"NetMinor\"=\"GrossMinor\"-\"CommissionMinor\" AND \"TripCount\" BETWEEN 1 AND 10000");
+                            t.HasCheckConstraint("ck_cash_settlement_draft", "\"PolicyVersion\">0 AND \"PeriodFrom\"<\"PeriodTo\" AND \"PeriodTo\"<=\"CreatedAt\"\nAND \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\"\nAND \"NetMinor\"=\"GrossMinor\"-\"CommissionMinor\" AND \"TripCount\" BETWEEN 1 AND 10000\nAND \"DiscountMinor\" BETWEEN 0 AND \"GrossMinor\" AND \"BonusMinor\">=0");
                         });
                 });
 
@@ -1117,6 +1123,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ConfirmedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("GrossMinor")
                         .HasColumnType("bigint");
 
@@ -1129,7 +1138,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("cash_settlement_lines", "finance", t =>
                         {
-                            t.HasCheckConstraint("ck_cash_settlement_line", " \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\" ");
+                            t.HasCheckConstraint("ck_cash_settlement_line", " \"GrossMinor\">0 AND \"CommissionMinor\" BETWEEN 0 AND \"GrossMinor\" AND \"DiscountMinor\" BETWEEN 0 AND \"GrossMinor\" ");
                         });
                 });
 
@@ -2836,6 +2845,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<double>("DestinationLongitude")
                         .HasColumnType("double precision");
 
+                    b.Property<long>("DiscountMinor")
+                        .HasColumnType("bigint");
+
                     b.Property<long?>("FinalCommissionMinor")
                         .HasColumnType("bigint");
 
@@ -2970,7 +2982,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
 
-                            t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
+                            t.HasCheckConstraint("ck_trip_quote_amounts", "\"QuotedFareMinor\" >= 0 AND \"QuotedCommissionMinor\" BETWEEN 0 AND \"QuotedFareMinor\"\nAND \"DiscountMinor\" BETWEEN 0 AND \"QuotedFareMinor\"");
 
                             t.HasCheckConstraint("ck_trip_reported_no_show", "(\"Status\" <> 'NoShow' AND \"NoShowPolicyId\" IS NULL AND \"NoShowPolicyVersion\" IS NULL\n    AND \"NoShowWaitSeconds\" IS NULL AND \"NoShowRadiusMeters\" IS NULL AND \"NoShowObservedAt\" IS NULL\n    AND \"NoShowSequence\" IS NULL AND \"NoShowLatitude\" IS NULL AND \"NoShowLongitude\" IS NULL AND \"NoShowAccuracyMeters\" IS NULL)\nOR (\"Status\" = 'NoShow' AND \"NoShowPolicyId\" IS NOT NULL AND \"NoShowPolicyId\" <> '00000000-0000-0000-0000-000000000000'::uuid\n    AND \"NoShowPolicyVersion\" IS NOT NULL AND \"NoShowPolicyVersion\" > 0\n    AND \"NoShowWaitSeconds\" IS NOT NULL AND \"NoShowWaitSeconds\" BETWEEN 120 AND 1800\n    AND \"NoShowRadiusMeters\" IS NOT NULL AND \"NoShowRadiusMeters\" > 0 AND \"NoShowRadiusMeters\" <= 1000\n    AND \"NoShowObservedAt\" IS NOT NULL AND \"NoShowObservedAt\" BETWEEN \"ArrivedAt\" + (\"NoShowWaitSeconds\" * interval '1 second') AND \"UpdatedAt\"\n    AND \"NoShowSequence\" IS NOT NULL AND \"NoShowSequence\" >= 0\n    AND \"NoShowLatitude\" IS NOT NULL AND \"NoShowLatitude\" BETWEEN -90 AND 90\n    AND \"NoShowLongitude\" IS NOT NULL AND \"NoShowLongitude\" BETWEEN -180 AND 180\n    AND \"NoShowAccuracyMeters\" IS NOT NULL AND \"NoShowAccuracyMeters\" BETWEEN 0 AND \"NoShowRadiusMeters\"\n    AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 

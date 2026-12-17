@@ -25,15 +25,20 @@ public static class TripBookingRegistration
             typeof(IPricingZoneCommitGuard),typeof(PricingService),typeof(TimeProvider)})
             if(services.Count(d=>d.ServiceType==required)!=1)
                 throw new InvalidOperationException($"Exactly one {required.Name} required.");
-        foreach(var owned in new[]{typeof(ICouponQuoteBindingStore),typeof(IPricingBookingCouponGuard),
-            typeof(ITripBookingParticipant),typeof(TripBookingCommand)})
+        // Coupons come complete or not at all: the guard and the fare participant are registered together.
+        var coupons=services.Any(d=>d.ServiceType==typeof(CoordinatedCouponFareParticipant));
+        foreach(var owned in coupons?new[]{typeof(ITripBookingParticipant),typeof(TripBookingCommand)}:
+            new[]{typeof(CoordinatedCouponFareParticipant),typeof(ICouponQuoteBindingStore),typeof(IPricingBookingCouponGuard),typeof(ITripBookingParticipant),typeof(TripBookingCommand)})
             if(services.Any(d=>d.ServiceType==owned))throw new InvalidOperationException($"Conflicting {owned.Name}.");
         if(services.Count(d=>d.ServiceType==typeof(ITripBookingPaymentAuthority))>1)
             throw new InvalidOperationException("Conflicting payment authority.");
         if(!services.Any(d=>d.ServiceType==typeof(ITripBookingPaymentAuthority)))
             services.AddScoped<ITripBookingPaymentAuthority,CashMethodCatalog>();
-        services.AddScoped<ICouponQuoteBindingStore>(s=>new CouponQuoteBindingStore(s.GetRequiredService<NuqlaDbContext>()));
-        services.AddScoped<IPricingBookingCouponGuard,PlainCashCouponGuard>();
+        if(!coupons)
+        {
+            services.AddScoped<ICouponQuoteBindingStore>(s=>new CouponQuoteBindingStore(s.GetRequiredService<NuqlaDbContext>()));
+            services.AddScoped<IPricingBookingCouponGuard,PlainCashCouponGuard>();
+        }
         services.AddScoped<ITripBookingParticipant,TripBookingParticipant>();
         services.AddScoped<TripBookingCommand>();
         return services;

@@ -61,7 +61,7 @@ export function finalizeScreenContracts({dto,schemas,paths,ops,add,schema}) {
  }
  for(const id of ['verifyOtp','confirmPhoneChange','requestDeletion'])fail(id,400,['validation_failed','verification_invalid','verification_expired']);
  fail('adminLogin',401,['invalid_credentials','mfa_required','mfa_invalid']);
- fail('bookTrip',409,['quote_expired','quote_unavailable','active_trip_exists','idempotency_conflict']);
+ fail('bookTrip',409,['quote_expired','quote_unavailable','active_trip_exists','idempotency_conflict','coupon_unavailable']);
  fail('acceptOffer',409,['offer_expired','offer_already_taken','captain_unavailable','idempotency_conflict']);
  fail('transitionTrip',409,['invalid_trip_transition','start_code_invalid','start_code_expired','cancellation_quote_expired','state_conflict']);
  for(const id of ['transferFunds','createTopUp','createPayment','requestWithdrawal','createTip'])fail(id,409,['insufficient_balance','quote_expired','payment_pending','idempotency_conflict','state_conflict']);

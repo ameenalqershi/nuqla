@@ -23,10 +23,14 @@ public interface ITripBookingPaymentAuthority
 
 /// <summary>Trusted server participant, not a public request handler. Caller
 /// owns idempotency, pre-resolved route and current category/availability facts,
-/// transaction and commit. Only plain cash bookings; coupon settlement needs
-/// a separately approved immutable financial binding. No client prices or seats.</summary>
+/// transaction and commit. Cash bookings only. No client prices or seats.</summary>
 public interface ITripBookingParticipant
 {
     Task<TripLifecycle> StagePlainBookingAsync(AuthenticatedActor actor, Guid tripId, Guid quoteId,
         Guid paymentMethodId, ResolvedFareContext current, TimeSpan maximumRouteAge, CancellationToken ct);
+    /// <summary>The same booking with a coupon: the discount is calculated here, under the
+    /// promotions lock, and must equal what the rider was shown.</summary>
+    Task<TripLifecycle> StageCouponBookingAsync(AuthenticatedActor actor, Guid tripId, Guid quoteId,
+        Guid paymentMethodId, ResolvedFareContext current, TimeSpan maximumRouteAge, string couponCode,
+        long expectedDiscountMinor, CancellationToken ct);
 }

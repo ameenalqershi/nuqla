@@ -243,6 +243,9 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('CollectionChannel','method:enum:transfer|wallet|office name:str beneficiary?:str account?:str address?:str hours?:str');
  extend('Settlement','captainName?:str collectionMethod?:enum:transfer|wallet|office externalReference?:str paidAt?:time pendingApproval?:Approval collectionChannels?:CollectionChannel[]');
  params('listSettlements',[['status','str'],['captainId','uuid']]);
+ extend('Settlement','discount?:Money bonus?:Money due?:Money dueTo?:enum:company|captain');
+ extend('Trip','discount?:Money');
+ extend('BookingRequest','couponDiscount?:Money');
  A('ADM-01','control','post','/reports/trips/summary','getTripReport','ReportFilter','TripReportSummary');
  A('ADM-01','control','post','/reports/revenue/summary','getRevenueReport','ReportFilter','RevenueReportSummary');
  A('ADM-01','control','post','/reports/captains/summary','getCaptainReport','ReportFilter','CaptainReportSummary');

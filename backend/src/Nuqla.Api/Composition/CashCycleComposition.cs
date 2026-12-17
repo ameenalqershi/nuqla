@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Nuqla.Api.Promotions;
 using Nuqla.Api.CaptainOnboarding;
 using Nuqla.Api.Dispatch;
 using Nuqla.Api.Finance;
@@ -65,7 +66,10 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             {
                 if(!TimeZoneInfo.TryFindSystemTimeZoneById(settlementZone,out var zone))
                     throw new InvalidOperationException("CashFinance:SettlementTimeZone must name a known time zone.");
-                builder.Services.AddCashSettlementCycle(new CashSettlementWeek(zone,Required<DayOfWeek>(finance,"SettlementWeekStartsOn")),
+                var week=new CashSettlementWeek(zone,Required<DayOfWeek>(finance,"SettlementWeekStartsOn"));
+                if(CashWeeklyGoal.Read(finance["WeeklyGoal:Trips"],finance["WeeklyGoal:RewardMinor"],week) is {} goal)
+                    builder.Services.AddSingleton(goal);
+                builder.Services.AddCashSettlementCycle(week,
                     trips&&Required<bool>(cycle,"EnableWorkers"));
             }
         }
@@ -119,6 +123,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         if(limits.Lifetime>TimeSpan.FromMinutes(15)||limits.MaximumRouteAge>TimeSpan.FromMinutes(5))
             throw new InvalidOperationException("Bounded fare lifetime and route age required.");
         services.AddVerifiedFareRequests(limits);
+        if(builder.Configuration.GetValue<bool?>("Promotions:Enabled")==true)services.AddPromotions(builder.Configuration.GetSection("Promotions"));
         services.AddCashTripBooking();
         services.AddCashTripRatings();
         services.AddPreStartCancellation(new PreStartCancellationPolicy(
@@ -243,6 +248,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapSafety();
             app.MapVerifiedFareRequests("quoteFare","quoteFareOptions");
             app.MapCashTripBooking();
+            if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Application.Pricing.CoordinatedCouponFareParticipant)))
+                app.MapPromotions();
             app.MapTripCollection();
             app.MapPreStartCancellation();
             app.MapVerifiedDispatch();

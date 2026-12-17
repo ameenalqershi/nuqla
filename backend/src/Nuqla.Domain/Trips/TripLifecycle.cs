@@ -31,6 +31,9 @@ public sealed class TripLifecycle
     public long TariffVersion { get; private set; }
     public long QuotedFareMinor { get; private set; }
     public long QuotedCommissionMinor { get; private set; }
+    /// <summary>The coupon discount promised when the trip was booked. The company bears it,
+    /// so the fare and the commission stay whole and only what the rider pays goes down.</summary>
+    public long DiscountMinor { get; private set; }
     public string Currency => FareTariff.Currency;
     public DateTimeOffset BookedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -71,10 +74,14 @@ public sealed class TripLifecycle
 
 
 
+    /// <summary>A shorter trip can cost less than the promised discount; nobody pays a negative fare.</summary>
+    public long AppliedDiscountMinor => FinalFareMinor is { } fare ? Math.Min(DiscountMinor, fare) : DiscountMinor;
+    public long? AmountDueMinor => FinalFareMinor - AppliedDiscountMinor;
     public GeoCoordinate PickupPoint => new(PickupLatitude, PickupLongitude);
     public GeoCoordinate DestinationPoint => new(DestinationLatitude, DestinationLongitude);
 
-    public static TripLifecycle CreateSearching(Guid id, Guid riderId, Guid paymentMethodId, FareQuote quote)
+    public static TripLifecycle CreateSearching(Guid id, Guid riderId, Guid paymentMethodId, FareQuote quote,
+        long discountMinor = 0)
     {
         ArgumentNullException.ThrowIfNull(quote);
         if (id == Guid.Empty || riderId == Guid.Empty || paymentMethodId == Guid.Empty ||
@@ -84,7 +91,8 @@ public sealed class TripLifecycle
             route.PickupZoneId != quote.ZoneId || route.CalculatedAt > booked ||
             quote.PickupId == quote.DestinationId || quote.Seats < 1 || quote.DistanceMeters < 1 ||
             quote.DurationSeconds < 1 || quote.AmountMinorUnits < 0 ||
-            quote.CommissionMinorUnits < 0 || quote.CommissionMinorUnits > quote.AmountMinorUnits)
+            quote.CommissionMinorUnits < 0 || quote.CommissionMinorUnits > quote.AmountMinorUnits ||
+            discountMinor < 0 || discountMinor > quote.AmountMinorUnits)
             throw new InvalidOperationException("A consumed, verified, owned quote for this trip is required.");
         var pickup = new GeoCoordinate(route.PickupLatitude, route.PickupLongitude);
         var destination = new GeoCoordinate(route.DestinationLatitude, route.DestinationLongitude);
@@ -98,6 +106,7 @@ public sealed class TripLifecycle
             ZoneId = quote.ZoneId, CategoryId = quote.CategoryId, CategoryVersion = route.CategoryVersion,
             Passengers = quote.Seats, TariffId = quote.TariffId, TariffVersion = quote.TariffVersion,
             QuotedFareMinor = quote.AmountMinorUnits, QuotedCommissionMinor = quote.CommissionMinorUnits,
+            DiscountMinor = discountMinor,
             BookedAt = Persisted(booked), UpdatedAt = Persisted(booked),
             Status = TripLifecycleStatus.Searching, Version = 1
         };

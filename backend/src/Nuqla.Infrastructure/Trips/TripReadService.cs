@@ -166,14 +166,13 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             trip.CashConfirmedAt is not {} confirmed||trip.FinalFareMinor is not {} amount||
             trip.FinalCommissionMinor is not {} commission||amount<=0||commission<0||commission>amount||
             trip.CompletedAt is null||confirmed<trip.CompletedAt||
-            await db.Set<PaymentOperation>().AnyAsync(p=>p.TripId==id&&p.Kind==PaymentKind.Fare&&p.Status!=PaymentStatus.Failed,ct)||
-            await db.Set<Nuqla.Application.Promotions.QuotedCoupon>().AnyAsync(q=>q.QuoteId==trip.QuoteId,ct))
+            await db.Set<PaymentOperation>().AnyAsync(p=>p.TripId==id&&p.Kind==PaymentKind.Fare&&p.Status!=PaymentStatus.Failed,ct))
             throw new AppFault(409,"state_conflict","إيصال التحصيل النقدي غير متاح");
         // This path is restricted to the plain cash completion policy:
-        // there is no tip, waiting surcharge, coupon or external collection.
+        // there is no tip, waiting surcharge or external collection.
         CheckSession(session);
         return new TripReceipt(id,"NU-R-"+id.ToString("N"),new(amount,"YER"),
-            new(0,"YER"),new(0,"YER"),new(0,"YER"),new(amount,"YER"),
+            new(0,"YER"),new(0,"YER"),new(trip.AppliedDiscountMinor,"YER"),new(trip.AmountDueMinor!.Value,"YER"),
             new(InitialCashPolicy.MethodId,"cash","نقداً",true),confirmed);
     }
 
@@ -275,7 +274,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             CaptainId:trip.CaptainId,Captain:captain,Vehicle:vehicle,CompletedAt:trip.CompletedAt,
             FinalFare:trip.FinalFareMinor is {} fare?new Money(fare,"YER"):null,
             ActualDistanceMeters:trip.ActualDistanceMeters,ActualDurationSeconds:trip.ActualDurationSeconds,
-            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.Status==TripLifecycleStatus.NoShow?"rider_no_show_reported":trip.CancellationReasonCode);
+            ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.Status==TripLifecycleStatus.NoShow?"rider_no_show_reported":trip.CancellationReasonCode,
+            Discount:trip.AppliedDiscountMinor>0?new Money(trip.AppliedDiscountMinor,"YER"):null);
     }
     private void CheckSession(LoginSession s)
     {

@@ -114,10 +114,13 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     private sealed record Collected(long Gross, long Commission, long Cash);
     private sealed record Collection(DateTimeOffset At, long Gross, long Commission, bool Cash);
+    // Collected money: a coupon discount was never paid by the rider and is taken from the
+    // company's commission, so the captain's share is the same with and without it.
     private async Task<List<Collection>> CollectionsAsync(IQueryable<TripLifecycle> trips, DateTimeOffset from, DateTimeOffset to, CancellationToken ct)
     {
         var rows = await trips.Where(t => t.CashConfirmedAt >= from && t.CashConfirmedAt < to)
-            .Select(t => new Collection(t.CashConfirmedAt!.Value, t.FinalFareMinor!.Value, t.FinalCommissionMinor!.Value, true)).ToListAsync(ct);
+            .Select(t => new Collection(t.CashConfirmedAt!.Value, t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value),
+                t.FinalCommissionMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value), true)).ToListAsync(ct);
         rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= from && e.RecordedAt < to && trips.Any(t => t.Id == e.TripId))
             .Select(e => new Collection(e.RecordedAt, e.GrossMinor, e.CommissionMinor, false)).ToListAsync(ct));
         return rows;

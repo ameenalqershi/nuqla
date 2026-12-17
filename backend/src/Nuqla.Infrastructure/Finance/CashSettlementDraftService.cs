@@ -16,7 +16,8 @@ namespace Nuqla.Infrastructure.Finance;
 /// <summary>Internal explicitly configured draft generation plus scoped read.
 /// A closed period, persisted cash confirmations and exact membership are
 /// captured together. No public draft-create or direct approve/pay command.</summary>
-public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider clock,CashSettlementPolicy policy,CashCollectionChannels? channels=null)
+public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider clock,CashSettlementPolicy policy,CashCollectionChannels? channels=null,
+    CashWeeklyGoal? goal=null)
 {
     public async Task<Settlement> PrepareAsync(Guid captain,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)
     {
@@ -52,11 +53,12 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             await db.Set<CaptainEarning>().AnyAsync(e=>ids.Contains(e.TripId),ct))
             throw Conflict();
         var draft=new CashSettlementDraft(captain,policy.Id,policy.Version,from,to,Persisted(clock.GetUtcNow()),
-            rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count);
+            rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count,
+            rows.Sum(t=>t.AppliedDiscountMinor),goal?.Earned(from,to,rows.Count)??0);
         db.Add(draft);
         foreach(var trip in rows)
             db.Add(new CashSettlementLine(draft,trip.Id,captain,trip.FinalFareMinor!.Value,
-                trip.FinalCommissionMinor!.Value,trip.CashConfirmedAt!.Value));
+                trip.FinalCommissionMinor!.Value,trip.CashConfirmedAt!.Value,trip.AppliedDiscountMinor));
         await db.SaveChangesAsync(ct);
         var result=await ProjectAsync(draft,ct);
         await tx.CommitAsync(ct);
@@ -147,11 +149,13 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             select new {Line=line,Trip=trip}).Take(draft.TripCount+1).ToListAsync(ct);
         if(lines.Count!=draft.TripCount||lines.Sum(x=>x.Line.GrossMinor)!=draft.GrossMinor||
             lines.Sum(x=>x.Line.CommissionMinor)!=draft.CommissionMinor||
+            lines.Sum(x=>x.Line.DiscountMinor)!=draft.DiscountMinor||
             lines.Any(x=>x.Line.CaptainId!=draft.CaptainId||x.Trip.CaptainId!=draft.CaptainId||
                 x.Trip.Status!=TripLifecycleStatus.Completed||x.Trip.PaymentMethodId!=InitialCashPolicy.MethodId||
                 x.Line.ConfirmedAt<draft.PeriodFrom||x.Line.ConfirmedAt>=draft.PeriodTo||
                 x.Trip.CashConfirmedAt!=x.Line.ConfirmedAt||x.Trip.FinalFareMinor!=x.Line.GrossMinor||
-                x.Trip.FinalCommissionMinor!=x.Line.CommissionMinor))
+                x.Trip.FinalCommissionMinor!=x.Line.CommissionMinor||
+                x.Trip.AppliedDiscountMinor!=x.Line.DiscountMinor))
             throw Conflict();
         var approved=await db.Set<CashSettlementApprovalDecision>().AnyAsync(x=>x.SettlementId==draft.Id&&x.Approved,ct);
         var name=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==draft.CaptainId).Select(a=>a.FullName).SingleAsync(ct);
@@ -161,11 +165,13 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             !db.Set<CashSettlementApprovalDecision>().Any(d=>d.ApprovalId==p.Id),ct);
         return new(draft.Id,draft.CaptainId,new(draft.GrossMinor,"YER"),new(draft.CommissionMinor,"YER"),new(draft.NetMinor,"YER"),
             paid is not null?"paid":approved?"approved":"pending",paid is not null?3:approved?2:1,
-            new(draft.GrossMinor,"YER"),draft.PeriodFrom,draft.PeriodTo,"NU-S-"+draft.Id.ToString("N"),
+            // The captain holds what riders paid: the fares less their coupon discounts.
+            new(draft.GrossMinor-draft.DiscountMinor,"YER"),draft.PeriodFrom,draft.PeriodTo,"NU-S-"+draft.Id.ToString("N"),
             CaptainName:string.IsNullOrWhiteSpace(name)?null:name,CollectionMethod:paid?.Method,ExternalReference:paid?.Reference,
             PaidAt:paid?.RecordedAt,PendingApproval:waiting is null?null:CashSettlementApprovalService.Wire(waiting,null),
             // Only an approved amount may be paid.
-            CollectionChannels:approved&&paid is null&&channels is {Items.Count:>0}?channels.Items:null);
+            CollectionChannels:approved&&paid is null&&draft.DueMinor>=0&&channels is {Items.Count:>0}?channels.Items:null,
+            Discount:new(draft.DiscountMinor,"YER"),Bonus:new(draft.BonusMinor,"YER"),Due:new(Math.Abs(draft.DueMinor),"YER"),DueTo:draft.DueMinor<0?"captain":"company");
     }
     // Which staff member asked for the approval is not the captain's concern.
     private static Settlement For(AuthenticatedActor actor,Settlement value)=>actor.Role=="captain"?value with{PendingApproval=null}:value;

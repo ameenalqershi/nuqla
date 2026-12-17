@@ -21,3 +21,25 @@ public sealed record CashSettlementWeek(TimeZoneInfo Zone,DayOfWeek Starts)
         return new DateTimeOffset(day,Zone.GetUtcOffset(day)).ToUniversalTime();
     }
 }
+
+/// <summary>The reward a captain earns by completing this many cash trips in one settlement
+/// week. It is deducted from that week's commission, so no separate payment is needed.</summary>
+public sealed record CashWeeklyGoal(int Trips,long RewardMinor,CashSettlementWeek Week)
+{
+    public (DateTimeOffset From,DateTimeOffset To) Period(DateTimeOffset at)
+    {
+        var from=Week.StartOf(at);
+        return(from,Week.StartOf(from.AddDays(8)));
+    }
+    /// <summary>Only a whole settlement week can earn the reward.</summary>
+    public long Earned(DateTimeOffset from,DateTimeOffset to,int trips)=>trips>=Trips&&Period(from)==(from,to)?RewardMinor:0;
+
+    /// <returns>Null when no goal is entered. A half-entered goal is refused.</returns>
+    public static CashWeeklyGoal? Read(string? trips,string? reward,CashSettlementWeek week)
+    {
+        if(string.IsNullOrWhiteSpace(trips)&&string.IsNullOrWhiteSpace(reward))return null;
+        if(!int.TryParse(trips,out var count)||count is <1 or >10000||!long.TryParse(reward,out var minor)||minor is <1 or >100_000_000)
+            throw new InvalidOperationException("CashFinance:WeeklyGoal needs both Trips (1 to 10000) and RewardMinor.");
+        return new(count,minor,week);
+    }
+}

@@ -36,8 +36,8 @@ public sealed partial class LiveReportSource
             var captains = Captains(city);
             var settlements = db.Set<CashSettlementDraft>().AsNoTracking().Where(d => captains.Contains(d.CaptainId));
             var paid = db.Set<CashRemittance>().AsNoTracking();
-            var owed = await settlements.Where(d => !paid.Any(r => r.SettlementId == d.Id)).SumAsync(d => d.CommissionMinor, ct);
-            var received = await paid.Where(r => captains.Contains(r.CaptainId)).SumAsync(r => r.AmountMinor, ct);
+            var owed = await settlements.Where(d => d.CommissionMinor > d.DiscountMinor + d.BonusMinor && !paid.Any(r => r.SettlementId == d.Id)).SumAsync(d => d.CommissionMinor - d.DiscountMinor - d.BonusMinor, ct);
+            var received = await paid.Where(r => r.AmountMinor > 0 && captains.Contains(r.CaptainId)).SumAsync(r => r.AmountMinor, ct);
             var payments = db.Set<PaymentOperation>().AsNoTracking().Where(p => trips.Any(t => t.Id == p.TripId));
             // Electronic money first in the split, so both always add up to the whole.
             var electronic = sum.Gross == 0 ? 0 : (int)Math.Round(10000m * (sum.Gross - sum.Cash) / sum.Gross, MidpointRounding.AwayFromZero);

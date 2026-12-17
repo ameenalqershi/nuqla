@@ -79,6 +79,7 @@ public class RouteRegistrationTests
         settings["Safety:Enabled"]="true";settings["Safety:ShareUrl"]="https://api.example.test/share";
         settings["Safety:ShareLifetimeSeconds"]="14400";settings["Safety:DeviationMarginMeters"]="1000";
         settings["CashCycle:SuspensionReasons:0"]="misconduct";
+        settings["Promotions:Enabled"]="true";settings["Promotions:MaximumUsesPerRider"]="1";settings["Promotions:InviteUrl"]="https://api.example.test/invite/";
     }
 
     internal static Dictionary<string,string?> QualificationSettings()=>new()
@@ -171,7 +172,8 @@ public class RouteRegistrationTests
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
             "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval",
-            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard"]);
+            "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard",
+            "listPromotions","createPromotion","updatePromotion","checkCoupon","getReferral","listIncentives"]);
         var expected=new List<string>();
         foreach(var path in contract.RootElement.GetProperty("paths").EnumerateObject())
             foreach(var method in path.Value.EnumerateObject())
@@ -179,7 +181,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?127:57,actual.Length);
+        Assert.Equal(reassign?133:57,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
@@ -267,6 +269,8 @@ public class RouteRegistrationTests
             ["Storage:AccessKeyId"]="unused",["Storage:SecretAccessKey"]="unused",
             ["Support:Phone"]="+9671000000",["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
             ["CashFinance:Collection:Transfer:Name"]="شركة حوالات",["CashFinance:Collection:Transfer:Beneficiary"]="نقلة",["CashFinance:Collection:Transfer:Account"]="0000",["CashFinance:Collection:Wallet:Name"]="محفظة",["CashFinance:Collection:Wallet:Beneficiary"]="نقلة",["CashFinance:Collection:Wallet:Account"]="0000",["CashFinance:Collection:Office:Address"]="صنعاء",["CashFinance:Collection:Office:Hours"]="8 - 4",
+            ["CashFinance:WeeklyGoal:Trips"]="80",["CashFinance:WeeklyGoal:RewardMinor"]="500000",
+            ["Promotions:AndroidAppUrl"]="https://play.google.com/store/apps/details?id=example",["Promotions:AppleAppUrl"]="https://apps.apple.com/app/id1",
             ["CashCycle:ProductionApproved"]="true"
         };
         Assert.All(entered.Keys,k=>Assert.Contains(k,template.Keys));
@@ -278,6 +282,7 @@ public class RouteRegistrationTests
         settings["AllowedHosts"]="api.example.invalid";settings["MalwareScanner:Host"]="clamav";
         settings["Safety:ShareUrl"]="https://api.example.invalid/share";
         settings["Reporting:PublicOrigin"]="https://api.example.invalid";
+        settings["Promotions:InviteUrl"]="https://api.example.invalid/invite/";
         // The image provides this directory on a volume; this machine does not have it.
         Assert.Equal("/var/lib/nuqla/reports",settings["Reporting:ExportDirectory"]);
         settings["Reporting:ExportDirectory"]=AppContext.BaseDirectory;
@@ -291,6 +296,8 @@ public class RouteRegistrationTests
         Assert.True(composition.Trips&&composition.Finance);
         Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Infrastructure.CaptainOnboarding.CaptainDocumentService));
         Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Application.Reporting.ReportExportService));
+        Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Application.Pricing.CoordinatedCouponFareParticipant));
+        Assert.Contains(builder.Services,s=>s.ServiceType==typeof(Nuqla.Application.Finance.CashWeeklyGoal));
     }
 
     [Theory]

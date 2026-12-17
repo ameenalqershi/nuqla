@@ -8,7 +8,7 @@ import 'trip_party.dart';
 import 'trip_status_event.dart';
 import 'trip_vehicle.dart';
 final class Trip {
-  const Trip({required this.id, required this.referenceNumber, required this.riderId, this.captainId, required this.rider, this.captain, this.vehicle, this.pickupEtaSeconds, this.dropoffEtaSeconds, required this.paymentMethod, required this.timeline, required this.bookedAt, this.completedAt, required this.status, required this.pickup, required this.destination, required this.quote, this.finalFare, required this.paymentStatus, required this.version, required this.updatedAt, this.actualDistanceMeters, this.actualDurationSeconds, this.arrivedAt, this.startedAt, this.waitStartedAt, this.cancellationReasonCode, this.pickupDistanceMeters, this.remainingDistanceMeters});
+  const Trip({required this.id, required this.referenceNumber, required this.riderId, this.captainId, required this.rider, this.captain, this.vehicle, this.pickupEtaSeconds, this.dropoffEtaSeconds, required this.paymentMethod, required this.timeline, required this.bookedAt, this.completedAt, required this.status, required this.pickup, required this.destination, required this.quote, this.finalFare, required this.paymentStatus, required this.version, required this.updatedAt, this.actualDistanceMeters, this.actualDurationSeconds, this.arrivedAt, this.startedAt, this.waitStartedAt, this.cancellationReasonCode, this.pickupDistanceMeters, this.remainingDistanceMeters, this.discount});
   final String id;
   final String referenceNumber;
   final String riderId;
@@ -38,6 +38,7 @@ final class Trip {
   final String? cancellationReasonCode;
   final int? pickupDistanceMeters;
   final int? remainingDistanceMeters;
+  final Money? discount;
   factory Trip.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("Trip", json);
     return Trip(
@@ -70,6 +71,7 @@ final class Trip {
     cancellationReasonCode: json["cancellationReasonCode"] == null ? null : json["cancellationReasonCode"] as String,
     pickupDistanceMeters: json["pickupDistanceMeters"] == null ? null : json["pickupDistanceMeters"] as int,
     remainingDistanceMeters: json["remainingDistanceMeters"] == null ? null : json["remainingDistanceMeters"] as int,
+    discount: json["discount"] == null ? null : Money.fromJson(json["discount"] as Map<String, dynamic>),
   );
   }
   Map<String, dynamic> toJson() {
@@ -103,6 +105,7 @@ final class Trip {
     if (cancellationReasonCode != null) "cancellationReasonCode": cancellationReasonCode!,
     if (pickupDistanceMeters != null) "pickupDistanceMeters": pickupDistanceMeters!,
     if (remainingDistanceMeters != null) "remainingDistanceMeters": remainingDistanceMeters!,
+    if (discount != null) "discount": discount!.toJson(),
   };
     WireValidator.requireValid("Trip", json);
     return json;

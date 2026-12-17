@@ -90,7 +90,8 @@ public sealed partial class LiveReportSource : IReportRows
     {
         var trips = Trips(city, s);
         var rows = await trips.Where(t => t.CashConfirmedAt >= s.From && t.CashConfirmedAt < s.To).OrderBy(t => t.Id).Take(Limit)
-            .Select(t => new { t.Id, At = t.CashConfirmedAt!.Value, Gross = t.FinalFareMinor!.Value, Commission = t.FinalCommissionMinor!.Value, Cash = true }).ToListAsync(ct);
+            .Select(t => new { t.Id, At = t.CashConfirmedAt!.Value, Gross = t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value),
+                Commission = t.FinalCommissionMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value), Cash = true }).ToListAsync(ct);
         rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= s.From && e.RecordedAt < s.To && trips.Any(t => t.Id == e.TripId))
             .OrderBy(e => e.TripId).Take(Limit)
             .Select(e => new { Id = e.TripId, At = e.RecordedAt, Gross = e.GrossMinor, Commission = e.CommissionMinor, Cash = false }).ToListAsync(ct));
@@ -113,7 +114,7 @@ public sealed partial class LiveReportSource : IReportRows
         var trips = Trips(city, s);
         var cash = await trips.Where(t => t.PaymentMethodId == InitialCashPolicy.MethodId && t.Status == TripLifecycleStatus.Completed &&
             t.CompletedAt >= s.From && t.CompletedAt < s.To).OrderBy(t => t.Id).Take(Limit)
-            .Select(t => new { t.Id, At = t.CompletedAt!.Value, t.FinalFareMinor, Confirmed = t.CashConfirmedAt != null }).ToListAsync(ct);
+            .Select(t => new { t.Id, At = t.CompletedAt!.Value, FinalFareMinor = t.FinalFareMinor - Math.Min(t.DiscountMinor, t.FinalFareMinor ?? 0), Confirmed = t.CashConfirmedAt != null }).ToListAsync(ct);
         var other = await db.Set<PaymentOperation>().AsNoTracking().Where(p => trips.Any(t => t.Id == p.TripId) &&
             (p.Kind == PaymentKind.Fare && p.CreatedAt >= s.From && p.CreatedAt < s.To ||
              p.Kind == PaymentKind.Refund && p.Status == PaymentStatus.Succeeded && p.UpdatedAt >= s.From && p.UpdatedAt < s.To))

@@ -1,7 +1,8 @@
 namespace Nuqla.Domain.Finance;
 
-/// <summary>The captain paid the company the commission of one approved settlement,
-/// in full. Entered once by a staff member who holds the receipt; never changed.</summary>
+/// <summary>One approved settlement was paid in full: the captain paid the company the
+/// commission less the coupon discounts, or the company paid the captain when the discounts
+/// were larger and the amount is negative. Entered once by a staff member who holds the receipt; never changed.</summary>
 public sealed class CashRemittance
 {
     private CashRemittance() { }
@@ -17,7 +18,7 @@ public sealed class CashRemittance
     {
         if(recorder==Guid.Empty||recorder==draft.CaptainId||method is not ("transfer" or "wallet" or "office")||
             !IsReference(reference)||now<draft.CreatedAt)throw new ArgumentException("Invalid cash remittance.");
-        SettlementId=draft.Id;CaptainId=draft.CaptainId;RecordedBy=recorder;AmountMinor=draft.CommissionMinor;
+        SettlementId=draft.Id;CaptainId=draft.CaptainId;RecordedBy=recorder;AmountMinor=draft.DueMinor;
         Method=method;Reference=reference;RecordedAt=now;
     }
     public static bool IsReference(string? value)=>value is {Length:>=3 and <=60}&&value.Trim()==value&&!value.Any(char.IsControl);

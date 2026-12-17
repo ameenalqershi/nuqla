@@ -232,6 +232,8 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
         Guid bookingId, ResolvedFareContext current, int requestedSeats, TimeSpan maximumRouteAge, CancellationToken ct) =>
         (await ConsumeCoreAsync(actor, quoteId, bookingId, current, requestedSeats, maximumRouteAge, false, ct)).Quote;
 
+    internal Task AcquireBookingLockAsync(CancellationToken ct) => repository.AcquireTariffLockAsync(ct);
+
     // Only a coordinated internal participant can request coupon redemption.
     internal async Task<(DomainQuote Quote, CouponConsumptionReceipt Redemption)> ConsumeVerifiedWithCouponAsync(
         AuthenticatedActor actor, Guid quoteId, Guid bookingId, ResolvedFareContext current,
