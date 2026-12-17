@@ -632,6 +632,22 @@
       "claimedAt": "2026-12-13T04:39:54.411Z"
     },
     {
+      "issue": 22,
+      "agent": "nuqla-claude-settings-20261217",
+      "paths": [
+        "apps/control/lib/features/design/generated/screen_42.dart",
+        "apps/control/test/control_administration_original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Administration",
+        "backend/src/Nuqla.Application/Administration",
+        "backend/src/Nuqla.Domain/Administration",
+        "backend/src/Nuqla.Infrastructure/Administration",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/AdministrationConfiguration.cs",
+        "backend/tests/Nuqla.IntegrationTests/Administration",
+        "packages/nuqla_app/lib/src/administration"
+      ],
+      "claimedAt": "2026-12-17T17:49:20.901Z"
+    },
+    {
       "issue": 29,
       "agent": "qa01-session-agent-20261213-71af",
       "paths": [
