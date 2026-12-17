@@ -1,3 +1,4 @@
+using Nuqla.Application.Administration;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
@@ -37,7 +38,7 @@ public sealed class FleetDemandReadPolicy
 }
 
 public sealed class FleetDemandService(IFleetDemandAuthority authority, FleetDemandReadPolicy policy,
-    TimeProvider clock)
+    TimeProvider clock, IServiceSettings? settings = null)
 {
     public async Task<FleetSnapshot> GetFleetSnapshotAsync(AuthenticatedActor actor, CancellationToken ct)
     {
@@ -67,6 +68,7 @@ public sealed class FleetDemandService(IFleetDemandAuthority authority, FleetDem
             facts.Zones is null || facts.Zones.Count > policy.MaximumZones)
             throw Conflict();
 
+        var levels = await settings.ApplyAsync(policy, ct);
         var seen = new HashSet<Guid>();
         long available = 0;
         var zones = new List<ZoneDemand>();
@@ -79,7 +81,7 @@ public sealed class FleetDemandService(IFleetDemandAuthority authority, FleetDem
                 throw Conflict();
             available += zone.AvailableCaptains;
             zones.Add(new(zone.ZoneId, zone.ZoneName,
-                policy.Classify(zone.AvailableCaptains, zone.PendingTrips),
+                levels.Classify(zone.AvailableCaptains, zone.PendingTrips),
                 zone.AvailableCaptains, zone.PendingTrips, zone.Center is { } c ? new GeoPoint(c.Latitude, c.Longitude) : null));
         }
 

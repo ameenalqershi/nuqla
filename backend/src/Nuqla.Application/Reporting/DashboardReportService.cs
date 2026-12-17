@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Nuqla.Application.Administration;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
@@ -47,7 +48,7 @@ public sealed record ForecastFacts(Guid CityId, DateTimeOffset ObservedAt,
     DateTimeOffset PeakFrom, DateTimeOffset PeakTo, ReportCompositeFence Fence);
 
 public sealed class DashboardReportService(IDashboardReportSource source, IReportScope scope,
-    TimeProvider clock, ForecastPolicy? forecastPolicy = null)
+    TimeProvider clock, ForecastPolicy? forecastPolicy = null, IServiceSettings? settings = null)
 {
     public async Task<OperationsDashboard> DashboardAsync(AuthenticatedActor actor, CancellationToken ct)
     {
@@ -114,7 +115,7 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
         Require(actor, op);
         if (cityId == Guid.Empty) throw AppFault.Invalid("معرف المدينة غير صحيح");
         await Current(actor, op, cityId, ct);
-        var policy = forecastPolicy ?? throw Unavailable();
+        var policy = await settings.ApplyAsync(forecastPolicy ?? throw Unavailable(), ct);
         if (!policy.IsValid) throw Unavailable();
         var f = await source.ForecastAsync(actor, cityId, ct) ?? throw Unavailable();
         var now = clock.GetUtcNow();

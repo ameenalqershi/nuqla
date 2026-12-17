@@ -95,6 +95,13 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  op('requestZoneApproval')['x-domain-invariants']=['Create approval proposal only, for a new zone or new values of an existing one. Enabled zones never share a point. Only the neutral price multiplier is accepted: each zone has its own prices.'];
  op('createZone')['x-domain-invariants']=['Apply only the exact unexpired zone proposed by a different staff member of the city, once, with an audit entry. The new zone starts with a copy of the current prices of its city.'];
  op('updateZone')['x-domain-invariants']=['Apply only the exact unexpired change proposed by a different staff member of the city, once, with an audit entry. Disabling or new boundaries are refused while a trip of the zone has not started.'];
+ // Settings staff change in the app. Those that move company money wait for a second person.
+ extend('Setting','pendingValue?:str pendingByName?:str pendingMine?:bool pendingExpiresAt?:time');
+ extend('SettingInput','approve?:bool');
+ op('updateSetting')['x-domain-invariants']=['Only staff of every city. Weekly goal and collection details become a proposal that a different person applies by sending the same value with approve. Sending the value in force withdraws a proposal. Every step has an audit entry. A goal counts from the next settlement week.'];
+ extend('FraudReview','accountId:uuid accountRole:enum:rider|captain createdAt:time reasonCode?:str decidedAt?:time');
+ A('PAY-02','control','get','/fraud-reviews','listFraudReviews',null,'FraudReview',pg);
+ op('decideFraudReview')['x-domain-invariants']=['paymentId is the reported operation: a top-up, transfer, withdrawal or trip. approve clears it; reject confirms the suspicion with a reason. Neither suspends the account. One decision, with an audit entry.'];
  params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid']]);
  params('listZones',[['cityId','uuid']]);
  roles('requestDeletion','rider|captain');roles('requestDeletionChallenge','rider|captain');

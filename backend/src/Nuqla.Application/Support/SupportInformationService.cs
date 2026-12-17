@@ -1,3 +1,4 @@
+using Nuqla.Application.Administration;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
@@ -17,7 +18,7 @@ public interface ISupportSummaryReader
 }
 
 public sealed class SupportInformationService(ISupportSummaryReader reader,
-    SupportInformationOptions options, TimeProvider clock)
+    SupportInformationOptions options, TimeProvider clock, IServiceSettings? settings = null)
 {
     public async Task<SupportSummary> SummaryAsync(AuthenticatedActor actor, CancellationToken ct)
     {
@@ -36,11 +37,11 @@ public sealed class SupportInformationService(ISupportSummaryReader reader,
         return new SupportSummary(count.Value);
     }
 
-    public SupportContact Contact(AuthenticatedActor actor)
+    public async Task<SupportContact> ContactAsync(AuthenticatedActor actor, CancellationToken ct)
     {
         if (actor.Id == Guid.Empty || actor.Role is not ("rider" or "captain"))
             throw AppFault.Forbidden();
-        var phone = options.Phone;
+        var phone = await settings.PhoneAsync(options.Phone, ct);
         var uri = options.Uri;
         if (phone is not null && (phone.Length is < 8 or > 16 || phone[0] != '+' ||
             phone.Skip(1).Any(c => c is < '0' or > '9')))

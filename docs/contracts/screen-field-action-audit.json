@@ -20,8 +20,8 @@
     },
     "implementedBusinessOperations": 0,
     "implementedHealthOperations": 1,
-    "operationCount": 195,
-    "uniquePaths": 173
+    "operationCount": 196,
+    "uniquePaths": 174
   },
   "fieldChecks": [
     {
@@ -20030,7 +20030,8 @@
       "figmaId": "9:3559",
       "title": "إعدادات النظام",
       "screenOperationIds": [
-        "listSettings"
+        "listSettings",
+        "updateSetting"
       ],
       "reviewNote": "Settings navigation and missing booking/provider/notification settings interactions",
       "actions": [
@@ -22730,7 +22731,8 @@
       "title": "مراجعة عملية مشبوهة",
       "screenOperationIds": [
         "getFraudReview",
-        "decideFraudReview"
+        "decideFraudReview",
+        "listFraudReviews"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [

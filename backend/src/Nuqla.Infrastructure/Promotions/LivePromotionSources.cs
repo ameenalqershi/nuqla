@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Administration;
 using Nuqla.Application.Finance;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Payments;
@@ -23,12 +24,15 @@ public sealed class RiderCouponTripFactsSource(NuqlaDbContext db) : IRiderCoupon
 
 /// <summary>The weekly goal of the current settlement week, counted exactly as the
 /// settlement counts it: cash trips whose payment the captain confirmed.</summary>
-public sealed class WeeklyGoalReader(NuqlaDbContext db, TimeProvider clock, CashWeeklyGoal? goal = null) : IIncentiveReader
+public sealed class WeeklyGoalReader(NuqlaDbContext db, TimeProvider clock, CashWeeklyGoal? configured = null,
+    CashSettlementWeek? week = null, IServiceSettings? settings = null) : IIncentiveReader
 {
     public async Task<IReadOnlyList<IncentiveSnapshot>> ListAsync(Guid captainId, Guid? after, int take, CancellationToken ct)
     {
-        if (goal is null || after is not null || take < 1) return [];
-        var (from, to) = goal.Period(clock.GetUtcNow());
+        if (after is not null || take < 1) return [];
+        var now = clock.GetUtcNow();
+        if (await settings.GoalAsync(configured, week, week?.StartOf(now) ?? now, ct) is not { } goal) return [];
+        var (from, to) = goal.Period(now);
         var trips = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.CaptainId == captainId &&
                 t.Status == TripLifecycleStatus.Completed && t.PaymentMethodId == InitialCashPolicy.MethodId &&
                 t.CashConfirmedAt >= from && t.CashConfirmedAt < to)

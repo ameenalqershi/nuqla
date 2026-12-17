@@ -12,4 +12,9 @@ public sealed record FraudReview(
     [property: JsonPropertyName("accountReference"), JsonRequired] string AccountReference,
     [property: JsonPropertyName("evidenceSummary"), JsonRequired] string EvidenceSummary,
     [property: JsonPropertyName("status"), JsonRequired] string Status,
-    [property: JsonPropertyName("version"), JsonRequired] long Version);
+    [property: JsonPropertyName("version"), JsonRequired] long Version,
+    [property: JsonPropertyName("accountId"), JsonRequired] Guid AccountId,
+    [property: JsonPropertyName("accountRole"), JsonRequired] string AccountRole,
+    [property: JsonPropertyName("createdAt"), JsonRequired] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("reasonCode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonPropertyName("decidedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? DecidedAt = null);
