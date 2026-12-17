@@ -18,6 +18,13 @@ public static class TripReadEndpoints
                 c.User.FindFirstValue(ClaimTypes.Role)!,c.User.FindAll("permission").Select(p=>p.Value).ToArray());
             return Results.Ok(await service.GetCashReceiptAsync(actor,id,ct));
         }).ForOperation("getReceipt");
+        app.MapGet("/api/v1/trips/{id:guid}/financial-summary",async(Guid id,HttpContext c,TripReadService service,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            var actor=new AuthenticatedActor(c.ActorId(),Guid.Parse(c.User.FindFirstValue("sid")!),
+                c.User.FindFirstValue(ClaimTypes.Role)!,c.User.FindAll("permission").Select(p=>p.Value).ToArray());
+            return Results.Ok(await service.GetFinancialSummaryAsync(actor,id,ct));
+        }).ForOperation("getTripFinancialSummary");
     }
 
     public static void MapTripCollection(this IEndpointRouteBuilder app)

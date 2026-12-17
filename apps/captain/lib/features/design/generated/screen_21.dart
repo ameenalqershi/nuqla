@@ -810,7 +810,7 @@ class CaptainScreen21 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "unavailable", "8 رحلات",
+                            "duty-shift", "8 رحلات",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

@@ -1885,10 +1885,11 @@
     "name": "CaptainPerformance",
     "variant": "required",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -1908,6 +1909,11 @@
       "acceptanceBasisPoints": 2,
       "cancellationBasisPoints": 2,
       "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "acceptanceChangeBasisPoints": 2,
       "cancellationChangeBasisPoints": 2,
       "daily": [

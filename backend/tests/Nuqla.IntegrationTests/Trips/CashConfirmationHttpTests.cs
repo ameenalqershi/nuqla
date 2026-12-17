@@ -355,6 +355,7 @@ public sealed class CashConfirmationHttpTests
                 Assert.Equal(reconciled,Assert.Single((await settlements.ListAsync(captainActor,null,1,default)).Items));
                 await CashRemittanceChecks.RunAsync(check,setup,()=>new NuqlaDbContext(options.Options),settlementPolicy,reportClock,
                     captainActor,reviewer,issuer.Id,cash.Id,reconciled);
+                await CaptainPerformanceChecks.RunAsync(()=>new NuqlaDbContext(options.Options),reportClock,captainActor,reviewer,cash.Id,other.Id,ongoing.Id);
                 reconciled=await settlements.GetAsync(captainActor,draft.Id,default);
                 // The checks gave the reviewer the collection permission only.
                 reviewerAccount=await setup.Set<UserAccount>().SingleAsync(x=>x.Id==reviewer.Id);

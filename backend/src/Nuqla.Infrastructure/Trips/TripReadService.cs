@@ -176,6 +176,23 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock) : ITri
             new(InitialCashPolicy.MethodId,"cash","نقداً",true),confirmed);
     }
 
+    /// <summary>What one finished cash trip left the captain. The company bears any coupon discount,
+    /// so the net never depends on it.</summary>
+    public async Task<TripFinancialSummary> GetFinancialSummaryAsync(AuthenticatedActor actor,Guid id,CancellationToken ct)
+    {
+        Validate(actor,id);
+        if(actor.Role is not ("captain" or "control"))throw AppFault.Forbidden();
+        await using var tx=await new EfUnitOfWork(db).BeginAsync(TripTransaction.LockKey(id),ct);
+        var (trip,session)=await ReadOwnedAsync(actor,id,"fin-01.getTripFinancialSummary",ct);
+        if(trip.Status!=TripLifecycleStatus.Completed||trip.PaymentMethodId!=InitialCashPolicy.MethodId||
+            trip.FinalFareMinor is not {} fare||trip.FinalCommissionMinor is not {} commission||
+            trip.ActualDistanceMeters is not {} distance||trip.ActualDurationSeconds is not {} duration)
+            throw new AppFault(409,"state_conflict","الملخص المالي يظهر بعد انتهاء الرحلة");
+        CheckSession(session);
+        return new(id,new(fare,"YER"),new(commission,"YER"),new(fare-commission,"YER"),
+            new(trip.CashConfirmedAt is null?0:trip.AmountDueMinor!.Value,"YER"),distance,duration);
+    }
+
     private void Validate(AuthenticatedActor actor,Guid id)
     {
         if(actor.Role is not ("rider" or "captain" or "control") ||
