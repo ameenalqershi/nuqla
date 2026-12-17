@@ -48,6 +48,19 @@ final class CaptainDutyController extends ChangeNotifier {
       return result;
     });
   }
+  /// A break pauses new offers. The server only pauses a working captain, so one who has
+  /// stopped is first put back to work; a refused break leaves the state the server holds.
+  Future<bool> startBreak(Duration length, {required bool automatic}) async {
+    final current = data;
+    if (busy || current == null || !['offline', 'online'].contains(current.availability)) return false;
+    if (current.availability == 'offline' && !await setOnline(true)) return false;
+    return _run(() async {
+      final result = await api.setAvailability(ifMatch: '"${_data!.version}"', body: Availability(state: 'break',
+          breakUntil: DateTime.now().toUtc().add(length), resumeMode: automatic ? 'automatic' : 'manual'));
+      if (result.availability != 'break') throw const FormatException('Unexpected duty receipt');
+      return result;
+    });
+  }
   /// Null ends the homeward mode.
   Future<bool> setHomeward(HomewardMode? mode) async {
     final current = data;

@@ -201,6 +201,14 @@ public sealed class CaptainJoiningHttpTests
             var ready = await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own));
             Assert.Equal("online", (await Ok<Captain>(Send(HttpMethod.Put, "/captains/me/availability", own, new Availability("online"), ready.Version))).Availability);
             await Refused(409, Send(HttpMethod.Put, "/captains/me/vehicle", own, input with { Plate = "999" }, reviewed.Version));
+            // The captain's own read tells when the break ends, so the app can show it after a restart.
+            var breakUntil = clock.GetUtcNow().AddMinutes(30);
+            var working = await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own));
+            Assert.Null(working.BreakUntil);
+            await Ok<Captain>(Send(HttpMethod.Put, "/captains/me/availability", own, new Availability("break", BreakUntil: breakUntil, ResumeMode: "automatic"), working.Version));
+            var paused = await Ok<Captain>(Send(HttpMethod.Get, "/captains/me", own));
+            Assert.Equal(("break", breakUntil, "automatic"), (paused.Availability, paused.BreakUntil!.Value, paused.ResumeMode));
+            Assert.Null((await Ok<Captain>(Send(HttpMethod.Put, "/captains/me/availability", own, new Availability("online"), paused.Version))).BreakUntil);
             await using (var db = Context())
             {
                 Assert.True((await db.Set<VehicleDecisionRecord>().SingleAsync()).Approved);

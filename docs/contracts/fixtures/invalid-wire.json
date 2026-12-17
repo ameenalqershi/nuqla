@@ -4782,6 +4782,58 @@
     }
   },
   {
+    "name": "Captain",
+    "variant": "breakUntil wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "breakUntil": false
+    }
+  },
+  {
+    "name": "Captain",
+    "variant": "breakUntil date-time",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "breakUntil": "2026-02-30T00:00:00Z"
+    }
+  },
+  {
+    "name": "Captain",
+    "variant": "resumeMode wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "resumeMode": false
+    }
+  },
+  {
+    "name": "Captain",
+    "variant": "resumeMode enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "fullName": "اختبار NUQLA",
+      "phone": "+967700000000",
+      "status": "pending",
+      "availability": "offline",
+      "version": 123456789,
+      "resumeMode": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "Availability",
     "variant": "missing state",
     "value": {}

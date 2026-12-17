@@ -46,6 +46,7 @@ public sealed class CaptainProjectionReader(NuqlaDbContext db,IFleetDutyStore du
             vehicle.Make,vehicle.Model,vehicle.Plate,vehicle.Color,vehicle.Seats,
             vehicle.Approval.ToString().ToLowerInvariant(),vehicle.Version,vehicle.ManufactureYear);
         return new(new Captain(captain,account.FullName,account.Phone,account.Status!="active"?"suspended":approved?"approved":"pending",
-            duty.State.ToString().ToLowerInvariant(),stamp.Version,wireVehicle),duty.Version,eligible,duty.Homeward);
+            duty.State.ToString().ToLowerInvariant(),stamp.Version,wireVehicle,
+            BreakUntil:duty.BreakUntil,ResumeMode:duty.ResumeMode?.ToString().ToLowerInvariant()),duty.Version,eligible,duty.Homeward);
     }
 }

@@ -14,4 +14,6 @@ public sealed record Captain(
     [property: JsonPropertyName("rating"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Rating = null,
     [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null,
     [property: JsonPropertyName("referenceNumber"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceNumber = null,
-    [property: JsonPropertyName("homeward"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HomewardMode? Homeward = null);
+    [property: JsonPropertyName("homeward"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HomewardMode? Homeward = null,
+    [property: JsonPropertyName("breakUntil"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? BreakUntil = null,
+    [property: JsonPropertyName("resumeMode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ResumeMode = null);

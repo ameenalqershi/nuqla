@@ -67,7 +67,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('DispatchCandidate','captainId:uuid displayName:str pickupEtaSeconds:int pickupDistanceMeters:long rating?:num available:bool');
  define('TripReassignment','captainId:uuid reasonCode:str notes?:str');
  define('ZoneDemandMap','zones:ZoneDemand[] generatedAt:time');
- define('HomewardMode','destination:GeoPoint until:time enabled:bool'); extend('Captain','homeward?:HomewardMode');
+ define('HomewardMode','destination:GeoPoint until:time enabled:bool'); extend('Captain','homeward?:HomewardMode breakUntil?:time resumeMode?:enum:manual|automatic');
  define('ShiftSummary','tripCount:int onlineMinutes:int earnings:Money from:time to:time');
  extend('Trip','actualDistanceMeters?:long actualDurationSeconds?:int arrivedAt?:time startedAt?:time waitStartedAt?:time cancellationReasonCode?:str');
  extend('TripRating','tipBasisPoints?:int');
