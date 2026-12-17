@@ -1568,13 +1568,13 @@ void main() {
    called++;
    expect(r.method, "GET");
    expect(r.url.path, "/api/v1/tickets");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","status":"fixture value"});
+   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","status":"fixture value","requesterId":"12345678-1234-4234-8234-123456789abc"});
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.body, isEmpty);
    return http.Response(jsonEncode(full("TicketPage")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listTickets(cursor: "fixture value", limit: 1, status: "fixture value");
+  final result=await client.listTickets(cursor: "fixture value", limit: 1, status: "fixture value", requesterId: "12345678-1234-4234-8234-123456789abc");
   expect(result.toJson(),full("TicketPage"));
   expect(called,1);
  });

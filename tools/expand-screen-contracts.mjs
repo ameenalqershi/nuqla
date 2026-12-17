@@ -195,7 +195,9 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('PaymentProviderUpdate','enabled:bool mode:enum:sandbox|production');
  define('PricingRuleInput','baseFare:Money perKm:Money perMinute:Money minimumFare:Money waitingPerMinute:Money peakMultiplierBasisPoints:int commissionBasisPoints:int effectiveFrom:time enabled:bool');
  define('DispatchRuleInput','radiusMeters:int offerTimeoutSeconds:int maxAttempts:int etaWeightBasisPoints:int distanceWeightBasisPoints:int ratingWeightBasisPoints:int fairnessWeightBasisPoints:int');
- extend('RiderAdminSummary','referenceNumber:str');
+ // There is no wallet yet, so a rider is shown without one rather than with a false zero.
+ extend('RiderAdminSummary','referenceNumber:str wallet?:Wallet');
+ params('listTickets',[['requesterId','uuid']]);
  extend('Trip','pickupDistanceMeters?:long remainingDistanceMeters?:long');
  extend('Incentive','tier?:str');
  extend('Wallet','updatedAt:time');

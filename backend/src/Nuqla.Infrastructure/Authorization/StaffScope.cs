@@ -44,6 +44,10 @@ public static class StaffScope
         return kind switch
         {
             "captain"=>captains,
+            // A rider belongs to the cities they travelled in; one without a trip is open to every city.
+            "rider"=>db.Set<UserAccount>().AsNoTracking().Where(r=>r.Role=="rider"&&(staff.Any(a=>a.CityId==null)||staff.Any()&&(
+                !db.Set<TripLifecycle>().Any(t=>t.RiderId==r.Id)||
+                db.Set<TripLifecycle>().Any(t=>t.RiderId==r.Id&&InCity(db,actor,"trip")!.Contains(t.Id))))).Select(r=>r.Id),
             "trip"=>db.Set<TripLifecycle>().AsNoTracking().Where(t=>staff.Any(a=>a.CityId==null||
                 db.Set<ServiceZoneRow>().Any(z=>z.Id==t.ZoneId&&z.CityId==a.CityId))).Select(t=>t.Id),
             "settlement"=>db.Set<CashSettlementDraft>().AsNoTracking().Where(d=>captains.Contains(d.CaptainId)).Select(d=>d.Id),

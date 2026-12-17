@@ -44,9 +44,11 @@ final class SupportDesk extends ChangeNotifier {
   String? get actorId=>_live?_session!.actorId:null;
 
   List<Ticket> window(int size)=>reader.items.skip(offset).take(size).toList();
-  Future<void> load({bool closed=false})async{
-    offset=0;closedList=closed;
-    await reader.load(status:closed?'closed':null);
+  /// Staff may look at the tickets of one customer; the filter lasts until the centre is opened again.
+  RiderAdminSummary? requester;
+  Future<void> load({bool closed=false,RiderAdminSummary? of})async{
+    offset=0;closedList=closed;requester=of;
+    await reader.load(status:closed?'closed':null,requesterId:of?.profile.id);
     error=reader.error;
     if(isControl&&may('getSupportSummary'))await _run((api,current)async{
       final summary=await api.getSupportSummary();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
+import '../riders/list_filter.dart';
 import '../shared/error_message.dart';
 
 /// Read-only control view of granted captains and their current documents.
@@ -20,7 +21,9 @@ final class ControlCaptainsController extends ChangeNotifier {
   bool _disposed=false,busy=false;
   int _generation=0;
   String? error;
-  String _status='approved';
+  String? _status='approved',_stateFilter;
+  ListFilter applied=ListFilter();
+  bool filtered=false;
   List<Captain> _rows=const [];
   List<Document> _documents=const [];
   Captain? _selected;
@@ -38,7 +41,16 @@ final class ControlCaptainsController extends ChangeNotifier {
 
   Future<void> load(String status)async{
     if(!const{'approved','pending','suspended'}.contains(status))throw ArgumentError('Unsupported captain list');
-    ++_generation;busy=false;error=null;_status=status;
+    applied=ListFilter();filtered=false;await _start(status,null);
+  }
+  /// The choices of the original filter screen. A duty state and an account state share one field there.
+  Future<void> filter(ListFilter next)async{
+    applied=next;filtered=true;
+    final duty=_availability.contains(next.status);
+    await _start(duty?null:next.status,duty?next.status:null);
+  }
+  Future<void> _start(String? status,String? availability)async{
+    ++_generation;busy=false;error=null;_status=status;_stateFilter=availability;
     _rows=const [];_selected=null;_documents=const [];_list=_Pages();_files=_Pages();
     if(!canList){if(!_disposed)notifyListeners();return;}
     await _readList(null,_Move.reset);
@@ -52,7 +64,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   /// The server's answer to an account action replaces what was on screen.
   void replaceSelected(Captain value){
     if(_disposed||_selected?.id!=value.id)return;
-    _selected=value;_rows=List.unmodifiable(_rows.where((r)=>r.id!=value.id||value.status==_status).map((r)=>r.id==value.id?value:r));
+    _selected=value;_rows=List.unmodifiable(_rows.where((r)=>r.id!=value.id||_status==null||value.status==_status).map((r)=>r.id==value.id?value:r));
     notifyListeners();
   }
   Future<void> loadDocuments()async{
@@ -70,10 +82,11 @@ final class ControlCaptainsController extends ChangeNotifier {
       var steps=0;
       // The server rechecks every row, so a page can be empty but not last.
       do{
-        page=await client.listCaptains(cursor:at,limit:_pageSize,status:_status);
+        page=await client.listCaptains(cursor:at,limit:_pageSize,status:_status,availability:_stateFilter,
+          cityId:applied.city?.id,categoryId:applied.category?.id,documentStatus:applied.documents);
         _checkPage(page.items.map((c)=>c.id),page.items.length,_pageSize,page.nextCursor,at);
         for(final c in page.items){
-          if(c.version<1||c.status!=_status||!_availability.contains(c.availability)||
+          if(c.version<1||_status!=null&&c.status!=_status||_stateFilter!=null&&c.availability!=_stateFilter||!_availability.contains(c.availability)||
               !_statuses.contains(c.status)||c.vehicle!=null&&c.vehicle!.captainId!=c.id||
               c.rating!=null&&(c.rating!<1||c.rating!>5))throw const FormatException('Invalid captain');
         }
@@ -118,7 +131,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   void _sessionChanged(){
     final next=auth.busy||auth.restoring?null:auth.session;
     if(_disposed||identical(next,_session))return;
-    _session=next;++_generation;busy=false;error=null;
+    _session=next;++_generation;busy=false;error=null;applied=ListFilter();filtered=false;
     _rows=const [];_documents=const [];_selected=null;_list=_Pages();_files=_Pages();
     notifyListeners();
   }

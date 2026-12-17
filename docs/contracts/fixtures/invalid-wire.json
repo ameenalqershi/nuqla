@@ -35920,19 +35920,6 @@
     "name": "RiderAdminSummary",
     "variant": "missing profile",
     "value": {
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -35944,54 +35931,6 @@
     "variant": "null profile",
     "value": {
       "profile": null,
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
-      "tripCount": 2,
-      "cancelledTripCount": 2,
-      "openTicketCount": 2,
-      "referenceNumber": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "RiderAdminSummary",
-    "variant": "missing wallet",
-    "value": {
-      "profile": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "active",
-        "version": 123456789
-      },
-      "tripCount": 2,
-      "cancelledTripCount": 2,
-      "openTicketCount": 2,
-      "referenceNumber": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "RiderAdminSummary",
-    "variant": "null wallet",
-    "value": {
-      "profile": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "fullName": "اختبار NUQLA",
-        "phone": "+967700000000",
-        "status": "active",
-        "version": 123456789
-      },
-      "wallet": null,
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -36009,19 +35948,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "cancelledTripCount": 2,
       "openTicketCount": 2,
       "referenceNumber": "اختبار NUQLA"
@@ -36037,19 +35963,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": null,
       "cancelledTripCount": 2,
@@ -36068,19 +35981,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "openTicketCount": 2,
       "referenceNumber": "اختبار NUQLA"
@@ -36096,19 +35996,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": null,
@@ -36127,19 +36014,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "referenceNumber": "اختبار NUQLA"
@@ -36155,19 +36029,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -36186,19 +36047,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2
@@ -36214,19 +36062,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -36245,19 +36080,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -36270,19 +36092,6 @@
     "variant": "profile wrong type",
     "value": {
       "profile": false,
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -36300,11 +36109,11 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": false,
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
-      "referenceNumber": "اختبار NUQLA"
+      "referenceNumber": "اختبار NUQLA",
+      "wallet": false
     }
   },
   {
@@ -36317,19 +36126,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": "not-a-number",
       "cancelledTripCount": 2,
@@ -36348,19 +36144,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2147483648,
       "cancelledTripCount": 2,
       "openTicketCount": 2,
@@ -36377,19 +36160,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": "not-a-number",
@@ -36408,19 +36178,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2147483648,
       "openTicketCount": 2,
@@ -36437,19 +36194,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -36468,19 +36212,6 @@
         "status": "active",
         "version": 123456789
       },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
-      },
       "tripCount": 2,
       "cancelledTripCount": 2,
       "openTicketCount": 2147483648,
@@ -36497,19 +36228,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -36528,19 +36246,6 @@
         "phone": "+967700000000",
         "status": "active",
         "version": 123456789
-      },
-      "wallet": {
-        "id": "12345678-1234-4234-8234-123456789abc",
-        "available": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "held": {
-          "minorUnits": 123456789,
-          "currency": "YER"
-        },
-        "version": 123456789,
-        "updatedAt": "2026-12-13T01:00:00.000Z"
       },
       "tripCount": 2,
       "cancelledTripCount": 2,
@@ -53801,19 +53506,6 @@
             "status": "active",
             "version": 123456789
           },
-          "wallet": {
-            "id": "12345678-1234-4234-8234-123456789abc",
-            "available": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "held": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "version": 123456789,
-            "updatedAt": "2026-12-13T01:00:00.000Z"
-          },
           "tripCount": 2,
           "cancelledTripCount": 2,
           "openTicketCount": 2,
@@ -53842,19 +53534,6 @@
             "phone": "+967700000000",
             "status": "active",
             "version": 123456789
-          },
-          "wallet": {
-            "id": "12345678-1234-4234-8234-123456789abc",
-            "available": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "held": {
-              "minorUnits": 123456789,
-              "currency": "YER"
-            },
-            "version": 123456789,
-            "updatedAt": "2026-12-13T01:00:00.000Z"
           },
           "tripCount": 2,
           "cancelledTripCount": 2,
