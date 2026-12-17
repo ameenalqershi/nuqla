@@ -462,7 +462,9 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PaymentConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Payments",
         "backend/tests/Nuqla.UnitTests/Payments",
-        "packages/nuqla_app/lib/src/payments"
+        "docs/contracts/screen-field-action-audit.json",
+        "packages/nuqla_app/lib/src/payments",
+        "tools/bind-screens.mjs"
       ],
       "claimedAt": "2026-12-15T23:31:10.886Z"
     },
