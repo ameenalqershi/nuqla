@@ -22259,7 +22259,8 @@
         ],
         "summary": "list Available Payment Providers",
         "x-roles": [
-          "rider"
+          "rider",
+          "captain"
         ],
         "x-work-item": "PAY-02",
         "x-implementation-status": "planned",

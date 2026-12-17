@@ -270,6 +270,7 @@ public sealed class ElectronicPaymentHttpTests
 
             // Withdrawal: held at once, returned on rejection or failure, gone only when the provider paid.
             await Refused(HttpStatusCode.BadRequest, Send(captain, HttpMethod.Post, "payout-methods", new PayoutMethodInput(jawali, "+967123456789")));
+            Assert.Equal(7, (await Get<RiderPaymentProviderPage>(captain, "payment-providers/available")).Items.Count);
             var account = await Post<PayoutMethod>(captain, "payout-methods", new PayoutMethodInput(jawali, "+967771234567"));
             Assert.Equal("•••• 567", account.MaskedAccount);
             Assert.Equal(account.Id, (await Post<PayoutMethod>(captain, "payout-methods", new PayoutMethodInput(jawali, "+967771234567"))).Id);

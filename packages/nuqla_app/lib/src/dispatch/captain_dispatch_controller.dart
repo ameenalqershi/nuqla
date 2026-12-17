@@ -200,7 +200,8 @@ final class CaptainDispatchController extends ChangeNotifier {
     _validate(result);
     if(!current()||result.id!=pending.tripId||result.quote.id!=pending.fareQuoteId||
         result.status!='completed'||result.finalFare==null||tripDue(result).minorUnits!=pending.minorUnits||
-        result.version<=pending.version||!['pending','succeeded'].contains(result.paymentStatus)||
+        // The rider paid another way first: the server refused the cash and the trip itself did not change.
+        result.version<=pending.version&&result.paymentMethod.kind=='cash'||!['pending','succeeded'].contains(result.paymentStatus)||
         (receipt!=null&&(result.paymentStatus!='succeeded'||
           (result.completedAt!=null&&receipt.confirmedAt.isBefore(result.completedAt!))))) {
       throw const FormatException('Cash confirmation outcome unresolved');
@@ -333,6 +334,7 @@ final class CaptainDispatchController extends ChangeNotifier {
           final result=await _reconcileCash(client,session,pending,()=>_current(generation));
           return () {
             _trip=result; cashConfirmed=result.paymentStatus=='succeeded'; _clearCommand();
+            if(cashConfirmed&&result.paymentMethod.kind!='cash')error='دفع العميل إلكترونيًا. لا تستلم منه نقدًا';
             if(!cashConfirmed)error='لم يتأكد التحصيل؛ تحقق من حالة الرحلة';
           };
         }
@@ -432,7 +434,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   bool releaseTerminal() {
     final current=trip;
     if(current==null||busy||unresolved||
-        !(['cancelled','noShow'].contains(current.status)||(current.status=='completed'&&current.paymentStatus=='succeeded')))return false;
+        !(['cancelled','noShow'].contains(current.status)||(current.status=='completed'&&current.paymentStatus!='pending')))return false;
     _trip=null;cashConfirmed=false;notifyListeners();return true;
   }
 
@@ -446,7 +448,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   void _validate(Trip result) {
     if (result.captainId != _session?.actorId || result.captain?.id != result.captainId ||
         result.rider.id != result.riderId || result.version < 1 ||
-        result.paymentMethod.kind != 'cash' || result.quote.amount.currency != 'YER' ||
+        !validPayment(result) || result.quote.amount.currency != 'YER' ||
         result.quote.amount.minorUnits < 0 || result.vehicle == null ||
         !['assigned','arriving','arrived','inProgress','completed','cancelled','noShow'].contains(result.status) ||
         !validDiscount(result) ||

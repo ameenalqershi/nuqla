@@ -133,7 +133,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  // A separate amount/method input avoids requiring a quote ID to obtain the quote.
  define('TopUpQuoteRequest','amount:Money paymentMethodId:uuid');req('quoteTopUp','TopUpQuoteRequest');
  A('PAY-01','rider','post','/wallet/transfer-quotes','quoteTransfer','TransferQuoteRequest','TransferQuote');
- A('PAY-02','rider','get','/payment-providers/available','listAvailablePaymentProviders',null,'RiderPaymentProvider',pg);
+ A('PAY-02','rider|captain','get','/payment-providers/available','listAvailablePaymentProviders',null,'RiderPaymentProvider',pg);
  A('PAY-02','rider|control','get','/payments/{id}/receipt','getPaymentReceipt',null,'PaymentReceipt');
  A('FIN-01','captain','get','/payout-methods','listPayoutMethods',null,'PayoutMethod',pg);
  A('FIN-01','captain','post','/payout-methods','createPayoutMethod','PayoutMethodInput','PayoutMethod',idem);

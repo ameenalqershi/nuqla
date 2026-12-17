@@ -117,7 +117,7 @@ final class WalletReadController extends ChangeNotifier {
       if (page.items.length > 4 || page.items.any((e) =>
           !ids.add(e.id.toLowerCase()) || e.amount.currency != 'YER' ||
           e.amount.minorUnits <= 0 || !['credit','debit'].contains(e.direction) ||
-          !['funding','transfer','hold','release'].contains(e.kind)) ||
+          !['funding','transfer','hold','release','payment','earning','payout','refund'].contains(e.kind)) ||
           (page.nextCursor != null &&
             (page.items.isEmpty || page.nextCursor == cursor ||
               _back.contains(page.nextCursor)))) {

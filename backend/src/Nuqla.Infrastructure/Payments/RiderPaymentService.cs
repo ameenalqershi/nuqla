@@ -36,7 +36,7 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
 
     public async Task<RiderPaymentProviderPage> ProvidersAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
-        Require(actor, "rider");
+        Require(actor, actor.Role == "captain" ? "captain" : "rider");
         if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("مؤشر الصفحة أو حجمها غير صحيح");
         var off = await db.Set<ProviderSwitch>().Where(s => !s.Enabled).Select(s => s.ProviderId).ToListAsync(ct);
         return new(gateway.Providers.Select(p => new RiderPaymentProvider(p.Id, p.Name, !off.Contains(p.Id))).Take(limit).ToArray());
