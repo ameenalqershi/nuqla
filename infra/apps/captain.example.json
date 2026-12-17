@@ -2,6 +2,7 @@
   "NUQLA_SUPPORT": true,
   "NUQLA_SAFETY": true,
   "NUQLA_PROMOTIONS": true,
+  "NUQLA_ZONES": true,
   "NUQLA_ACCOUNT_PRIVACY": true,
   "NUQLA_CAPTAIN_HOMEWARD": true,
   "NUQLA_SETTLEMENTS": true,

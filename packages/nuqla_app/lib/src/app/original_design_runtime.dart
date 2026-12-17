@@ -10,6 +10,8 @@ import '../places/application/places_controller.dart';
 import '../places/data/api_places_repository.dart';
 import '../geography/application/location_search_controller.dart';
 import '../geography/application/trip_tracking_controller.dart';
+import '../geography/application/zone_desk.dart';
+import '../geography/zone_screens.dart';
 import '../shared/error_message.dart';
 import '../reporting/application/reporting_controller.dart';
 import '../reporting/report_screens.dart';
@@ -87,6 +89,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enablePromotions) {
       final desk = PromotionDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _promotions = PromotionScreens(desk, PromotionHost(role: role, notice: _notice, go: _go, here: _currentRoute, field: field, openLink: dependencies.openLink,
+        input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
+    }
+    if (dependencies.enableZones && role != 'rider') {
+      final desk = ZoneDesk(auth, dependencies.sessionApi)..addListener(_changed), edit = ZoneEditController(auth, dependencies.sessionApi)..addListener(_changed);
+      _zones = ZoneScreens(desk, edit, ZoneHost(role: role, openPrices: role == 'control' && dependencies.controlPricingScope != null ? _openZonePrices : null, notice: _notice, go: _go, here: _currentRoute, field: field, openLink: dependencies.openLink,
         input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
     }
     places = PlacesController(ApiPlacesRepository(dependencies.api));
@@ -241,6 +248,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   SettlementScreens? _settlements;
   PromotionScreens? _promotions;
+  ZoneScreens? _zones;
   ExpenseScreens? _expenses;
   CaptainInsight? _insight;
   String? get _endedTrip => _dispatch?.trip?.status == 'completed' ? _dispatch!.trip!.id : null;
@@ -2402,8 +2410,17 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         : _money(Money(minorUnits: value, currency: 'YER')));
   }
 
+  void _openZonePrices(BuildContext c, String zoneId) {
+    _controlPricing?.showZone(zoneId);
+    _go(c, 13);
+  }
+
   String _controlPricingText(String key) {
     final pricing = _controlPricing;
+    if (key == 'control-pricing-title') {
+      final zone = pricing?.shownZone, name = _zones?.desk.entries?.where((e) => e.zone?.id == zone).firstOrNull?.zone?.name;
+      return zone == null || name == null ? 'قواعد التسعير' : 'أسعار $name';
+    }
     if (pricing == null || !pricing.canRead) return 'غير متاح';
     if (key == 'control-pricing-save' || key == 'control-commission-review') {
       final edit = _pricingEdit!;
@@ -2926,6 +2943,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key.startsWith('settle-')) return _settlements?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
     if (key.startsWith('expense-')) return _expenses?.value(key, original) ?? _replacement(original, 'غير متاح');
+    if (key.startsWith('zone-') || key.startsWith('fleet-') || key.startsWith('demand-')) return _zones?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('promo-')) return _promotions?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
@@ -3614,6 +3632,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _navigator = Navigator.of(context);
     _settlements?.enter(context, screen);
     _promotions?.enter(context, screen);
+    _zones?.enter(context, screen);
     _expenses?.enter(context, screen);
     if (screen == 1 || screen == 11) _insight?.loadWeek();
     if (screen == 21) _insight?.loadShift();
@@ -3738,7 +3757,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       if (screen == 13) {
         _controlPricing!.load();
       } else if (![30, 58, 49].contains(screen)) {
-        _controlPricing!.reset();
+        _controlPricing!..showZone(null)..reset();
       }
     }
     if (_reporting != null) {
@@ -3872,7 +3891,10 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       ScreenAction('homeward-until', 'الوقت', Rect.fromLTWH(20, 216, 350, 75), 29),
     ]];
 
-  List<ScreenAction> _promoted(ScreenSpec screen) => _promotions?.actions(screen.number, _screenActions(screen)) ?? _screenActions(screen);
+  List<ScreenAction> _promoted(ScreenSpec screen) {
+    final own = _zones?.actions(screen.number, _screenActions(screen)) ?? _screenActions(screen);
+    return _promotions?.actions(screen.number, own) ?? own;
+  }
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -4232,6 +4254,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void swipe(BuildContext c, int screen, double velocity) async {
     if (_settlements?.swipe(screen, velocity) == true) return;
     if (_promotions?.swipe(screen, velocity) == true) return;
+    if (_zones?.swipe(screen, velocity) == true) return;
     if (_expenses?.swipe(screen, velocity) == true) return;
     if(_ownDocuments!=null&&screen==16){
       if(velocity<=-100&&_documentOffset+4<_documentKinds.length)_documentOffset+=4;
@@ -4440,6 +4463,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
+    if (await _zones?.activate(c, screen, action) case final handled?) return handled;
     if (await _expenses?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
@@ -5127,6 +5151,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _wallet?.dispose();
     _settlements?.desk.removeListener(_changed);
     _settlements?.desk.dispose();
+    if (_zones case final z?) { z.dispose(); z.desk..removeListener(_changed)..dispose(); z.edit..removeListener(_changed)..dispose(); }
     _promotions?.desk.removeListener(_changed);
     _promotions?.desk.dispose();
     _expenses?.desk.removeListener(_changed);
