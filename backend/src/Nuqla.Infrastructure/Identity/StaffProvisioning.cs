@@ -11,7 +11,7 @@ namespace Nuqla.Infrastructure.Identity;
 public static class StaffProvisioning
 {
     private static readonly string[] Trips=["trp-01.listTrips","trp-01.getTrip","map-01.getTripLocation","map-01.getTripRoute","trp-02.getReceipt"];
-    private static readonly string[] Reports=["adm-01.getDashboard","adm-01.getReportSummary","adm-01.getAnalyticsSummary","adm-01.getTripReport",
+    private static readonly string[] Reports=["adm-01.getDashboard","adm-01.getReportSummary","adm-01.getAnalyticsSummary","adm-01.getDemandForecast","adm-01.getTripReport",
         "adm-01.getRevenueReport","adm-01.getCaptainReport","adm-01.getRiderReport","adm-01.getPaymentReport","adm-01.queryReport"];
 
     public static async Task EnsureAsync(NuqlaDbContext db,UserAccount owner,string email,IReadOnlyList<string> all,DateTimeOffset now,CancellationToken ct)

@@ -2800,6 +2800,42 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (_currentRoute(c) && _reporting!.detailError != null) _notice(c, _reporting!.detailError!);
   }
 
+  Future<void> _loadForecast(BuildContext c) async {
+    if (!_mayReport('getDemandForecast')) return;
+    await _reporting!.loadForecast();
+    final error = _reporting!.overviewError('getDemandForecast');
+    if (error != null && _currentRoute(c)) _notice(c, error);
+  }
+
+  static const _forecastLevels = {'high': 'طلب مرتفع', 'balanced': 'طلب متوسط', 'low': 'طلب منخفض'};
+
+  /// Original 29: the three zones that need captains most, then the captains the peak needs.
+  Widget _forecastValue(String key, Text original) {
+    final f = _mayReport('getDemandForecast') ? _reporting!.forecast : null, number = int.tryParse(key.split('-').last);
+    if (key.startsWith('forecast-day-')) {
+      return ReportChartDay(index: number!, label: original,
+          days: [for (final d in f?.historicalDaily ?? const <DailyEarnings>[]) (DateTime.parse(d.day), d.trips)]);
+    }
+    final waiting = _reporting?.overviewBusy('getDemandForecast') == true ? 'جارٍ التحميل' : 'غير متاح';
+    final order = _forecastLevels.keys.toList();
+    final zones = [...?f?.forecastZones]..sort((a, b) {
+      final level = order.indexOf(a.demand) - order.indexOf(b.demand);
+      return level != 0 ? level : a.peakAt != b.peakAt ? a.peakAt.compareTo(b.peakAt) : a.zoneName.compareTo(b.zoneName);
+    });
+    final zone = number != null && number < zones.length ? zones[number] : null;
+    final board = _reporting?.dashboard;
+    return _replacement(original, switch (key) {
+      'forecast-scope' => '${f != null && board?.cityId == f.cityId ? '${board!.cityName} • ' : ''}الساعات الـ12 القادمة',
+      'forecast-title' => f == null ? 'رحلات آخر 7 أيام — غير متاح' : 'رحلات آخر 7 أيام',
+      'forecast-captains' => f == null ? waiting : f.recommendedCaptainCount == 0 ? 'لا رحلات سابقة كافية للتوقع'
+          : 'تحتاج الذروة إلى ${f.recommendedCaptainCount} كابتن',
+      _ when f == null => key == 'forecast-name-0' ? waiting : '',
+      _ when zone == null => '',
+      _ when key.startsWith('forecast-name-') => zone.zoneName,
+      _ => f!.recommendedCaptainCount == 0 ? 'لا توقع بعد' : '${_forecastLevels[zone.demand]} • ${_clock(zone.peakAt)}',
+    });
+  }
+
   Future<void> _loadAnalytics(BuildContext c) async {
     await _reporting!.loadAnalytics();
     final error = _reporting!.overviewError('getAnalyticsSummary');
@@ -2814,7 +2850,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       return true;
     }
     if (screen == 27 && action.target == 29) {
-      _notice(c, 'توقع الطلب غير متاح بعد');
+      if (_mayReport('getDemandForecast')) { _go(c, 29); return true; }
+      _notice(c, 'ليست لديك صلاحية عرض توقع الطلب');
       return true;
     }
     final target = action.target;
@@ -2985,6 +3022,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           enabled:_dispatch?.trip?.status == 'arrived' && _dispatch?.busy == false && (_dispatch?.unresolved == false || _dispatch?.needsOriginalStartCode==true));
     }
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
+    if (key.startsWith('forecast-')) return _forecastValue(key, original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
@@ -3818,6 +3856,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       _reportScreen = screen;
       if (screen == 1 && _dashboardAllowed) _loadDashboard(context);
       if (screen == 27) unawaited(_loadAnalytics(context));
+      if (screen == 29) unawaited(_loadForecast(context));
       if (reportKinds.containsKey(screen)) unawaited(_loadReport(context, screen));
     }
     if (auth.session == null) return;

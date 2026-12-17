@@ -27,7 +27,7 @@ public static class ReportingServiceRegistration
     }
 
     /// <summary>The operating host's reports: one live source, scoped to the staff member's city.</summary>
-    public static IServiceCollection AddLiveReports(this IServiceCollection services, string? timeZone, TimeSpan presence)
+    public static IServiceCollection AddLiveReports(this IServiceCollection services, string? timeZone, TimeSpan presence, ForecastPolicy forecast)
     {
         if (string.IsNullOrWhiteSpace(timeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out var zone))
             throw new InvalidOperationException("Reporting:TimeZone must name a known time zone.");
@@ -40,7 +40,7 @@ public static class ReportingServiceRegistration
         services.AddReportingAccess();
         services.AddReportingTripSummary();
         services.AddReportingOperationalSummaries();
-        return services.AddReportingDashboardReads();
+        return services.AddReportingDashboardReads(forecast);
     }
 
     /// <summary>Report files: written by the worker to a private directory and read back

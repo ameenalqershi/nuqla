@@ -147,6 +147,9 @@ final class ReportingController extends ChangeNotifier {
   String? queryError;
   String? exportError;
 
+  /// The clock of a phone may be a little behind the server's.
+  DateTime get _latest => _now().add(const Duration(minutes: 5));
+
   List<ReportRow> get rows => _rows;
   OperationsDashboard? get dashboard => _dashboard;
   AnalyticsSummary? get analytics => _analytics;
@@ -302,7 +305,7 @@ final class ReportingController extends ChangeNotifier {
 
   Future<void> loadDashboard() => _overview<OperationsDashboard>(
     'getDashboard', () => _dashboard = null, api.getDashboard, (value) {
-      if (value.generatedAt.isAfter(_now())) throw const FormatException('Future dashboard');
+      if (value.generatedAt.isAfter(_latest)) throw const FormatException('Future dashboard');
       _dashboard = OperationsDashboard(cityId: value.cityId, cityName: value.cityName,
         generatedAt: value.generatedAt, todayTrips: value.todayTrips,
         tripChangeBasisPoints: value.tripChangeBasisPoints, todayRevenue: value.todayRevenue,
@@ -337,7 +340,7 @@ final class ReportingController extends ChangeNotifier {
     'getDemandForecast', () => _forecast = null,
     () => api.getDemandForecast(cityId: cityId), (value) {
       if ((cityId != null && value.cityId.toLowerCase() != cityId.toLowerCase()) ||
-          value.generatedAt.isAfter(_now()) ||
+          value.generatedAt.isAfter(_latest) ||
           (value.peakFrom == null) != (value.peakTo == null) ||
           (value.peakFrom != null && !value.peakFrom!.isBefore(value.peakTo!))) {
         throw const FormatException('Mismatched forecast');
@@ -394,7 +397,7 @@ final class ReportingController extends ChangeNotifier {
       }
       for (final event in page.items) {
         if (event.sequence <= last || !ids.add(event.eventId.toLowerCase()) ||
-            event.version < 1 || event.occurredAt.isAfter(_now())) {
+            event.version < 1 || event.occurredAt.isAfter(_latest)) {
           throw const FormatException('Invalid event sequence');
         }
         last = event.sequence;

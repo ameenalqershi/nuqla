@@ -73,7 +73,7 @@ public class RouteRegistrationTests
         settings["CashCycle:Cities:0:Name"]="صنعاء";
         settings["Identity:NationalNumberKey"]="qualification-only-national-number-key";
         settings["Support:Enabled"]="true";settings["Support:TimeZone"]="Asia/Aden";settings["Support:WeekStartsOn"]="Saturday";
-        settings["Reporting:Enabled"]="true";settings["Reporting:TimeZone"]="Asia/Aden";
+        settings["Reporting:Enabled"]="true";settings["Reporting:TimeZone"]="Asia/Aden";settings["Reporting:TripsPerCaptainPerHour"]="2";
         settings["Reporting:ExportDirectory"]=AppContext.BaseDirectory;settings["Reporting:PublicOrigin"]="https://api.example.test";
         settings["Support:Phone"]="+9671000000";
         settings["Safety:Enabled"]="true";settings["Safety:ShareUrl"]="https://api.example.test/share";
@@ -172,7 +172,7 @@ public class RouteRegistrationTests
             "reviewVehicle","listCities","registerCaptain","submitCaptainIdentity","updateVehicle",
             "listStaff","createStaff","updateStaff","listStaffRoles","updateStaffRole","activateStaff","listAudit","getAuditDetail",
             "createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket","getSupportSummary","getSupportContact",
-            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
+            "createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification","getDemandForecast","changeCaptainAccount","systemStatus","getSecurityPolicy","updateSecurityPolicy","listDispatchRules","updateDispatch","requestDeletion","requestDeletionChallenge","requestPhoneChange","confirmPhoneChange","listRiders","getRider","changeRiderAccount","updatePricing","requestPricingApproval","updateCategory","requestCategoryApproval","listZones","createZone","updateZone","requestZoneApproval","listZoneRequests","getFleetSnapshot","getDemandMap",
             "getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport","getPaymentReport","getCaptainReport","getRiderReport","createExport","getExport","getFinancialDashboard",
             "listPromotions","createPromotion","updatePromotion","checkCoupon","getReferral","listIncentives"]);
         var expected=new List<string>();
@@ -182,7 +182,7 @@ public class RouteRegistrationTests
                     allowed.Contains(method.Value.GetProperty("operationId").GetString()!))
                     expected.Add(method.Name.ToUpperInvariant()+" "+path.Name);
         Assert.Equal(expected.Order().ToArray(),actual.Order().ToArray());
-        Assert.Equal(reassign?149:64,actual.Length);
+        Assert.Equal(reassign?150:64,actual.Length);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,
             (await client.PostAsync($"/api/v1/trips/{Guid.NewGuid()}/reassign",null)).StatusCode);
         Assert.Equal(reassign?HttpStatusCode.Unauthorized:HttpStatusCode.NotFound,

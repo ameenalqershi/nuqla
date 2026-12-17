@@ -199,7 +199,9 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             }
             if(builder.Configuration.GetValue<bool?>("Reporting:Enabled")==true)
             {
-                services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence);
+                services.AddLiveReports(builder.Configuration["Reporting:TimeZone"],presence,new(4,
+                    Required<int>(builder.Configuration.GetSection("Reporting"),"TripsPerCaptainPerHour"),
+                    Required<int>(c,"DemandLowBelowBasisPoints"),Required<int>(c,"DemandHighAtBasisPoints"),TimeSpan.FromMinutes(1)));
                 if(builder.Configuration["Reporting:ExportDirectory"] is {Length:>0} exports)
                     services.AddLiveReportExports(exports,builder.Configuration["Reporting:PublicOrigin"],Required<bool>(c,"EnableWorkers"));
             }
@@ -251,7 +253,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
                 app.MapSupportOperations("createTicket","listTickets","getTicket","updateTicket","addTicketMessage","closeTicket",
                     "getSupportSummary","getSupportContact","createAttachmentUpload","completeAttachmentUpload","getAttachmentUploadState","previewNotification","sendNotification");
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
-                app.MapReportingOperations("getDashboard","getAnalyticsSummary","getTripReport","getRevenueReport",
+                app.MapReportingOperations("getDashboard","getDemandForecast","getAnalyticsSummary","getTripReport","getRevenueReport",
                     "getPaymentReport","getCaptainReport","getRiderReport");
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(Nuqla.Infrastructure.Reporting.LiveReportSource)))
                 app.MapFinancialDashboard();

@@ -152,6 +152,22 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     private DateTime LocalDay(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, policy.Zone).Date;
     private DateTimeOffset Start(DateTime day) => new DateTimeOffset(day, policy.Zone.GetUtcOffset(day)).ToUniversalTime();
 
+    /// <summary>The last seven local days, today so far included.</summary>
+    private async Task<List<DailyEarnings>> DailyAsync(Guid city, List<DateTimeOffset> booked, List<Collection> money, DateTimeOffset now, CancellationToken ct)
+    {
+        var today = LocalDay(now);
+        var daily = new List<DailyEarnings>();
+        for (var day = today.AddDays(-6); day <= today; day = day.AddDays(1))
+        {
+            DateTimeOffset from = Start(day), to = day == today ? now : Start(day.AddDays(1));
+            var online = from < to ? (await OnlineAsync(city, from, to, ct)).Values.Sum() : 0;
+            daily.Add(new(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                new(Total(money.Where(m => LocalDay(m.At) == day)).Gross, Currency),
+                booked.Count(at => LocalDay(at) == day), (int)(online / 60)));
+        }
+        return daily;
+    }
+
     public async Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor, CancellationToken ct)
     {
         var staff = await StaffAsync(actor.Id, ct);
@@ -170,15 +186,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
             var trips = Trips(city.Id);
             var booked = await trips.Where(t => t.BookedAt >= first && t.BookedAt <= now).Select(t => t.BookedAt).ToListAsync(ct);
             var money = await CollectionsAsync(trips, first, now, ct);
-            var daily = new List<DailyEarnings>();
-            for (var day = today.AddDays(-6); day <= today; day = day.AddDays(1))
-            {
-                DateTimeOffset from = Start(day), to = day == today ? now : Start(day.AddDays(1));
-                var online = from < to ? (await OnlineAsync(city.Id, from, to, ct)).Values.Sum() : 0;
-                daily.Add(new(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    new(Total(money.Where(m => LocalDay(m.At) == day)).Gross, Currency),
-                    booked.Count(at => LocalDay(at) == day), (int)(online / 60)));
-            }
+            var daily = await DailyAsync(city.Id, booked, money, now, ct);
             var captains = Captains(city.Id);
             var fresh = now - policy.Presence;
             var available = await db.Set<FleetDutyRecord>().AsNoTracking().CountAsync(d => d.State == DutyState.Online &&
@@ -343,9 +351,48 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
         }, ct);
     }
 
+    private const int ComparedWeeks = 4, HoursAhead = 12;
+    /// <summary>The busiest of the next twelve full hours in each zone, judged by the bookings of
+    /// the same hour and weekday in the last four weeks. A week without any service counts as zero.</summary>
+    public async Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct)
+    {
+        var staff = await StaffAsync(actor.Id, ct);
+        var wanted = cityId ?? staff.City;
+        var city = places.Cities.FirstOrDefault(c => wanted is { } id ? c.Id == id : c.Enabled);
+        if (!staff.Found || city is null) return null;
+        return await ReadAsync<ForecastFacts?>(async () =>
+        {
+            var now = clock.GetUtcNow();
+            var zones = (await db.Set<ServiceZoneRow>().AsNoTracking().Where(z => z.Enabled && z.CityId == city.Id).OrderBy(z => z.Id).ToListAsync(ct))
+                .Select(z => z.ToDomain()).ToArray();
+            if (zones.Length == 0) return null;
+            var firstHour = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero).AddHours(1);
+            var weekStart = Start(LocalDay(now).AddDays(-6));
+            var earliest = firstHour.AddDays(-7 * ComparedWeeks);
+            var trips = Trips(city.Id);
+            var booked = await trips.Where(t => t.BookedAt >= earliest && t.BookedAt <= now).Select(t => new { t.ZoneId, t.BookedAt }).ToListAsync(ct);
+            // Bookings of one zone, by hours ahead and by weeks back.
+            var past = booked.Select(b => (b.ZoneId, Hours: (int)Math.Floor((b.BookedAt - earliest).TotalHours)))
+                .Where(b => b.Hours % 168 < HoursAhead && b.Hours / 168 < ComparedWeeks)
+                .CountBy(b => (b.ZoneId, Hour: b.Hours % 168, Week: b.Hours / 168)).ToDictionary();
+            var available = (await LiveFleetDemand.AvailableAsync(db, zones, Captains(city.Id), now - policy.Presence, now, ct)).CountBy(x => x.ZoneId).ToDictionary();
+            var pending = (await trips.Where(t => t.Status == TripLifecycleStatus.Searching).GroupBy(t => t.ZoneId)
+                .Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct)).ToDictionary(x => x.Key, x => x.Count);
+            var facts = zones.Select(z =>
+            {
+                int[] At(int hour) => Enumerable.Range(0, ComparedWeeks).Select(week => past.GetValueOrDefault((z.Id, hour, week))).ToArray();
+                var peak = Enumerable.Range(0, HoursAhead).MaxBy(hour => At(hour).Sum());
+                return new ForecastZoneFacts(z.Id, z.Name, available.GetValueOrDefault(z.Id), pending.GetValueOrDefault(z.Id), firstHour.AddHours(peak), At(peak));
+            }).ToArray();
+            var daily = await DailyAsync(city.Id, booked.Where(b => b.BookedAt >= weekStart).Select(b => b.BookedAt).ToList(),
+                await CollectionsAsync(trips, weekStart, now, ct), now, ct);
+            return new(city.Id, now, facts, daily, facts.Min(z => z.PeakAt), facts.Max(z => z.PeakAt).AddHours(1),
+                new("getDemandForecast", actor.Id, actor.SessionId, city.Id, null, [new("fleet", _snapshot), new("history", _snapshot)]));
+        }, ct);
+    }
+
     // Not offered by this host; the operations are not mapped.
     public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult<ReportSummary?>(null);
-    public Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct) => Task.FromResult<ForecastFacts?>(null);
     public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor, long after, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<LiveEvent>?>(null);
 }

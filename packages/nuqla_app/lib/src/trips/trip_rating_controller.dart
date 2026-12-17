@@ -105,7 +105,7 @@ final class TripRatingController extends ChangeNotifier {
       DateTime? last;
       for(final row in page.items){
         if(row.score<1||row.score>5||!ids.add(row.id)||
-            row.createdAt.isAfter(DateTime.now().toUtc())||
+            row.createdAt.isAfter(DateTime.now().toUtc().add(const Duration(minutes:5)))||
             (last!=null&&row.createdAt.isAfter(last)))throw const FormatException('Invalid rating page');
         last=row.createdAt;
       }
