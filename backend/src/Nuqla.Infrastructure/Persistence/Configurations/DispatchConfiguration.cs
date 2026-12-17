@@ -56,5 +56,22 @@ public static class DispatchConfiguration
             .HasFilter("\"State\" = 'Pending'");
         b.HasIndex(x => new { x.CaptainId, x.State, x.ExpiresAt });
         b.HasIndex(x => new { x.TripId, x.State });
+
+        var rules = model.Entity<DispatchRuleSet>();
+        rules.ToTable("rules", "dispatch", t =>
+        {
+            t.HasCheckConstraint("ck_rules_single", $"\"Id\" = '{DispatchRuleSet.SingleId}' AND \"Version\" > 1");
+            t.HasCheckConstraint("ck_rules_limits", """
+                "RadiusMeters" BETWEEN 500 AND 50000 AND "OfferTimeoutSeconds" BETWEEN 10 AND 120 AND "MaxAttempts" BETWEEN 2 AND 20
+                """);
+            t.HasCheckConstraint("ck_rules_weights", """
+                "EtaWeight" >= 0 AND "DistanceWeight" >= 0 AND "RatingWeight" >= 0 AND "FairnessWeight" >= 0 AND
+                "EtaWeight" + "DistanceWeight" + "RatingWeight" + "FairnessWeight" = 10000
+                """);
+        });
+        rules.HasKey(x => x.Id);
+        rules.Property(x => x.Id).ValueGeneratedNever();
+        rules.Property(x => x.Version).IsConcurrencyToken();
+        rules.Ignore(x => x.Values);
     }
 }

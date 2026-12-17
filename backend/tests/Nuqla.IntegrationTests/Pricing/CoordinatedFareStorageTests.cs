@@ -544,6 +544,15 @@ public sealed class CoordinatedFareStorageTests
                     clock,scope.ServiceProvider.GetRequiredService<DispatchSweepService>());
                 return await cycle.RunStepAsync(cursor,default);
             }
+            // The stored rules apply: a captain outside the search radius gets no offer.
+            await using(var db=Context())
+            {
+                db.Add(new DispatchRuleSet(DispatchRuleValues.Initial(59,2),clock.GetUtcNow(),2));
+                await db.SaveChangesAsync();
+                await db.Database.ExecuteSqlRawAsync("UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"+0.06");
+                Assert.Equal(0,(await Sweep(trip.Id)).Issued);
+                await db.Database.ExecuteSqlRawAsync("UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"-0.06");
+            }
             var sweep=await Task.WhenAll(Cycle(new()),Cycle(new()));
             Assert.Equal(1,sweep.Sum(x=>x.Issued));
             Assert.All(sweep,s=>{Assert.False(s.Wrapped);Assert.Equal(trip.Id,s.Next.AfterTrip);});
@@ -551,6 +560,7 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(0,(await Sweep(trip.Id)).Issued);
             var pending=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync();
             Assert.Equal(700,pending.PickupDistanceMeters);
+            Assert.Equal(TimeSpan.FromSeconds(59),pending.ExpiresAt-pending.IssuedAt);
             Assert.Equal(45,pending.PickupEtaSeconds);
             var immutableMetrics=await Assert.ThrowsAsync<PostgresException>(()=>verify.Database.ExecuteSqlRawAsync(
                 "UPDATE dispatch.offers SET \"PickupEtaSeconds\"=99"));

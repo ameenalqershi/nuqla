@@ -773,6 +773,51 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Dispatch.DispatchRuleSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DistanceWeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EtaWeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FairnessWeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OfferTimeoutSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RadiusMeters")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RatingWeight")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("rules", "dispatch", t =>
+                        {
+                            t.HasCheckConstraint("ck_rules_limits", "\"RadiusMeters\" BETWEEN 500 AND 50000 AND \"OfferTimeoutSeconds\" BETWEEN 10 AND 120 AND \"MaxAttempts\" BETWEEN 2 AND 20");
+
+                            t.HasCheckConstraint("ck_rules_single", "\"Id\" = '6f0c8c0e-5d0b-4b57-9a43-1f5d2f6f7a10' AND \"Version\" > 1");
+
+                            t.HasCheckConstraint("ck_rules_weights", "\"EtaWeight\" >= 0 AND \"DistanceWeight\" >= 0 AND \"RatingWeight\" >= 0 AND \"FairnessWeight\" >= 0 AND\n\"EtaWeight\" + \"DistanceWeight\" + \"RatingWeight\" + \"FairnessWeight\" = 10000");
+                        });
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Finance.CaptainEarning", b =>
                 {
                     b.Property<Guid>("Id")

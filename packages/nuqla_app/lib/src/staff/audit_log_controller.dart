@@ -76,6 +76,7 @@ String auditAction(String action)=>switch(action){
   'incident.assign'=>'تعيين مسؤول عن بلاغ','incident.investigate'=>'بدء متابعة بلاغ','incident.escalate'=>'تصعيد بلاغ','incident.resolve'=>'إغلاق بلاغ',
   'settlement.approve'=>'اعتماد تسوية','settlement.reject'=>'رفض تسوية','trip.reassign'=>'إعادة تعيين كابتن الرحلة',
   'category.create'=>'إضافة فئة مركبات','category.update'=>'تعديل فئة مركبات','category.propose'=>'اقتراح تعديل فئة',
+  'dispatch.update'=>'تعديل قواعد التوزيع',
   'zone.create'=>'إضافة منطقة خدمة','zone.update'=>'تعديل منطقة خدمة',
   'tariff.create'=>'إضافة سعر','tariff.update'=>'تعديل سعر','tariff.propose'=>'اقتراح تعديل سعر',_=>action,
 };

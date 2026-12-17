@@ -38,6 +38,7 @@ public static class DispatchRegistration
         services.AddScoped<DispatchAcceptanceParticipant>();
         services.AddScoped<DispatchRejectionParticipant>();
         services.AddScoped<DispatchOfferIssuanceParticipant>();
+        services.AddScoped<DispatchRuleService>();
         services.AddScoped<DispatchSweepService>();
         services.AddScoped<DispatchOfferCommands>();
         return services;
@@ -61,6 +62,21 @@ public static class DispatchRegistration
                 RequestContracts.Decode<Reason>(body),ct);
             return Results.NoContent();
         }).ForOperation("rejectOffer");
+    }
+    public static void MapDispatchRules(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/v1/dispatch-rules",async(HttpContext c,DispatchRuleService service,string? cursor,int? limit,CancellationToken ct)=>
+        {
+            c.Response.Headers.CacheControl="no-store";
+            return Results.Ok(await service.ListAsync(Nuqla.Api.CaptainOnboarding.CaptainDocumentRegistration.Actor(c),cursor,limit??25,ct));
+        }).ForOperation("listDispatchRules");
+        app.MapPut("/api/v1/dispatch-rules/{id:guid}",async(Guid id,HttpContext c,JsonElement body,DispatchRuleService service,CancellationToken ct)=>
+        {
+            var rule=await service.UpdateAsync(Nuqla.Api.CaptainOnboarding.CaptainDocumentRegistration.Actor(c),id,
+                RequestContracts.Decode<DispatchRuleInput>(body),c.Version(),ct);
+            c.Response.Headers.ETag=$"\"{rule.Version}\"";
+            return Results.Ok(rule);
+        }).ForOperation("updateDispatch");
     }
     private static AuthenticatedActor Actor(HttpContext c)=>new(c.ActorId(),Guid.Parse(c.User.FindFirstValue("sid")!),
         c.User.FindFirstValue(ClaimTypes.Role)!,[]);
