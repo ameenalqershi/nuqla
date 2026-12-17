@@ -1,15 +1,23 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Nuqla.Application.Common;
+using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Profiles;
+using Nuqla.Application.Support;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Finance;
+using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Places;
 using Nuqla.Domain.Safety;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.Fleet;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Profiles;
@@ -18,17 +26,18 @@ namespace Nuqla.Infrastructure.Profiles;
 /// code: their phone number, and deleting the account. Deleting signs the person out at
 /// once and erases their details after a waiting time in which signing in withdraws it.</summary>
 public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand commands, IUnitOfWork work, ISecretService secrets,
-    IOtpSender sender, TimeProvider clock)
+    IOtpSender sender, TimeProvider clock, FleetDispatchService? dispatch = null, IPrivateAttachmentStorage? storage = null,
+    ILogger<AccountPrivacyService>? logger = null)
 {
     private static readonly string[] Reasons = ["not_using", "privacy", "service", "other"];
 
     public async Task<OtpChallenge> ChallengeDeletionAsync(AuthenticatedActor actor, string key, CancellationToken ct)
     {
-        if (actor.Role != "rider") throw AppFault.Forbidden();
+        if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
         return await commands.ExecuteAsync(actor.Id, "requestDeletionChallenge", key, new { }, "account:" + actor.Id, async () =>
         {
             var account = await LiveAsync(actor, ct);
-            await RequireNoTripAsync(actor.Id, ct);
+            await RequireFreeAsync(actor, ct);
             return await SendAsync(account, AccountChallenge.Deletion, account.Phone, ct);
         }, ct);
     }
@@ -66,16 +75,18 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
 
     public async Task<DeletionReceipt> DeleteAsync(AuthenticatedActor actor, AccountDeletionRequest request, string key, CancellationToken ct)
     {
-        if (actor.Role != "rider") throw AppFault.Forbidden();
+        if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         if (request.ReasonCode is { } reason && !Reasons.Contains(reason, StringComparer.Ordinal) || notes is { Length: > 1000 })
             throw AppFault.Invalid("سبب الحذف غير صالح");
         await CheckAsync(actor, AccountChallenge.Deletion, request.ChallengeId, request.Code, ct);
-        return await commands.ExecuteAsync(actor.Id, "requestDeletion", key, new { request.ChallengeId, request.ReasonCode, notes }, TripBookingTransaction.LockKey(actor.Id), async () =>
+        return await commands.ExecuteAsync(actor.Id, "requestDeletion", key, new { request.ChallengeId, request.ReasonCode, notes },
+            // The lock that gives this person a new trip.
+            actor.Role == "captain" ? FleetTransaction.LockKey : TripBookingTransaction.LockKey(actor.Id), async () =>
         {
             await LockAsync("account:" + actor.Id, ct);
             var account = await LiveAsync(actor, ct);
-            await RequireNoTripAsync(actor.Id, ct);
+            await RequireFreeAsync(actor, ct);
             await ConsumeAsync(request.ChallengeId, ct);
             var now = clock.GetUtcNow();
             var deletion = new AccountDeletion(Guid.NewGuid(), actor.Id, request.ReasonCode, notes, now);
@@ -84,6 +95,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
             await RevokeAsync(actor.Id, null, ct);
             db.RemoveRange(await db.Set<PushDevice>().Where(d => d.ActorId == actor.Id).ToListAsync(ct));
             await db.SaveChangesAsync(ct);
+            if (actor.Role == "captain") await (dispatch ?? throw AppFault.Forbidden()).StageEligibilityRevocationAsync(actor.Id, ct);
             return new DeletionReceipt(deletion.Id, "requested", deletion.RequestedAt);
         }, ct);
     }
@@ -97,31 +109,54 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         var erased = 0;
         foreach (var id in due)
         {
-            db.ChangeTracker.Clear();
-            var phone = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == id).Select(a => a.Phone).SingleAsync(ct);
-            // Sign-in holds the same lock, so a last-minute return is never half erased.
-            await using var tx = await work.BeginAsync("otp-phone:" + phone, ct);
-            await LockAsync("account:" + id, ct);
-            var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(d => d.ActorId == id && d.ErasedAt == null, ct);
-            var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id, ct);
-            if (deletion is null || account.Status != "pendingDeletion" || account.Phone != phone) continue;
-            var now = clock.GetUtcNow();
-            account.Erase();
-            deletion.Erased(now);
-            await db.SaveChangesAsync(ct);
-            await db.Set<SavedLocation>().Where(p => p.ActorId == id).ExecuteDeleteAsync(ct);
-            await db.Set<RecipientNotice>().Where(n => n.RecipientId == id).ExecuteDeleteAsync(ct);
-            await db.Set<PushDevice>().Where(d => d.ActorId == id).ExecuteDeleteAsync(ct);
-            await db.Set<TripShareGrant>().Where(g => g.IssuerId == id).ExecuteDeleteAsync(ct);
-            await db.Set<AccountChallenge>().Where(c => c.ActorId == id).ExecuteDeleteAsync(ct);
-            await db.Set<LoginChallenge>().Where(c => c.Phone == phone && c.Role == account.Role).ExecuteDeleteAsync(ct);
-            // Stored replies repeat the name and number of this person.
-            await db.IdempotencyRecords.Where(r => r.ActorId == id).ExecuteDeleteAsync(ct);
-            await tx.CommitAsync(ct);
-            erased++;
+            try { if (await EraseAsync(id, ct)) erased++; }
+            // The files must go first, so this account is tried again an hour later.
+            catch (AttachmentStorageUnavailableException) { logger?.LogWarning("Account erasure deferred: document storage is unavailable"); }
         }
         db.ChangeTracker.Clear();
         return erased;
+    }
+
+    private async Task<bool> EraseAsync(Guid id, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var phone = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == id).Select(a => a.Phone).SingleAsync(ct);
+        // Sign-in holds the same lock, so a last-minute return is never half erased.
+        await using var tx = await work.BeginAsync("otp-phone:" + phone, ct);
+        await LockAsync("account:" + id, ct);
+        var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(d => d.ActorId == id && d.ErasedAt == null, ct);
+        var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id, ct);
+        if (deletion is null || account.Status != "pendingDeletion" || account.Phone != phone) return false;
+        if (account.Role == "captain") await EraseCaptainAsync(id, ct);
+        account.Erase();
+        deletion.Erased(clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        await db.Set<SavedLocation>().Where(p => p.ActorId == id).ExecuteDeleteAsync(ct);
+        await db.Set<RecipientNotice>().Where(n => n.RecipientId == id).ExecuteDeleteAsync(ct);
+        await db.Set<PushDevice>().Where(d => d.ActorId == id).ExecuteDeleteAsync(ct);
+        await db.Set<TripShareGrant>().Where(g => g.IssuerId == id).ExecuteDeleteAsync(ct);
+        await db.Set<AccountChallenge>().Where(c => c.ActorId == id).ExecuteDeleteAsync(ct);
+        await db.Set<LoginChallenge>().Where(c => c.Phone == phone && c.Role == account.Role).ExecuteDeleteAsync(ct);
+        // Stored replies repeat the name and number of this person.
+        await db.IdempotencyRecords.Where(r => r.ActorId == id).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    /// <summary>Removes the identity, its photos, the plate and the places. Review decisions, trips and
+    /// settlements stay for the company's records; a passenger's own trip keeps who drove it.</summary>
+    private async Task EraseCaptainAsync(Guid id, CancellationToken ct)
+    {
+        var files = await db.Set<SupportAttachment>().Where(f => f.OwnerId == id && f.TicketId == null).ToListAsync(ct);
+        foreach (var file in files)
+        {
+            if (file.Status == AttachmentUploadStatus.Expired && file.FileName == "deleted") continue;
+            await (storage ?? throw new AttachmentStorageUnavailableException()).DeleteAsync(file.Id, file.ObjectVersion, ct);
+            file.Erase();
+        }
+        if (await db.Set<CaptainRegistrationRecord>().SingleOrDefaultAsync(r => r.CaptainId == id, ct) is { } registration) registration.EraseIdentity();
+        if (await db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.CaptainId == id, ct) is { } vehicle) vehicle.Erase();
+        await db.Set<CaptainLocationRow>().Where(l => l.CaptainId == id).ExecuteDeleteAsync(ct);
     }
 
     private async Task<OtpChallenge> SendAsync(UserAccount account, string purpose, string phone, CancellationToken ct)
@@ -168,12 +203,23 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         return await db.Set<UserAccount>().SingleOrDefaultAsync(a => a.Id == actor.Id && a.Role == actor.Role && a.Status == "active", ct) ?? throw AppFault.Forbidden();
     }
 
-    private async Task RequireNoTripAsync(Guid rider, CancellationToken ct)
+    private async Task RequireFreeAsync(AuthenticatedActor actor, CancellationToken ct)
     {
-        if (await db.Set<TripLifecycle>().AnyAsync(t => t.RiderId == rider && (t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned ||
-            t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress), ct))
-            throw new AppFault(409, "state_conflict", "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
+        var captain = actor.Role == "captain";
+        var trips = db.Set<TripLifecycle>().Where(t => captain ? t.CaptainId == actor.Id : t.RiderId == actor.Id);
+        if (await trips.AnyAsync(t => t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned ||
+            t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress, ct))
+            throw Conflict(captain ? "لديك رحلة جارية. أنهها قبل حذف الحساب" : "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
+        if (!captain) return;
+        var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed);
+        if (await completed.AnyAsync(t => t.CashConfirmedAt == null, ct)) throw Conflict("لديك رحلة لم تؤكد استلام أجرتها. أكدها قبل حذف الحساب");
+        // Afterwards nobody could be reached about the money.
+        if (await completed.AnyAsync(t => !db.Set<CashSettlementLine>().Any(l => l.TripId == t.Id &&
+            db.Set<CashRemittance>().Any(r => r.SettlementId == l.SettlementId)), ct))
+            throw Conflict("لديك عمولات لم تُسوَّ بعد. تصدر التسوية بعد انتهاء الأسبوع، ويمكنك حذف الحساب بعد تسجيل سدادها");
     }
+
+    private static AppFault Conflict(string detail) => new(409, "state_conflict", detail);
 
     private async Task RevokeAsync(Guid actor, Guid? except, CancellationToken ct)
     {

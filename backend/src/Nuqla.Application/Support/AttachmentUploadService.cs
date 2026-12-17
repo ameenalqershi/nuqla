@@ -20,6 +20,8 @@ public interface IPrivateAttachmentStorage
     Task<UploadTicket> SignPutAsync(SupportAttachment attachment, CancellationToken ct);
     Task<AttachmentAccess> SignReadAsync(Guid id, string objectVersion, DateTimeOffset expiresAt, CancellationToken ct);
     Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct);
+    /// <summary>Deletes every stored copy. Deleting what is already gone succeeds.</summary>
+    Task DeleteAsync(Guid id, string? objectVersion, CancellationToken ct);
 }
 /// <summary>Adapters translate known temporary signing outages to this type.
 /// Cancellation and unexpected programming failures must not be disguised.</summary>

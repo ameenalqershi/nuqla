@@ -48,6 +48,13 @@ public sealed class RegisteredVehicle
         Version = next;
     }
 
+    public const string ErasedPlate = "محذوف";
+    /// <summary>Forgets whose car this was after the captain's account is deleted.</summary>
+    public void Erase()
+    {
+        Plate = ErasedPlate; Approval = VehicleApproval.Disabled; ApprovedCategoryVersion = null; Version = checked(Version + 1);
+    }
+
     public void Review(long expectedVersion, bool approve, FleetCategory category, bool documentsVerified)
     {
         RequireVersion(expectedVersion);

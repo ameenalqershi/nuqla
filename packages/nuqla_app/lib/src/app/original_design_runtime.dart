@@ -3464,15 +3464,37 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (action.id == 'privacy-phone') { await _changePhone(c, x); return true; }
     if (action.id == 'privacy-data') {
-      if (_support == null) { _notice(c, 'تواصل مع الدعم لإدارة بياناتك'); return true; }
-      final answer = await confirmChange(c, 'الخصوصية وإدارة البيانات', const ['يمكنك طلب حذف حسابك وبياناتك. يراجع الدعم مستحقاتك أولًا ثم يؤكد الحذف.'], const [('request', 'طلب حذف الحساب')]);
-      if (answer == null || !_currentRoute(c)) return true;
-      _beginSupport('account');
-      field('support-message').text = 'أطلب حذف حسابي وبياناتي';
-      _go(c, 27);
+      await _leaveAsCaptain(c, x);
       return true;
     }
     return null;
+  }
+
+  /// The captain design has no deletion form, so the same steps are asked one after another.
+  Future<void> _leaveAsCaptain(BuildContext c, AccountPrivacy x) async {
+    if (x.busy) return;
+    final wanted = await confirmChange(c, 'الخصوصية وإدارة البيانات', const ['يمكنك حذف حسابك بعد تسوية كل عمولاتك.',
+      'يُسجَّل خروجك فورًا، وتُحذف بياناتك بعد 30 يومًا: الاسم والرقم والهوية وصور الوثائق ولوحة المركبة. إذا سجّلت الدخول قبل ذلك يُلغى الطلب.',
+      'تبقى سجلات الرحلات والتسويات، ويبقى اسمك ومركبتك في رحلات الركاب الذين أوصلتهم.'], const [('request', 'حذف الحساب')]);
+    if (wanted == null || !_currentRoute(c)) return;
+    x.begin();
+    final reason = await chooseFrom(c, 'سبب الحذف', [('', 'أفضّل عدم الذكر'), for (final e in deletionReasons.entries) (e.key, e.value)]);
+    if (reason == null || !_currentRoute(c)) return;
+    x.chooseReason(reason.isEmpty ? null : reason);
+    if (!await x.sendDeletionCode()) { if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر إرسال الرمز'); return; }
+    while (_currentRoute(c)) {
+      final code = (await askForValue(c, 'الرمز المرسل إلى هاتفك لحذف الحساب', '', code: true))?.trim();
+      if (code == null || !_currentRoute(c)) return;
+      if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) { _notice(c, 'أدخل الرمز المكون من 6 أرقام'); continue; }
+      if (!await x.delete(code)) {
+        if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر حذف الحساب');
+        if (x.codeSent) continue;
+        return;
+      }
+      if (c.mounted) await confirmChange(c, 'استلمنا طلب الحذف', const ['ستُحذف بياناتك بعد 30 يومًا. سجّل الدخول قبلها إن أردت الاحتفاظ بحسابك.'], const [], cancel: 'حسنًا');
+      await auth.logout();
+      return;
+    }
   }
 
   Future<void> _changePhone(BuildContext c, AccountPrivacy x) async {

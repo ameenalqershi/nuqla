@@ -352,6 +352,7 @@ public sealed class SupportApplicationTests
             LastReadVersion = objectVersion;
             return Task.FromResult(new AttachmentAccess("https://storage.invalid/read", expiresAt));
         }
+        public Task DeleteAsync(Guid id, string? objectVersion, CancellationToken ct) => Task.CompletedTask;
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(new AttachmentVerificationEvidence("immutable-v1", 100, "application/pdf", new string('a', 64), ScanClean));
         public List<SupportTicket> Tickets { get; } = [];

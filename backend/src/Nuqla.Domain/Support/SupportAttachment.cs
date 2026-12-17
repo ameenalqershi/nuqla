@@ -79,6 +79,14 @@ public sealed class SupportAttachment
         Version++;
     }
 
+    /// <summary>Keeps only the fact that a file existed, once its stored copies are deleted.</summary>
+    public void Erase()
+    {
+        if (TicketId is not null) throw new InvalidOperationException("state_conflict");
+        FileName = "deleted"; Sha256 = new string('0', 64); ObjectVersion = null;
+        Status = AttachmentUploadStatus.Expired; Version++;
+    }
+
     public void Link(Guid actorId, Guid ticketId)
     {
         if (actorId != OwnerId) throw new UnauthorizedAccessException();

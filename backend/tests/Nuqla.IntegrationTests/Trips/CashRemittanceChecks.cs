@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
+using Nuqla.Infrastructure.Identity;
+using Nuqla.Infrastructure.Profiles;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Nuqla.Application.Common;
@@ -54,6 +58,16 @@ internal static class CashRemittanceChecks
         Assert.Equal("office",Assert.Single((await Where(channels))!).Method);
         Assert.Null(await Where(CashCollectionChannels.None));
 
+        // Money between the captain and the company keeps the account open.
+        async Task<OtpChallenge> Leave()
+        {
+            await using var db=open();
+            var secrets=new SecretService(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{["Identity:OtpHashKey"]=new string('k',40)}).Build(),new EphemeralDataProtectionProvider());
+            return await new AccountPrivacyService(db,new IdempotentCommand(db,new EfUnitOfWork(db),clock),new EfUnitOfWork(db),secrets,new TestSmsSender(),clock)
+                .ChallengeDeletionAsync(captain,Guid.NewGuid().ToString("N"),default);
+        }
+        Assert.Contains("عمولات",(await Assert.ThrowsAsync<AppFault>(Leave)).Message);
+
         // Two people pressing at once record one payment.
         async Task<Settlement> Collect()
         {
@@ -69,6 +83,8 @@ internal static class CashRemittanceChecks
         Assert.Equal(approved.Commission.MinorUnits,row.AmountMinor);Assert.Equal(staff.Id,row.RecordedBy);
         Assert.Equal(1,await check.Set<AuditEntry>().CountAsync(a=>a.Action=="settlement.collect"&&a.ResourceId==approved.Id));
         await Refused(409,actor,2,paid with{ExternalReference="TRX-OTHER"});
+
+        Assert.NotEqual(Guid.Empty,(await Leave()).ChallengeId);
 
         // The captain sees it, the filters find it, and nobody can change it.
         Assert.Null(await Where(channels));

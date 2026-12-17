@@ -29,6 +29,9 @@ public sealed class CaptainRegistrationRecord
         if (string.IsNullOrWhiteSpace(protectedNumber) || fingerprint.Length != 64) throw new ArgumentException("Protected number required.");
         ProtectedNationalNumber = protectedNumber; NationalNumberFingerprint = fingerprint; IdentitySubmittedAt = now;
     }
+
+    /// <summary>Forgets the person after the account is deleted.</summary>
+    public void EraseIdentity() { ProtectedNationalNumber = null; NationalNumberFingerprint = null; IdentitySubmittedAt = null; }
 }
 
 /// <summary>Immutable audit entry of one vehicle decision.</summary>

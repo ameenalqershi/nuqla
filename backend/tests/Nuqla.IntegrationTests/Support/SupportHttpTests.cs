@@ -823,6 +823,7 @@ public sealed class SupportHttpTests
                 ? "http://storage.example.invalid/read?private-signed-token"
                 : "https://storage.example.invalid/read"), expiresAt));
         }
+        public Task DeleteAsync(Guid id, string? objectVersion, CancellationToken ct) => Task.CompletedTask;
         public Task<AttachmentVerificationEvidence> InspectAndScanAsync(Guid id, CancellationToken ct) =>
             FailScan ? Task.FromException<AttachmentVerificationEvidence>(new InvalidOperationException("Test scanner unavailable")) :
                 Task.FromResult(new AttachmentVerificationEvidence("immutable-test-version", 100, "application/pdf", new string('a', 64), true));

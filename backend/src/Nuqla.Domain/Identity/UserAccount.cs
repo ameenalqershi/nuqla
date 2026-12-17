@@ -29,7 +29,7 @@ public sealed class UserAccount
     { if (Role != "control") throw new InvalidOperationException(); Permissions = permissions; Version++; }
     public void ChangePhone(string phone) { Phone = phone; Version++; }
     public void RequestDeletion()
-    { if (Role != "rider" || Status != "active") throw new InvalidOperationException(); Status = "pendingDeletion"; Version++; }
+    { if (Role == "control" || Status != "active") throw new InvalidOperationException(); Status = "pendingDeletion"; Version++; }
     /// <summary>Removes every personal detail and frees the phone number for a new account.</summary>
     public void Erase()
     {

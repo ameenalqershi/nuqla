@@ -22,6 +22,7 @@ internal sealed class MemoryS3 : HttpMessageHandler
         if (request.Method == HttpMethod.Get)
             return Objects.TryGetValue(path, out var found)
                 ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(found.Content) } : new(HttpStatusCode.NotFound);
+        if (request.Method == HttpMethod.Delete) return new(Objects.Remove(path) ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
         Assert.Equal(HttpMethod.Put, request.Method);
         var body = await request.Content!.ReadAsByteArrayAsync(ct);
         if (request.Headers.TryGetValues("x-amz-checksum-sha256", out var checksum) &&
@@ -81,6 +82,11 @@ public sealed class S3PrivateStorageTests
         Assert.Equal("unknown", (await storage.InspectAndScanAsync(file.Id, default)).DetectedContentType);
         s3.Down = true;
         await Assert.ThrowsAsync<AttachmentStorageUnavailableException>(() => storage.InspectAndScanAsync(file.Id, default));
+        await Assert.ThrowsAsync<AttachmentStorageUnavailableException>(() => storage.DeleteAsync(file.Id, digest, default));
+        s3.Down = false;
+        Assert.Equal(2, s3.Objects.Count);
+        await storage.DeleteAsync(file.Id, digest, default); await storage.DeleteAsync(file.Id, digest, default);
+        Assert.Empty(s3.Objects);
         Assert.Throws<InvalidOperationException>(() => (Options with { Endpoint = new Uri("http://storage.example.invalid") }).Validate());
     }
 
