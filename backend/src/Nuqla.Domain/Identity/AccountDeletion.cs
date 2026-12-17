@@ -1,0 +1,22 @@
+namespace Nuqla.Domain.Identity;
+
+/// <summary>A person's own request to delete their account. Signing in again before it
+/// is due withdraws it; afterwards the personal details are erased for good.</summary>
+public sealed class AccountDeletion
+{
+    public static readonly TimeSpan Waiting = TimeSpan.FromDays(30);
+    private AccountDeletion() { }
+    public AccountDeletion(Guid id, Guid actorId, string? reasonCode, string? notes, DateTimeOffset now)
+    {
+        if (id == Guid.Empty || actorId == Guid.Empty) throw new ArgumentException("Invalid deletion request.");
+        Id = id; ActorId = actorId; ReasonCode = reasonCode; Notes = notes; RequestedAt = now.ToUniversalTime(); DueAt = RequestedAt + Waiting;
+    }
+    public Guid Id { get; private set; }
+    public Guid ActorId { get; private set; }
+    public string? ReasonCode { get; private set; }
+    public string? Notes { get; private set; }
+    public DateTimeOffset RequestedAt { get; private set; }
+    public DateTimeOffset DueAt { get; private set; }
+    public DateTimeOffset? ErasedAt { get; private set; }
+    public void Erased(DateTimeOffset now) { ErasedAt = now.ToUniversalTime(); Notes = null; }
+}

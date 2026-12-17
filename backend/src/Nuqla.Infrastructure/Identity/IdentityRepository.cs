@@ -23,6 +23,15 @@ public sealed class IdentityRepository(NuqlaDbContext db) : IIdentityRepository
     public Task<AdminCredential?> AdminAsync(string email, CancellationToken ct) => Fresh(db.Set<AdminCredential>().SingleOrDefaultAsync(x => x.Email == email, ct), ct);
     public async Task EndDueSuspensionAsync(UserAccount account, DateTimeOffset now, CancellationToken ct)
     {
+        if (account.Status == "pendingDeletion")
+        {
+            // Signing in again withdraws a deletion request that is not due yet.
+            var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(x => x.ActorId == account.Id, ct);
+            if (deletion is null || deletion.ErasedAt is not null) return;
+            db.Remove(deletion);
+            account.Reactivate();
+            return;
+        }
         if (account.Status != "suspended") return;
         var suspension = await db.Set<AccountSuspension>().SingleOrDefaultAsync(x => x.ActorId == account.Id, ct);
         if (suspension is null || suspension.Until > now) return;

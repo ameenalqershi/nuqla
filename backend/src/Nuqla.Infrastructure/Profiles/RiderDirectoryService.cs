@@ -29,7 +29,7 @@ public sealed class RiderDirectoryService(NuqlaDbContext db, TimeProvider clock)
             after = Guid.TryParseExact(cursor, "N", out var parsed) && parsed != Guid.Empty ? parsed : throw AppFault.Invalid("مؤشر الصفحة غير صالح");
         return await ReadAsync(actor, permission, async scope =>
         {
-            var riders = db.Set<UserAccount>().AsNoTracking().Where(a => a.Role == "rider" && scope.Contains(a.Id));
+            var riders = db.Set<UserAccount>().AsNoTracking().Where(a => a.Role == "rider" && !a.Phone.StartsWith(UserAccount.ErasedPhone) && scope.Contains(a.Id));
             if (filter.Status is { } status) riders = riders.Where(a => a.Status == status);
             if (filter.CityId is { } city)
                 riders = riders.Where(a => db.Set<TripLifecycle>().Any(t => t.RiderId == a.Id && db.Set<ServiceZoneRow>().Any(z => z.Id == t.ZoneId && z.CityId == city)));

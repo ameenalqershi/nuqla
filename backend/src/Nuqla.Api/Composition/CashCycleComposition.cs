@@ -8,6 +8,7 @@ using Nuqla.Api.Identity;
 using Nuqla.Api.Messaging;
 using Nuqla.Api.Pricing;
 using Nuqla.Api.Reporting;
+using Nuqla.Api.Profiles;
 using Nuqla.Api.Safety;
 using Nuqla.Api.Support;
 using Nuqla.Api.Trips;
@@ -161,7 +162,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(c.GetValue<bool?>("EnableDocumentReview")!=true)
                 throw new InvalidOperationException("Captain registration requires document review.");
             services.AddCaptainJoining(builder.Configuration,documents);
-            services.AddStaff(RequiredArray(c,"SuspensionReasons"));services.AddRiderAdministration();
+            services.AddStaff(RequiredArray(c,"SuspensionReasons"));services.AddRiderAdministration();services.AddAccountPrivacy(Required<bool>(c,"EnableWorkers"));
             services.AddPricingApproval();
             services.AddFleetCategoryApproval();
             if(builder.Configuration.GetValue<bool?>("TripNotices:Enabled")==true)services.AddTripNotices();
@@ -208,7 +209,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(app.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(CaptainRegistrationService)))
             {
                 app.MapCaptainJoining();
-                app.MapStaff();app.MapRiderAdministration();
+                app.MapStaff();app.MapRiderAdministration();app.MapAccountPrivacy();
                 app.MapPricingApproval();
                 app.MapFleetCategoryApproval();
             }

@@ -19,6 +19,8 @@ final class ProfileController extends ChangeNotifier {
   }
   Future<bool> load() => _run(repository.load);
   Future<bool> save(String name, String? email, String? phone) => _run(() => repository.save(profile!, name, email, phone));
+  /// The server's answer to a change made elsewhere, such as a new phone number.
+  void replace(Profile value) { profile = value; if (!_disposed) notifyListeners(); }
   @override
   void dispose() { _disposed = true; super.dispose(); }
 }
