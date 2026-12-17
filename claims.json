@@ -413,7 +413,7 @@
     },
     {
       "issue": 17,
-      "agent": "nuqla-owner-resume-20261216",
+      "agent": "nuqla-claude-finance-20261217",
       "paths": [
         "backend/src/Nuqla.Api/Payments",
         "backend/src/Nuqla.Application/Payments",
@@ -423,7 +423,9 @@
         "backend/tests/Nuqla.IntegrationTests/Payments",
         "backend/tests/Nuqla.UnitTests/Payments"
       ],
-      "claimedAt": "2026-12-15T23:31:10.886Z"
+      "claimedAt": "2026-12-15T23:31:10.886Z",
+      "recoveredFrom": "nuqla-owner-resume-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/18#issuecomment-7803742410"
     },
     {
       "issue": 18,
