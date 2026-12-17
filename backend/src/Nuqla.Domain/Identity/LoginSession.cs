@@ -3,9 +3,10 @@ namespace Nuqla.Domain.Identity;
 public sealed class LoginSession
 {
     private LoginSession() { }
-    public LoginSession(Guid id, Guid actorId, Guid familyId, string accessHash, string refreshHash, DateTimeOffset now)
+    public LoginSession(Guid id, Guid actorId, Guid familyId, string accessHash, string refreshHash, DateTimeOffset now,
+        TimeSpan? accessLifetime = null, TimeSpan? refreshLifetime = null)
     { Id = id; ActorId = actorId; FamilyId = familyId; AccessHash = accessHash; RefreshHash = refreshHash;
-      CreatedAt = now; AccessExpiresAt = now.AddMinutes(15); RefreshExpiresAt = now.AddDays(30); }
+      CreatedAt = now; AccessExpiresAt = now + (accessLifetime ?? TimeSpan.FromMinutes(15)); RefreshExpiresAt = now + (refreshLifetime ?? TimeSpan.FromDays(30)); }
     public Guid Id { get; private set; }
     public Guid ActorId { get; private set; }
     public Guid FamilyId { get; private set; }

@@ -5,11 +5,14 @@ namespace Nuqla.Application.Identity;
 
 public sealed class SessionService(IIdentityRepository repository, ISecretService secrets, IUnitOfWork work, TimeProvider clock)
 {
-    public Session Create(UserAccount account, Guid? family = null)
+    public Session Create(UserAccount account, Guid? family = null, StaffSecurity? staff = null)
     {
+        // Riders and captains stay signed in; a staff session ends when it is not used.
+        if (account.Role == "control") staff ??= StaffSecurity.Initial; else staff = null;
         var access = secrets.NewToken(); var refresh = secrets.NewToken();
         var session = new LoginSession(Guid.NewGuid(), account.Id, family ?? Guid.NewGuid(),
-            secrets.TokenHash(access), secrets.TokenHash(refresh), clock.GetUtcNow());
+            secrets.TokenHash(access), secrets.TokenHash(refresh), clock.GetUtcNow(),
+            staff?.AccessLifetime, staff?.SessionLifetime);
         repository.Add(session);
         return new Session(access, refresh, session.AccessExpiresAt, account.Id, account.Role, account.Permissions);
     }
@@ -39,8 +42,11 @@ public sealed class SessionService(IIdentityRepository repository, ISecretServic
         }
         var account = await repository.AccountAsync(current.ActorId, ct);
         if (current.RevokedAt != null || now >= current.RefreshExpiresAt || account is not { Status: "active" }) throw Invalid();
+        var staff = account.Role == "control" ? await repository.StaffSecurityAsync(ct) : null;
+        // A shorter limit also ends the sessions that began before it.
+        if (staff is not null && now >= current.CreatedAt + staff.SessionLifetime) throw Invalid();
         current.Rotate(now);
-        var result = Create(account, current.FamilyId);
+        var result = Create(account, current.FamilyId, staff);
         await tx.CommitAsync(ct);
         return result;
     }

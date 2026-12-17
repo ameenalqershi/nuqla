@@ -350,6 +350,7 @@ public sealed class SerialSchemaMigrationTests
             var safetyMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_SafetyStorage",StringComparison.Ordinal));
             var privacyMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_AccountPrivacyStorage",StringComparison.Ordinal));
             var rulesMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_DispatchRuleStorage",StringComparison.Ordinal));
+            var securityMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_StaffSecurityStorage",StringComparison.Ordinal));
             var proposalMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ChangeProposalStorage",StringComparison.Ordinal));
             var registrationMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainRegistrationStorage",StringComparison.Ordinal));
             var pushDeviceMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_PushDeviceStorage",StringComparison.Ordinal));
@@ -358,7 +359,7 @@ public sealed class SerialSchemaMigrationTests
             var noShowMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportedNoShowStorage",StringComparison.Ordinal));
             var ratingMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripParticipantRatingStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration).Append(suspensionMigration).Append(proposalMigration).Append(safetyMigration).Append(privacyMigration).Append(rulesMigration),
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration).Append(suspensionMigration).Append(proposalMigration).Append(safetyMigration).Append(privacyMigration).Append(rulesMigration).Append(securityMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -476,7 +477,7 @@ public sealed class SerialSchemaMigrationTests
               AND NOT (schemaname = 'captain_onboarding' AND tablename IN ('document_file_views','registrations','vehicle_decisions'))
               AND NOT (schemaname = 'support' AND tablename = 'push_devices')
               AND NOT (schemaname = 'dispatch' AND tablename = 'rules')
-              AND NOT (schemaname = 'identity' AND tablename IN ('account_suspensions','account_challenges','account_deletions'))
+              AND NOT (schemaname = 'identity' AND tablename IN ('account_suspensions','account_challenges','account_deletions','staff_security'))
               AND NOT (schemaname = 'authorization' AND tablename IN ('staff_roles','staff_assignments','audit_entries','change_proposals'))
             ORDER BY schemaname, tablename
             """, conn))

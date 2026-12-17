@@ -40,6 +40,7 @@ import '../captains/captain_account_controller.dart';
 import '../dispatch/dispatch_rules_controller.dart';
 import '../profiles/account_privacy.dart';
 import '../riders/control_list_screens.dart';
+import '../staff/system_screens.dart';
 import '../riders/list_filter.dart';
 import '../riders/rider_directory.dart';
 import '../captains/fleet_summary_controller.dart';
@@ -62,6 +63,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   OriginalDesignRuntime(this.role, this.dependencies) {
     _actor = auth.session?.actorId;
     profile = ProfileController(ProfileRepository(dependencies.api));
+    if (dependencies.enableSystemMonitoring && role == 'control') _system = SystemController(auth, dependencies.sessionApi)..addListener(_changed);
     if (dependencies.enableDispatchRules && role == 'control') _rules = DispatchRulesController(auth, dependencies.sessionApi)..addListener(_changed);
     if (dependencies.enableAccountPrivacy && role != 'control') _privacy = AccountPrivacy(auth, dependencies.sessionApi)..addListener(_changed);
     places = PlacesController(ApiPlacesRepository(dependencies.api));
@@ -2777,6 +2779,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key.startsWith('captain-document-'))return _documentValue(key,original);
     if(key.startsWith('report-')||key.startsWith('analytics-')||key.startsWith('chart-'))return _reportValue(key,original);
     if (key == 'safety-notes') return _input(key, original, length: 2000, hint: 'أدخل التفاصيل', enabled: _safety?.incident != null);
+    if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
     if (key.startsWith('privacy-')) return _privacyValue(key, original);
     if (key.startsWith('safety-')) return _replacement(original, _safetyScreens?.text(key) ?? 'غير متاح');
@@ -3072,6 +3075,74 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
   }
 
+  SystemController? _system;
+
+  Widget _systemValue(String key, Text original) {
+    final x = _system, waiting = x?.busy == true ? 'جارٍ التحميل' : 'غير متاح';
+    if (key.startsWith('system-dot-')) {
+      final s = x?.status;
+      return Text(original.data ?? '', textDirection: original.textDirection, textAlign: original.textAlign, style: original.style?.copyWith(
+        color: switch (s == null ? null : systemLevel(s, key.substring(11))) {
+          'healthy' => null, 'degraded' => const Color(0xFFE09A1A), 'unavailable' => const Color(0xFFD64545), _ => const Color(0xFF9AAAB5),
+        }));
+    }
+    if (key.startsWith('system-')) return _replacement(original, x?.status == null ? waiting : systemText(x!.status!, key.substring(7)));
+    final p = x?.policy;
+    return _replacement(original, p == null ? waiting : switch (key) {
+      'security-mfa' => p.staffMfaRequired ? 'إلزامية لكل الموظفين' : 'غير مفعلة',
+      'security-session' => _minutesText(x!.sessionMinutes!),
+      'security-attempts' => '${x!.attempts}',
+      'security-approval' => p.financialApprovalRequired ? 'مطلوب' : 'غير مطلوب',
+      _ => '—',
+    });
+  }
+
+  static String _minutesText(int m) => m % 60 == 0 ? (m == 60 ? 'ساعة واحدة' : m == 120 ? 'ساعتان' : m ~/ 60 <= 10 ? '${m ~/ 60} ساعات' : '${m ~/ 60} ساعة') : '$m دقيقة';
+
+  List<ScreenAction> _systemActions(int screen) => _system == null || screen != 66 ? const [] : [
+    for (final (i, (id, label)) in const [('mfa', 'المصادقة الثنائية'), ('session', 'انتهاء الجلسة'), ('attempts', 'حد محاولات الدخول'), ('approval', 'اعتماد العمليات المالية')].indexed)
+      ScreenAction('security-$id', label, Rect.fromLTWH(20, _securityTop + i * 91, 350, 75), 66),
+  ];
+  static const _securityTop = 126.0;
+
+  /// Null when the tap belongs to another feature.
+  Future<bool?> _activateSystem(BuildContext c, int screen, ScreenAction action) async {
+    final x = _system;
+    if (x == null || action.target == null) return null;
+    if (screen == 49 && x.saved) { x.seen(); Navigator.of(c).pop(); return true; }
+    if (screen == 26 && action.target == 25 || screen == 25 && const [47, 66].contains(action.target)) return false;
+    if (screen != 66) return null;
+    if (x.busy) return true;
+    if (x.policy == null) { await x.loadPolicy(); if (x.policy == null && _currentRoute(c)) _notice(c, x.error ?? 'ليست لديك صلاحية عرض سياسة الأمان'); return true; }
+    if (action.id == 'security-mfa') { _notice(c, 'المصادقة الثنائية إلزامية ولا يمكن إيقافها'); return true; }
+    if (action.id == 'security-approval') { _notice(c, 'اعتماد العمليات المالية من شخص ثانٍ إلزامي ولا يمكن إيقافه'); return true; }
+    if (!x.canEdit) { _notice(c, 'ليست لديك صلاحية تعديل سياسة الأمان'); return true; }
+    if (action.id == 'security-session') {
+      final value = await chooseFrom(c, 'انتهاء الجلسة دون استخدام', [for (final m in {15, 30, 60, 120, 240, 480, x.sessionMinutes!}.toList()..sort()) (m, _minutesText(m))]);
+      if (value != null) x.choose(minutes: value);
+      return true;
+    }
+    if (action.id == 'security-attempts') {
+      final value = await chooseFrom(c, 'حد محاولات الدخول', [for (var n = 3; n <= 10; n++) (n, '$n')]);
+      if (value != null) x.choose(tries: value);
+      return true;
+    }
+    final before = x.policy!;
+    if (!x.changed) { _notice(c, 'لم تتغير أي قيمة'); return true; }
+    final answer = await confirmChange(c, 'مراجعة سياسة الأمان', [
+      if (x.sessionMinutes != before.sessionMinutes) 'انتهاء الجلسة: من ${_minutesText(before.sessionMinutes)} إلى ${_minutesText(x.sessionMinutes!)}',
+      if (x.attempts != before.maxLoginAttempts) 'محاولات الدخول: من ${before.maxLoginAttempts} إلى ${x.attempts}',
+      'تسري على كل الموظفين في كل المدن',
+    ], const [('save', 'حفظ السياسة')]);
+    if (answer == null || !_currentRoute(c) || !identical(x.policy, before)) return true;
+    final done = await x.save();
+    if (!_currentRoute(c)) return true;
+    if (!done) { _notice(c, x.error ?? 'تعذر حفظ السياسة'); return true; }
+    Navigator.of(c).popUntil((r) => r.isFirst || r.settings.name != '/screen/66');
+    _go(c, 49);
+    return true;
+  }
+
   DispatchRulesController? _rules;
   static const _ruleFields = {'rules-eta': 2, 'rules-distance': 2, 'rules-rating': 2, 'rules-fairness': 2, 'rules-radius': 3, 'rules-timeout': 0};
 
@@ -3104,6 +3175,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     final x = _rules;
     if (x == null || action.target == null) return null;
     if (screen == 49 && x.saved) { x.seen(); Navigator.of(c).pop(); return true; }
+    if (action.target == 14 && (screen == 25 || screen == 26)) return false;
     if (screen == 14) {
       if (x.busy) return true;
       if (x.rule == null) { await x.load(); if (x.rule == null && _currentRoute(c)) _notice(c, x.error ?? 'ليست لديك صلاحية عرض قواعد التوزيع'); return true; }
@@ -3306,6 +3378,12 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   @override
   void enter(BuildContext context, int screen) {
     _navigator = Navigator.of(context);
+    if (_system != null && (screen == 47 || screen == 66)) {
+      final x = _system!;
+      unawaited((screen == 47 ? x.loadStatus() : x.loadPolicy()).then((done) {
+        if (!done && context.mounted && _currentRoute(context)) _notice(context, x.error ?? 'ليست لديك صلاحية عرض هذه الشاشة');
+      }));
+    }
     if (_rules != null && screen == 14) unawaited(_rules!.load());
     if (_rules != null && screen == 31) _fillRules();
     if (_privacy != null && role == 'rider' && screen == 52) { field('privacy-code').clear(); _privacy!.begin(); }
@@ -3547,7 +3625,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number)];
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_screenActions(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number)];
 
   List<ScreenAction> _screenActions(ScreenSpec screen) {
     if (_wallet != null && screen.number == _walletHistoryScreen) {
@@ -4109,6 +4187,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (role == 'control' && _reporting != null && await _activateReports(c, screen, action)) return true;
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
+    if (await _activateSystem(c, screen, action) case final handled?) return handled;
     if (await _activateRules(c, screen, action) case final handled?) return handled;
     if (await _activatePrivacy(c, screen, action) case final handled?) return handled;
     if (_lists != null) {
@@ -4743,6 +4822,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _operatorCancel?.dispose();
     _reassign?.removeListener(_changed);
     _reassign?.dispose();
+    _system?.removeListener(_changed);
+    _system?.dispose();
     _rules?.removeListener(_changed);
     _rules?.dispose();
     _privacy?.removeListener(_changed);
