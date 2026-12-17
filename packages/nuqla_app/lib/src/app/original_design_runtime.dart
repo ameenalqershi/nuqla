@@ -26,6 +26,8 @@ import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
+import '../finance/expense_desk.dart';
+import '../finance/expense_screens.dart';
 import '../finance/settlement_desk.dart';
 import '../finance/settlement_screens.dart';
 import '../trips/rider_cash_booking_controller.dart';
@@ -74,6 +76,11 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (dependencies.enableSettlements && role != 'rider') {
       final desk = SettlementDesk(auth, dependencies.sessionApi)..addListener(_changed);
       _settlements = SettlementScreens(desk, SettlementHost(role: role, captain: () => _captains?.selected, notice: _notice, go: _go, here: _currentRoute, money: _money));
+    }
+    if (dependencies.enableSettlements && role == 'captain') {
+      final desk = ExpenseDesk(auth, dependencies.sessionApi)..addListener(_changed);
+      _expenses = ExpenseScreens(desk, ExpenseHost(notice: _notice, here: _currentRoute, field: field,
+        input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
     }
     if (dependencies.enablePromotions) {
       final desk = PromotionDesk(auth, dependencies.sessionApi)..addListener(_changed);
@@ -231,6 +238,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
   SettlementScreens? _settlements;
   PromotionScreens? _promotions;
+  ExpenseScreens? _expenses;
   final String role;
   final AppDependencies dependencies;
   AuthController get auth => dependencies.auth;
@@ -2908,6 +2916,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if (key.startsWith('system-') || key.startsWith('security-')) return _systemValue(key, original);
     if (key.startsWith('settle-')) return _settlements?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('control-confirm-') && _settlements?.reviewing == true) return _settlements!.value(key, original);
+    if (key.startsWith('expense-')) return _expenses?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('promo-')) return _promotions?.value(key, original) ?? _replacement(original, 'غير متاح');
     if (key.startsWith('homeward-')) return _homewardValue(key, original);
     if (key.startsWith('rules-')) return _ruleValue(key, original);
@@ -3464,15 +3473,37 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (action.id == 'privacy-phone') { await _changePhone(c, x); return true; }
     if (action.id == 'privacy-data') {
-      if (_support == null) { _notice(c, 'تواصل مع الدعم لإدارة بياناتك'); return true; }
-      final answer = await confirmChange(c, 'الخصوصية وإدارة البيانات', const ['يمكنك طلب حذف حسابك وبياناتك. يراجع الدعم مستحقاتك أولًا ثم يؤكد الحذف.'], const [('request', 'طلب حذف الحساب')]);
-      if (answer == null || !_currentRoute(c)) return true;
-      _beginSupport('account');
-      field('support-message').text = 'أطلب حذف حسابي وبياناتي';
-      _go(c, 27);
+      await _leaveAsCaptain(c, x);
       return true;
     }
     return null;
+  }
+
+  /// The captain design has no deletion form, so the same steps are asked one after another.
+  Future<void> _leaveAsCaptain(BuildContext c, AccountPrivacy x) async {
+    if (x.busy) return;
+    final wanted = await confirmChange(c, 'الخصوصية وإدارة البيانات', const ['يمكنك حذف حسابك بعد تسوية كل عمولاتك.',
+      'يُسجَّل خروجك فورًا، وتُحذف بياناتك بعد 30 يومًا: الاسم والرقم والهوية وصور الوثائق ولوحة المركبة. إذا سجّلت الدخول قبل ذلك يُلغى الطلب.',
+      'تبقى سجلات الرحلات والتسويات، ويبقى اسمك ومركبتك في رحلات الركاب الذين أوصلتهم.'], const [('request', 'حذف الحساب')]);
+    if (wanted == null || !_currentRoute(c)) return;
+    x.begin();
+    final reason = await chooseFrom(c, 'سبب الحذف', [('', 'أفضّل عدم الذكر'), for (final e in deletionReasons.entries) (e.key, e.value)]);
+    if (reason == null || !_currentRoute(c)) return;
+    x.chooseReason(reason.isEmpty ? null : reason);
+    if (!await x.sendDeletionCode()) { if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر إرسال الرمز'); return; }
+    while (_currentRoute(c)) {
+      final code = (await askForValue(c, 'الرمز المرسل إلى هاتفك لحذف الحساب', '', code: true))?.trim();
+      if (code == null || !_currentRoute(c)) return;
+      if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) { _notice(c, 'أدخل الرمز المكون من 6 أرقام'); continue; }
+      if (!await x.delete(code)) {
+        if (_currentRoute(c)) _notice(c, x.error ?? 'تعذر حذف الحساب');
+        if (x.codeSent) continue;
+        return;
+      }
+      if (c.mounted) await confirmChange(c, 'استلمنا طلب الحذف', const ['ستُحذف بياناتك بعد 30 يومًا. سجّل الدخول قبلها إن أردت الاحتفاظ بحسابك.'], const [], cancel: 'حسنًا');
+      await auth.logout();
+      return;
+    }
   }
 
   Future<void> _changePhone(BuildContext c, AccountPrivacy x) async {
@@ -3574,6 +3605,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _navigator = Navigator.of(context);
     _settlements?.enter(context, screen);
     _promotions?.enter(context, screen);
+    _expenses?.enter(context, screen);
     if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
       final x = _system!;
@@ -3822,7 +3854,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_settlements?.actions(screen.number,_promoted(screen))??_promoted(screen)), ...?_safetyScreens?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
+  List<ScreenAction> actions(ScreenSpec screen) => [...(_lists?.actions(screen.number,screen.actions)??_settlements?.actions(screen.number,_promoted(screen))??_promoted(screen)), ...?_safetyScreens?.actions(screen.number), ...?_expenses?.actions(screen.number), ..._privacyActions(screen.number), ..._systemActions(screen.number),
     if (role == 'captain' && screen.number == 29 && _homewardReady) ...const [
       ScreenAction('homeward-place', 'الوجهة', Rect.fromLTWH(20, 125, 350, 75), 29),
       ScreenAction('homeward-until', 'الوقت', Rect.fromLTWH(20, 216, 350, 75), 29),
@@ -4188,6 +4220,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   void swipe(BuildContext c, int screen, double velocity) async {
     if (_settlements?.swipe(screen, velocity) == true) return;
     if (_promotions?.swipe(screen, velocity) == true) return;
+    if (_expenses?.swipe(screen, velocity) == true) return;
     if(_ownDocuments!=null&&screen==16){
       if(velocity<=-100&&_documentOffset+4<_documentKinds.length)_documentOffset+=4;
       if(velocity>=100)_documentOffset=(_documentOffset-4).clamp(0,_documentKinds.length);
@@ -4395,6 +4428,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(role=='control'&&screen==1&&t==3&&dependencies.enableControlTripRead){return false;}
     if (await _settlements?.activate(c, screen, action) case final handled?) return handled;
     if (await _promotions?.activate(c, screen, action) case final handled?) return handled;
+    if (await _expenses?.activate(c, screen, action) case final handled?) return handled;
     if (await _activateHomeward(c, screen, action) case final handled?) return handled;
     if (await _activateSystem(c, screen, action) case final handled?) return handled;
     if (await _activateRules(c, screen, action) case final handled?) return handled;
@@ -5082,6 +5116,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _settlements?.desk.dispose();
     _promotions?.desk.removeListener(_changed);
     _promotions?.desk.dispose();
+    _expenses?.desk.removeListener(_changed);
+    _expenses?.desk.dispose();
     auth.removeListener(_syncReadSessions);
     _inbox?.removeListener(_changed);
     _inbox?.dispose();

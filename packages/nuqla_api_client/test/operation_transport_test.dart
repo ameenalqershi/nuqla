@@ -2523,6 +2523,21 @@ void main() {
   expect(result.toJson(),full("Withdrawal"));
   expect(called,1);
  });
+ test("deleteExpense HTTP contract", () async {
+  var called=0;
+  final transport=MockClient((r) async {
+   called++;
+   expect(r.method, "DELETE");
+   expect(r.url.path, "/api/v1/expenses/12345678-1234-4234-8234-123456789abc");
+   expect(r.url.queryParameters, {});
+   expect(r.headers['Authorization'], 'Bearer fixture-token');
+   expect(r.body, isEmpty);
+   return http.Response('', 204, headers: {'content-type':'application/json'});
+  });
+  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
+  await client.deleteExpense(id: "12345678-1234-4234-8234-123456789abc");
+  expect(called,1);
+ });
  test("getExpenseSummary HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {

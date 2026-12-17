@@ -31,6 +31,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
                 request.TripId, verified.Select(x => x.Id)));
             await policy.LinkAttachmentsAsync(actor, ticket.Id, verified.Select(a => a.Id).ToArray(), ct);
             repository.AddTicket(ticket);
+            await notices.StageUrgentAsync(ticket, clock.GetUtcNow(), ct);
             return await MapAsync(actor, ticket, [MapMessage(ticket.Messages[0], verified)], ct);
         }, ct);
     }

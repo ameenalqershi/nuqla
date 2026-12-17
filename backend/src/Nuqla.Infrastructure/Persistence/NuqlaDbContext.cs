@@ -24,6 +24,7 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
         Configurations.StaffConfiguration.Apply(modelBuilder);
         Configurations.SafetyConfiguration.Apply(modelBuilder);
         Configurations.AccountPrivacyConfiguration.Apply(modelBuilder);
+        Configurations.CaptainExpenseConfiguration.Apply(modelBuilder);
         Configurations.StaffSecurityConfiguration.Apply(modelBuilder);
         Configurations.TripConfiguration.Apply(modelBuilder);
         Configurations.DispatchConfiguration.Apply(modelBuilder);

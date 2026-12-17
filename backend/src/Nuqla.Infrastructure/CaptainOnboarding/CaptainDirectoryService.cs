@@ -109,7 +109,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
         var now=clock.GetUtcNow();
         await RequireLiveAsync(actor,permission,now,ct);
         var scope=StaffScope.Resources(db,actor.Id,permission,"captain",now);
-        var captains=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&scope.Contains(a.Id));
+        var captains=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&!a.Phone.StartsWith(UserAccount.ErasedPhone)&&scope.Contains(a.Id));
         var active=captains.Where(a=>a.Status=="active");
         var approved=ApprovedCaptains(now);
         var rating=await db.Set<TripParticipantRating>().AsNoTracking().Where(r=>r.ActorRole=="rider"&&scope.Contains(r.RecipientId))
@@ -144,7 +144,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
     }
 
     private IQueryable<RegisteredVehicle> Vehicles(IQueryable<Guid> captains)=>
-        db.Set<RegisteredVehicle>().AsNoTracking().Where(v=>captains.Contains(v.CaptainId));
+        db.Set<RegisteredVehicle>().AsNoTracking().Where(v=>captains.Contains(v.CaptainId)&&v.Plate!=RegisteredVehicle.ErasedPlate);
 
     private IQueryable<RegisteredVehicle> ExpiredVehicles(IQueryable<RegisteredVehicle> vehicles,DateTimeOffset now)
     {
@@ -181,7 +181,7 @@ public sealed class CaptainDirectoryService(NuqlaDbContext db,TimeProvider clock
         var now=clock.GetUtcNow();
         await RequireLiveAsync(actor,ListPermission,now,ct);
         var granted=StaffScope.Resources(db,actor.Id,ListPermission,"captain",now);
-        var query=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&granted.Contains(a.Id));
+        var query=db.Set<UserAccount>().AsNoTracking().Where(a=>a.Role=="captain"&&!a.Phone.StartsWith(UserAccount.ErasedPhone)&&granted.Contains(a.Id));
         if(filter.Status is "approved" or "pending")
         {
             var captains=ApprovedCaptains(now);

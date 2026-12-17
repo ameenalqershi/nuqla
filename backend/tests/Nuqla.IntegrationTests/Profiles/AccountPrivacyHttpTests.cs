@@ -18,6 +18,8 @@ using Nuqla.Application.Geography;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
+using Nuqla.Domain.CaptainOnboarding;
+using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Geography;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Payments;
@@ -110,6 +112,8 @@ public sealed class AccountPrivacyHttpTests
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
             var composition = CashCycleComposition.Configure(builder);
             var sms = new TestSmsSender();
+            var files = new Storage.MemoryS3();
+            builder.Services.AddHttpClient("private-storage").ConfigurePrimaryHttpMessageHandler(() => files);
             builder.Services.RemoveAll<IOtpSender>(); builder.Services.AddSingleton<IOtpSender>(sms);
             await using var app = builder.Build();
             // No per-address request limit here: it counts real minutes, and this test sends many requests at once.
@@ -182,7 +186,7 @@ public sealed class AccountPrivacyHttpTests
 
             // Deletion waits for the trip, then needs its own code; five wrong guesses end that code.
             const string challenge = "/me/deletion/challenge", delete = "/me/deletion";
-            await Refused(403, Send(HttpMethod.Post, challenge, captain));
+            await Refused(403, Send(HttpMethod.Post, challenge, owner));
             await Refused(409, Send(HttpMethod.Post, challenge, rider));
             clock.Now = clock.Now.AddMinutes(2);
             var first = await Ok<OtpChallenge>(Send(HttpMethod.Post, challenge, stranger));
@@ -239,6 +243,50 @@ public sealed class AccountPrivacyHttpTests
             // The number is free again and belongs to a new, empty account.
             var again = await Ok<OtpChallenge>(Send(HttpMethod.Post, "/auth/otp", null, new OtpRequest(fresh, "signUp", "rider")));
             Assert.NotEqual(stranger.Id, (await Ok<Session>(Send(HttpMethod.Post, "/auth/otp/verify", null, new OtpVerify(again.ChallengeId, sms.Codes[again.ChallengeId])))).ActorId);
+
+            // A captain's identity, its photo, the plate and the last place go as well, once the photo is really gone.
+            clock.Now = clock.Now.AddMinutes(5);
+            var digest = new string('a', 64);
+            var photo = new SupportAttachment(captain.Id, "my-identity.png", "image/png", 9, digest, clock.Now, SupportAttachment.IdentityPurpose);
+            photo.BeginVerification(captain.Id, clock.Now); photo.ApplyVerifiedEvidence(digest, 9, "image/png", digest, true);
+            var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
+            await using (var db = Context())
+            {
+                var joined = new CaptainRegistrationRecord(captain.Id, global::RouteRegistrationTests.TestCity, clock.Now);
+                joined.DeclareIdentity("protected-number", new string('b', 64), clock.Now);
+                db.AddRange(category, joined, photo, RegisteredVehicle.RegisterFromEmpty(Guid.NewGuid(), captain.Id, category, "Toyota", "Yaris", "SECRET-PLATE", "White", 4, 2020));
+                await db.SaveChangesAsync();
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO geography.captain_locations (\"CaptainId\",\"Latitude\",\"Longitude\",\"RecordedAt\",\"AccuracyMeters\",\"Sequence\") VALUES ({captain.Id},15.3,44.2,{clock.Now},5,1)");
+            }
+            files.Objects[$"/nuqla-private/incoming/{photo.Id:N}"] = ([1], "image/png");
+            files.Objects[$"/nuqla-private/verified/{photo.Id:N}/{digest}"] = ([1], "image/png");
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                tokens[captain.Id] = scope.ServiceProvider.GetRequiredService<SessionService>().Create(await db.Set<UserAccount>().SingleAsync(a => a.Id == captain.Id)).AccessToken;
+                await db.SaveChangesAsync();
+            }
+            var leaving = await Ok<OtpChallenge>(Send(HttpMethod.Post, challenge, captain));
+            await Ok<DeletionReceipt>(Send(HttpMethod.Post, delete, captain, new AccountDeletionRequest(leaving.ChallengeId, sms.Codes[leaving.ChallengeId])));
+            await Refused(401, Send(HttpMethod.Get, "/tickets", captain));
+            clock.Now = clock.Now.AddDays(31);
+            files.Down = true;
+            Assert.Equal(0, await Erase());
+            await using (var db = Context()) Assert.Equal(captain.Phone, (await db.Set<UserAccount>().SingleAsync(a => a.Id == captain.Id)).Phone);
+            files.Down = false;
+            Assert.Equal(1, await Erase());
+            Assert.Empty(files.Objects);
+            await using (var db = Context())
+            {
+                Assert.Equal("", (await db.Set<UserAccount>().SingleAsync(a => a.Id == captain.Id)).FullName);
+                var joined = await db.Set<CaptainRegistrationRecord>().SingleAsync(r => r.CaptainId == captain.Id);
+                Assert.Null(joined.ProtectedNationalNumber); Assert.Null(joined.NationalNumberFingerprint);
+                var car = await db.Set<RegisteredVehicle>().SingleAsync(v => v.CaptainId == captain.Id);
+                Assert.Equal((RegisteredVehicle.ErasedPlate, VehicleApproval.Disabled), (car.Plate, car.Approval));
+                var kept = await db.Set<SupportAttachment>().SingleAsync(f => f.OwnerId == captain.Id);
+                Assert.Equal(("deleted", null), (kept.FileName, kept.ObjectVersion));
+                Assert.Equal(0, await db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM geography.captain_locations").SingleAsync());
+            }
             await app.StopAsync();
         }
         finally

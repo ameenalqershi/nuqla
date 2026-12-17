@@ -891,6 +891,10 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/withdrawals/${Uri.encodeComponent(id)}', authenticated: true);
     return Withdrawal.fromJson(result!);
   }
+  Future<void> deleteExpense({required String id}) async {
+    WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
+    await _send('DELETE', '/api/v1/expenses/${Uri.encodeComponent(id)}', authenticated: true);
+  }
   Future<ExpenseSummary> getExpenseSummary({DateTime? from, DateTime? to}) async {
     if (from != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, from.toUtc().toIso8601String(), "from");
     if (to != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, to.toUtc().toIso8601String(), "to");

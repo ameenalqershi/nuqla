@@ -70,6 +70,16 @@ public sealed class S3PrivateStorage(HttpClient http, S3StorageOptions options, 
         return new(digest, content.Length, type, digest, clean);
     }
 
+    public async Task DeleteAsync(Guid id, string? objectVersion, CancellationToken ct)
+    {
+        foreach (var key in objectVersion is null ? [Incoming(id)] : new[] { Incoming(id), Verified(id, objectVersion) })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, Sign(HttpMethod.Delete, key, TimeSpan.FromMinutes(5), clock.GetUtcNow()));
+            using var response = await SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound) throw new AttachmentStorageUnavailableException();
+        }
+    }
+
     private async Task<byte[]?> ReadAsync(string key, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get,

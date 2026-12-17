@@ -98,6 +98,7 @@ public sealed class CashSettlementApprovalService(NuqlaDbContext db,TimeProvider
         db.Add(decision);
         db.Add(new AuditEntry(actor.Id,decision.Approved?"settlement.approve":"settlement.reject","settlement",draft.Id,null,
             "NU-A-"+proposal.Id.ToString("N")[..8].ToUpperInvariant(),now));
+        if(decision.Approved)await new SettlementNotice(db).ApprovedAsync(draft,now,ct);
         await tx.CommitAsync(ct);
         return Wire(proposal,decision);
     }
