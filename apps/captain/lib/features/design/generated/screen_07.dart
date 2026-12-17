@@ -323,7 +323,7 @@ class CaptainScreen07 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "captain-trip-unavailable", "YER 150",
+                            "captain-trip-commission", "YER 150",
                             textDirection: TextDirection.ltr,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -585,7 +585,7 @@ class CaptainScreen07 extends StatelessWidget {
                           width: 246,
                           height: 15,
                           child: DesignText(
-                            "captain-trip-unavailable", "YER 1,100",
+                            "captain-trip-net", "YER 1,100",
                             textDirection: TextDirection.ltr,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

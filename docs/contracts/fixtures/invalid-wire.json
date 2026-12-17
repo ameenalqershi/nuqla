@@ -21004,11 +21004,12 @@
   },
   {
     "name": "CaptainPerformance",
-    "variant": "missing rating",
+    "variant": "missing todayTrips",
     "value": {
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21022,12 +21023,13 @@
   },
   {
     "name": "CaptainPerformance",
-    "variant": "null rating",
+    "variant": "null todayTrips",
     "value": {
-      "rating": null,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": null,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21041,11 +21043,9 @@
   },
   {
     "name": "CaptainPerformance",
-    "variant": "missing acceptanceBasisPoints",
+    "variant": "missing todayNet",
     "value": {
-      "rating": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21059,86 +21059,10 @@
   },
   {
     "name": "CaptainPerformance",
-    "variant": "null acceptanceBasisPoints",
+    "variant": "null todayNet",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": null,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
-      "daily": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
-    "name": "CaptainPerformance",
-    "variant": "missing cancellationBasisPoints",
-    "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "completionBasisPoints": 2,
-      "daily": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
-    "name": "CaptainPerformance",
-    "variant": "null cancellationBasisPoints",
-    "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": null,
-      "completionBasisPoints": 2,
-      "daily": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
-    "name": "CaptainPerformance",
-    "variant": "missing completionBasisPoints",
-    "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "daily": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
-    "name": "CaptainPerformance",
-    "variant": "null completionBasisPoints",
-    "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": null,
+      "todayTrips": 2,
+      "todayNet": null,
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21154,10 +21078,11 @@
     "name": "CaptainPerformance",
     "variant": "missing daily",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "from": "2026-12-13T01:00:00.000Z",
       "to": "2026-12-13T01:00:00.000Z"
     }
@@ -21166,10 +21091,11 @@
     "name": "CaptainPerformance",
     "variant": "null daily",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": null,
       "from": "2026-12-13T01:00:00.000Z",
       "to": "2026-12-13T01:00:00.000Z"
@@ -21179,10 +21105,11 @@
     "name": "CaptainPerformance",
     "variant": "missing from",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21197,10 +21124,11 @@
     "name": "CaptainPerformance",
     "variant": "null from",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21216,10 +21144,11 @@
     "name": "CaptainPerformance",
     "variant": "missing to",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21234,10 +21163,11 @@
     "name": "CaptainPerformance",
     "variant": "null to",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21253,10 +21183,11 @@
     "name": "CaptainPerformance",
     "variant": "unknown member",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21273,10 +21204,11 @@
     "name": "CaptainPerformance",
     "variant": "rating wrong type",
     "value": {
-      "rating": "not-a-number",
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21285,17 +21217,19 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "rating": "not-a-number"
     }
   },
   {
     "name": "CaptainPerformance",
     "variant": "acceptanceBasisPoints wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": "not-a-number",
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21304,17 +21238,19 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "acceptanceBasisPoints": "not-a-number"
     }
   },
   {
     "name": "CaptainPerformance",
     "variant": "acceptanceBasisPoints int32",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2147483648,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21323,17 +21259,19 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "acceptanceBasisPoints": 2147483648
     }
   },
   {
     "name": "CaptainPerformance",
     "variant": "cancellationBasisPoints wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": "not-a-number",
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21342,17 +21280,19 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "cancellationBasisPoints": "not-a-number"
     }
   },
   {
     "name": "CaptainPerformance",
     "variant": "cancellationBasisPoints int32",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2147483648,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21361,17 +21301,61 @@
         }
       ],
       "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
+      "to": "2026-12-13T01:00:00.000Z",
+      "cancellationBasisPoints": 2147483648
     }
   },
   {
     "name": "CaptainPerformance",
     "variant": "completionBasisPoints wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": "not-a-number",
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "completionBasisPoints": "not-a-number"
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "completionBasisPoints int32",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z",
+      "completionBasisPoints": 2147483648
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "todayTrips wrong type",
+    "value": {
+      "todayTrips": "not-a-number",
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21385,12 +21369,30 @@
   },
   {
     "name": "CaptainPerformance",
-    "variant": "completionBasisPoints int32",
+    "variant": "todayTrips int32",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2147483648,
+      "todayTrips": 2147483648,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
+      "daily": [
+        {
+          "key": "اختبار NUQLA",
+          "value": 2,
+          "unit": "اختبار NUQLA"
+        }
+      ],
+      "from": "2026-12-13T01:00:00.000Z",
+      "to": "2026-12-13T01:00:00.000Z"
+    }
+  },
+  {
+    "name": "CaptainPerformance",
+    "variant": "todayNet wrong type",
+    "value": {
+      "todayTrips": 2,
+      "todayNet": false,
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21406,10 +21408,11 @@
     "name": "CaptainPerformance",
     "variant": "acceptanceChangeBasisPoints wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21426,10 +21429,11 @@
     "name": "CaptainPerformance",
     "variant": "acceptanceChangeBasisPoints int32",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21446,10 +21450,11 @@
     "name": "CaptainPerformance",
     "variant": "cancellationChangeBasisPoints wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21466,10 +21471,11 @@
     "name": "CaptainPerformance",
     "variant": "cancellationChangeBasisPoints int32",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21486,10 +21492,11 @@
     "name": "CaptainPerformance",
     "variant": "daily wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": {},
       "from": "2026-12-13T01:00:00.000Z",
       "to": "2026-12-13T01:00:00.000Z"
@@ -21499,10 +21506,11 @@
     "name": "CaptainPerformance",
     "variant": "from wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21518,10 +21526,11 @@
     "name": "CaptainPerformance",
     "variant": "from date-time",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21537,10 +21546,11 @@
     "name": "CaptainPerformance",
     "variant": "to wrong type",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",
@@ -21556,10 +21566,11 @@
     "name": "CaptainPerformance",
     "variant": "to date-time",
     "value": {
-      "rating": 2,
-      "acceptanceBasisPoints": 2,
-      "cancellationBasisPoints": 2,
-      "completionBasisPoints": 2,
+      "todayTrips": 2,
+      "todayNet": {
+        "minorUnits": 123456789,
+        "currency": "YER"
+      },
       "daily": [
         {
           "key": "اختبار NUQLA",

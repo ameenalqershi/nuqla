@@ -57,6 +57,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             if(trips&&Seconds(finance,"PresenceSeconds")!=Seconds(cycle,"PresenceSeconds"))
                 throw new InvalidOperationException("Cash reporting presence policy must match the trip lifecycle.");
             builder.Services.AddScoped<CaptainExpenseService>();
+            builder.Services.AddScoped<CaptainPerformanceService>();
             builder.Services.AddCashEarnings(new CashEarningsPolicy(
                 Required<Guid>(finance,"EarningsPolicyId"),Required<long>(finance,"EarningsPolicyVersion"),
                 Required<int>(finance,"DefaultDays"),Seconds(finance,"PresenceSeconds")));
@@ -267,6 +268,7 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             app.MapCashTripReceipt();
             app.MapCashEarnings();
             app.MapCaptainExpenses();
+            app.MapCaptainPerformance();
             app.MapCashSettlementApprovals();
         }
     }

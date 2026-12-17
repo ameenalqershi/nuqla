@@ -1,12 +1,15 @@
 // Generated transport model. Do not hand-edit.
 import '../wire_validator.dart';
 import 'metric.dart';
+import 'money.dart';
 final class CaptainPerformance {
-  const CaptainPerformance({required this.rating, required this.acceptanceBasisPoints, required this.cancellationBasisPoints, required this.completionBasisPoints, this.acceptanceChangeBasisPoints, this.cancellationChangeBasisPoints, required this.daily, required this.from, required this.to});
-  final double rating;
-  final int acceptanceBasisPoints;
-  final int cancellationBasisPoints;
-  final int completionBasisPoints;
+  const CaptainPerformance({this.rating, this.acceptanceBasisPoints, this.cancellationBasisPoints, this.completionBasisPoints, required this.todayTrips, required this.todayNet, this.acceptanceChangeBasisPoints, this.cancellationChangeBasisPoints, required this.daily, required this.from, required this.to});
+  final double? rating;
+  final int? acceptanceBasisPoints;
+  final int? cancellationBasisPoints;
+  final int? completionBasisPoints;
+  final int todayTrips;
+  final Money todayNet;
   final int? acceptanceChangeBasisPoints;
   final int? cancellationChangeBasisPoints;
   final List<Metric> daily;
@@ -15,10 +18,12 @@ final class CaptainPerformance {
   factory CaptainPerformance.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("CaptainPerformance", json);
     return CaptainPerformance(
-    rating: (json["rating"] as num).toDouble(),
-    acceptanceBasisPoints: json["acceptanceBasisPoints"] as int,
-    cancellationBasisPoints: json["cancellationBasisPoints"] as int,
-    completionBasisPoints: json["completionBasisPoints"] as int,
+    rating: json["rating"] == null ? null : (json["rating"] as num).toDouble(),
+    acceptanceBasisPoints: json["acceptanceBasisPoints"] == null ? null : json["acceptanceBasisPoints"] as int,
+    cancellationBasisPoints: json["cancellationBasisPoints"] == null ? null : json["cancellationBasisPoints"] as int,
+    completionBasisPoints: json["completionBasisPoints"] == null ? null : json["completionBasisPoints"] as int,
+    todayTrips: json["todayTrips"] as int,
+    todayNet: Money.fromJson(json["todayNet"] as Map<String, dynamic>),
     acceptanceChangeBasisPoints: json["acceptanceChangeBasisPoints"] == null ? null : json["acceptanceChangeBasisPoints"] as int,
     cancellationChangeBasisPoints: json["cancellationChangeBasisPoints"] == null ? null : json["cancellationChangeBasisPoints"] as int,
     daily: (json["daily"] as List<dynamic>).map((e) => Metric.fromJson(e as Map<String, dynamic>)).toList(growable: false),
@@ -28,10 +33,12 @@ final class CaptainPerformance {
   }
   Map<String, dynamic> toJson() {
     final json = <String,dynamic>{
-    "rating": rating,
-    "acceptanceBasisPoints": acceptanceBasisPoints,
-    "cancellationBasisPoints": cancellationBasisPoints,
-    "completionBasisPoints": completionBasisPoints,
+    if (rating != null) "rating": rating!,
+    if (acceptanceBasisPoints != null) "acceptanceBasisPoints": acceptanceBasisPoints!,
+    if (cancellationBasisPoints != null) "cancellationBasisPoints": cancellationBasisPoints!,
+    if (completionBasisPoints != null) "completionBasisPoints": completionBasisPoints!,
+    "todayTrips": todayTrips,
+    "todayNet": todayNet.toJson(),
     if (acceptanceChangeBasisPoints != null) "acceptanceChangeBasisPoints": acceptanceChangeBasisPoints!,
     if (cancellationChangeBasisPoints != null) "cancellationChangeBasisPoints": cancellationChangeBasisPoints!,
     "daily": daily.map((e) => e.toJson()).toList(growable: false),

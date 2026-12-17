@@ -26,6 +26,7 @@ import '../pricing/presentation/rider_fare_slots.dart';
 import 'app_dependencies.dart';
 import '../wallets/wallet_read_controller.dart';
 import '../finance/cash_earnings_controller.dart';
+import '../finance/captain_insight.dart';
 import '../finance/expense_desk.dart';
 import '../finance/expense_screens.dart';
 import '../finance/settlement_desk.dart';
@@ -79,6 +80,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     }
     if (dependencies.enableSettlements && role == 'captain') {
       final desk = ExpenseDesk(auth, dependencies.sessionApi)..addListener(_changed);
+      _insight = CaptainInsight(auth, dependencies.sessionApi)..addListener(_changed);
       _expenses = ExpenseScreens(desk, ExpenseHost(notice: _notice, here: _currentRoute, field: field,
         input: (key, original, {length, keyboard, hint, enabled = true}) => _input(key, original, length: length, keyboard: keyboard, hint: hint, enabled: enabled)));
     }
@@ -117,6 +119,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
         scopedApi:dependencies.enableTripRecovery?dependencies.sessionApi:null,
         cashJournal:dependencies.cashConfirmationJournal,commandJournal:dependencies.captainCommandJournal);
       _dispatch!.addListener(_changed);
+      _dispatch!.addListener(_watchTripMoney);
       final source=dependencies.locationSource, policy=dependencies.locationPolicy;
       if (source!=null && policy!=null) {
         _gps=CaptainLocationPublisher(dependencies.sendCaptainLocation,auth,source,policy,
@@ -239,6 +242,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
   SettlementScreens? _settlements;
   PromotionScreens? _promotions;
   ExpenseScreens? _expenses;
+  CaptainInsight? _insight;
+  String? get _endedTrip => _dispatch?.trip?.status == 'completed' ? _dispatch!.trip!.id : null;
+  void _watchTripMoney() => _insight?.loadTrip(_endedTrip);
   final String role;
   final AppDependencies dependencies;
   AuthController get auth => dependencies.auth;
@@ -1640,7 +1646,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
           'completed' => 'تمت الرحلة بنجاح',
           'cancelled' => 'ألغيت الرحلة','noShow'=>'بلاغ عدم حضور', _ => 'غير متاح',
         };
-    if (key == 'captain-trip-unavailable') return 'غير متاح';
+    if (key == 'captain-trip-commission' || key == 'captain-trip-net') return _insight == null ? 'غير متاح' : _insight!.tripMoney(key, trip?.id);
     if (trip == null) return '—';
     return switch(key) {
       'captain-trip-rider' => trip.rider.displayName,
@@ -2048,6 +2054,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
       'duty-offers' => _gps!=null && !_gps!.fresh ? 'تحقق من الموقع لاستقبال الطلبات' :
           _dispatch == null ? 'عروض الرحلات غير متاحة بعد' : data?.homeward != null ? 'وضع العودة حتى ${_clock(data!.homeward!.until)}' : 'اضغط للتحقق من العروض',
       'duty-map' => 'خريطة غير حية',
+      'duty-earnings' || 'duty-performance' when _insight != null => _insight!.today(key),
+      'duty-shift' => _insight?.shiftText() ?? 'غير متاح',
       _ => '—',
     };
   }
@@ -2088,6 +2096,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
 
   @override
   double? metric(String key) {
+    if (key.startsWith('performance-bar-')) return _insight?.bar(int.parse(key.split('-').last));
     if (!key.startsWith('earnings-bar-')) return null;
     final index = int.tryParse(key.split('-').last);
     return index == null ? null : _cashEarnings?.chartRatio(index);
@@ -2951,7 +2960,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     if(key=='rating-send')return _replacement(original,_ratings?.busy==true?'جارٍ الإرسال':
         _ratings?.locked==true?'إعادة المحاولة':'إرسال التقييم');
     if(key.startsWith('received-'))return _replacement(original,_receivedText(key));
-    if(key=='performance-unavailable')return _replacement(original,'غير متاح');
+    if(key=='performance-unavailable')return _replacement(original,_insight?.performance(original.data)??'غير متاح');
     if(key.startsWith('history-'))return _replacement(original,_historyText(key));
     if(key.startsWith('pickup-')) {
       final candidate=_devicePickup?.candidate;
@@ -3606,6 +3615,9 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _settlements?.enter(context, screen);
     _promotions?.enter(context, screen);
     _expenses?.enter(context, screen);
+    if (screen == 1 || screen == 11) _insight?.loadWeek();
+    if (screen == 21) _insight?.loadShift();
+    if (screen == 7) _insight?.loadTrip(_endedTrip, again: true);
     if (role == 'captain' && screen == 29 && _homewardReady && _duty!.data == null) unawaited(_duty!.load());
     if (_system != null && (screen == 47 || screen == 66)) {
       final x = _system!;
@@ -5105,6 +5117,7 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _gps?.removeListener(_changed);
     _gps?.dispose();
     _dispatch?.removeListener(_changed);
+    _dispatch?.removeListener(_watchTripMoney);
     _dispatch?.dispose();
     _duty?.removeListener(_changed);
     _duty?.dispose();
@@ -5118,6 +5131,8 @@ final class OriginalDesignRuntime extends DesignRuntime with WidgetsBindingObser
     _promotions?.desk.dispose();
     _expenses?.desk.removeListener(_changed);
     _expenses?.desk.dispose();
+    _insight?.removeListener(_changed);
+    _insight?.dispose();
     auth.removeListener(_syncReadSessions);
     _inbox?.removeListener(_changed);
     _inbox?.dispose();
