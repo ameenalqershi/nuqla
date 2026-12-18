@@ -294,6 +294,7 @@
         "packages/nuqla_app/lib/src/geography/presentation",
         "packages/nuqla_app/lib/src/geography/zone_changes.dart",
         "packages/nuqla_app/lib/src/geography/zone_demand.dart",
+        "packages/nuqla_app/lib/src/network/timeout_client.dart",
         "packages/nuqla_app/lib/src/notifications/presentation/inbox_screens.dart",
         "packages/nuqla_app/lib/src/places",
         "packages/nuqla_app/lib/src/pricing",
@@ -321,7 +322,8 @@
         "packages/nuqla_app/lib/src/support/presentation",
         "packages/nuqla_app/test/architecture_test.dart",
         "packages/nuqla_app/test/control_pricing_controller_test.dart",
-        "packages/nuqla_app/test/fare_options_controller_test.dart"
+        "packages/nuqla_app/test/fare_options_controller_test.dart",
+        "packages/nuqla_app/test/session_renewal_test.dart"
       ],
       "claimedAt": "2026-12-13T03:50:12.269Z"
     },
