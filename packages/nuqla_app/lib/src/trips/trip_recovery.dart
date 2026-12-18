@@ -56,25 +56,29 @@ bool samePayment(Trip now,Trip before)=>now.paymentMethod.id==before.paymentMeth
 bool validDiscount(Trip trip)=>trip.discount==null||trip.discount!.currency=='YER'&&trip.discount!.minorUnits>=0;
 
 const activeTripStates=['searching','assigned','arriving','arrived','inProgress'];
+/// How far back a captain's unconfirmed cash trip is looked for when the app opens.
+const unpaidLookback=Duration(days:14);
 
 /// Query exact states in lifecycle order, not a locally remembered screen.
 /// Validate every returned row and re-read the selected trip before use.
 /// Cap each page walk; never treat an incomplete scan as absence.
 Future<Trip?> findRecoverableTrip(NuqlaClient api,Session session,
-    void Function(Trip) validate,{required bool Function() current}) async {
+    void Function(Trip) validate,{required bool Function() current,DateTime Function()? now}) async {
   final candidates=<String,Trip>{};
-  Future<void> scan(String status) async {
+  Future<void> scan(String status,{DateTime? from}) async {
     String? cursor;
     final seen=<String>{};
     for(var i=0;i<10;i++) {
       if(!current())throw StateError('Session changed');
-      final page=await api.listTrips(status:status,limit:100,cursor:cursor);
+      final page=await api.listTrips(status:status,limit:100,cursor:cursor,from:from);
       if(!current())throw StateError('Session changed');
       for(final trip in page.items) {
-        validate(trip);
         if(trip.status!=status||!seen.add(trip.id))throw const FormatException('Inconsistent trip page');
-        if(activeTripStates.contains(status) || (session.role=='captain' && status=='completed' &&
-            trip.paymentStatus=='pending' && trip.finalFare!=null && trip.finalFare!.minorUnits>0)) {
+        final candidate=activeTripStates.contains(status) || (session.role=='captain' && status=='completed' &&
+            trip.paymentStatus=='pending' && trip.finalFare!=null && trip.finalFare!.minorUnits>0);
+        // A finished trip that is already paid is history; only what is resumed must be exact.
+        if(candidate||status!='completed')validate(trip);
+        if(candidate) {
           final old=candidates[trip.id];
           if(old==null||trip.version>=old.version)candidates[trip.id]=trip;
         }
@@ -91,7 +95,11 @@ Future<Trip?> findRecoverableTrip(NuqlaClient api,Session session,
     await scan(state);
   }
   if(candidates.length>1)throw const FormatException('Multiple active trips require reconciliation');
-  if(candidates.isEmpty && session.role=='captain')await scan('completed');
+  // Cash is confirmed at the end of the trip, so an unconfirmed one is recent. Looking back
+  // [unpaidLookback] keeps the scan short for a captain with years of trips.
+  if(candidates.isEmpty && session.role=='captain') {
+    await scan('completed',from:(now??DateTime.now)().toUtc().subtract(unpaidLookback));
+  }
   if(candidates.length>1)throw const FormatException('Multiple unpaid trips require reconciliation');
   if(candidates.isEmpty)return null;
   final selected=candidates.values.single;

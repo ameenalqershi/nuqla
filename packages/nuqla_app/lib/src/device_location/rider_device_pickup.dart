@@ -63,8 +63,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
   String? error;
   bool get busy=>_busy;
   bool get _live=>!_disposed&&!auth.busy&&!auth.restoring&&
-    _session?.role=='rider'&&identical(_session,auth.session)&&
-    _session!.expiresAt.isAfter(DateTime.now().toUtc());
+    _session?.role=='rider'&&identical(_session,auth.session);
   bool get _valid=>_live&&_visible&&_deadline?.isAfter(DateTime.now().toUtc())==true;
   Address? get candidate=>_valid?_candidate:null;
   Address? confirmed(Session session)=>_valid&&identical(session,_session)?_confirmed:null;

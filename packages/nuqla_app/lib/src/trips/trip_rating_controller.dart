@@ -25,8 +25,7 @@ final class TripRatingController extends ChangeNotifier {
   String? _cursor,_next;
   final _back=<String?>[];
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role==role&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role==role;
   Trip? get trip=>live?_trip:null;
   bool get locked=>_pending!=null;
   bool get canSubmit=>live&&trip!=null&&!busy&&!_submitted.contains(trip!.id)&&

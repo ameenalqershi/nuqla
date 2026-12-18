@@ -25,6 +25,8 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
   final Future<bool> Function(Session,String)? verifyMeteredTrip;
   String? _meteredTrip,_terminalMeteredTrip;
   bool _backgroundRunning=false,_backgroundAttempted=false;
+  /// Background tracking never outlives this, even if nothing stops it.
+  static const trackingLimit=Duration(hours:12);
   int _backgroundEpoch=0;
   Future<void>? _backgroundStop;
   BackgroundTripLocationSource? get _backgroundSource =>
@@ -55,7 +57,9 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
         await _backgroundStop;
         if(_disposed||epoch!=_backgroundEpoch||!_live||
             !identical(session,_session)||!_foreground)return;
-        final active=await native.startTripTracking(session.expiresAt);
+        // The service carries no token, so its limit is the longest trip, not the 15 minutes of a token.
+        // The trip ending, signing out or another account stops it before that.
+        final active=await native.startTripTracking(DateTime.now().toUtc().add(trackingLimit));
         if(_disposed||epoch!=_backgroundEpoch||!_live||
             !identical(session,_session)) {
           // Stop is issued by the changed lease owner; a delayed reply
@@ -126,8 +130,7 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
       !_acceptedAt!.isAfter(DateTime.now().toUtc()) &&
       DateTime.now().toUtc().difference(_acceptedAt!)<=policy.maximumAge;
   bool get _live=>!_disposed && !auth.busy && !auth.restoring &&
-      _session?.role=='captain' && identical(_session,auth.session) &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session?.role=='captain' && identical(_session,auth.session);
   bool get _canSend=>_live && (_foreground||backgroundTracking) && _authorized && _required && !_held &&
       (_meteredTrip==null||_meteredTrip!=_terminalMeteredTrip);
   bool _valid(int generation)=>_canSend && generation==_epoch;

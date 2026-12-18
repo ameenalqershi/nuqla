@@ -27,11 +27,25 @@ android {
         manifestPlaceholders["NUQLA_MAPS_KEY"] = providers.environmentVariable("NUQLA_CAPTAIN_MAPS_KEY").orElse("").get()
     }
 
+    // The owner's upload key, from android/key.properties (never committed; see docs/KEYS.ar.md).
+    // Without it a release build is signed with the debug key and can only be installed for testing.
+    val upload = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+        java.util.Properties().apply { file.inputStream().use { load(it) } }
+    }
+    signingConfigs {
+        if (upload != null) {
+            create("upload") {
+                keyAlias = upload.getProperty("keyAlias")
+                keyPassword = upload.getProperty("keyPassword")
+                storeFile = rootProject.file(upload.getProperty("storeFile"))
+                storePassword = upload.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (upload != null) "upload" else "debug")
         }
     }
 }

@@ -30,8 +30,7 @@ final class TripReassignmentController extends ChangeNotifier {
   final _back=<String?>[];
 
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role=='control'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role=='control';
   bool get permitted=>live&&_session!.permissions.contains('dsp-01.listDispatchCandidates')&&
       _session!.permissions.contains('dsp-01.reassignTrip');
   bool eligible(Trip? t)=>permitted&&t!=null&&t.paymentMethod.kind=='cash'&&

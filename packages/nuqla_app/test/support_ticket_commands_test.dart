@@ -26,7 +26,7 @@ const input = TicketInput(subject: 'Support', category: 'general', message: 'Hel
 SupportTicketCommands commands(MockClient transport, StreamController<Session?> changes,
     {Session? initial, String Function()? key}) => SupportTicketCommands(
   baseUri: Uri.parse('https://api.test'), transport: transport,
-  sessionChanges: changes.stream, initialSession: initial, now: () => now,
+  sessionChanges: changes.stream, initialSession: initial,
   newKey: key ?? () => 'test-idempotency-key-001');
 
 void main() {
@@ -60,6 +60,34 @@ void main() {
     expect(generated, 1);
     expect(c.created!.id, ticketId);
     expect(c.hasUnresolvedWrite, isFalse);
+  });
+
+  test('an unresolved write knows what it is, so another write never resends it', () async {
+    final changes = StreamController<Session?>.broadcast(sync: true);
+    final c = commands(MockClient((r) async => http.Response('unavailable', 503)), changes, initial: session('rider'));
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    expect(await c.reply(ticketId, const MessageInput(body: 'For this ticket')), isFalse);
+    expect(c.pendingIs('reply', ticketId), isTrue);
+    expect(c.pendingIs('reply', 'another-ticket'), isFalse);
+    expect(c.pendingIs('create'), isFalse);
+  });
+
+  test('a write asks for the token of the account it began with', () async {
+    final changes = StreamController<Session?>.broadcast(sync: true);
+    final owners = <Session>[];
+    final started = session('rider');
+    final c = SupportTicketCommands(baseUri: Uri.parse('https://api.test'), sessionChanges: changes.stream,
+      initialSession: started, newKey: () => 'test-idempotency-key-001',
+      accessToken: (owner) async { owners.add(owner); return 'renewed-token'; },
+      transport: MockClient((r) async {
+        expect(r.headers['authorization'], 'Bearer renewed-token');
+        return receipt(ticket().toJson());
+      }));
+    addTearDown(changes.close);
+    addTearDown(c.dispose);
+    expect(await c.create(input), isTrue);
+    expect(owners.single, same(started));
   });
 
   test('control can reply only with exact permission and cannot create', () async {

@@ -58,8 +58,7 @@ final class RiderCashBookingController extends ChangeNotifier {
   }
 
   bool get live => !_disposed && !auth.restoring && !auth.busy &&
-      _session?.role == 'rider' && identical(auth.session, _session) &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session?.role == 'rider' && identical(auth.session, _session);
   PaymentMethod? get cash => live ? _cash : null;
   bool get cashConfirmed => cash != null && _cashConfirmed;
   bool confirmCash() {

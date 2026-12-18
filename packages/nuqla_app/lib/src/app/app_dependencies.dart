@@ -220,7 +220,7 @@ final class AppDependencies {
   /// How often the control app asks for new safety reports while it is open.
   final Duration safetyAlertInterval;
   SupportDesk supportDesk()=>SupportDesk(auth:auth,api:api,sessionChanges:sessionChanges,baseUri:api.baseUri,transport:_transport,
-      client:sessionApi,files:privateFiles,scanInterval:documentScanInterval);
+      client:sessionApi,files:privateFiles,scanInterval:documentScanInterval,accessToken:_tokenFor);
   late final Map<String,String> documentRejectionReasons;
   late final Set<String> vehicleDocumentKinds;
   /// Returns the chosen photo, or null when the user backs out.
@@ -246,13 +246,18 @@ final class AppDependencies {
   DeviceLocationSource? pickupSource;
   RiderPickupPolicy? pickupPolicy;
   final ControlPricingScope? controlPricingScope;
+  // Bound to one signed-in account; the token itself is the current one, renewed before it expires.
   NuqlaClient sessionApi(Session session) => NuqlaClient(baseUri:api.baseUri,transport:_transport,
-      accessToken:() async=>!auth.busy && identical(auth.session,session)?session.accessToken:null);
-  // Never rotate into another session while uploading a captured observation.
+      accessToken:() => _tokenFor(session));
+  // Never rotate into another account while uploading a captured observation.
   Future<void> sendCaptainLocation(Session session,LocationUpdate fix) =>
       NuqlaClient(baseUri:api.baseUri,transport:_transport,
-          accessToken:() async => !auth.busy && identical(auth.session,session)
-              ? session.accessToken : null).updateLocation(body:fix);
+          accessToken:() => _tokenFor(session)).updateLocation(body:fix);
+  Future<String?> _tokenFor(Session session) async {
+    if (auth.busy || !identical(auth.session,session)) return null;
+    final token = await _repository.accessToken();
+    return !auth.busy && identical(auth.session,session) ? token : null;
+  }
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
   late final ApiSessionRepository _repository;

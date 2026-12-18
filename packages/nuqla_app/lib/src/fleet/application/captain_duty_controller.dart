@@ -18,8 +18,7 @@ final class CaptainDutyController extends ChangeNotifier {
   bool busy = false;
   String? error;
   bool get live => !_disposed && !auth.busy && !auth.restoring &&
-      _session?.role == 'captain' && identical(auth.session, _session) &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session?.role == 'captain' && identical(auth.session, _session);
   Captain? get data => live ? _data : null;
   void _authChanged() {
     if (_disposed) return;

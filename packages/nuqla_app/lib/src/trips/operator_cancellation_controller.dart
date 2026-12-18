@@ -25,7 +25,6 @@ final class OperatorCancellationController extends ChangeNotifier {
 
   bool get permitted=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
       identical(_session,auth.session)&&_session!.role=='control'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc())&&
       _session!.permissions.contains('trp-02.quoteCancellation')&&
       _session!.permissions.contains('trp-01.transitionTrip');
   bool eligible(Trip? t)=>permitted&&t!=null&&t.paymentMethod.kind=='cash'&&

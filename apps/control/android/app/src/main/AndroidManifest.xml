@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The released app talks to the server too, not only debug and profile builds. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="nuqla_control"
+        android:label="نقلة الإدارة"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
