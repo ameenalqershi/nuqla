@@ -124,6 +124,41 @@ internal static class CashRemittanceChecks
         Assert.Equal(trip,Assert.Single(await check.Set<CashSettlementLine>().AsNoTracking().ToListAsync()).TripId);
         Assert.Equal(TripLifecycleStatus.Completed,await check.Set<TripLifecycle>().Where(t=>t.Id==trip).Select(t=>t.Status).SingleAsync());
 
+        // A cash trip that a settled week left out is left for a person, and the cycle ends. Such a trip reaches
+        // the database after its week was settled; only this fixture writes one directly.
+        async Task Replica(string sql)
+        {
+            await using var tx=await check.Database.BeginTransactionAsync();
+            await check.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role=replica");
+            await check.Database.ExecuteSqlRawAsync(sql);
+            await tx.CommitAsync();
+        }
+        var confirmed=await check.Set<TripLifecycle>().Where(t=>t.Id==trip).Select(t=>t.CashConfirmedAt!.Value).SingleAsync();
+        var weekFrom=week.StartOf(confirmed);
+        var weekTo=week.StartOf(weekFrom.AddDays(8));
+        var late=Guid.NewGuid();
+        // The settlement covers exactly the week of the trip, as the cycle itself would have made it.
+        await Replica("CREATE TABLE public.kept_settlement_drafts AS SELECT * FROM finance.cash_settlement_drafts");
+        await Replica($"UPDATE finance.cash_settlement_drafts SET \"PeriodFrom\"='{weekFrom.UtcDateTime:O}',\"PeriodTo\"='{weekTo.UtcDateTime:O}',\"CreatedAt\"='{weekTo.UtcDateTime:O}'");
+        await Replica($$"""
+            DO $copy$
+            DECLARE kept text;
+            BEGIN
+              SELECT string_agg(quote_ident(column_name),',') INTO kept FROM information_schema.columns
+               WHERE table_schema='trips' AND table_name='trips'
+                 AND column_name NOT IN ('Id','CashConfirmationKeyHash','QuoteId','CompletionEvidenceId','CancellationQuoteId','OfferId');
+              EXECUTE format('INSERT INTO trips.trips ("Id","CashConfirmationKeyHash","QuoteId","CompletionEvidenceId","OfferId",%s)
+                SELECT %L::uuid,encode(sha256(%L::bytea),''hex''),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),%s FROM trips.trips WHERE "Id"=%L::uuid',
+                kept,'{{late}}','{{late}}',kept,'{{trip}}');
+            END $copy$
+            """);
+        var cycle=new CashSettlementCycleService(check,later,week,new(check,later,policy)).PrepareDueAsync(default);
+        Assert.Same(cycle,await Task.WhenAny(cycle,Task.Delay(TimeSpan.FromSeconds(30))));
+        Assert.Equal((0,1),await cycle);
+        Assert.Equal(trip,Assert.Single(await check.Set<CashSettlementLine>().AsNoTracking().ToListAsync()).TripId);
+        await Replica($"DELETE FROM trips.trips WHERE \"Id\"='{late}'");
+        await Replica("UPDATE finance.cash_settlement_drafts d SET \"PeriodFrom\"=k.\"PeriodFrom\",\"PeriodTo\"=k.\"PeriodTo\",\"CreatedAt\"=k.\"CreatedAt\" FROM public.kept_settlement_drafts k WHERE k.\"Id\"=d.\"Id\"; DROP TABLE public.kept_settlement_drafts");
+
         account.SetPermissions(before);await setup.SaveChangesAsync();
     }
 

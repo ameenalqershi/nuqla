@@ -236,5 +236,6 @@ public sealed class AttachmentVerificationService(IAttachmentUploadStore store,
         row.ApplyVerifiedEvidence(evidence.ObjectVersion, evidence.SizeBytes,
             evidence.DetectedContentType, evidence.Sha256, evidence.ScanClean);
         await tx.CommitAsync(ct);
+        if (row.Status == AttachmentUploadStatus.Rejected) await RejectedUpload.DiscardAsync(storage, id, evidence, ct);
     }
 }

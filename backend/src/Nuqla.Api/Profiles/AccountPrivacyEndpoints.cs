@@ -53,6 +53,11 @@ internal sealed class AccountErasureWorker(IServiceScopeFactory scopes, TimeProv
             {
                 logger.LogWarning("Account erasure deferred by a database failure");
             }
+            // Anything else is logged and tried again on the next tick: one bad record must not stop the server.
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError("Account erasure failed with {Error}; it runs again on the next tick", e.GetType().Name);
+            }
         }
     }
 }
