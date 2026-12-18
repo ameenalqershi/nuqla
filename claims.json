@@ -266,6 +266,7 @@
         "apps/control/lib/features/design/generated/screen_58.dart",
         "apps/control/test/control_pricing_original_runtime_test.dart",
         "apps/control/test/every_press_answered_test.dart",
+        "apps/control/test/release_manifest_test.dart",
         "apps/rider/lib/features/design/generated/screen_04.dart",
         "apps/rider/lib/features/design/generated/screen_05.dart",
         "apps/rider/lib/features/design/generated/screen_06.dart",
