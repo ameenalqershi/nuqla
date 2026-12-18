@@ -396,11 +396,11 @@
         "packages/nuqla_app/android_maps",
         "packages/nuqla_app/lib/src/device_location",
         "packages/nuqla_app/lib/src/device_location/google_trip_map.dart",
-        "packages/nuqla_app/lib/src/trips"
+        "packages/nuqla_app/lib/src/trips",
+        "packages/nuqla_app/test/support/trip_server.dart",
+        "packages/nuqla_app/test/trip_cycle_test.dart"
       ],
-      "claimedAt": "2026-12-14T01:53:07.843Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/12#issuecomment-7782312805"
+      "claimedAt": "2026-12-14T01:53:07.843Z"
     },
     {
       "issue": 14,
