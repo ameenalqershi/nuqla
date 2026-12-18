@@ -465,12 +465,11 @@
         "backend/src/Nuqla.Infrastructure/Wallets",
         "backend/tests/Nuqla.IntegrationTests/Wallets",
         "backend/tests/Nuqla.UnitTests/Wallets",
+        "backend/tests/Nuqla.UnitTests/Wallets/WalletLedgerPropertyTests.cs",
         "packages/nuqla_app/lib/src/wallets",
         "packages/nuqla_app/test/wallet_read_controller_test.dart"
       ],
-      "claimedAt": "2026-12-15T23:15:11.134Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/18#issuecomment-7803742410"
+      "claimedAt": "2026-12-15T23:15:11.134Z"
     },
     {
       "issue": 17,
