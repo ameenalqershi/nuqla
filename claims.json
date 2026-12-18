@@ -541,6 +541,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FinanceConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Finance",
         "backend/tests/Nuqla.UnitTests/Finance",
+        "backend/tests/Nuqla.UnitTests/Finance/CashSettlementRulesTests.cs",
         "packages/nuqla_app/lib/src/finance",
         "packages/nuqla_app/lib/src/finance/settlement_desk.dart",
         "packages/nuqla_app/lib/src/finance/settlement_screens.dart",
