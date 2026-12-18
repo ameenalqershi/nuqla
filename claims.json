@@ -508,6 +508,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PaymentConfiguration.cs",
         "backend/tests/Nuqla.IntegrationTests/Payments",
         "backend/tests/Nuqla.UnitTests/Payments",
+        "backend/tests/Nuqla.UnitTests/Payments/ElectronicMoneyStateMachineTests.cs",
         "docs/contracts/screen-field-action-audit.json",
         "packages/nuqla_app/lib/src/payments",
         "tools/bind-screens.mjs"
