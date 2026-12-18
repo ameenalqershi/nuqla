@@ -21,7 +21,7 @@ final class AuditLogController extends ChangeNotifier {
   AuditDetail? _detail;
 
   bool _may(String permission)=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&identical(_session,auth.session)&&
-      _session!.role=='control'&&_session!.expiresAt.isAfter(DateTime.now().toUtc())&&_session!.permissions.contains(permission);
+      _session!.role=='control'&&_session!.permissions.contains(permission);
   bool get canList=>_may('adm-02.listAudit');
   bool get canOpen=>_may('adm-02.getAuditDetail');
   List<AuditEvent> get rows=>canList?_rows:const [];

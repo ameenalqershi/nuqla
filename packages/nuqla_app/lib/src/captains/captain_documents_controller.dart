@@ -31,8 +31,7 @@ final class CaptainDocumentsController extends ChangeNotifier {
   PickedImage? _image;
 
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role=='captain'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role=='captain';
   String? get kind=>live?_kind:null;
   DateTime? get expiry=>live?_expiry:null;
   bool get hasImage=>live&&_image!=null;

@@ -26,8 +26,7 @@ final class WalletReadController extends ChangeNotifier {
 
   bool get canRead => !_disposed && !auth.busy && !auth.restoring &&
       _session != null && identical(auth.session, _session) &&
-      _session!.role == role && (role == 'rider' || role == 'captain') &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session!.role == role && (role == 'rider' || role == 'captain');
   Wallet? get wallet => canRead && !busy && error == null ? _wallet : null;
   List<LedgerEntry> get entries => canRead && !busy && error == null
       ? List.unmodifiable(_entries) : const [];

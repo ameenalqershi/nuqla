@@ -37,8 +37,7 @@ final class CaptainDispatchController extends ChangeNotifier {
   bool _assignmentUnconfirmed=false;
   bool get assignmentReconciliationRequired=>live&&_assignmentUnconfirmed;
   bool get live => !_disposed && !auth.busy && !auth.restoring &&
-      _session?.role == 'captain' && identical(_session, auth.session) &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session?.role == 'captain' && identical(_session, auth.session);
   TripOffer? get offer => live ? _offer : null;
   Trip? get trip => live&&!_assignmentUnconfirmed ? _trip : null;
   bool get expired => offer != null && (_expired || !offer!.expiresAt.isAfter(DateTime.now().toUtc()));

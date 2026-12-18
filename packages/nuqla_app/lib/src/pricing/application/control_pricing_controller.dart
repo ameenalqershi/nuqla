@@ -72,8 +72,7 @@ final class ControlPricingController extends ChangeNotifier {
   bool get canRead => !_disposed && scope?.valid == true &&
       !auth.busy && !auth.restoring && _session != null &&
       identical(auth.session, _session) && _session!.role == 'control' &&
-      _session!.permissions.contains('prc-01.listPricing') &&
-      _session!.expiresAt.isAfter(_now());
+      _session!.permissions.contains('prc-01.listPricing');
 
   bool _current(int generation) => canRead && generation == _generation;
 

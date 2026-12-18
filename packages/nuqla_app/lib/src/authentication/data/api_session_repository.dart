@@ -27,10 +27,18 @@ final class ApiSessionRepository implements SessionRepository {
     if (session.role != role || generation != _generation) throw StateError('Session changed');
     await _vault.write(session);
     if (generation != _generation) { await _vault.clear(); throw StateError('Session changed'); }
+    final before = _session;
     _session = session;
-    _changes.add(session);
+    // A renewed token for the same account changes nothing the screens rely on; requests ask
+    // [accessToken] for the current one. Only another account or other permissions is a change.
+    if (!sameAccount(before, session)) _changes.add(session);
     return session;
   }
+
+  /// The same person signed in with the same role and permissions.
+  static bool sameAccount(Session? a, Session? b) =>
+      a != null && b != null && a.actorId == b.actorId && a.role == b.role &&
+      a.permissions.length == b.permissions.length && a.permissions.toSet().containsAll(b.permissions);
   @override
   Future<Session?> restore() async {
     final value = await _vault.read();
@@ -40,7 +48,10 @@ final class ApiSessionRepository implements SessionRepository {
     try { await accessToken(); return _session; }
     on ApiException catch (error) {
       if (error.statusCode == 401) { await _vault.clear(); _session = null; return null; }
-      rethrow;
+      // The server could not be asked. The stored session stays; the next request renews it.
+      return _session;
+    } on Object {
+      return _session;
     }
   }
   @override

@@ -6,14 +6,16 @@ import '../../network/request_key.dart';
 import '../../shared/error_message.dart';
 
 final class _PendingSupportCommand {
-  const _PendingSupportCommand(this.key, this.send, {this.retryable = true});
+  const _PendingSupportCommand(this.key, this.send, {this.retryable = true, this.kind = '', this.target = ''});
   final String key;
   final bool retryable;
+  /// What was being sent, and to which ticket: a retry is only ever the same write.
+  final String kind, target;
   final Future<Object> Function(NuqlaClient, String) send;
 }
 
-/// Explicit ticket creation/reply and versioned control commands. A write uses the captured session
-/// token, never a dynamic token supplier that could switch to another account.
+/// Explicit ticket creation/reply and versioned control commands. A write is bound to the account
+/// captured when it began: its token is that account's current one, never another account's.
 /// Runtime owns the transport, refresh, synchronous logout and route reset.
 /// After a session/route reset an ambiguous write must be reconciled by reading
 /// server state; never automatically submit it again with a new key.
@@ -23,9 +25,9 @@ final class SupportTicketCommands extends ChangeNotifier {
     required http.Client transport,
     required Stream<Session?> sessionChanges,
     Session? initialSession,
-    DateTime Function()? now,
     String Function()? newKey,
-  }) : _transport = transport, _now = now ?? DateTime.now,
+    Future<String?> Function(Session owner)? accessToken,
+  }) : _transport = transport, _accessToken = accessToken,
        _newKey = newKey ?? newRequestKey {
     if (baseUri.scheme != 'https' &&
         !(baseUri.scheme == 'http' &&
@@ -39,7 +41,8 @@ final class SupportTicketCommands extends ChangeNotifier {
 
   final Uri baseUri;
   final http.Client _transport;
-  final DateTime Function() _now;
+  /// The current token of [owner] if it is still the signed-in account, renewed when needed.
+  final Future<String?> Function(Session owner)? _accessToken;
   final String Function() _newKey;
   late final StreamSubscription<Session?> _subscription;
   Session? _session;
@@ -60,8 +63,7 @@ final class SupportTicketCommands extends ChangeNotifier {
       !_requiresReconciliation && _usable;
   bool get requiresReconciliation => _requiresReconciliation;
   bool get _usable => !_disposed && _session != null &&
-      _session!.actorId.isNotEmpty && _session!.accessToken.isNotEmpty &&
-      _session!.expiresAt.isAfter(_now().add(const Duration(seconds: 30)));
+      _session!.actorId.isNotEmpty && _session!.accessToken.isNotEmpty;
   bool get canCreate => _usable &&
       (_session!.role == 'rider' || _session!.role == 'captain');
   bool get canReply => canCreate || (_usable && _session!.role == 'control' &&
@@ -99,7 +101,7 @@ final class SupportTicketCommands extends ChangeNotifier {
           throw const FormatException('Inconsistent ticket receipt');
         }
         return result;
-      });
+      }, kind: 'create');
     } catch (e) {
       error = errorMessage(e);
       notifyListeners();
@@ -121,7 +123,7 @@ final class SupportTicketCommands extends ChangeNotifier {
           throw const FormatException('Inconsistent message receipt');
         }
         return result;
-      });
+      }, kind: 'reply', target: ticketId);
     } catch (e) {
       error = errorMessage(e);
       notifyListeners();
@@ -193,6 +195,10 @@ final class SupportTicketCommands extends ChangeNotifier {
     return _dispatch();
   }
 
+  /// The unresolved write is [kind] for [target]; anything else must not resend it.
+  bool pendingIs(String kind, [String target = '']) =>
+      _pending != null && _pending!.kind == kind && _pending!.target == target;
+
   Future<bool> _dispatch() async {
     final pending = _pending!;
     final session = _session!;
@@ -211,8 +217,11 @@ final class SupportTicketCommands extends ChangeNotifier {
       return false;
     }
     final api = NuqlaClient(baseUri: baseUri, transport: _transport,
-      accessToken: () async => _current(generation) && _usable
-          ? session.accessToken : null);
+      accessToken: () async {
+        if (!_current(generation) || !_usable) return null;
+        final token = await (_accessToken?.call(session) ?? Future.value(session.accessToken));
+        return _current(generation) && _usable ? token : null;
+      });
     try {
       final result = await pending.send(api, pending.key);
       if (!_current(generation)) return false;

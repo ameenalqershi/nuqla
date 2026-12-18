@@ -221,7 +221,9 @@ void main() {
     publisher.setMeteredTrip(tripId);
     await tester.pump();
     expect(gps.starts,1);expect(publisher.backgroundTracking,isTrue);
-    expect(gps.expiry,deps.auth.session!.expiresAt);
+    // The service outlives the 15-minute token, which is renewed behind it, but never the longest trip.
+    expect(gps.expiry!.isAfter(deps.auth.session!.expiresAt),isTrue);
+    expect(gps.expiry!.isAfter(DateTime.now().toUtc().add(CaptainLocationPublisher.trackingLimit)),isFalse);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     expect(await publisher.ensureFresh(),isTrue);
     expect(verified,greaterThan(0));

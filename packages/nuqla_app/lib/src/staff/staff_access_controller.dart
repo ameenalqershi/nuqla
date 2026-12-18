@@ -39,7 +39,7 @@ final class StaffAccessController extends ChangeNotifier {
   Set<String> _permissions=const {};
 
   bool _may(List<String> needed)=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&identical(_session,auth.session)&&
-      _session!.role=='control'&&_session!.expiresAt.isAfter(DateTime.now().toUtc())&&needed.every(_session!.permissions.contains);
+      _session!.role=='control'&&needed.every(_session!.permissions.contains);
   bool get live=>_may(const []);
   bool get canView=>_may(const ['id-02.listStaffRoles','id-02.listStaff','cus-02.listCities']);
   bool get canCreate=>_may(const ['id-02.createStaff']);

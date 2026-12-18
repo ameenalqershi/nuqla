@@ -1,7 +1,16 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The owner's upload key, from android/key.properties (never committed; see docs/KEYS.ar.md).
+// Without it a release build is signed with the debug key and can only be installed for testing.
+val upload: Properties? = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+    Properties().apply { FileInputStream(file).use { stream -> load(stream) } }
 }
 
 android {
@@ -27,11 +36,20 @@ android {
         manifestPlaceholders["NUQLA_MAPS_KEY"] = providers.environmentVariable("NUQLA_CAPTAIN_MAPS_KEY").orElse("").get()
     }
 
+    signingConfigs {
+        upload?.let { key ->
+            create("upload") {
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+                storeFile = rootProject.file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (upload != null) "upload" else "debug")
         }
     }
 }

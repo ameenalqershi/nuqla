@@ -299,24 +299,21 @@ void main() {
     await c.load(request);
     expect(c.select(quoteId), isTrue);
     clock = initial.add(const Duration(minutes: 16));
-    // Refresh during a fare request invalidates that generation, even
-    // though the returned HTTP result belongs to the newly refreshed token.
+    // A renewed token is the same rider: the request goes out with the new token
+    // and its result is kept, instead of the rider losing the fares on screen.
     await c.load(request);
     await Future<void>.delayed(Duration.zero);
     expect(refreshCalls, 1);
     expect(fareCalls, 2);
-    expect(c.quotes, isEmpty);
-    expect(c.loaded, isFalse);
-    await c.retry();
-    expect(fareCalls, 2);
-    await c.load(request);
+    expect(c.loaded, isTrue);
     expect(c.select(quoteId), isTrue);
     final signingOut = auth.logout();
     expect(c.selected, isNull);
     expect(c.quotes, isEmpty);
     await logoutStarted.future;
+    // Nothing is asked while signing out.
     await c.load(request);
-    expect(fareCalls, 3);
+    expect(fareCalls, 2);
     logoutReply.complete(http.Response('', 204));
     await signingOut;
     expect(vault.value, isNull);

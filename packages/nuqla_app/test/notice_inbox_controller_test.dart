@@ -221,7 +221,7 @@ void main() {
     expect(c.canList, isFalse);
   });
 
-  test('real session repository restore and token rotation invalidate old inbox data', () async {
+  test('real session repository restore and token rotation keep the inbox of the same rider', () async {
     final vault = _InboxSessionVault(session('rider'));
     var clock = now;
     var listCalls = 0;
@@ -257,9 +257,9 @@ void main() {
     expect(await repo.accessToken(), 'rotated-access-token');
     await Future<void>.delayed(Duration.zero);
     expect(refreshCalls, 1);
-    expect(c.items, isEmpty);
+    // Still the same rider: nothing is thrown away, and the next read uses the new token.
+    expect(c.items.single.id, first);
     expect(c.canList, isTrue);
-    expect(c.loaded, isFalse);
     await c.load();
     expect(c.items.single.id, second);
     expect(listCalls, 2);

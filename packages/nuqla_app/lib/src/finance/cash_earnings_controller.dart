@@ -22,8 +22,7 @@ final class CashEarningsController extends ChangeNotifier {
 
   bool get canRead => !_disposed && !auth.busy && !auth.restoring &&
       _session != null && identical(auth.session, _session) &&
-      _session!.role == 'captain' &&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      _session!.role == 'captain';
   Earnings? get data => canRead && !busy && error == null ? _data : null;
 
   void _authChanged() {

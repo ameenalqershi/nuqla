@@ -15,9 +15,11 @@ String supportStatus(Ticket t)=>switch(t.status){'open'=>t.priority=='urgent'?'Ø
 /// Reads and writes stay in the reader and commands; a draft survives a failure.
 final class SupportDesk extends ChangeNotifier {
   SupportDesk({required this.auth,required NuqlaClient api,required Stream<Session?> sessionChanges,required Uri baseUri,
-    required http.Client transport,required this.client,required this.files,required this.scanInterval}):_session=auth.session,
+    required http.Client transport,required this.client,required this.files,required this.scanInterval,
+    Future<String?> Function(Session owner)? accessToken}):_session=auth.session,
       reader=SupportTicketReader(api,sessionChanges:sessionChanges,initialSession:auth.session),
-      commands=SupportTicketCommands(baseUri:baseUri,transport:transport,sessionChanges:sessionChanges,initialSession:auth.session){
+      commands=SupportTicketCommands(baseUri:baseUri,transport:transport,sessionChanges:sessionChanges,initialSession:auth.session,
+        accessToken:accessToken){
     auth.addListener(_sessionChanged);reader.addListener(notifyListeners);commands.addListener(notifyListeners);
   }
   final AuthController auth;
@@ -106,8 +108,14 @@ final class SupportDesk extends ChangeNotifier {
     return bytes;
   }
 
+  /// An unconfirmed earlier write that is not this one is left as it is: never sent again in its place.
+  /// Whether it arrived shows when its ticket is opened, read from the server.
+  void _dropOtherWrite(String kind,[String target='']){
+    if(commands.hasUnresolvedWrite&&!commands.busy&&!commands.pendingIs(kind,target))commands.reset();
+  }
   Future<Ticket?> submit(String message)async{
     if(busy)return null;
+    _dropOtherWrite('create');
     if(!commands.hasUnresolvedWrite){
       final ids=await _attachments();
       if(ids==null)return null;
@@ -120,6 +128,7 @@ final class SupportDesk extends ChangeNotifier {
   }
   Future<bool> reply(String id,String body)async{
     if(busy)return false;
+    _dropOtherWrite('reply',id);
     if(!commands.hasUnresolvedWrite){
       final ids=await _attachments();
       if(ids==null)return false;

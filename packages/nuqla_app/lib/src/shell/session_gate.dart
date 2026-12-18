@@ -1,7 +1,7 @@
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'screen_shell.dart';
 
-/// One completed, unexpired session of the right role. Features that read
+/// One completed session of the right role; its token is renewed behind it. Features that read
 /// private lists open and close with it, so nothing read for one session is
 /// ever shown to the next.
 final class SessionGate {
@@ -12,7 +12,7 @@ final class SessionGate {
   Session? session;
 
   bool _usable(Session? value) =>
-      value != null && value.role == shell.role && value.expiresAt.isAfter(DateTime.now().toUtc());
+      value != null && value.role == shell.role;
 
   bool get open =>
       !shell.disposed &&

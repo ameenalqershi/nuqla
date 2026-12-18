@@ -30,8 +30,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   _Pages _list=_Pages(),_files=_Pages();
 
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role=='control'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role=='control';
   bool get canList=>live&&_session!.permissions.contains('cap-01.listCaptains');
   bool get canReadDocuments=>live&&_session!.permissions.contains('cap-01.listCaptainDocuments');
   List<Captain> get rows=>canList?_rows:const [];

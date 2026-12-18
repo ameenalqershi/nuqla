@@ -38,8 +38,7 @@ final class CaptainJoiningController extends ChangeNotifier {
   JoiningFile? _identity,_license;
 
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role=='captain'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role=='captain';
   bool get ready=>live&&!busy&&_captain!=null;
   Captain? get captain=>live?_captain:null;
   List<City> get cities=>live?_cities:const [];

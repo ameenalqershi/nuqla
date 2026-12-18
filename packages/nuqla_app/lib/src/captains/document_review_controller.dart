@@ -29,8 +29,7 @@ final class DocumentReviewController extends ChangeNotifier {
   final _keys=<String,String>{};
 
   bool _may(List<String> permissions)=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role=='control'&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc())&&permissions.every(_session!.permissions.contains);
+      identical(_session,auth.session)&&_session!.role=='control'&&permissions.every(_session!.permissions.contains);
   bool get canOpen=>_may(const ['eng-02.getAttachmentAccess']);
   bool get canDecide=>_may(const ['eng-02.getAttachmentAccess','cap-01.reviewDocument','cap-01.listCaptainDocuments']);
   bool get canApproveCaptain=>_may(const ['cap-01.reviewCaptain','cap-01.getCaptainById']);

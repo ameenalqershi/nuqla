@@ -25,8 +25,7 @@ final class TripHistoryController extends ChangeNotifier {
   String? _cursor,_next;
   final _back=<String?>[];
   bool get live=>!_disposed&&!auth.busy&&!auth.restoring&&_session!=null&&
-      identical(_session,auth.session)&&_session!.role==role&&
-      _session!.expiresAt.isAfter(DateTime.now().toUtc());
+      identical(_session,auth.session)&&_session!.role==role;
   List<Trip> get rows=>canList?List.unmodifiable(_rows):const [];
   Trip? get selected=>canDetail?_selected:null;
   TripReceipt? get receipt=>live?_receipt:null;
