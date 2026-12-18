@@ -1,7 +1,16 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The owner's upload key, from android/key.properties (never committed; see docs/KEYS.ar.md).
+// Without it a release build is signed with the debug key and can only be installed for testing.
+val upload: Properties? = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+    Properties().apply { FileInputStream(file).use { stream -> load(stream) } }
 }
 
 android {
@@ -27,18 +36,13 @@ android {
         manifestPlaceholders["NUQLA_MAPS_KEY"] = providers.environmentVariable("NUQLA_CAPTAIN_MAPS_KEY").orElse("").get()
     }
 
-    // The owner's upload key, from android/key.properties (never committed; see docs/KEYS.ar.md).
-    // Without it a release build is signed with the debug key and can only be installed for testing.
-    val upload = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
-        java.util.Properties().apply { file.inputStream().use { load(it) } }
-    }
     signingConfigs {
-        if (upload != null) {
+        upload?.let { key ->
             create("upload") {
-                keyAlias = upload.getProperty("keyAlias")
-                keyPassword = upload.getProperty("keyPassword")
-                storeFile = rootProject.file(upload.getProperty("storeFile"))
-                storePassword = upload.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+                storeFile = rootProject.file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
             }
         }
     }
