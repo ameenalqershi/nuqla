@@ -47,6 +47,7 @@ A `ScreenFeature` answers only for its own slots, presses and gestures, and retu
 3. Bind the result to the slots and presses in the feature's `presentation/` file, and add the screen to `pressScreens` when it handles a press there.
 4. Register a new `ScreenFeature` in the composition of the app. The order matters only where two features own the same slot or press: the first one that answers wins. Keep `SwitchedOffSlots` last, so that a slot without a feature shows no sample value.
 5. Add a widget test against the original screen in `apps/<app>/test`.
+6. Run `every_press_answered_test.dart` of the app with its release settings: `flutter test --dart-define-from-file=../../infra/apps/<app>.example.json test/every_press_answered_test.dart`. It asks the features about every press of every original screen, signed in and signed out, and fails on a press that nobody answers unless it names the reason. CI runs it for the three apps.
 
 ## Commands that change trips or money
 

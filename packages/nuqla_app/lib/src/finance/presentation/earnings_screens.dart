@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
 import '../../shared/yemen_time.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/slot_text.dart';
 import '../cash_earnings_controller.dart';
 
-/// What the captain earned in cash, on the original captain 8.
+/// What the captain earned in cash, on the original captain 8, which the
+/// captain centre (53) opens too.
 final class EarningsScreens extends ScreenFeature {
   const EarningsScreens(this._cashEarnings);
 
@@ -53,4 +55,11 @@ final class EarningsScreens extends ScreenFeature {
 
   @override
   void enter(BuildContext context, int screen) => screen == 8 ? _cashEarnings?.load() : _cashEarnings?.reset();
+
+  @override
+  Set<int>? get pressScreens => const {53};
+
+  @override
+  bool? activate(BuildContext c, int screen, ScreenAction action) =>
+      screen == 53 && action.target == 8 && _cashEarnings != null ? false : null;
 }

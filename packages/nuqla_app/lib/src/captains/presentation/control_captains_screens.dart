@@ -205,7 +205,15 @@ final class ControlCaptainsScreens extends ScreenFeature {
   @override
   bool? activate(BuildContext c, int screen, ScreenAction action) {
     final x = captains, account = this.account, t = action.target;
-    if (x == null || !_screens.contains(screen)) return null;
+    if (x == null) return null;
+    // The live map and the dashboard open the lists, not one captain.
+    if (screen == 2 && t == 67 || screen == 1 && t == 8) {
+      if (!x.canList) return null;
+      _suspendedList = false;
+      shell.go(c, t == 67 ? 67 : 68);
+      return true;
+    }
+    if (!_screens.contains(screen)) return null;
     if (screen == 6 && (t == 67 || t == 39 && account != null && x.canList)) {
       _suspendedList = t == 39;
       shell.go(c, 67);

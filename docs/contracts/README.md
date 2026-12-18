@@ -1,4 +1,15 @@
 # API v1 contract baseline
+
+## Current status
+The sections after this one describe the contract-only phase and are kept as its record. Since then:
+- The server maps 193 of the 198 operations. `x-implementation-status: implemented` marks the 25 that a server without settings exposes; the others switch on through server settings, and `RouteRegistrationTests` checks both sets against the routes the server actually maps.
+- Five operations are not mapped, because the apps do the same thing another way:
+  - `suspendRider` is done by `changeRiderAccount`.
+  - `requestCaptainAccountApproval` and `requestRiderAccountApproval`: a member of staff with the permission suspends or reactivates an account directly through `changeCaptainAccount` and `changeRiderAccount`, without a second approval.
+  - `requestRefundApproval` is done by `createRefund` and `decideRefund`; the server refuses a decision by the member of staff who requested the refund.
+  - `requestReconciliationApproval`: one member of staff approves a matched record through `decideReconciliation`.
+- The three apps call the server from their original screens. `apps/*/test/every_press_answered_test.dart` presses every button of every original screen with the release settings in `infra/apps`. A button that nobody answers fails the test unless the test names the reason.
+
 - openapi.v1.json: proposed request/response schemas, operation IDs, roles, headers, paths.
 - screen-traceability.json: Figma screen IDs, work items and candidate operation IDs (not runtime integration evidence).
 - C# records: backend/src/Nuqla.Contracts/V1Contracts.cs.

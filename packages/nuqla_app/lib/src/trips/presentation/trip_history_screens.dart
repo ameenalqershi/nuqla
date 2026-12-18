@@ -137,7 +137,7 @@ final class TripHistoryScreens extends ScreenFeature {
   }
 
   @override
-  Set<int>? get pressScreens => _rider ? const {9, 26, 31} : const {12, 15, 30, 53};
+  Set<int>? get pressScreens => _rider ? const {8, 9, 26, 31} : const {12, 15, 30, 53};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
@@ -145,7 +145,7 @@ final class TripHistoryScreens extends ScreenFeature {
     if (history == null) return null;
     // Opening the history never waits for a startup recovery in flight: every
     // later booking or offer command is still checked by the journey itself.
-    if (_rider ? screen == 31 && t == 26 : (screen == 53 || screen == 15) && t == 12) return false;
+    if (_rider ? (screen == 31 || screen == 8) && t == 26 : (screen == 53 || screen == 15) && t == 12) return false;
     if (screen == _list) {
       if (t == null) {
         history.reset();

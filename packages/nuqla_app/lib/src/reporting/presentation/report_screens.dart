@@ -108,6 +108,11 @@ final class ReportScreens extends ScreenFeature {
         ..exportKind = kind
         ..format = null;
     }
+    // Captain ratings are part of the captains report.
+    if (screen == 6 && t == 27) {
+      shell.go(c, 71);
+      return true;
+    }
     if (screen == 1 && (t == 22 || t == 27) || screen == 22 && reportKinds.containsKey(t) || kind != null && t == 36) {
       shell.go(c, t!);
       return true;
