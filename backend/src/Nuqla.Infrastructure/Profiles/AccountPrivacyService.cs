@@ -128,6 +128,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(d => d.ActorId == id && d.ErasedAt == null, ct);
         var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id, ct);
         if (deletion is null || account.Status != "pendingDeletion" || account.Phone != phone) return false;
+        await EraseFilesAsync(id, ct);
         if (account.Role == "captain") await EraseCaptainAsync(id, ct);
         account.Erase();
         deletion.Erased(clock.GetUtcNow());
@@ -144,17 +145,24 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         return true;
     }
 
-    /// <summary>Removes the identity, its photos, the plate and the places. Review decisions, trips and
-    /// settlements stay for the company's records; a passenger's own trip keeps who drove it.</summary>
-    private async Task EraseCaptainAsync(Guid id, CancellationToken ct)
+    /// <summary>Removes every file a rider or captain uploaded that no ticket keeps: a captain's identity and
+    /// vehicle photos, and a support photo that was never sent.</summary>
+    private async Task EraseFilesAsync(Guid id, CancellationToken ct)
     {
         var files = await db.Set<SupportAttachment>().Where(f => f.OwnerId == id && f.TicketId == null).ToListAsync(ct);
         foreach (var file in files)
         {
             if (file.Status == AttachmentUploadStatus.Expired && file.FileName == "deleted") continue;
-            await (storage ?? throw new AttachmentStorageUnavailableException()).DeleteAsync(file.Id, file.ObjectVersion, ct);
+            // A refused file has no object version, yet its scan may have kept a copy named after its content.
+            await (storage ?? throw new AttachmentStorageUnavailableException()).DeleteAsync(file.Id, file.ObjectVersion ?? file.Sha256, ct);
             file.Erase();
         }
+    }
+
+    /// <summary>Removes the identity, the plate and the places. Review decisions, trips and
+    /// settlements stay for the company's records; a passenger's own trip keeps who drove it.</summary>
+    private async Task EraseCaptainAsync(Guid id, CancellationToken ct)
+    {
         if (await db.Set<CaptainRegistrationRecord>().SingleOrDefaultAsync(r => r.CaptainId == id, ct) is { } registration) registration.EraseIdentity();
         if (await db.Set<RegisteredVehicle>().SingleOrDefaultAsync(v => v.CaptainId == id, ct) is { } vehicle) vehicle.Erase();
         await db.Set<CaptainExpense>().Where(x => x.CaptainId == id).ExecuteDeleteAsync(ct);

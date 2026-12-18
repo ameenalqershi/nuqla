@@ -38,6 +38,52 @@ public class RouteRegistrationTests
         Assert.Contains("GET /api/v1/health", actual);
     }
 
+    // Routes anyone may call: health, sign-in, and the links a rider shares.
+    private static readonly HashSet<string> PublicRoutes=new(StringComparer.Ordinal)
+    {
+        "GET /api/v1/health","POST /api/v1/auth/otp","POST /api/v1/auth/otp/verify","POST /api/v1/auth/admin",
+        "POST /api/v1/auth/admin/activate","POST /api/v1/auth/refresh","GET /api/v1/shared-trip","GET /share","GET /invite/{code}"
+    };
+
+    [Fact]
+    public async Task Every_route_of_a_fully_configured_host_refuses_a_caller_without_a_valid_session()
+    {
+        var settings=QualificationSettings();
+        settings["CashCycle:EnableReassignment"]="true";
+        settings["CashCycle:ReassignmentPolicyId"]=Guid.NewGuid().ToString();
+        settings["CashCycle:ReassignmentPolicyVersion"]="1";
+        settings["CashCycle:MaximumReassignments"]="2";
+        settings["CashCycle:ReassignmentReasons:0"]="captain_unavailable";
+        EnableDocuments(settings);
+        EnableJoining(settings);
+        EnablePayments(settings);
+        await using var factory=new ConfiguredFactory(settings);
+        using var client=factory.CreateClient();
+        var routes=factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .SelectMany(e=>(e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods??[]).Select(m=>(Method:m,Raw:e.RoutePattern.RawText!)))
+            .ToArray();
+        Assert.True(routes.Length>180);
+        var mapped=routes.Select(r=>r.Method+" "+r.Raw).ToHashSet(StringComparer.Ordinal);
+        Assert.Equal("",string.Join(", ",PublicRoutes.Where(r=>!mapped.Contains(r))));
+        var accepted=new List<string>();
+        foreach(var (method,raw) in routes.Where(r=>!PublicRoutes.Contains(r.Method+" "+r.Raw)))
+        {
+            var path=System.Text.RegularExpressions.Regex.Replace(raw,"\\{[^}]+\\}",Guid.NewGuid().ToString());
+            foreach(var token in new string?[]{null,"forged-session-token"})
+            {
+                // A complete, well-formed request, so only the missing session can refuse it.
+                using var request=new HttpRequestMessage(new HttpMethod(method),path);
+                if(token!=null)request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",token);
+                request.Headers.Add("Idempotency-Key",Guid.NewGuid().ToString());
+                request.Headers.Add("If-Match","\"1\"");
+                if(method is "POST" or "PUT")request.Content=new StringContent("{}",System.Text.Encoding.UTF8,"application/json");
+                using var response=await client.SendAsync(request);
+                if(response.StatusCode!=HttpStatusCode.Unauthorized)accepted.Add($"{(int)response.StatusCode} {method} {raw} {(token==null?"without a token":"with a forged token")}");
+            }
+        }
+        Assert.Empty(accepted);
+    }
+
     // Minimal Program reads configuration before Build. Deferred test-host
     // application callbacks run too late for composition; supply host config
     // through the deferred factory's startup arguments instead.

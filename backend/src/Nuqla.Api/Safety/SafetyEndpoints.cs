@@ -93,6 +93,11 @@ internal sealed class RouteDeviationWorker(IServiceScopeFactory scopes, TimeProv
             {
                 logger.LogWarning("Route deviation check deferred by a database failure");
             }
+            // Anything else is logged and tried again on the next tick: one bad record must not stop the server.
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                logger.LogError("Route deviation check failed with {Error}; it runs again on the next tick", e.GetType().Name);
+            }
         }
     }
 }

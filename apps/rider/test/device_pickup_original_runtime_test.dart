@@ -8,7 +8,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_app/src/device_location/rider_device_pickup.dart';
 import 'package:nuqla_rider/navigation_registry.dart';
-import 'original_runtime_test.dart' show MemoryVault,actor,session,address,jsonResponse,tapKey;
+import 'original_runtime_test.dart' show MemoryVault,session,address,jsonResponse,tapKey;
 import 'trip_recovery_original_runtime_test.dart' show MemoryJournal,MemoryCancellationJournal;
 
 final class FakePickup implements DeviceLocationSource {

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 /// Shows every changed value before anything is sent. Returns the chosen answer.
 Future<String?> confirmChange(BuildContext context, String title, List<String> lines, List<(String, String)> answers,
         {String cancel = 'إلغاء'}) =>
-    showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
+    // A screen that closed while its work ran is never asked again: nothing was chosen.
+    !context.mounted ? Future.value() : showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
       title: Text(title),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
         children: [for (final line in lines) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(line))])),
@@ -16,6 +17,7 @@ Future<String?> confirmChange(BuildContext context, String title, List<String> l
 
 /// Asks for one number. The text is returned as typed; the caller validates it.
 Future<String?> askForValue(BuildContext context, String title, String initial, {bool code = false, int length = 12}) {
+  if (!context.mounted) return Future.value();
   var text = initial;
   return showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
     title: Text(title),
@@ -30,6 +32,7 @@ Future<String?> askForValue(BuildContext context, String title, String initial, 
 
 /// Asks for a description. The caller checks that something was written.
 Future<String?> askForText(BuildContext context, String title, String hint, {String action = 'إرسال', int length = 2000, String initial = ''}) {
+  if (!context.mounted) return Future.value();
   var text = initial;
   return showDialog<String>(context: context, builder: (dialog) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
     title: Text(title),

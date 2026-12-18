@@ -75,7 +75,10 @@ public sealed class TripStartService
         }
         else
         {
-            if (c.Exhausted || c.ConsumedAt is not null || c.TripVersion != trip.Version)
+            // Wrong codes are never forgiven, or the six digits could be guessed; the trip can still be cancelled.
+            if (c.Exhausted)
+                throw new AppFault(409, "state_conflict", "تجاوزت محاولات رمز الانطلاق الحد المسموح؛ ألغِ الرحلة واطلب رحلة جديدة");
+            if (c.ConsumedAt is not null || c.TripVersion != trip.Version)
                 throw new AppFault(409, "state_conflict", "رمز الانطلاق غير متاح");
             if (now >= c.ExpiresAt)
                 c.Renew(trip.Version, RandomNumberGenerator.GetBytes(32), now, lifetime);

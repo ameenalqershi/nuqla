@@ -219,6 +219,13 @@ public sealed class AccountPrivacyHttpTests
                 db.Add(new SavedLocation(stranger.Id, "Home", "home", Guid.NewGuid(), "Home", "A street", 15.3, 44.2));
                 await db.SaveChangesAsync();
             }
+            // A support photo that was never sent, refused for its real type after the scan already kept a copy of it.
+            var unsent = new SupportAttachment(stranger.Id, "receipt.png", "image/png", 9, new string('c', 64), clock.Now);
+            unsent.BeginVerification(stranger.Id, clock.Now); unsent.ApplyVerifiedEvidence(new string('c', 64), 9, "image/jpeg", new string('c', 64), true);
+            Assert.Equal(AttachmentUploadStatus.Rejected, unsent.Status);
+            await using (var db = Context()) { db.Add(unsent); await db.SaveChangesAsync(); }
+            files.Objects[$"/nuqla-private/incoming/{unsent.Id:N}"] = ([1], "image/png");
+            files.Objects[$"/nuqla-private/verified/{unsent.Id:N}/{new string('c', 64)}"] = ([1], "image/png");
             await Delete();
             Assert.Equal(0, await Erase());
 
@@ -239,7 +246,9 @@ public sealed class AccountPrivacyHttpTests
                 Assert.False(await db.IdempotencyRecords.AnyAsync(r => r.ActorId == stranger.Id));
                 Assert.False(await db.Set<LoginChallenge>().AnyAsync(c => c.Phone == fresh));
                 Assert.True(await db.Set<SupportTicket>().AnyAsync(x => x.RequesterId == stranger.Id));
+                Assert.Equal("deleted", (await db.Set<SupportAttachment>().SingleAsync(f => f.Id == unsent.Id)).FileName);
             }
+            Assert.Empty(files.Objects);
             // The number is free again and belongs to a new, empty account.
             var again = await Ok<OtpChallenge>(Send(HttpMethod.Post, "/auth/otp", null, new OtpRequest(fresh, "signUp", "rider")));
             Assert.NotEqual(stranger.Id, (await Ok<Session>(Send(HttpMethod.Post, "/auth/otp/verify", null, new OtpVerify(again.ChallengeId, sms.Codes[again.ChallengeId])))).ActorId);

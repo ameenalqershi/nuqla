@@ -29,7 +29,12 @@ public sealed class CashSettlementCycleService(NuqlaDbContext db,TimeProvider cl
                 .Select(t=>new{Captain=t.CaptainId!.Value,At=t.CashConfirmedAt!.Value}).FirstOrDefaultAsync(ct);
             if(next is null)return(created,refused.Count);
             var from=week.StartOf(next.At);
-            try{await drafts.PrepareAsync(next.Captain,from,week.StartOf(from.AddDays(8)),ct);created++;}
+            var to=week.StartOf(from.AddDays(8));
+            // A week that already has its settlement, yet left this trip out, must be looked at by a person;
+            // asking again would return the same settlement for ever.
+            if(await db.Set<CashSettlementDraft>().AnyAsync(s=>s.CaptainId==next.Captain&&s.PeriodFrom<to&&s.PeriodTo>from,ct))
+            {refused.Add(next.Captain);continue;}
+            try{await drafts.PrepareAsync(next.Captain,from,to,ct);created++;}
             // One captain's broken evidence must not hold back the others.
             catch(AppFault){refused.Add(next.Captain);}
         }

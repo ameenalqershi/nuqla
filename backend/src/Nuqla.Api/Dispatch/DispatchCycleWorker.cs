@@ -42,6 +42,9 @@ public sealed class DispatchCycleWorker(IServiceScopeFactory scopes,TimeProvider
             {logger.LogWarning("Dispatch tick deferred by transient database failure");health?.Record("booking",false);}
             catch(TimeoutException)
             {logger.LogWarning("Dispatch tick deferred by timeout");health?.Record("booking",false);}
+            // Anything else is logged and tried again on the next tick: one bad trip must not stop the server.
+            catch(Exception e) when(e is not OperationCanceledException||!stoppingToken.IsCancellationRequested)
+            {logger.LogError("Dispatch tick failed with {Error}; it runs again on the next tick",e.GetType().Name);health?.Record("booking",false);}
         } while(await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

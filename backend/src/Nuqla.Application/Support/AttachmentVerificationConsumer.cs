@@ -59,6 +59,20 @@ public sealed class AttachmentVerificationConsumer(IAttachmentVerificationReques
             return AttachmentConsumptionResult.StateBlocked;
         await requests.CompleteAsync(eventId, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
+        if (row.Status == AttachmentUploadStatus.Rejected && evidence is not null)
+            await RejectedUpload.DiscardAsync(storage, request.UploadId, evidence, ct);
         return AttachmentConsumptionResult.Processed;
+    }
+}
+
+/// <summary>A refused file keeps no stored copy: the scan may already have written a verified one,
+/// which nothing would ever read or erase.</summary>
+public static class RejectedUpload
+{
+    public static async Task DiscardAsync(IPrivateAttachmentStorage storage, Guid id, AttachmentVerificationEvidence evidence, CancellationToken ct)
+    {
+        try { await storage.DeleteAsync(id, evidence.ScanClean ? evidence.ObjectVersion : null, ct); }
+        // The refusal stands either way, and erasing the account later deletes what is left.
+        catch (AttachmentStorageUnavailableException) { }
     }
 }
