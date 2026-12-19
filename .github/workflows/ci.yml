@@ -94,6 +94,11 @@ jobs:
         with:
           flutter-version: '3.44.0'
       - run: tools/live-tests.sh
+      # Two days of the demo: every step of its people must still be accepted. See docs/DEMO.ar.md.
+      - run: tools/demo.sh build --days 2 --captains 14 --riders 30 --trips 25
+        env:
+          NUQLA_DEMO_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_demo;Username=nuqla_test;Password=ephemeral_ci_only
+          NUQLA_DEMO_FOLDER: ${{ runner.temp }}/nuqla-demo
       - name: What the API said
         if: failure()
         run: tail -n 200 /tmp/nuqla-live-api.log || true
