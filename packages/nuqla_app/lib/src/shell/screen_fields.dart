@@ -41,7 +41,7 @@ final class ScreenFields {
       if (digits) FilteringTextInputFormatter.digitsOnly,
       if (length != null) LengthLimitingTextInputFormatter(length),
     ],
-    decoration: InputDecoration.collapsed(hintText: hint ?? '', hintStyle: original.style),
+    decoration: InputDecoration.collapsed(hintText: hint ?? '', hintStyle: original.style?.copyWith(color: const Color(0xFF607586))),
     onChanged: onChanged,
     onSubmitted: onSearch == null ? null : (_) => onSearch(),
   );
