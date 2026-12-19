@@ -392,6 +392,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Trips",
         "backend/tests/Nuqla.IntegrationTests/Trips",
+        "backend/tests/Nuqla.LiveHost",
         "backend/tests/Nuqla.UnitTests/Trips",
         "packages/nuqla_app/android_maps",
         "packages/nuqla_app/lib/src/device_location",
@@ -400,7 +401,9 @@
         "packages/nuqla_app/test/money_flow_test.dart",
         "packages/nuqla_app/test/support/money_server.dart",
         "packages/nuqla_app/test/support/trip_server.dart",
-        "packages/nuqla_app/test/trip_cycle_test.dart"
+        "packages/nuqla_app/test/trip_cycle_test.dart",
+        "qualification/live",
+        "tools/live-tests.sh"
       ],
       "claimedAt": "2026-12-14T01:53:07.843Z"
     },
