@@ -1,10 +1,15 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'src/screen_finish.dart';
+import 'src/screen_places.dart';
 
 /// Runtime adapter for the original generated design, not a replacement screen.
 abstract class DesignRuntime extends ChangeNotifier {
   Widget value(String key, Text original);
   double? metric(String key) => null;
-  Widget mapSlot(BuildContext context,String key,Container original)=>original;
+  Widget mapSlot(BuildContext context, String key, Container original) =>
+      original;
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
   void longPress(BuildContext context, int screen, ScreenAction action) {}
@@ -56,19 +61,24 @@ class DesignText extends StatelessWidget {
 /// The exact original map artwork remains the preview child. A runtime
 /// may replace only that existing map rectangle with real geography.
 class DesignMapSlot extends StatelessWidget {
-  const DesignMapSlot(this.binding,{super.key,required this.child});
+  const DesignMapSlot(this.binding, {super.key, required this.child});
   final String binding;
   final Container child;
   @override
-  Widget build(BuildContext context)=>
-      _DesignScope.of(context)?.mapSlot(context,binding,child)??child;
+  Widget build(BuildContext context) =>
+      _DesignScope.of(context)?.mapSlot(context, binding, child) ?? child;
 }
 
 /// A numeric binding on an original chart bar. In review mode the exact
 /// original Container is returned. Runtime preserves the original width,
 /// color, radius and bottom baseline while using the actual measured height.
 class DesignMetricBar extends StatelessWidget {
-  const DesignMetricBar(this.binding, this.previewHeight, {super.key, required this.child});
+  const DesignMetricBar(
+    this.binding,
+    this.previewHeight, {
+    super.key,
+    required this.child,
+  });
   final String binding;
   final double previewHeight;
   final Container child;
@@ -80,7 +90,8 @@ class DesignMetricBar extends StatelessWidget {
     final ratio = runtime.metric(binding);
     final width = child.constraints!.maxWidth;
     final height = ratio == null || !ratio.isFinite
-        ? 0.0 : ratio.clamp(0.0, 1.0).toDouble() * 105.0;
+        ? 0.0
+        : ratio.clamp(0.0, 1.0).toDouble() * 105.0;
     return SizedBox(
       width: width,
       height: previewHeight,
@@ -155,6 +166,32 @@ class NuqlaNavigationApp extends StatelessWidget {
     theme: ThemeData(
       fontFamily: 'Tajawal',
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00B59E)),
+      splashFactory: InkRipple.splashFactory,
+      // What the design does not draw itself: messages, questions and choices, in its colours and corners.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF0B1B3B),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Tajawal',
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.white,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        showDragHandle: true,
+        dragHandleColor: Color(0xFFB8C7D1),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
     ),
     builder: (_, child) =>
         Directionality(textDirection: TextDirection.rtl, child: child!),
@@ -180,8 +217,18 @@ class NuqlaNavigationApp extends StatelessWidget {
         reviewMode: reviewMode,
         runtime: runtime,
       ),
-      transitionsBuilder: (_, animation, _, child) =>
-          FadeTransition(opacity: animation, child: child),
+      transitionsBuilder: (context, animation, _, child) {
+        final faded = FadeTransition(opacity: animation, child: child);
+        if (MediaQuery.disableAnimationsOf(context)) return faded;
+        // Arabic reads from the right, so the next page comes from the left.
+        return SlideTransition(
+          position: Tween(begin: const Offset(-.06, 0), end: Offset.zero)
+              .animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              ),
+          child: faded,
+        );
+      },
     );
   }
 }
@@ -303,12 +350,39 @@ class _ScreenViewState extends State<_ScreenView> {
     );
   }
 
-  Widget _build(BuildContext context) => Scaffold(
+  /// The design leaves its top 40 points to the phone's status bar, so a page with live data starts behind it.
+  Widget _build(BuildContext context) {
+    final live = widget.runtime != null;
+    final darkTop = _darkTop.contains('${widget.role} ${screen.number}');
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (darkTop ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: _page(
+        context,
+        widget.runtime?.actions(screen) ?? screen.actions,
+        top: !live || MediaQuery.paddingOf(context).top > 44,
+        alignment: live ? Alignment.topCenter : Alignment.center,
+      ),
+    );
+  }
+
+  Rect _shown(ScreenAction action) => widget.runtime == null
+      ? action.rect
+      : placed(widget.role, screen.number, action.rect);
+
+  Widget _page(
+    BuildContext context,
+    List<ScreenAction> actions, {
+    required bool top,
+    required Alignment alignment,
+  }) => Scaffold(
     resizeToAvoidBottomInset: widget.runtime != null,
     key: ValueKey('screen-${screen.number}'),
     backgroundColor: const Color(0xFFF4F8FA),
     body: SafeArea(
-      child: Center(
+      top: top,
+      child: Align(
+        alignment: alignment,
         child: FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
@@ -329,59 +403,64 @@ class _ScreenViewState extends State<_ScreenView> {
                         ? IgnorePointer(child: screen.builder())
                         : _DesignScope(
                             runtime: widget.runtime!,
-                            child: screen.builder(),
+                            child: ScreenFinish(
+                              role: widget.role,
+                              screen: screen.number,
+                              touchable: [for (final x in actions) _shown(x)],
+                              child: screen.builder(),
+                            ),
                           ),
                   ),
-                  for (final action
-                      in widget.runtime?.actions(screen) ?? screen.actions)
+                  for (final action in actions)
                     Positioned.fromRect(
-                      rect: action.rect,
+                      rect: _shown(action),
                       child: Semantics(
                         button: true,
                         label: action.label,
-                        child: GestureDetector(
-                          key: ValueKey(action.id),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _activate(context, action),
-                          onLongPress: widget.runtime == null
-                              ? null
-                              : () => widget.runtime!.longPress(
-                                  context,
-                                  screen.number,
-                                  action,
-                                ),
-                          child: action.visible
-                              ? DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE6FAF7),
-                                    borderRadius: BorderRadius.circular(14),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: ValueKey(action.id),
+                            // The touch spreads inside the corners of the drawn card or button.
+                            borderRadius: BorderRadius.circular(
+                              min(16, action.rect.shortestSide / 2),
+                            ),
+                            splashColor: const Color(0x2900B59E),
+                            highlightColor: const Color(0x140B1B3B),
+                            onTap: () => _activate(context, action),
+                            onLongPress: widget.runtime == null
+                                ? null
+                                : () => widget.runtime!.longPress(
+                                    context,
+                                    screen.number,
+                                    action,
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      action.label,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontFamily: 'Tajawal',
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF006F79),
-                                      ),
+                            child: action.visible
+                                ? _ShownAction(
+                                    label: action.label,
+                                    icon: widget.runtime == null
+                                        ? null
+                                        : placeOf(
+                                            widget.role,
+                                            screen.number,
+                                            action.rect,
+                                          )?.icon,
+                                  )
+                                : DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border:
+                                          _selected[action.selection] ==
+                                              action.id
+                                          ? Border.all(
+                                              color: const Color(0xFF00B59E),
+                                              width: 2,
+                                            )
+                                          : null,
                                     ),
+                                    child: const SizedBox.expand(),
                                   ),
-                                )
-                              : DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(14),
-                                    border:
-                                        _selected[action.selection] == action.id
-                                        ? Border.all(
-                                            color: const Color(0xFF00B59E),
-                                            width: 2,
-                                          )
-                                        : null,
-                                  ),
-                                  child: const SizedBox.expand(),
-                                ),
+                          ),
                         ),
                       ),
                     ),
@@ -423,4 +502,56 @@ class _ScreenViewState extends State<_ScreenView> {
       ),
     ),
   );
+}
+
+/// Screens whose top is dark, where the phone's clock has to be light.
+const _darkTop = {'rider 1', 'control 1'};
+
+/// A control that the design has no drawing for: its label on mint, or a round
+/// button where there is no room for a label.
+class _ShownAction extends StatelessWidget {
+  const _ShownAction({required this.label, this.icon});
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => icon == null
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFE6FAF7),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Center(
+            child: Padding(
+              // Tajawal's letters stand above the middle of their line.
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF006F79),
+                ),
+              ),
+            ),
+          ),
+        )
+      : CustomPaint(painter: _RoundButton(icon!));
+}
+
+class _RoundButton extends CustomPainter {
+  const _RoundButton(this.icon);
+  final IconData icon;
+  @override
+  void paint(Canvas canvas, Size size) => paintRoundButton(
+    canvas,
+    size.center(Offset.zero),
+    size.width / 2,
+    icon,
+    24,
+  );
+  @override
+  bool shouldRepaint(_RoundButton old) => old.icon != icon;
 }
