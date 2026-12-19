@@ -124,11 +124,13 @@ internal sealed partial class DemoStory
             await owner.Put($"settings/{key}", new { value }, await Now());
             if (!alone) await partner.Put($"settings/{key}", new { value, approve = true }, await Now());
         }
-        async Task Decide(string path, object input, long version, bool approve)
+        async Task Decide(string path, object input, long version, DemoStaff approver)
         {
             await desk.Post($"{path}/approval-requests", input, version);
             // The second person sends the very same change, as the app does.
-            if (approve) await second.Put(path, input, version);
+            for (var tries = 0; ; tries++)
+                try { await approver.Put(path, input, version); return; }
+                catch (DemoFault e) when (e.Status == 409 && tries < 10) { Note("approve a change", e); await engine.After(30); } // a trip is looking for such a car now
         }
         switch (day)
         {
@@ -145,12 +147,12 @@ internal sealed partial class DemoStory
                 {
                     baseFare = price["baseFare"], perKm = Yer(day == 6 ? 190 : 260), perMinute = price["perMinute"], minimumFare = price["minimumFare"], waitingPerMinute = price["waitingPerMinute"],
                     peakMultiplierBasisPoints = (int)price["peakMultiplierBasisPoints"]!, commissionBasisPoints = (int)price["commissionBasisPoints"]!, effectiveFrom = engine.Now.AddHours(6), enabled = true,
-                }, Version(price), true);
+                }, Version(price), second);
                 break;
             case 8: await Setting("risk.pair_trips", "3", false); break;
             case 9:
                 var kind = (await owner.Get("vehicle-categories"))["items"]!.AsArray().Single(c => Id(c!) == DemoWorld.Categories[2].Id)!;
-                await Decide($"vehicle-categories/{Id(kind)}", new { name = "عائلي", seats = 6, enabled = true, vehicleRequirements = "مركبة واسعة بستة مقاعد وموديل 2012 أو أحدث" }, Version(kind), true);
+                await Decide($"vehicle-categories/{Id(kind)}", new { name = "عائلي", seats = 6, enabled = true, vehicleRequirements = "مركبة واسعة بستة مقاعد وموديل 2012 أو أحدث" }, Version(kind), partner); // categories belong to every city
                 break;
             case 11:
                 await desk.Post("zones/approval-requests", new { input = new { name = "المطار", polygon = new[] { Geo((15.45, 44.20)), Geo((15.48, 44.20)), Geo((15.48, 44.24)), Geo((15.45, 44.24)) }, enabled = false, cityId = DemoWorld.Cities[0].Id, priceMultiplierBasisPoints = 10000 } });

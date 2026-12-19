@@ -92,7 +92,9 @@ internal sealed partial class DemoStory
         if (balance < (exact ?? 1000)) return;
         var amount = exact is { } e && e <= balance ? e : engine.Chance(.3) ? balance / 100 * 100 : Math.Max(500, balance / 200 * 100);
         if (amount % 100 is 13 or 14 && exact is null) amount -= 20;
-        await captain.Post("withdrawals", new { amount = Yer(amount), payoutMethodId = captain.Payout });
+        try { await captain.Post("withdrawals", new { amount = Yer(amount), payoutMethodId = captain.Payout }); }
+        // Their wallet company was stopped: next time they add another one.
+        catch (DemoFault e) when (e.Status == 409) { Note("withdraw", e); captain.Payout = null; }
     }
 
     /// <summary>The accountant's day: withdrawals, refunds and matching, always in their own city.</summary>
