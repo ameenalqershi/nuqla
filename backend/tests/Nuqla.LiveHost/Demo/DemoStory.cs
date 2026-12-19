@@ -243,7 +243,7 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
             while (engine.Now < until && captain.Approved)
             {
                 await engine.After(engine.Roll(700, 860));
-                if (captain.Busy) continue;
+                if (captain.Busy || !captain.Approved) continue;
                 if (engine.Now > rest && n % 2 == 0)
                 {
                     rest = engine.End.AddDays(1);
@@ -265,7 +265,7 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
             if (captain.Approved) await captain.AvailableAsync(new { state = "offline" });
         }
         finally { captain.OnDuty = false; }
-        if (engine.Chance(.45)) await SpendAsync(captain);
+        if (engine.Chance(.45) && captain.Approved) await SpendAsync(captain);
     }
 
     private async Task SpendAsync(DemoCaptain captain)
