@@ -402,6 +402,7 @@
         "packages/nuqla_app/test/support/money_server.dart",
         "packages/nuqla_app/test/support/trip_server.dart",
         "packages/nuqla_app/test/trip_cycle_test.dart",
+        "packages/nuqla_live_tests",
         "qualification/live",
         "tools/live-tests.sh"
       ],
