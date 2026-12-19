@@ -125,6 +125,8 @@ final class CaptainComposition extends AppComposition {
       reportsNoShow: d.enableReportedNoShow,
     );
 
+    final offers = OfferScreens(shell, shift);
+
     return [
       SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
       if (d.enablePayments) CaptainPaymentScreens(shell, shell.watch(CaptainMoney(auth, client))),
@@ -174,7 +176,7 @@ final class CaptainComposition extends AppComposition {
       ),
       SignOutScreens(shell),
       PreferenceScreens(shell, PreferencesRepository(d.api)),
-      OfferScreens(shell, shift),
+      offers,
       trips,
       ?tracking,
       if (insight != null) PerformanceScreens(insight, endedTrip: endedTrip),
@@ -189,6 +191,16 @@ final class CaptainComposition extends AppComposition {
           screens: const {3, 4, 5, 6, 7},
           paused: (_) => shift.recovery.running,
           poll: trips.poll,
+        ),
+      if (d.tripPollInterval != null && d.locationPolicy != null)
+        TripPoller(
+          shell,
+          // Just before the next position is sent, because that withdraws the offers made for the last one.
+          interval: d.locationPolicy!.interval - const Duration(seconds: 1),
+          foreground: foreground,
+          screens: const {1, 53},
+          paused: (_) => shift.recovery.running,
+          poll: (c, _, current) => offers.watch(c, current),
         ),
       const SwitchedOffSlots(),
     ];

@@ -35,6 +35,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   bool get canReadDocuments=>live&&_session!.permissions.contains('cap-01.listCaptainDocuments');
   List<Captain> get rows=>canList?_rows:const [];
   Captain? get selected=>canList?_selected:null;
+  bool get hasMoreDocuments=>canReadDocuments&&_files.next!=null;
   List<Document> get documents=>canReadDocuments?_documents:const [];
   int get _pageSize=>_status=='pending'?3:4;
 

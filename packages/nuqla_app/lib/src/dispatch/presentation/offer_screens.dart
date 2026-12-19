@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
 import '../../shell/screen_feature.dart';
@@ -15,6 +17,7 @@ final class OfferScreens extends ScreenFeature {
   final ScreenShell shell;
   final CaptainShift shift;
   String? _rejectReason;
+  Future<void>? _watching;
 
   static const _reasons = {
     'captain-52-local-2-None-20-120': 'distance_too_far',
@@ -107,7 +110,46 @@ final class OfferScreens extends ScreenFeature {
     return true;
   }
 
+  bool get _waitsForOffers {
+    final d = shift.dispatch, duty = shift.duty, gps = shift.gps;
+    return d != null &&
+        !d.busy &&
+        !d.unresolved &&
+        !d.recoveryRequired &&
+        d.offer == null &&
+        shift.tripScreen == null &&
+        duty?.data?.availability == 'online' &&
+        !duty!.busy &&
+        !shift.changing &&
+        !shift.loadingOffer &&
+        (gps == null || gps.fresh);
+  }
+
+  /// Looks for an offer without being asked and opens it. An offer lives for
+  /// seconds, so a captain who is online must not have to press for it.
+  Future<void> watch(BuildContext c, bool Function() current) =>
+      _watching ??= _watch(c, current).whenComplete(() => _watching = null);
+
+  Future<void> _watch(BuildContext c, bool Function() current) async {
+    if (!_waitsForOffers) return;
+    final d = shift.dispatch!;
+    shift.loadingOffer = true;
+    try {
+      // The server withdraws an offer when the captain's position changes.
+      await shift.holdForOffer();
+      if (current() && !shift.changing) await d.loadOffer();
+    } finally {
+      shift.loadingOffer = false;
+    }
+    if (!c.mounted || !current() || shift.changing || d.offer == null || d.expired) return shift.releaseOffer();
+    _rejectReason = null;
+    unawaited(HapticFeedback.vibrate());
+    shell.go(c, 2);
+  }
+
   Future<void> _open(BuildContext c) async {
+    await _watching;
+    if (!c.mounted) return;
     final d = shift.dispatch!;
     if (d.busy || !shell.here(c) || !await shift.recovery.clear(c)) return;
     final running = shift.tripScreen;

@@ -10,7 +10,13 @@ import 'original_runtime_test.dart' show MemoryVault, actor, address, session, j
 
 void main() {
   testWidgets('original cash selection and booking retry use one frozen request; trip screens follow server state',
-      (tester) async {
+      (tester) => _book(tester));
+  testWidgets('a new rider is asked for a name once, and it is saved before the booking',
+      (tester) => _book(tester,named:false));
+}
+
+/// Books in cash through the original screens. A rider who is not [named] has just signed up.
+Future<void> _book(WidgetTester tester,{bool named=true}) async {
     await tester.binding.setSurfaceSize(const Size(390,844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const economy='55555555-5555-4555-8555-555555555555';
@@ -42,6 +48,9 @@ void main() {
     final keys=<String>[];
     final bodies=<String>[];
     var reads=0;
+    var name=named?'راكب فعلي':'';
+    final names=<String>[];
+    Profile profile()=>Profile(id:actor,fullName:name,phone:'+967777123456',status:'active',version:1+names.length);
     final deps=AppDependencies(role:'rider',enableCashCycle:true,
       baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
       riderFareQualification:RiderFareQualification(economyCategoryId:economy,
@@ -49,6 +58,13 @@ void main() {
       transport:MockClient((r) async {
         expect(r.headers['authorization'],'Bearer access-token-verified');
         switch(r.url.path) {
+          case '/api/v1/me':
+            if(r.method=='PUT') {
+              expect(keys,isEmpty);
+              name=(jsonDecode(r.body) as Map<String,dynamic>)['fullName'] as String;
+              names.add(name);
+            }
+            return jsonResponse(profile().toJson());
           case '/api/v1/me/places': return jsonResponse({'items':[]});
           case '/api/v1/locations/search': return jsonResponse(AddressPage(items:[address]).toJson());
           case '/api/v1/fare-quotes/options': return jsonResponse(FareOptions(quotes:[quote]).toJson());
@@ -88,6 +104,21 @@ void main() {
     expect(find.byKey(const ValueKey('screen-4')),findsOneWidget);
     expect(keys,isEmpty);
     await tapKey(tester,'rider-04-fig-19:2058');
+    if(!named) {
+      // Backing out books nothing; a name that is too short is refused.
+      expect(find.text('ما اسمك؟'),findsOneWidget);
+      expect(keys,isEmpty);
+      await tester.enterText(find.byKey(const ValueKey('change-value')),'م');
+      await tapKey(tester,'change-next');
+      expect(names,isEmpty);expect(keys,isEmpty);
+      ScaffoldMessenger.of(tester.element(find.byKey(const ValueKey('screen-4')))).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tapKey(tester,'rider-04-fig-19:2058');
+      await tester.enterText(find.byKey(const ValueKey('change-value')),'  منى صالح ');
+      await tapKey(tester,'change-next');
+      expect(names,['منى صالح']);
+    }
+    expect(find.text('ما اسمك؟'),findsNothing);
     expect(find.byKey(const ValueKey('screen-4')),findsOneWidget);
     expect(keys,hasLength(1));
     await tapKey(tester,'rider-04-fig-19:2058');
@@ -110,5 +141,4 @@ void main() {
     expect(reads,3);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
-  });
 }

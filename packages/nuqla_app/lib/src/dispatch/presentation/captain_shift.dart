@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../device_location/captain_location_publisher.dart';
@@ -93,6 +94,9 @@ final class CaptainShift implements TrackedJourney {
   Future<void> loadDuty(BuildContext c, int screen) async {
     final duty = this.duty;
     if (duty == null || duty.busy || !await duty.load() || !shell.here(c)) return;
+    // The app was closed while the captain was working: without a position the
+    // server soon stops offering trips, although the screen says "online".
+    if (duty.data?.availability == 'online') unawaited(gps?.authorize());
     final entry = switch (duty.data?.availability) {
       'offline' when screen != 47 => 21,
       'online' => 1,

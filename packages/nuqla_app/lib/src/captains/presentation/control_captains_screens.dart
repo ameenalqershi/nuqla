@@ -110,9 +110,14 @@ final class ControlCaptainsScreens extends ScreenFeature {
       if (r.busy) return 'جارٍ التنفيذ';
       if (!r.canOpen) return 'غير متاح';
       return pending.isEmpty
-          ? 'لا توجد وثائق بانتظار القرار'
+          ? x?.hasMoreDocuments == true
+                ? 'اسحب لأعلى لبقية الوثائق'
+                : 'لا توجد وثائق بانتظار القرار'
           : pending.every(r.opened)
-          ? 'فُتحت ملفات هذه الصفحة'
+          ? x!.hasMoreDocuments
+                // Approval needs every file opened, and the list shows three at a time.
+                ? 'اسحب لأعلى لبقية الوثائق'
+                : 'فُتحت ملفات هذه الصفحة'
           : 'اضغط الوثيقة لعرض ملفها';
     }
     if (key.startsWith('control-captain-document-')) {

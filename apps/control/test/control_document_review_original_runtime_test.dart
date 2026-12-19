@@ -21,7 +21,7 @@ void main(){
   late List<http.Request> writes;
   late List<Document> rows;
   late int opens;
-  var loseReply=false;
+  var loseReply=false,paged=false;
   Vehicle? vehicle;
   Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered})async{
     writes=[];opens=0;loseReply=false;vehicle=registered;
@@ -40,7 +40,12 @@ void main(){
         final path=r.url.path;
         if(r.method=='GET'){
           if(path=='/api/v1/captains')return jsonResponse(CaptainPage(items:[captain(1,status:'pending',availability:'offline')]).toJson());
-          if(path.endsWith('/documents'))return jsonResponse(DocumentPage(items:rows).toJson());
+          if(path.endsWith('/documents')){
+            // The server sends a page at a time, and says when there is another.
+            final second=r.url.queryParameters['cursor']!=null;
+            return jsonResponse(paged?DocumentPage(items:[rows[second?1:0]],nextCursor:second?null:'a'*32).toJson()
+                :DocumentPage(items:rows).toJson());
+          }
           if(path.startsWith('/api/v1/attachments/')){opens++;return jsonResponse(AttachmentAccess(url:'https://files.test/read?sig=1',
             expiresAt:DateTime.now().toUtc().add(const Duration(minutes:2))).toJson());}
           if(path=='/api/v1/captains/${id(1)}'){
@@ -98,6 +103,21 @@ void main(){
       '/api/v1/captains/${id(1)}/decision']);
     expect(writes.last.headers['if-match'],'"3"');
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 08 says when more documents wait on the next page',(tester)async{
+    paged=true;addTearDown(()=>paged=false);
+    await open(tester);
+    expect(find.text('اضغط الوثيقة لعرض ملفها'),findsOneWidget);
+    await view(tester,0);
+    expect(find.text('اسحب لأعلى لبقية الوثائق'),findsOneWidget);
+    await tester.fling(find.byKey(const ValueKey('screen-8')),const Offset(0,-250),1500);
+    await ready(tester,find.text('رخصة القيادة'));
+    expect(find.text('اسحب لأعلى لبقية الوثائق'),findsNothing);
+    await view(tester,0);
+    expect(find.text('فُتحت ملفات هذه الصفحة'),findsOneWidget);
+    expect(writes,isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 
