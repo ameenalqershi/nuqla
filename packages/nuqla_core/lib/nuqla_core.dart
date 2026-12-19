@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'src/screen_finish.dart';
+import 'src/screen_places.dart';
 
 /// Runtime adapter for the original generated design, not a replacement screen.
 abstract class DesignRuntime extends ChangeNotifier {
@@ -348,12 +350,39 @@ class _ScreenViewState extends State<_ScreenView> {
     );
   }
 
-  Widget _build(BuildContext context) => Scaffold(
+  /// The design leaves its top 40 points to the phone's status bar, so a page with live data starts behind it.
+  Widget _build(BuildContext context) {
+    final live = widget.runtime != null;
+    final darkTop = _darkTop.contains('${widget.role} ${screen.number}');
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (darkTop ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: _page(
+        context,
+        widget.runtime?.actions(screen) ?? screen.actions,
+        top: !live || MediaQuery.paddingOf(context).top > 44,
+        alignment: live ? Alignment.topCenter : Alignment.center,
+      ),
+    );
+  }
+
+  Rect _shown(ScreenAction action) => widget.runtime == null
+      ? action.rect
+      : placed(widget.role, screen.number, action.rect);
+
+  Widget _page(
+    BuildContext context,
+    List<ScreenAction> actions, {
+    required bool top,
+    required Alignment alignment,
+  }) => Scaffold(
     resizeToAvoidBottomInset: widget.runtime != null,
     key: ValueKey('screen-${screen.number}'),
     backgroundColor: const Color(0xFFF4F8FA),
     body: SafeArea(
-      child: Center(
+      top: top,
+      child: Align(
+        alignment: alignment,
         child: FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
@@ -377,14 +406,14 @@ class _ScreenViewState extends State<_ScreenView> {
                             child: ScreenFinish(
                               role: widget.role,
                               screen: screen.number,
+                              touchable: [for (final x in actions) _shown(x)],
                               child: screen.builder(),
                             ),
                           ),
                   ),
-                  for (final action
-                      in widget.runtime?.actions(screen) ?? screen.actions)
+                  for (final action in actions)
                     Positioned.fromRect(
-                      rect: action.rect,
+                      rect: _shown(action),
                       child: Semantics(
                         button: true,
                         label: action.label,
@@ -407,23 +436,15 @@ class _ScreenViewState extends State<_ScreenView> {
                                     action,
                                   ),
                             child: action.visible
-                                ? DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE6FAF7),
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        action.label,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontFamily: 'Tajawal',
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF006F79),
-                                        ),
-                                      ),
-                                    ),
+                                ? _ShownAction(
+                                    label: action.label,
+                                    icon: widget.runtime == null
+                                        ? null
+                                        : placeOf(
+                                            widget.role,
+                                            screen.number,
+                                            action.rect,
+                                          )?.icon,
                                   )
                                 : DecoratedBox(
                                     decoration: BoxDecoration(
@@ -481,4 +502,56 @@ class _ScreenViewState extends State<_ScreenView> {
       ),
     ),
   );
+}
+
+/// Screens whose top is dark, where the phone's clock has to be light.
+const _darkTop = {'rider 1', 'control 1'};
+
+/// A control that the design has no drawing for: its label on mint, or a round
+/// button where there is no room for a label.
+class _ShownAction extends StatelessWidget {
+  const _ShownAction({required this.label, this.icon});
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => icon == null
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFE6FAF7),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Center(
+            child: Padding(
+              // Tajawal's letters stand above the middle of their line.
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF006F79),
+                ),
+              ),
+            ),
+          ),
+        )
+      : CustomPaint(painter: _RoundButton(icon!));
+}
+
+class _RoundButton extends CustomPainter {
+  const _RoundButton(this.icon);
+  final IconData icon;
+  @override
+  void paint(Canvas canvas, Size size) => paintRoundButton(
+    canvas,
+    size.center(Offset.zero),
+    size.width / 2,
+    icon,
+    24,
+  );
+  @override
+  bool shouldRepaint(_RoundButton old) => old.icon != icon;
 }
