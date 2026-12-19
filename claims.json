@@ -403,7 +403,6 @@
         "packages/nuqla_app/test/support/trip_server.dart",
         "packages/nuqla_app/test/trip_cycle_test.dart",
         "packages/nuqla_live_tests",
-        "qualification/live",
         "tools/live-tests.sh"
       ],
       "claimedAt": "2026-12-14T01:53:07.843Z"
