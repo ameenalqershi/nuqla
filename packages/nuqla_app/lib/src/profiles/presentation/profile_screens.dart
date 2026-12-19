@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/change_confirmation.dart';
 import '../../shared/phone_number.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -75,6 +76,26 @@ final class ProfileScreens extends ScreenFeature {
     } else if ((c.mounted && shell.live(c, epoch)) && profile.error != null) {
       shell.notice(c, profile.error!);
     }
+  }
+
+  /// The server books only for a rider with a name, and a new rider has none yet.
+  /// Asks for it once, where it is needed. False when the rider backs out.
+  Future<bool> ensureName(BuildContext c) async {
+    final epoch = shell.epoch;
+    // Without an answer the server decides, as it does for every booking.
+    if (profile.profile == null && !await profile.load()) return true;
+    final known = profile.profile!;
+    if (known.fullName.trim().isNotEmpty) return true;
+    if (!c.mounted || !shell.live(c, epoch)) return false;
+    final name = (await askForText(c, 'ما اسمك؟', 'الاسم الذي يراه الكابتن', action: 'متابعة', length: 100))?.trim();
+    if (name == null || !c.mounted || !shell.live(c, epoch)) return false;
+    if (name.length < 2) {
+      shell.notice(c, 'اكتب اسمك لإكمال الحجز');
+      return false;
+    }
+    final saved = await profile.save(name, known.email, known.emergencyPhone);
+    if (!saved && c.mounted && shell.live(c, epoch)) shell.notice(c, profile.error ?? 'تعذّر حفظ الاسم');
+    return saved;
   }
 
   Future<void> _save(BuildContext c, int target) async {

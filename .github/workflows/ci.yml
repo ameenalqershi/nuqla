@@ -67,6 +67,36 @@ jobs:
           dart pub get
           dart analyze
           NUQLA_TEST_API_URI=http://127.0.0.1:18765 dart test
+  live:
+    # The three apps with their original screens and release settings, against the real API and database.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: nuqla_live_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_live_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_live_test;Username=nuqla_test;Password=ephemeral_ci_only
+      NUQLA_LIVE_LOG: /tmp/nuqla-live-api.log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+      - run: tools/live-tests.sh
+      - name: What the API said
+        if: failure()
+        run: tail -n 200 /tmp/nuqla-live-api.log || true
   mobile:
     runs-on: ubuntu-latest
     strategy:

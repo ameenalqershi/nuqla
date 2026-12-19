@@ -142,7 +142,7 @@ final class RiderComposition extends AppComposition {
       ratings,
       TripHistoryScreens(shell, viewed, ratings: ratings, paysOnline: d.enablePayments, reports: support != null),
       SignOutScreens(shell),
-      ..._departure(journey, places, promotions),
+      ..._departure(journey, places, promotions, profiles),
       profiles,
       PreferenceScreens(shell, PreferencesRepository(d.api)),
       CashMethodScreens(shell, booking),
@@ -179,7 +179,12 @@ final class RiderComposition extends AppComposition {
 
   /// From a pickup point and a destination to the offers for them. Each step
   /// leads to another feature, so the steps meet here.
-  List<ScreenFeature> _departure(RiderJourney journey, PlacesController places, PromotionDesk? promotions) {
+  List<ScreenFeature> _departure(
+    RiderJourney journey,
+    PlacesController places,
+    PromotionDesk? promotions,
+    ProfileScreens profiles,
+  ) {
     final d = dependencies, config = d.riderFareQualification;
     final locations = shell.watch(LocationSearchController(d.api, auth: config == null ? null : auth));
     final draft = PlaceDraft();
@@ -204,6 +209,7 @@ final class RiderComposition extends AppComposition {
       confirmedPickup: config?.confirmedPickup,
       device: device,
       promotions: promotions,
+      ensureName: profiles.ensureName,
       choosePickup: (BuildContext c, Address? destination) => pickup.begin(c, destination: destination),
     );
     pickup = PickupScreens(

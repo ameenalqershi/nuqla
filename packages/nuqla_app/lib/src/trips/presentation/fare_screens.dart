@@ -23,6 +23,7 @@ final class FareScreens extends ScreenFeature {
     this.device,
     this.promotions,
     required this.choosePickup,
+    this.ensureName,
   }) {
     if (slots == null) return;
     var known = shell.auth.session;
@@ -45,6 +46,10 @@ final class FareScreens extends ScreenFeature {
   final RiderDevicePickup? device;
   final PromotionDesk? promotions;
   final Future<void> Function(BuildContext, Address? destination) choosePickup;
+
+  /// Asks a new rider for a name; false when none was given.
+  final Future<bool> Function(BuildContext)? ensureName;
+  bool _naming = false;
 
   Address? _pickup, _destination;
   int _generation = 0;
@@ -222,6 +227,13 @@ final class FareScreens extends ScreenFeature {
     if (booking.unresolved) {
       booked = await booking.retryBooking();
     } else {
+      if (booking.cashConfirmed && ensureName != null) {
+        if (_naming) return;
+        _naming = true;
+        final named = await ensureName!(c).whenComplete(() => _naming = false);
+        if (!named || !c.mounted || !shell.here(c)) return;
+      }
+      // Read after the question: an offer may expire while the name is written.
       final quote = slots!.quoteForScreen(screen), pickup = _pickup, destination = _destination;
       if (quote == null || pickup == null || destination == null) {
         shell.notice(c, 'انتهت صلاحية العرض');

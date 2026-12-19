@@ -6,6 +6,8 @@ import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_captain/navigation_registry.dart';
+import 'device_location_original_runtime_test.dart' show FakeGps,policy;
+import 'trip_recovery_original_runtime_test.dart' show MemoryCashJournal,MemoryCommandJournal;
 import 'original_runtime_test.dart' show MemoryVault,actor,address,session,jsonResponse,tapKey;
 
 const tripId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -64,7 +66,13 @@ class DispatchFixture {
       code:code,traceId:'test-trace').toJson()),status,
     headers:{'content-type':'application/problem+json; charset=utf-8'});
   final dialled=<String>[];
+  /// Set before [start]: the phone's position, and the interval that comes with it.
+  FakeGps? gps;
+  int positions=0;
   late final deps=AppDependencies(role:'captain',enableCashCycle:true,enableSafety:callsEnabled,dial:(phone)async{dialled.add(phone);return true;},enableTripRatings:ratingsEnabled,
+    captainLocationSource:gps,captainLocationPolicy:gps==null?null:policy,
+    tripPollInterval:gps==null?null:const Duration(seconds:5),enableTripRecovery:gps!=null,
+    cashConfirmationJournal:gps==null?null:MemoryCashJournal(),captainCommandJournal:gps==null?null:MemoryCommandJournal(),
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     transport:MockClient((r) async {
       requests.add(r);
@@ -75,6 +83,11 @@ class DispatchFixture {
           return jsonResponse(Captain(id:actor,fullName:'كابتن فعلي',phone:'+967777123456',
             status:'approved',availability:assigned&&!collected?'busy':'online',
             version:assigned?5:4).toJson());
+        case '/api/v1/trips':
+          return jsonResponse(const TripPage(items:[]).toJson());
+        case '/api/v1/captains/me/location':
+          positions++;
+          return http.Response('',204);
         case '/api/v1/offers':
           expect(r.method,'GET');
           expect(r.url.queryParameters['limit'],'100');
@@ -224,6 +237,37 @@ void main() {
     expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
     expect(f.cashCalls,1);expect(f.collected,isTrue);
     expect(f.actions,['arrive','start','start','complete']);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an app opened again while online sends its position, and an offer opens by itself',(tester) async {
+    final gps=FakeGps()..permitted=true;
+    final f=DispatchFixture()..gps=gps..empty=true;
+    await f.start(tester);
+    Future<void> seconds(int count) async {
+      for(var i=0;i<count*2;i++) {
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:5)));
+        await tester.pump(const Duration(milliseconds:500));
+      }
+    }
+    // Nobody pressed anything: the captain was working when the app was closed.
+    await seconds(2);
+    expect(gps.permissionCalls,1);expect(f.positions,greaterThan(0));
+    await seconds(6);
+    // Quiet while there is nothing to offer.
+    expect(f.listCalls,greaterThan(0));
+    expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
+    expect(find.byType(SnackBar),findsNothing);
+    f.empty=false;
+    await seconds(6);
+    expect(find.byKey(const ValueKey('screen-2')),findsOneWidget);
+    expect(find.text('نقطة التقاء فعلية'),findsOneWidget);
+    expect(f.acceptKeys,isEmpty);
+    // The position is held still while the offer is in front: moving it would withdraw the offer.
+    final sent=f.positions;
+    await seconds(12);
+    expect(f.positions,sent);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
