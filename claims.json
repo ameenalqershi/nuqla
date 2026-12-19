@@ -551,6 +551,8 @@
         "packages/nuqla_app/lib/src/finance/settlement_desk.dart",
         "packages/nuqla_app/lib/src/finance/settlement_screens.dart",
         "packages/nuqla_core/lib/nuqla_core.dart",
+        "packages/nuqla_core/lib/src",
+        "packages/nuqla_core/test",
         "tools/verify-original-design.mjs"
       ],
       "claimedAt": "2026-12-16T00:00:48.908Z"
