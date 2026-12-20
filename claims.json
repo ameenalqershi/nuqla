@@ -368,13 +368,17 @@
         "apps/rider/lib/features/design/generated/screen_56.dart",
         "apps/rider/test/cancellation_receipt_original_runtime_test.dart",
         "apps/rider/test/trip_history_original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Trips",
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Trips",
         "backend/tests/Nuqla.IntegrationTests/Coverage",
         "backend/tests/Nuqla.IntegrationTests/Trips",
         "backend/tests/Nuqla.UnitTests/Trips",
-        "packages/nuqla_app/lib/src/trips"
+        "packages/nuqla_app/lib/src/trips",
+        "packages/nuqla_live_tests/test/captain_screens_test.dart",
+        "packages/nuqla_live_tests/test/control_screens_test.dart"
       ],
       "claimedAt": "2026-12-16T03:03:04.520Z"
     },
