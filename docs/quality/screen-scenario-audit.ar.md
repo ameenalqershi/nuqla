@@ -4,6 +4,10 @@
 
 **تحديث 2026-12-20 (الطلب #108):** أُغلقت فجوات باختبارات شُغّلت فعلًا: تسعة أزرار في `staff_desk_test.dart` (حي)، وعمليات المال النقدي وشركات الدفع والمطابقات وحسابات السحب وجهاز الإشعارات وقراءة بلاغ الاحتيال عبر HTTP. الأعداد والجداول أدناه تشمل هذا التحديث.
 
+**وفي الطلب نفسه لاحقًا:** 13 زرًا أخرى في `daily_actions_test.dart` (حي): الملف الشخصي للراكب والكابتن، ومكان محفوظ آخر، ورابط الدعوة، ووضع العودة، ومشاركة الرحلة، والاتصال بالطرفين، وتصفية الرحلات والكباتن، وسياسة الدخول، واقتراح منطقة وفئة، ورفض وثيقة بسبب. وأصلح الطلب عيبين: موظف مالية كان يقرأ مطابقات المدن الأخرى ويعتمدها، وكابتن يفتح الرئيسية قبل انتهاء التحقق من رحلته السابقة كانت حالته تبقى «غير متاحة».
+
+`control-36` و`control-52` (تصدير التقرير) لا يُختبران حيًا هنا: التطبيق ينزّل الملف عبر HTTPS فقط، وخادم الاختبار HTTP.
+
 ## كيف تُقرأ الأدلة
 ظهور معرّف زر أو مسار عملية داخل اختبار لا يثبت صحة الوظيفة. لذلك قُرئت التأكيدات نفسها، والدليل درجات:
 
@@ -19,8 +23,8 @@
 
 | التصنيف | الأزرار الوظيفية (81) |
 |---|---:|
-| لها ضغطة في اختبار حي | 42 |
-| منفذة، ومختبرة بخادم وهمي فقط | 26 |
+| لها ضغطة في اختبار حي | 55 |
+| منفذة، ومختبرة بخادم وهمي فقط | 13 |
 | منفذة، ولم يوجد اختبار يضغطها | 1 |
 | معطلة بإعدادات الإصدار | 11 |
 | غير منفذة | 1 |
@@ -57,31 +61,18 @@
 | الزر | النص | العمليات |
 |---|---|---|
 | `rider-05-fig-19:2066` | تأكيد الحجز | bookTrip |
-| `rider-13-fig-32:2548` | حفظ | updateProfile, requestPhoneChange, confirmPhoneChange |
-| `rider-16-fig-19:2042` | حفظ | savePlace |
 | `rider-19-fig-19:2110` | تطبيق الرمز | checkCoupon |
-| `rider-28-local-1-None-20-754` | مشاركة الرابط | getReferral |
 | `rider-42-fig-32:2566` | إعادة البحث | quoteFareOptions |
 | `rider-56-local-1-None-20-754` | مشاركة الفاتورة | getReceipt |
-| `rider-57-local-1-None-20-754` | مشاركة الرابط | shareTrip |
 | `captain-27-fig-19:2198` | إرسال البلاغ | createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState, createIncident |
-| `captain-29-fig-32:2764` | تفعيل وضع العودة | setHomewardMode |
 | `captain-31-fig-32:2700` | تأكيد الإلغاء | quoteCancellation, transitionTrip |
-| `captain-45-fig-32:2752` | حفظ | updateProfile, requestPhoneChange, confirmPhoneChange |
 | `captain-46-fig-32:2754` | إرسال | createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState, addTicketMessage |
 | `control-05-fig-19:2228` | تأكيد إعادة التعيين | reassignTrip |
 | `control-33-fig-19:2400` | اعتماد التسوية | requestSettlementApproval |
 | `control-36-fig-32:2886` | تصدير التقرير | createExport |
-| `control-37-fig-32:2888` | حفظ المنطقة | createZone, updateZone |
-| `control-40-fig-19:2222` | الاتصال بالطرفين | createTripContact |
 | `control-42-fig-32:2968` | تسجيل قرار المراجعة | decideFraudReview |
 | `control-52-fig-32:2902` | إعادة المحاولة | createExport |
-| `control-57-fig-32:2918` | تأكيد الرفض | reviewDocument |
 | `control-58-fig-32:2920` | مراجعة التعديل | updatePricing |
-| `control-59-fig-32:2922` | حفظ الفئة | updateCategory |
-| `control-62-fig-32:2928` | عرض النتائج | listTrips |
-| `control-65-fig-32:2934` | عرض النتائج | listCaptains |
-| `control-66-fig-32:2936` | حفظ السياسة | updateSecurityPolicy |
 
 ### عمليات خادم ناقصة الاختبار عبر HTTP
 لم يبقَ منها شيء مما رصده هذا التدقيق.

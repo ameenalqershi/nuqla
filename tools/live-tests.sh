@@ -2,28 +2,43 @@
 # Runs the three apps, with their original screens, against the real API and a real PostgreSQL.
 # Needs: dotnet, flutter, and NUQLA_TEST_POSTGRES (a server whose named database ends in _test).
 # Usage: tools/live-tests.sh [arguments for flutter test]
+# Every test file gets a new server and database, so none meets the people and trips of another.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 : "${NUQLA_TEST_POSTGRES:?Set NUQLA_TEST_POSTGRES}"
 work="$(mktemp -d)"
 host=""
-stop() {
-  if [ -n "$host" ]; then kill "$host" 2>/dev/null || true; wait "$host" 2>/dev/null || true; fi
-  rm -rf "$work"
+stop_host() {
+  if [ -n "$host" ]; then kill "$host" 2>/dev/null || true; wait "$host" 2>/dev/null || true; host=""; fi
 }
-trap stop EXIT
+trap 'stop_host; rm -rf "$work"' EXIT
 export NUQLA_LIVE="$work/ready.json"
 log="${NUQLA_LIVE_LOG:-$work/api.log}"
-dotnet build "$root/backend/tests/Nuqla.LiveHost" --configuration Release --verbosity quiet --nologo
-dotnet "$root/backend/tests/Nuqla.LiveHost/bin/Release/net10.0/Nuqla.LiveHost.dll" "$root" "$NUQLA_LIVE" > "$log" 2>&1 &
-host=$!
-for _ in $(seq 1 240); do
-  [ -f "$NUQLA_LIVE" ] && break
-  kill -0 "$host" 2>/dev/null || { tail -n 40 "$log"; echo "The API did not start."; exit 1; }
-  sleep 0.5
+: > "$log"
+start_host() {
+  rm -f "$NUQLA_LIVE"
+  dotnet "$root/backend/tests/Nuqla.LiveHost/bin/Release/net10.0/Nuqla.LiveHost.dll" "$root" "$NUQLA_LIVE" >> "$log" 2>&1 &
+  host=$!
+  for _ in $(seq 1 240); do
+    [ -f "$NUQLA_LIVE" ] && return
+    kill -0 "$host" 2>/dev/null || { tail -n 40 "$log"; echo "The API did not start."; exit 1; }
+    sleep 0.5
+  done
+  tail -n 40 "$log"; echo "The API did not become ready."; exit 1
+}
+
+files=() options=()
+for argument in "$@"; do
+  case "$argument" in *_test.dart) files+=("$argument") ;; *) options+=("$argument") ;; esac
 done
-[ -f "$NUQLA_LIVE" ] || { tail -n 40 "$log"; echo "The API did not become ready."; exit 1; }
+dotnet build "$root/backend/tests/Nuqla.LiveHost" --configuration Release --verbosity quiet --nologo
 cd "$root/packages/nuqla_live_tests"
+[ ${#files[@]} -gt 0 ] || files=(test/*_test.dart)
 flutter pub get > /dev/null
-# One phone network, one server: the files share both.
-flutter test --concurrency=1 "$@"
+failed=0
+for file in "${files[@]}"; do
+  start_host
+  flutter test --concurrency=1 ${options[@]+"${options[@]}"} "$file" || failed=1
+  stop_host
+done
+exit "$failed"
