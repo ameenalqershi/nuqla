@@ -23,6 +23,8 @@ class LiveBinding extends LiveTestWidgetsFlutterBinding {
   static void start() {
     final binding = LiveBinding();
     binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+    // The apps' clock runs as far ahead as the tests moved the server's.
+    appClock = Clock(() => DateTime.now().add(Live.ahead));
     FlutterSecureStorage.setMockInitialValues({});
   }
 }
@@ -47,6 +49,20 @@ final class Live {
   /// Set when there is no server: the tests say why they did not run.
   static String? get skip => _running == null ? 'Run tools/live-tests.sh: these tests need the real server' : null;
 
+  /// How far the tests have moved time forward. The apps read it through [appClock]
+  /// (see [LiveBinding.start]), the server through its own clock, so both agree.
+  static Duration ahead = Duration.zero;
+
+  /// Time passes on the server and in the apps at once, and the server's timed jobs run as they would
+  /// by then: the weekly cash settlement and the risk scan. It answers what those jobs made.
+  Future<({int settlements, int risks})> advance(Duration by) async {
+    final reply = await http.post(outside.resolve('/clock/${by.inSeconds}'));
+    if (reply.statusCode != 200) throw StateError('The clock did not move: ${reply.statusCode} ${reply.body}');
+    ahead += Duration(seconds: by.inSeconds);
+    final j = jsonDecode(reply.body) as Map<String, dynamic>;
+    return (settlements: j['settlements'] as int, risks: j['risks'] as int);
+  }
+
   /// The code in the last text message this phone received.
   Future<String> smsCode(String phone) async {
     final reply = await http.get(outside.resolve('/sms/${Uri.encodeComponent(phone)}'));
@@ -56,14 +72,16 @@ final class Live {
 
   int _lastStep = 0;
 
-  /// The owner's authenticator app. A code works once, so the next sign-in waits for the next one.
+  /// The owner's authenticator app. A code works once, so the next sign-in needs the next one:
+  /// time moves on to it instead of waiting for it.
   Future<String> adminCode() async {
-    int step() => DateTime.now().millisecondsSinceEpoch ~/ 30000;
-    while (step() <= _lastStep) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
+    int step() => appClock.now().millisecondsSinceEpoch ~/ 30000;
+    if (step() <= _lastStep) await advance(Duration(seconds: (_lastStep + 1) * 30 - appClock.now().millisecondsSinceEpoch ~/ 1000 + 1));
     return totp(_adminTotp, _lastStep = step());
   }
+
+  /// The code an authenticator app shows now, by the apps' clock.
+  static String totpNow(String secret) => totp(secret, appClock.now().millisecondsSinceEpoch ~/ 30000);
 
   static String totp(String secret, int step) {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -76,13 +94,45 @@ final class Live {
   }
 }
 
+/// What the live tests did on each original screen, one JSON line per event, for
+/// tools/verify-live-screens.mjs: the screens seen, the buttons pressed, the server's answers
+/// to them, and the refusals the tests checked. Written only when NUQLA_LIVE_COVERAGE names a file.
+final class Coverage {
+  static final String? _file = Platform.environment['NUQLA_LIVE_COVERAGE'];
+  static String _test = '';
+  static final String _source = Platform.environment['NUQLA_LIVE_FILE'] ?? '';
+
+  static void during(WidgetTester tester) {
+    _test = tester.testDescription;
+  }
+
+  static String name(Phone phone, int screen) => '${phone.role}-${screen.toString().padLeft(2, '0')}';
+
+  static void _write(Map<String, Object?> event) {
+    final file = _file;
+    if (file == null || _test.isEmpty) return;
+    File(file).writeAsStringSync('${jsonEncode({'file': _source, 'test': _test, ...event})}\n', mode: FileMode.append);
+  }
+
+  static void seen(Phone phone, int screen) => _write({'event': 'see', 'screen': name(phone, screen)});
+  static void press(Phone phone, String screen, String? action) =>
+      _write({'event': 'press', 'screen': screen, 'action': action});
+  static void answer(Phone phone, String method, String path, int status) {
+    final screen = phone.pressedOn;
+    if (screen != null) _write({'event': 'answer', 'screen': screen, 'method': method, 'path': path, 'status': status});
+  }
+  static void refusal(Phone phone, String screen, String message) =>
+      _write({'event': 'refusal', 'screen': screen, 'message': message});
+}
+
 /// One answer of the server, as an app saw it.
 typedef Exchange = ({String method, String path, int status, String body});
 
 /// The phone's network. Signed storage addresses go to the storage the server uses.
 final class _Network extends http.BaseClient {
-  _Network(this.seen);
+  _Network(this.seen, this.phone);
   final List<Exchange> seen;
+  final Phone phone;
   int waiting = 0;
   final _inner = http.Client();
   @override
@@ -107,6 +157,7 @@ final class _Network extends http.BaseClient {
     }
     seen.add((method: request.method, path: url.path, status: reply.statusCode,
       body: reply.statusCode < 400 ? '' : utf8.decode(reply.bodyBytes)));
+    Coverage.answer(phone, request.method, url.path, reply.statusCode);
     return http.StreamedResponse(Stream.value(reply.bodyBytes), reply.statusCode,
       headers: reply.headers, request: request, contentLength: reply.bodyBytes.length);
   }
@@ -128,19 +179,22 @@ final class _Vault implements SessionVault {
 /// The phone's GPS: wherever the test puts it, read fresh every time.
 final class Gps implements BackgroundTripLocationSource {
   GeoPoint _from = tahrir, _to = tahrir;
-  DateTime _left = DateTime.now();
+  DateTime _left = appClock.now();
   double _seconds = 0;
   bool _tracking = false;
   static const tahrir = GeoPoint(latitude: 15.3540, longitude: 44.2060),
       babYemen = GeoPoint(latitude: 15.3475, longitude: 44.2140);
 
   GeoPoint get at {
-    final done = _seconds == 0 ? 1.0 : (DateTime.now().difference(_left).inMilliseconds / 1000 / _seconds).clamp(0.0, 1.0);
+    final done = _seconds == 0 ? 1.0 : (appClock.now().difference(_left).inMilliseconds / 1000 / _seconds).clamp(0.0, 1.0);
     return GeoPoint(latitude: _from.latitude + (_to.latitude - _from.latitude) * done,
       longitude: _from.longitude + (_to.longitude - _from.longitude) * done);
   }
 
-  bool get arrived => DateTime.now().difference(_left).inMilliseconds >= _seconds * 1000;
+  bool get arrived => appClock.now().difference(_left).inMilliseconds >= _seconds * 1000;
+
+  /// How long the drive started last still takes, by the apps' clock.
+  Duration get left => Duration(milliseconds: max(0, (_seconds * 1000).ceil() - appClock.now().difference(_left).inMilliseconds));
 
   /// Drives in a straight line, as the test maps do.
   void drive(GeoPoint to, {double metersPerSecond = 35}) {
@@ -150,7 +204,7 @@ final class Gps implements BackgroundTripLocationSource {
     final east = (to.longitude - from.longitude) * metersPerDegree * cos(from.latitude * pi / 180);
     _from = from;
     _to = to;
-    _left = DateTime.now();
+    _left = appClock.now();
     _seconds = sqrt(north * north + east * east) / metersPerSecond;
   }
 
@@ -158,7 +212,7 @@ final class Gps implements BackgroundTripLocationSource {
   Future<bool> authorize() async => true;
   @override
   Future<LocationUpdate> read() async {
-    final now = DateTime.now().toUtc();
+    final now = appClock.now().toUtc(); // A fix carries the phone's time, which the tests may move forward.
     return LocationUpdate(point: at, recordedAt: now, accuracyMeters: 5, sequence: now.millisecondsSinceEpoch);
   }
 
@@ -179,17 +233,22 @@ final photo = base64Decode(
 /// One of the three apps with its original screens and the settings it is released with.
 final class Phone {
   /// [again] is the same phone after its app was closed: the stored session is still there.
-  Phone(this.role, {Phone? again}) : _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
+  /// [switchedOn] names release settings, such as PAYMENTS, that this test turns on; the files in infra/apps stay as they are.
+  Phone(this.role, {Phone? again, Set<String> switchedOn = const {}})
+    : switchedOn = again?.switchedOn ?? switchedOn, _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
     deps = _release(this);
   }
   final String role;
+  final Set<String> switchedOn;
   final GlobalKey _key;
   final _Vault _vault;
   final Gps gps;
   final List<Exchange> seen = [];
   final List<String> dialled = [];
   final List<({String name, String type, int size})> saved = [];
-  late final _Network _network = _Network(seen);
+  late final _Network _network = _Network(seen, this);
+  /// The screen of the last press, which the answers that follow belong to.
+  String? pressedOn;
   late final AppDependencies deps;
   bool get waiting => _network.waiting > 0;
 
@@ -232,7 +291,7 @@ final class Phone {
 
   /// Before the first test.
   static final none = Phone._();
-  Phone._() : role = '', _key = GlobalKey(), _vault = _Vault(), gps = Gps();
+  Phone._() : role = '', switchedOn = const {}, _key = GlobalKey(), _vault = _Vault(), gps = Gps();
 
   bool _disposed = false;
   void dispose() {
@@ -254,7 +313,7 @@ AppDependencies _release(Phone phone) {
     return settings['NUQLA_$name'] as T?;
   }
 
-  bool on(String name) => read<bool>(name) ?? false;
+  bool on(String name) => (read<bool>(name) ?? false) || phone.switchedOn.contains(name);
   Duration seconds(String name) => Duration(seconds: read<int>(name)!);
   Map<String, String> reasons(String name) => {
     for (final pair in (read<String>(name) ?? '').split(';').where((p) => p.isNotEmpty))
@@ -372,12 +431,40 @@ Future<void> loadFonts() async {
 
 /// What a person does with a phone, waiting for the server as a person would.
 extension Hands on WidgetTester {
+  /// The captain drives to [to] at a car's speed, the clock moving with the car instead of waiting for it.
+  /// It moves 15 seconds at a time and waits for the phone to report each position, since a running
+  /// meter refuses a trip with more than 30 seconds between two positions. Then one more from the end.
+  Future<void> drives(Phone phone, GeoPoint to) async {
+    phone.gps.drive(to);
+    bool reported(int before) => phone.seen.skip(before).any((e) => e.method == 'POST' && e.path.contains('location') && e.status < 300);
+    for (var arrived = false; !arrived;) {
+      final step = phone.gps.left < const Duration(seconds: 15) ? phone.gps.left + const Duration(seconds: 1) : const Duration(seconds: 15);
+      arrived = phone.gps.left <= step;
+      final before = phone.seen.length;
+      await passes(step);
+      await until(() => reported(before), 'the phone to report where it is', on: phone);
+    }
+    final before = phone.seen.length;
+    await until(() => reported(before), 'the position at the end', on: phone);
+  }
+
+  /// Time passes for the server and every app, then the apps get a moment to read what changed.
+  Future<({int settlements, int risks})> passes(Duration by) async {
+    final made = await Live.server.advance(by);
+    await pump(const Duration(milliseconds: 300));
+    return made;
+  }
+
   Future<void> show(List<Phone> phones, {Map<Phone, int> screens = const {}}) async {
     await binding.setSurfaceSize(Size(390.0 * phones.length, 844));
     await pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
       child: Row(children: [for (final p in phones) p.app(screen: screens[p])]),
     ));
+    Coverage.during(this);
+    for (final MapEntry(key: phone, value: screen) in screens.entries) {
+      if (phones.contains(phone)) Coverage.seen(phone, screen);
+    }
   }
 
   Future<void> until(bool Function() ready, String what, {Phone? on, Duration within = const Duration(seconds: 25)}) async {
@@ -409,16 +496,39 @@ extension Hands on WidgetTester {
   Future<void> see(Phone phone, Finder what, {Duration within = const Duration(seconds: 25)}) =>
       until(() => what.evaluate().isNotEmpty, what.describeMatch(Plurality.many), on: phone, within: within);
 
+  /// The app refuses what was typed or chosen, and says so: a wrong case the test asked for on purpose.
+  Future<void> seeRefused(Phone phone, String message) async {
+    await see(phone, phone.containing(message));
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), message);
+  }
+
+  /// The test has just checked, its own way, that the app refused a wrong input on the page it is on.
+  void refusedHere(Phone phone, String what) {
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), what);
+  }
+
   Future<void> seeScreen(Phone phone, int number, {Duration within = const Duration(seconds: 25)}) async {
     await see(phone, phone.screen(number), within: within);
+    Coverage.during(this);
+    Coverage.seen(phone, number);
     // The page slides in for 180 ms.
     await pump(const Duration(milliseconds: 250));
   }
 
-  Future<void> touch(Phone phone, String id) => touchOn(phone, phone.key(id));
+  Future<void> touch(Phone phone, String id) => touchOn(phone, phone.key(id), action: id);
 
-  Future<void> touchOn(Phone phone, Finder what) async {
+  Future<void> touchOn(Phone phone, Finder what, {String? action}) async {
     await see(phone, what);
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) {
+      phone.pressedOn = Coverage.name(phone, on.last);
+      Coverage.press(phone, phone.pressedOn!, action);
+    }
     ScaffoldMessenger.maybeOf(element(what.first))?.clearSnackBars();
     await pump(const Duration(milliseconds: 300));
     // An answer that just arrived may have redrawn the page.

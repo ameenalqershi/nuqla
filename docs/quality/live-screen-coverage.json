@@ -1,0 +1,2672 @@
+{
+ "note": "Written by tools/verify-live-screens.mjs from a full run of tools/live-tests.sh. Do not edit by hand.",
+ "summary": {
+  "seen": 188,
+  "success": 108,
+  "error": 44,
+  "complete": 35
+ },
+ "screens": {
+  "captain-01": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain takes a break and comes back to work",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "captain_screens_test.dart: a captain takes a break and comes back to work",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ],
+   "error": [
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ]
+  },
+  "captain-02": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "error": [
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ]
+  },
+  "captain-03": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came"
+   ],
+   "error": [
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee"
+   ]
+  },
+  "captain-04": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone"
+   ],
+   "error": []
+  },
+  "captain-05": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "error": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ]
+  },
+  "captain-06": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "captain-07": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "captain-08": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-09": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "success": [
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "error": [
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet"
+   ]
+  },
+  "captain-10": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-11": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain reads his performance, incentives, trips and ratings before the first trip"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain reads his performance, incentives, trips and ratings before the first trip"
+   ],
+   "error": []
+  },
+  "captain-12": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain reads his performance, incentives, trips and ratings before the first trip",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "captain_screens_test.dart: the trip the rider never came to is in the captain's trips, without a commission, and can be reported"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-13": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain reads his performance, incentives, trips and ratings before the first trip"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-14": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet"
+   ],
+   "success": [],
+   "error": [
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet"
+   ]
+  },
+  "captain-15": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "daily_actions_test.dart: a rider and a captain complete their profiles"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ],
+   "error": []
+  },
+  "captain-16": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-17": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives"
+   ]
+  },
+  "captain-18": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ]
+  },
+  "captain-19": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-20": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "error": []
+  },
+  "captain-21": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a captain takes a break and comes back to work",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him"
+   ]
+  },
+  "captain-22": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-23": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing"
+   ]
+  },
+  "captain-24": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing"
+   ]
+  },
+  "captain-25": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing"
+   ]
+  },
+  "captain-26": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "error": []
+  },
+  "captain-27": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "captain_screens_test.dart: the trip the rider never came to is in the captain's trips, without a commission, and can be reported",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "captain_screens_test.dart: the trip the rider never came to is in the captain's trips, without a commission, and can be reported"
+   ]
+  },
+  "captain-28": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "captain-29": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again"
+   ],
+   "success": [
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ]
+  },
+  "captain-30": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "captain_screens_test.dart: the trip the rider never came to is in the captain's trips, without a commission, and can be reported"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-31": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came"
+   ],
+   "success": [
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came"
+   ],
+   "error": [
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee"
+   ]
+  },
+  "captain-32": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-33": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ]
+  },
+  "captain-34": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "captain-35": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives"
+   ],
+   "error": []
+  },
+  "captain-36": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-37": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-38": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ],
+   "success": [
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ],
+   "error": []
+  },
+  "captain-39": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-40": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-41": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-42": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-43": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain takes a break and comes back to work"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "captain_screens_test.dart: a captain takes a break and comes back to work"
+   ],
+   "error": []
+  },
+  "captain-44": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "captain_screens_test.dart: a new captain mistypes the code, then leaves each joining page incomplete and is told what is missing"
+   ]
+  },
+  "captain-45": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "daily_actions_test.dart: a rider and a captain complete their profiles"
+   ],
+   "success": [
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "daily_actions_test.dart: a rider and a captain complete their profiles"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain without a trip cannot share one, reports an accident, and changes his settings"
+   ]
+  },
+  "captain-46": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "success": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "error": [
+    "captain_screens_test.dart: a captain asks support: an empty ticket and an empty reply are refused, a full one arrives"
+   ]
+  },
+  "captain-47": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain takes a break and comes back to work"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "captain_screens_test.dart: a captain takes a break and comes back to work"
+   ],
+   "error": []
+  },
+  "captain-48": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set",
+    "captain_screens_test.dart: the wallet, its history and the settlements say plainly what is not there yet"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-49": {
+   "seen": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: after the trip: the trip and its commission are listed, an expense is saved, the profile and the way home are set"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain writes an expense, takes a break and ends the shift"
+   ],
+   "error": []
+  },
+  "captain-50": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain reads his performance, incentives, trips and ratings before the first trip"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-51": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "captain-52": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took"
+   ],
+   "success": [
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took"
+   ],
+   "error": [
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason"
+   ]
+  },
+  "captain-53": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a captain asks for trips on the way home, then for all trips again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-01": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "error": []
+  },
+  "control-02": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-03": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "daily_actions_test.dart: staff filter trips and captains",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "error": []
+  },
+  "control-04": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "error": []
+  },
+  "control-05": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "error": [
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ]
+  },
+  "control-06": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff filter trips and captains",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff filter trips and captains",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-07": {
+   "seen": [
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-08": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-09": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-10": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-11": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-12": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-13": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-14": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "staff_desk_test.dart: the owner changes the dispatch rules and the server keeps them"
+   ],
+   "success": [
+    "staff_desk_test.dart: the owner changes the dispatch rules and the server keeps them"
+   ],
+   "error": []
+  },
+  "control-15": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "success": [
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "error": []
+  },
+  "control-16": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-17": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-18": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "success": [
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "error": []
+  },
+  "control-19": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "trip_choices_test.dart: a captain reports a problem with a photo, then answers with another one"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-20": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "success": [
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "error": []
+  },
+  "control-21": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-22": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-23": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-24": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the audit log names who changed a price, with the value before and after"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-25": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: system settings open the service status, and the security policy"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-26": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "control_screens_test.dart: system settings open the service status, and the security policy",
+    "control_screens_test.dart: the audit log names who changed a price, with the value before and after",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "control_screens_test.dart: system settings open the service status, and the security policy",
+    "control_screens_test.dart: the audit log names who changed a price, with the value before and after",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-27": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-28": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "success": [
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "error": []
+  },
+  "control-29": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-30": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "success": [
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "error": []
+  },
+  "control-31": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "staff_desk_test.dart: the owner changes the dispatch rules and the server keeps them"
+   ],
+   "success": [
+    "staff_desk_test.dart: the owner changes the dispatch rules and the server keeps them"
+   ],
+   "error": []
+  },
+  "control-32": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "success": [
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "error": []
+  },
+  "control-33": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "success": [],
+   "error": [
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ]
+  },
+  "control-34": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person"
+   ],
+   "success": [],
+   "error": [
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person"
+   ]
+  },
+  "control-35": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "success": [
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "error": []
+  },
+  "control-36": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "error": []
+  },
+  "control-37": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "success": [
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "error": []
+  },
+  "control-38": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-39": {
+   "seen": [
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ],
+   "success": [],
+   "error": [
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ]
+  },
+  "control-40": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it"
+   ],
+   "error": []
+  },
+  "control-41": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-42": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone"
+   ],
+   "success": [
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone"
+   ],
+   "error": []
+  },
+  "control-43": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-44": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "success": [
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it"
+   ],
+   "error": []
+  },
+  "control-45": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-46": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-47": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: system settings open the service status, and the security policy"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-48": {
+   "seen": [
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "success": [
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "error": [
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ]
+  },
+  "control-49": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: a price changes only after a new colleague, given that right, approves it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "staff_desk_test.dart: the owner changes the dispatch rules and the server keeps them",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-50": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-51": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-52": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-53": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-54": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-55": {
+   "seen": [
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a customer is suspended once: the review needs a reason, and a second desk cannot suspend again",
+    "money_desk_test.dart: when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-56": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-57": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it"
+   ],
+   "success": [
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it"
+   ],
+   "error": []
+  },
+  "control-58": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed"
+   ],
+   "success": [],
+   "error": [
+    "money_desk_test.dart: a new commission waits for a colleague, who applies exactly what was proposed"
+   ]
+  },
+  "control-59": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "success": [
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "error": []
+  },
+  "control-60": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it"
+   ],
+   "success": [
+    "all_apps_test.dart: the owner sends a notice and the captain reads it"
+   ],
+   "error": []
+  },
+  "control-61": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner sends a notice and the captain reads it"
+   ],
+   "success": [
+    "all_apps_test.dart: the owner sends a notice and the captain reads it"
+   ],
+   "error": []
+  },
+  "control-62": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "success": [
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "error": []
+  },
+  "control-63": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "success": [
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "error": []
+  },
+  "control-64": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider asks support and reads the answer"
+   ],
+   "error": []
+  },
+  "control-65": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "success": [
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "error": []
+  },
+  "control-66": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: system settings open the service status, and the security policy",
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "success": [
+    "daily_actions_test.dart: the owner changes the sign-in limit and proposes a zone and a category"
+   ],
+   "error": []
+  },
+  "control-67": {
+   "seen": [
+    "all_apps_test.dart: a suspended captain can no longer work",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve",
+    "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty",
+    "daily_actions_test.dart: staff filter trips and captains"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-68": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: staff refuse a paper with a reason and the captain sees it",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a taxi captain joins and is approved",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "control-69": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ],
+   "success": [
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page"
+   ],
+   "error": []
+  },
+  "control-70": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve"
+   ],
+   "success": [],
+   "error": [
+    "control_screens_test.dart: a captain whose trip was cancelled owes nothing: his dues are empty and there is nothing to approve"
+   ]
+  },
+  "control-71": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-72": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-73": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-74": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "control-75": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "control_screens_test.dart: the audit log names who changed a price, with the value before and after"
+   ],
+   "success": [
+    "control_screens_test.dart: the audit log names who changed a price, with the value before and after"
+   ],
+   "error": []
+  },
+  "rider-01": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a rider deletes the account with the code that was sent",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-02": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider has no notifications, and the location page leads to the pickup",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "rider-03": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so"
+   ]
+  },
+  "rider-04": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took"
+   ],
+   "error": []
+  },
+  "rider-05": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it"
+   ],
+   "success": [
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it"
+   ],
+   "error": [
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ]
+  },
+  "rider-06": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "error": []
+  },
+  "rider-07": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept",
+    "electronic_payments_test.dart: staff match a provider record, and a refund waits for a second person",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself"
+   ],
+   "error": []
+  },
+  "rider-08": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused"
+   ],
+   "success": [
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused"
+   ],
+   "error": []
+  },
+  "rider-09": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read"
+   ],
+   "success": [
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read"
+   ],
+   "error": []
+  },
+  "rider-10": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: the rider switches the language in the settings, and a new app reads it back"
+   ],
+   "success": [
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: the rider switches the language in the settings, and a new app reads it back"
+   ],
+   "error": []
+  },
+  "rider-11": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in"
+   ]
+  },
+  "rider-12": {
+   "seen": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "all_apps_test.dart: a captain joins with real documents and the owner approves them",
+    "captain_screens_test.dart: a captain joins, reads a paper under review, and the owner approves him",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "money_desk_test.dart: the owner gives operations pricing and settlements, and a colleague joins",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": [
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number"
+   ]
+  },
+  "rider-13": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused"
+   ],
+   "success": [
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused"
+   ],
+   "error": [
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused"
+   ]
+  },
+  "rider-14": {
+   "seen": [
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "error": [
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ]
+  },
+  "rider-15": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home"
+   ],
+   "success": [
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home"
+   ],
+   "error": [
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ]
+  },
+  "rider-16": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "success": [
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "error": [
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ]
+  },
+  "rider-17": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "error": []
+  },
+  "rider-18": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-19": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "success": [
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "error": [
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ]
+  },
+  "rider-20": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a new rider has no notifications, and the location page leads to the pickup",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-21": {
+   "seen": [
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home"
+   ],
+   "success": [
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "error": []
+  },
+  "rider-22": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [],
+   "error": [
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ]
+  },
+  "rider-23": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "error": []
+  },
+  "rider-24": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-25": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "error": []
+  },
+  "rider-26": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-27": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "rider_screens_test.dart: the invitation page shows the rider's own code from the server",
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "success": [
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
+    "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
+   ],
+   "error": []
+  },
+  "rider-28": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "rider_screens_test.dart: the invitation page shows the rider's own code from the server"
+   ],
+   "success": [
+    "daily_actions_test.dart: a rider names another place and copies the invitation link"
+   ],
+   "error": []
+  },
+  "rider-29": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: a rider saves the home address and finds it again",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: a rider saves the work address as work, not as home",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-30": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a new rider has no notifications, and the location page leads to the pickup"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-31": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings",
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused",
+    "rider_screens_test.dart: the rider switches the language in the settings, and a new app reads it back",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself",
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused"
+   ],
+   "success": [
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket",
+    "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself"
+   ],
+   "error": []
+  },
+  "rider-32": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "captain_screens_test.dart: arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "control_screens_test.dart: a waiting trip shows its history to staff, from the trip and from its management page",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "staff_desk_test.dart: the captain refuses an offer and staff cancel the trip nobody took",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ],
+   "error": []
+  },
+  "rider-33": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
+    "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
+    "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
+   ],
+   "success": [
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "rider-34": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "rider-35": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: a full cash trip: a short start code and a wrong one are refused, the right one starts it, and the fare is collected",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned",
+    "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-36": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "error": []
+  },
+  "rider-37": {
+   "seen": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "success": [
+    "all_apps_test.dart: a cash trip from booking to both ratings, with the same money in every app",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ],
+   "error": [
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars"
+   ]
+  },
+  "rider-38": {
+   "seen": [
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ],
+   "error": [
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ]
+  },
+  "rider-39": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: the wallet shows a new rider an empty balance and history, and explains itself"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-40": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-41": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket",
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "success": [
+    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it"
+   ],
+   "error": []
+  },
+  "rider-42": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "success": [
+    "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
+   ],
+   "error": []
+  },
+  "rider-43": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "success": [],
+   "error": [
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ]
+  },
+  "rider-44": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again",
+    "electronic_payments_test.dart: a trip is paid from the wallet, and the captain withdraws what he earned"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-45": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a top-up is charged once, a pending one can be asked about, and a refused one tried again"
+   ],
+   "error": []
+  },
+  "rider-46": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-47": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a rider with no places adds them, a nameless place is refused, and one is removed"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-48": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a new rider with no trips is sent to book one, and signs out from the settings"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-49": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in",
+    "staff_desk_test.dart: a wrong code signs nobody in, and the rider may use another number"
+   ],
+   "success": [],
+   "error": [
+    "rider_screens_test.dart: a rider mistypes the number and the code, then signs in"
+   ]
+  },
+  "rider-50": {
+   "seen": [
+    "all_apps_test.dart: a rider cancels an accepted trip and the captain is told",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-51": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-52": {
+   "seen": [
+    "all_apps_test.dart: a rider deletes the account with the code that was sent",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a deletion code that is short or wrong does not delete the account"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider deletes the account with the code that was sent",
+    "rider_screens_test.dart: a deletion code that is short or wrong does not delete the account"
+   ],
+   "error": [
+    "rider_screens_test.dart: a deletion code that is short or wrong does not delete the account"
+   ]
+  },
+  "rider-53": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "error": [
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ]
+  },
+  "rider-54": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket"
+   ],
+   "error": [
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket"
+   ]
+  },
+  "rider-55": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "success": [
+    "electronic_payments_test.dart: a transfer reaches the friend named by the server, and the tip share is kept"
+   ],
+   "error": []
+  },
+  "rider-56": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a reopened app returns to the running trip, which ends with a receipt and a rating with stars",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read"
+   ],
+   "success": [],
+   "error": []
+  },
+  "rider-57": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
+    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars"
+   ],
+   "success": [
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people"
+   ],
+   "error": []
+  },
+  "rider-58": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a new rider has no notifications, and the location page leads to the pickup",
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read"
+   ],
+   "success": [
+    "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read"
+   ],
+   "error": []
+  },
+  "rider-59": {
+   "seen": [
+    "all_apps_test.dart: a rider asks support and reads the answer",
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error",
+    "rider_screens_test.dart: a payment problem without details is refused, then reaches support as a ticket"
+   ],
+   "success": [
+    "all_apps_test.dart: a rider asks support and reads the answer"
+   ],
+   "error": []
+  },
+  "rider-60": {
+   "seen": [
+    "all_apps_test.dart: every one of the 188 screens opens on real data without an error"
+   ],
+   "success": [],
+   "error": []
+  }
+ }
+}

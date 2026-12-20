@@ -1,0 +1,1210 @@
+{
+ "note": "Written by tools/verify-api-coverage.mjs from a full run of the backend integration tests. Do not edit by hand.",
+ "summary": {
+  "operations": 193,
+  "complete": 193,
+  "needed": 705,
+  "met": 705
+ },
+ "operations": {
+  "acceptOffer": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "activateStaff": [
+   "success",
+   "unauthenticated",
+   "invalid"
+  ],
+  "addExpense": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "addTicketMessage": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "adminLogin": [
+   "success",
+   "unauthenticated",
+   "invalid"
+  ],
+  "assignIncident": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "bookTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "changeCaptainAccount": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "changeRiderAccount": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "checkCoupon": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "closeTicket": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "completeAttachmentUpload": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "completeDocumentUpload": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "confirmCashReceipt": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "confirmPhoneChange": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "createAttachmentUpload": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "createDocumentUpload": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "createExport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "createIncident": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createPayment": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createPayoutMethod": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "createPromotion": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "createRefund": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createStaff": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "createTicket": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createTip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "createTopUp": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createTripContact": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "createZone": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "decideApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "decideFraudReview": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "decideReconciliation": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "decideRefund": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "decideSettlement": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "decideWithdrawal": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "deleteExpense": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "deletePlace": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getAnalyticsSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getAttachmentAccess": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getAttachmentUploadState": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getAuditDetail": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getCaptain": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getCaptainById": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getCaptainPerformance": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getCaptainReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getDashboard": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getDemandForecast": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getDemandMap": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getDocumentUploadState": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getEarnings": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getExpenseSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getExport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getFinancialDashboard": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getFleetManagementSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getFleetSnapshot": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "conflict"
+  ],
+  "getFraudReview": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getIncident": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getLastShift": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getMapContext": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "getPayment": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getPaymentOperationsSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getPaymentProvider": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getPaymentReceipt": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getPaymentReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getPreferences": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getProfile": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getReceipt": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getReconciliation": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getReferral": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getReportSummary": [
+   "success",
+   "forbidden"
+  ],
+  "getRevenueReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getRider": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getRiderReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getRiderWallet": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getSafetySummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getSecurityPolicy": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getSettlement": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getSupportContact": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getSupportSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getTicket": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getTripEvents": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getTripFinancialSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getTripLocation": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getTripReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "getTripRoute": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "getTripStartCode": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "getVehicleFleetSummary": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getWallet": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "getWithdrawal": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "health": [
+   "success"
+  ],
+  "listApprovals": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listAudit": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listAvailablePaymentProviders": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listCaptainDocuments": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listCaptainLocations": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "listCaptains": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listCategories": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listCities": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listDispatchCandidates": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "listDispatchRules": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listDocuments": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listEvents": [
+   "success",
+   "forbidden",
+   "invalid"
+  ],
+  "listExpenses": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listFraudReviews": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listIncentives": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listIncidents": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listLedgerEntries": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listNotifications": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listOffers": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listPaymentMethods": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listPaymentProviders": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listPayments": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listPayoutMethods": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listPlaces": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listPricing": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listPromotions": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listReceivedRatings": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "listReconciliations": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listRefunds": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listRiders": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listSettings": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listSettlements": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listStaff": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listStaffRoles": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listTickets": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listTrips": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "listVehicles": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "conflict"
+  ],
+  "listWithdrawals": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listZoneRequests": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "listZones": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "logout": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "previewNotification": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "queryReport": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "quoteCancellation": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "quoteFare": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "quoteFareOptions": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "quoteTopUp": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "quoteTransfer": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "rateTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "readNotification": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing"
+  ],
+  "reassignTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "redeemReferral": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "refreshSession": [
+   "success",
+   "unauthenticated",
+   "invalid"
+  ],
+  "registerCaptain": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "registerPushDevice": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "rejectOffer": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "requestCategoryApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "requestDeletion": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "requestDeletionChallenge": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "conflict"
+  ],
+  "requestOtp": [
+   "success",
+   "invalid"
+  ],
+  "requestPhoneChange": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "requestPricingApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "requestSettlementApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "requestWithdrawal": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "requestZoneApproval": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "resolveIncident": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "resolveSharedTrip": [
+   "success",
+   "invalid"
+  ],
+  "reverseGeocode": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "reviewCaptain": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "reviewDocument": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "reviewVehicle": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "revokeShare": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "savePlace": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "searchLocations": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "sendNotification": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "setAvailability": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "setHomewardMode": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "shareTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "missing",
+   "conflict"
+  ],
+  "submitCaptainIdentity": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "submitDocument": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "systemStatus": [
+   "success",
+   "unauthenticated",
+   "forbidden"
+  ],
+  "transferFunds": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "transitionTrip": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "updateCategory": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "updateDispatch": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updateLocation": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "updatePaymentProvider": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "updatePayoutMethod": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "updatePlace": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updatePreferences": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "updatePricing": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "updateProfile": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "updatePromotion": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updateSecurityPolicy": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid"
+  ],
+  "updateSetting": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing",
+   "conflict"
+  ],
+  "updateStaff": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updateStaffRole": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updateTicket": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "updateVehicle": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "conflict"
+  ],
+  "updateZone": [
+   "success",
+   "unauthenticated",
+   "forbidden",
+   "invalid",
+   "missing"
+  ],
+  "verifyOtp": [
+   "success",
+   "forbidden",
+   "invalid"
+  ]
+ }
+}

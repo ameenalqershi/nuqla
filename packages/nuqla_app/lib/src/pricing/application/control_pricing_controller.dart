@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../authentication/application/auth_controller.dart';
@@ -41,7 +42,7 @@ final class ControlPricingScope {
 /// Read-only, bounded, session-fenced pricing projection. No mutations.
 final class ControlPricingController extends ChangeNotifier {
   ControlPricingController(this.api, this.auth, this.scope, {DateTime Function()? now})
-      : _now = now ?? DateTime.now {
+      : _now = now ?? appClock.now {
     _session = auth.session;
     auth.addListener(_authChanged);
   }

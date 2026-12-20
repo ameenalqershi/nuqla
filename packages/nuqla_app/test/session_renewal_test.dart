@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -102,5 +103,34 @@ void main() {
     // The largest photo still fits inside the 15 minutes an upload link lasts.
     final largest = http.Request('PUT', Uri.parse('https://files.test/x'))..bodyBytes = List.filled(20 * 1024 * 1024, 0);
     expect(TimeoutClient.limitFor(largest), lessThan(const Duration(minutes: 15)));
+  });
+
+  // Found by the live tests: a staff member back after a week signs in again while the app is still
+  // renewing the session that ended. The late refusal of the old one must not sign out the new one.
+  test('the refusal of an old session arriving after a new sign-in leaves the new session', () async {
+    final clock = start.add(const Duration(days: 7));
+    final vault = _Vault(session('old', start));
+    final refused = Completer<http.Response>();
+    final repository = ApiSessionRepository(baseUri: Uri.parse('https://api.test'), role: 'captain', vault: vault,
+      now: () => clock, transport: MockClient((r) async => switch (r.url.path) {
+        '/api/v1/auth/refresh' => refused.future,
+        '/api/v1/auth/otp/verify' => http.Response(jsonEncode(session('new', clock).toJson()), 200),
+        _ => http.Response('', 404),
+      }));
+    addTearDown(repository.dispose);
+    final announced = <String?>[];
+    repository.changes.listen((s) => announced.add(s?.accessToken));
+
+    final restoring = repository.restore();
+    await Future<void>.delayed(Duration.zero);
+    expect((await repository.verifyOtp('22222222-2222-4222-8222-222222222222', '123456')).accessToken, 'new');
+    refused.complete(http.Response(jsonEncode({'status': 401, 'code': 'authentication_required'}), 401,
+        headers: {'content-type': 'application/problem+json'}));
+    await restoring;
+    await Future<void>.delayed(Duration.zero);
+
+    expect(await repository.accessToken(), 'new');
+    expect(vault.value?.accessToken, 'new');
+    expect(announced, isNot(contains(null)));
   });
 }

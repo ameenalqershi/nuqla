@@ -133,7 +133,18 @@ final class TripHistoryScreens extends ScreenFeature {
 
   @override
   void enter(BuildContext context, int screen) {
-    if (screen == _list) unawaited(_history?.load());
+    if (screen == _list) unawaited(_load(context));
+  }
+
+  /// A rider without any trip sees the original 48 instead of an empty list.
+  Future<void> _load(BuildContext c) async {
+    final history = _history;
+    if (history == null) return;
+    await history.load();
+    if (_rider && history.rows.isEmpty && !history.busy && history.error == null && history.canList &&
+        shell.here(c) && ModalRoute.of(c)?.settings.name == '/screen/$_list') {
+      shell.go(c, 48, replace: true);
+    }
   }
 
   @override

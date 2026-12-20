@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -46,7 +47,7 @@ final class DutyScreens extends ScreenFeature {
     if (data == null) return _shift.duty?.busy == true ? 'جارٍ التحقق من حالتك' : 'تعذر التحقق من حالة الاستراحة';
     if (until == null) return 'أنت لست في استراحة الآن';
     final automatic = data.resumeMode == 'automatic';
-    if (!until.isAfter(DateTime.now()))
+    if (!until.isAfter(appClock.now()))
       return automatic
           ? 'انتهت المدة، جارٍ إعادتك لاستقبال الطلبات.'
           : 'انتهت المدة. اضغط استئناف العمل لاستقبال الطلبات.';
@@ -122,7 +123,7 @@ final class DutyScreens extends ScreenFeature {
       }
       if (!shell.here(c) || _shift.changing) return;
       final until = _shift.duty?.data?.breakUntil;
-      if (until == null || !until.isAfter(DateTime.now())) unawaited(_shift.loadDuty(c, 43));
+      if (until == null || !until.isAfter(appClock.now())) unawaited(_shift.loadDuty(c, 43));
     });
   }
 

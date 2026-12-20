@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Npgsql;
 using Nuqla.Api.Http;
+using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Infrastructure.Safety;
@@ -33,6 +34,8 @@ public static class SafetyEndpoints
         app.MapGet("/api/v1/shared-trip", async (HttpContext c, TripShareService service, string? token, CancellationToken ct) =>
         {
             NoStore(c);
+            // The contract requires the token. A token that is wrong or ended still answers 410, telling nothing.
+            if (string.IsNullOrEmpty(token)) throw AppFault.Invalid("رابط المشاركة ناقص");
             return Results.Ok(await service.ResolveAsync(token, ct));
         }).ForOperation("resolveSharedTrip").RequireRateLimiting("maps");
         app.MapPost("/api/v1/trips/{id:guid}/share", async (Guid id, HttpContext c, TripShareService service, CancellationToken ct) =>

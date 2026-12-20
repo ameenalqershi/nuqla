@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -114,7 +115,7 @@ final class PromotionEditorScreens extends ScreenFeature {
   }
 
   Future<void> _chooseEnd(BuildContext c) async {
-    final now = yemenTime(DateTime.now()), today = DateTime(now.year, now.month, now.day);
+    final now = yemenTime(appClock.now()), today = DateTime(now.year, now.month, now.day);
     final set = _end == null ? null : yemenTime(_end!.subtract(const Duration(microseconds: 1)));
     final shown = set == null ? today : DateTime(set.year, set.month, set.day);
     final day = await showDatePicker(
@@ -143,7 +144,7 @@ final class PromotionEditorScreens extends ScreenFeature {
               : 'اكتب مبلغ الخصم بالريال'
         : _percentage && limitText.isNotEmpty && (limit == null || limit < 1)
         ? 'اكتب الحد الأقصى بالريال أو اتركه فارغًا'
-        : _end == null || !_end!.isAfter(DateTime.now().toUtc())
+        : _end == null || !_end!.isAfter(appClock.now().toUtc())
         ? 'اختر آخر يوم للعرض'
         : null;
     if (wrong != null) {
@@ -162,7 +163,7 @@ final class PromotionEditorScreens extends ScreenFeature {
       discountBasisPoints: basis,
       discountAmount: fixed,
       maximumDiscount: most,
-      validFrom: editing?.validFrom ?? DateTime.now().toUtc(),
+      validFrom: editing?.validFrom ?? appClock.now().toUtc(),
       validTo: _end!,
       enabled: editing?.enabled ?? true,
     );

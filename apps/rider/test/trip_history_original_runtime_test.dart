@@ -69,4 +69,33 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('R48 a rider without any trip sees the empty history screen and can book from it',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    var pages=0;
+    final deps=AppDependencies(role:'rider',enableCashCycle:true,enableTripRecovery:true,
+      enableTripHistory:true,bookingJournal:MemoryJournal(),cancellationJournal:MemoryCancellationJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        if(r.url.path=='/api/v1/me/places')return jsonResponse({'items':[]});
+        if(r.url.path=='/api/v1/trips'){
+          if(!r.url.queryParameters.containsKey('status'))pages++;
+          return jsonResponse(TripPage(items:[]).toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:2,dependencies:deps));
+    await untilScreen(tester,2);
+    await tapKey(tester,'rider-02-fig-19:1980');
+    await tapKey(tester,'rider-31-fig-19:1990');
+    await untilScreen(tester,48);
+    expect(pages,1);
+    expect(find.byKey(const ValueKey('screen-26')),findsNothing);
+    await tapKey(tester,'rider-48-fig-32:2588');
+    await untilScreen(tester,2);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

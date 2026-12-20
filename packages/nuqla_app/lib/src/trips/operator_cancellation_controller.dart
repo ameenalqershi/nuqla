@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -32,7 +33,7 @@ final class OperatorCancellationController extends ChangeNotifier {
   CancellationQuote? quoteFor(Trip? t){
     final q=_quote;
     return eligible(t)&&q!=null&&q.tripId==t!.id&&q.tripVersion==t.version&&
-        (_pending||q.expiresAt.isAfter(DateTime.now().toUtc()))?q:null;
+        (_pending||q.expiresAt.isAfter(appClock.now().toUtc()))?q:null;
   }
   /// The command was sent and its outcome is not known yet.
   bool unresolvedFor(Trip? t)=>_pending&&quoteFor(t)!=null;
@@ -50,7 +51,7 @@ final class OperatorCancellationController extends ChangeNotifier {
       if(!current())return false;
       if(q.tripId!=t.id||q.reasonCode!=reason||q.tripVersion!=t.version||!q.canCancel||
           q.currency!='YER'||q.fee.currency!='YER'||q.fee.minorUnits<0||
-          !q.expiresAt.isAfter(DateTime.now().toUtc()))
+          !q.expiresAt.isAfter(appClock.now().toUtc()))
         throw const FormatException('Invalid cancellation quote');
       _quote=q;return true;
     }catch(e){if(current())error=errorMessage(e);return false;}

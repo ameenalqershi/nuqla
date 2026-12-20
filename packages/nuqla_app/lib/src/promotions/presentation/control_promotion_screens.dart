@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -115,7 +116,7 @@ final class ControlPromotionScreens extends ScreenFeature {
       shell.notice(c, 'ليست لديك صلاحية تعديل العروض');
       return true;
     }
-    final ended = !p.validTo.isAfter(DateTime.now().toUtc());
+    final ended = !p.validTo.isAfter(appClock.now().toUtc());
     final answer = await chooseFrom(c, '${p.code} • ${promotionOffer(p)}', [
       ('edit', ended ? 'تعديل العرض وتمديده' : 'تعديل العرض'),
       if (!ended) ('toggle', p.enabled ? 'إيقاف العرض' : 'تفعيل العرض'),

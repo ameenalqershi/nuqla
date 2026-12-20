@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -20,7 +21,7 @@ String _name(String category) => _categories.where((k) => k.$1 == category).firs
 String _riyals(Money m) =>
     m.minorUnits < 0 ? '\u2066-${plainNumber(-m.minorUnits, 2)}\u2069 ر.ي' : '${plainNumber(m.minorUnits, 2)} ر.ي';
 DateTime _today() {
-  final now = yemenTime(DateTime.now());
+  final now = yemenTime(appClock.now());
   return DateTime(now.year, now.month, now.day);
 }
 

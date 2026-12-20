@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -40,7 +41,7 @@ final class CaptainDispatchController extends ChangeNotifier {
       _session?.role == 'captain' && identical(_session, auth.session);
   TripOffer? get offer => live ? _offer : null;
   Trip? get trip => live&&!_assignmentUnconfirmed ? _trip : null;
-  bool get expired => offer != null && (_expired || !offer!.expiresAt.isAfter(DateTime.now().toUtc()));
+  bool get expired => offer != null && (_expired || !offer!.expiresAt.isAfter(appClock.now().toUtc()));
   bool get unresolved => live && _pending != null;
   String? get pendingKind => live ? _pending?.kind : null;
   bool get needsOriginalStartCode=>live&&_pending?.kind=='start'&&_pending?.code==null;
@@ -122,7 +123,7 @@ final class CaptainDispatchController extends ChangeNotifier {
         }
       }
       final visible = page.items.where((item) =>
-        item.expiresAt.isAfter(DateTime.now().toUtc())).toList()
+        item.expiresAt.isAfter(appClock.now().toUtc())).toList()
         ..sort((a,b) {
           final order = a.expiresAt.compareTo(b.expiresAt);
           return order == 0 ? a.id.compareTo(b.id) : order;
@@ -132,7 +133,7 @@ final class CaptainDispatchController extends ChangeNotifier {
         _offer = visible.firstOrNull; _expired = false;
         final selected = _offer;
         if (selected != null) {
-          _expiry = Timer(selected.expiresAt.difference(DateTime.now().toUtc()), () {
+          _expiry = Timer(selected.expiresAt.difference(appClock.now().toUtc()), () {
             if (!_disposed) { _expired = true; notifyListeners(); }
           });
         }

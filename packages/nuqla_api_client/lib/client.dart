@@ -23,13 +23,15 @@ final class NuqlaClient {
     final request = http.Request(method, uri)..headers.addAll({'Accept':'application/json, application/problem+json', if (body != null) 'Content-Type':'application/json', if (token != null) 'Authorization':'Bearer $token', ...?headers});
     if (body != null) request.body = jsonEncode(body);
     final response = await http.Response.fromStream(await _transport.send(request));
+    // JSON is always UTF-8 (RFC 8259), whatever charset the content type names or leaves out.
+    final text = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       Problem? problem;
-      try { problem = Problem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* non-contract error response */ }
+      try { problem = Problem.fromJson(jsonDecode(text) as Map<String, dynamic>); } catch (_) { /* non-contract error response */ }
       throw ApiException(response.statusCode, problem);
     }
-    if (response.body.isEmpty) return null;
-    return jsonDecode(response.body) as Map<String, dynamic>;
+    if (text.isEmpty) return null;
+    return jsonDecode(text) as Map<String, dynamic>;
   }
   Future<OtpChallenge> requestOtp({required OtpRequest body}) async {
     final result = await _send('POST', '/api/v1/auth/otp', authenticated: false, body: body.toJson());

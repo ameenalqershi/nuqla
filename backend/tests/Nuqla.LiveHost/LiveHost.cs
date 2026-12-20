@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Nuqla.Infrastructure.Administration;
+using Nuqla.Infrastructure.Finance;
 
 /// <summary>
 /// Runs the real API for the tests of the three apps: the Production environment, the deployed
@@ -21,6 +23,10 @@ public static class LiveHost
         var docker = Path.Combine(Path.GetFullPath(args[0]), "infra", "docker");
         var ready = Path.GetFullPath(args[1]);
         var connection = TestDatabase(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+        // Electronic payment runs only with the trial provider, which the server accepts in Testing alone.
+        // Everything else is the deployed policy; the release settings of the apps stay off.
+        var sandbox = Environment.GetEnvironmentVariable("NUQLA_LIVE_PAYMENTS") == "sandbox";
+        var environment = sandbox ? "Testing" : "Production";
         var work = Directory.CreateTempSubdirectory("nuqla-live-").FullName;
         try
         {
@@ -28,16 +34,37 @@ public static class LiveHost
             var email = "owner@live.test";
             var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             var totp = Base32(RandomNumberGenerator.GetBytes(20));
-            foreach (var (key, value) in Settings(docker, connection, work, outside)) Environment.SetEnvironmentVariable(key, value);
+            foreach (var (key, value) in Settings(docker, connection, work, outside, sandbox)) Environment.SetEnvironmentVariable(key, value);
             await EmptyAsync(connection);
             // The same three commands as docs/KEYS.ar.md, run by the same program.
             await CommandAsync("--migrate");
             await CommandAsync("--apply-catalog");
             await CommandAsync("--bootstrap-admin", ("Bootstrap__Email", email), ("Bootstrap__Password", password), ("Bootstrap__TotpSecret", totp));
 
-            await using var api = new Api(outside);
+            var clock = new LiveClock();
+            // Triggers read the database's clock. Its own schema answers first, moved forward with the server's.
+            await using (var db = new NpgsqlConnection(connection))
+            {
+                await db.OpenAsync();
+                await using var command = new NpgsqlCommand("""
+                    CREATE SCHEMA live_clock;
+                    CREATE TABLE live_clock.ahead(by interval NOT NULL);
+                    INSERT INTO live_clock.ahead VALUES (interval '0');
+                    CREATE FUNCTION live_clock.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+                        AS 'SELECT pg_catalog.clock_timestamp() + by FROM live_clock.ahead';
+                    CREATE FUNCTION live_clock.statement_timestamp() RETURNS timestamptz LANGUAGE sql STABLE
+                        AS 'SELECT pg_catalog.statement_timestamp() + by FROM live_clock.ahead';
+                    CREATE FUNCTION live_clock.now() RETURNS timestamptz LANGUAGE sql STABLE
+                        AS 'SELECT pg_catalog.now() + by FROM live_clock.ahead';
+                    """, db);
+                await command.ExecuteNonQueryAsync();
+            }
+            Environment.SetEnvironmentVariable("ConnectionStrings__Nuqla",
+                new NpgsqlConnectionStringBuilder(connection) { SearchPath = "live_clock,pg_catalog,public" }.ConnectionString);
+            await using var api = new Api(outside, environment, clock);
             api.UseKestrel(0);
             api.StartServer();
+            outside.Advance = (by, ct) => AdvanceAsync(clock, connection, api.Services, by, ct);
             var address = api.ClientOptions.BaseAddress;
             await File.WriteAllTextAsync(ready + ".tmp", JsonSerializer.Serialize(new
             { api = address, outside = outside.Address, adminEmail = email, adminPassword = password, adminTotpSecret = totp }));
@@ -57,8 +84,28 @@ public static class LiveHost
         }
     }
 
+    /// <summary>Time passes: the server's clock moves forward, then the jobs that run on a timer run now,
+    /// as they would on their next tick: the weekly cash settlement and the risk scan.</summary>
+    private static async Task<(int Settlements, int Risks)> AdvanceAsync(LiveClock clock, string connection, IServiceProvider services, TimeSpan by, CancellationToken ct)
+    {
+        if (by <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(by), "The clock only moves forward.");
+        await using (var db = new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync(ct);
+            await using var command = new NpgsqlCommand("UPDATE live_clock.ahead SET by = by + @by", db);
+            command.Parameters.AddWithValue("by", by);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+        clock.Advance(by);
+        await using var scope = services.CreateAsyncScope();
+        var (created, refused) = await scope.ServiceProvider.GetRequiredService<CashSettlementCycleService>().PrepareDueAsync(ct);
+        if (refused > 0) throw new InvalidOperationException($"{refused} captains' cash evidence did not agree.");
+        var risks = await scope.ServiceProvider.GetRequiredService<RiskDetector>().ScanAsync(ct);
+        return (created, risks);
+    }
+
     /// <summary>The deployed policy, then the owner's keys replaced by values that only work here.</summary>
-    internal static Dictionary<string, string> Settings(string docker, string connection, string work, OutsideWorld outside)
+    internal static Dictionary<string, string> Settings(string docker, string connection, string work, OutsideWorld outside, bool sandbox = false)
     {
         var settings = File.ReadAllLines(Path.Combine(docker, "policy.env"))
             .Where(line => line.Length > 0 && !line.StartsWith('#')).Select(line => line.Split('=', 2))
@@ -97,6 +144,13 @@ public static class LiveHost
             ["MalwareScanner__Host"] = "127.0.0.1",
             ["MalwareScanner__Port"] = outside.ScannerPort.ToString(System.Globalization.CultureInfo.InvariantCulture),
         }) settings[key] = value;
+        if (sandbox)
+        {
+            settings["ASPNETCORE_ENVIRONMENT"] = "Testing";
+            settings["Payments__Enabled"] = "true";
+            settings["Payments__Provider"] = "Sandbox";
+            settings["Payments__SandboxDelaySeconds"] = "3";
+        }
         Directory.CreateDirectory(settings["Identity__KeyDirectory"]);
         Directory.CreateDirectory(settings["Reporting__ExportDirectory"]);
         return settings;
@@ -107,8 +161,10 @@ public static class LiveHost
         var parsed = new NpgsqlConnectionStringBuilder(value ?? throw new InvalidOperationException("NUQLA_TEST_POSTGRES is required."));
         if (parsed.Database?.EndsWith("_test", StringComparison.Ordinal) != true)
             throw new InvalidOperationException("Only a database whose name ends in _test may be emptied.");
-        // Its own database, so it never meets the backend integration tests.
-        parsed.Database = "nuqla_live_test";
+        // Its own database, so it never meets the backend integration tests. Runs side by side name
+        // theirs nuqla_live_<name>_test, each emptying only its own.
+        if (!System.Text.RegularExpressions.Regex.IsMatch(parsed.Database, "^nuqla_live_([a-z0-9]+_)*test$"))
+            parsed.Database = "nuqla_live_test";
         return parsed.ConnectionString;
     }
 
@@ -117,7 +173,8 @@ public static class LiveHost
         var server = new NpgsqlConnectionStringBuilder(connection) { Database = "postgres", Pooling = false };
         await using var db = new NpgsqlConnection(server.ConnectionString);
         await db.OpenAsync();
-        foreach (var sql in new[] { "DROP DATABASE IF EXISTS nuqla_live_test WITH (FORCE)", "CREATE DATABASE nuqla_live_test" })
+        var name = new NpgsqlConnectionStringBuilder(connection).Database!; // checked by TestDatabase: letters, digits and _
+        foreach (var sql in new[] { $"DROP DATABASE IF EXISTS {name} WITH (FORCE)", $"CREATE DATABASE {name}" })
         {
             await using var command = new NpgsqlCommand(sql, db);
             await command.ExecuteNonQueryAsync();
@@ -141,11 +198,15 @@ public static class LiveHost
         return string.Concat(bits.Chunk(5).Select(c => letters[Convert.ToInt32(new string(c), 2)]));
     }
 
-    private sealed class Api(OutsideWorld outside) : WebApplicationFactory<Program>
+    private sealed class Api(OutsideWorld outside, string environment, LiveClock clock) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
-            .UseEnvironment("Production").UseContentRoot(AppContext.BaseDirectory)
-            .ConfigureServices(services => services.ConfigureHttpClientDefaults(client =>
-                client.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside))));
+            .UseEnvironment(environment).UseContentRoot(AppContext.BaseDirectory)
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.ConfigureHttpClientDefaults(client =>
+                    client.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside)));
+            });
     }
 }

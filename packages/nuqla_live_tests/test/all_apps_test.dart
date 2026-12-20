@@ -94,10 +94,8 @@ void main() {
     await tester.seeScreen(captain, 6);
     await tester.seeScreen(rider, 36);
 
-    captain.gps.drive(Gps.babYemen);
-    await tester.until(() => captain.gps.arrived, 'the drive', within: const Duration(seconds: 90));
-    // One more position from the destination itself.
-    await tester.pump(const Duration(seconds: 6));
+    // The drive, and one more position from the destination itself.
+    await tester.drives(captain, Gps.babYemen);
     await tester.touch(captain, 'captain-06-fig-19:2138');
     await tester.seeScreen(captain, 7);
     await tester.see(captain, captain.text('680 ر.ي'));

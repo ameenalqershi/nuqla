@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -105,7 +106,7 @@ final class TripRatingController extends ChangeNotifier {
       DateTime? last;
       for(final row in page.items){
         if(row.score<1||row.score>5||!ids.add(row.id)||
-            row.createdAt.isAfter(DateTime.now().toUtc().add(const Duration(minutes:5)))||
+            row.createdAt.isAfter(appClock.now().toUtc().add(const Duration(minutes:5)))||
             (last!=null&&row.createdAt.isAfter(last)))throw const FormatException('Invalid rating page');
         last=row.createdAt;
       }
