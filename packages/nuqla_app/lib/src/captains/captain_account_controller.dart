@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -61,7 +61,7 @@ final class CaptainAccountController extends ChangeNotifier {
         if((status=='suspended')!=wasSuspended){error='تغيرت حالة الحساب. ارجع إلى القائمة وحدّثها.';return false;}
         final length=suspensionPeriods[period]?.$2;
         _pending=(newRequestKey(),version,AccountAction(action:wasSuspended?'reactivate':'suspend',
-          reasonCode:wasSuspended?'review_completed':reason!,notes:notes,until:wasSuspended||length==null?null:clock.now().toUtc().add(length)));
+          reasonCode:wasSuspended?'review_completed':reason!,notes:notes,until:wasSuspended||length==null?null:appClock.now().toUtc().add(length)));
       }
       final (key,version,body)=_pending!;
       Captain? changed;

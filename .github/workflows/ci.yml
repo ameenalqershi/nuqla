@@ -45,6 +45,7 @@ jobs:
           node tools/generate-operation-transport-tests.mjs
           node tools/verify-contracts.mjs
           node tools/verify-screen-audit.mjs
+          node tools/verify-live-screens.mjs
           git diff --exit-code
       - uses: subosito/flutter-action@v2
         with:
@@ -94,6 +95,8 @@ jobs:
         with:
           flutter-version: '3.44.0'
       - run: tools/live-tests.sh
+      # What the live tests proved on each original screen may only grow. See docs/quality/live-screen-coverage.json.
+      - run: node tools/verify-live-screens.mjs build/live-coverage.jsonl
       # Two days of the demo: every step of its people must still be accepted. See docs/DEMO.ar.md.
       - run: tools/demo.sh build --days 2 --captains 14 --riders 30 --trips 25
         env:

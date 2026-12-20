@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 
 /// The same instant on a clock in Yemen, which is always three hours ahead of UTC.
 DateTime yemenTime(DateTime instant) => instant.toUtc().add(const Duration(hours: 3));
@@ -48,7 +48,7 @@ String auditTime(DateTime value, {DateTime? now}) {
     'ديسمبر',
   ];
   final t = value.toUtc().add(const Duration(hours: 3)),
-      today = (now ?? clock.now()).toUtc().add(const Duration(hours: 3));
+      today = (now ?? appClock.now()).toUtc().add(const Duration(hours: 3));
   final time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   if (t.year == today.year && t.month == today.month && t.day == today.day) return time;
   return '${t.day} ${months[t.month - 1]}${t.year == today.year ? '' : ' ${t.year}'} • $time';

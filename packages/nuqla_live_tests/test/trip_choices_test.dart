@@ -198,7 +198,7 @@ void main() {
     await tester.seeScreen(rider, 19);
     await tester.write(rider, 'promo-code', 'wrong');
     await tester.touch(rider, 'rider-19-fig-19:2110');
-    await tester.see(rider, rider.text('رمز الخصم غير صحيح'));
+    await tester.seeRefused(rider, 'رمز الخصم غير صحيح');
     expect(rider.screen(19).evaluate(), isNotEmpty);
     await tester.write(rider, 'promo-code', ' choice ');
     await tester.touch(rider, 'rider-19-fig-19:2110');
@@ -249,7 +249,12 @@ void main() {
     await tester.seeScreen(chosen, 2);
     await tester.touch(chosen, 'captain-02-fig-19:2128');
     await tester.seeScreen(chosen, 3);
-    await reopen(tester, r: 33, s: 1);
+    // The rider's open trip page changes to the new captain by itself.
+    await tester.seeScreen(rider, 33);
+    await tester.see(rider, rider.text(otherName));
+    // A newly opened rider app returns to the trip, with the new captain.
+    await reopen(tester, r: 2, s: 1);
+    await tester.seeScreen(rider, 33, within: const Duration(seconds: 40));
     await tester.see(rider, rider.text(otherName));
   }, skip: skip != null, timeout: long);
 

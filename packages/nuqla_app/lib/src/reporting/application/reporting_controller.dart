@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
@@ -23,7 +23,7 @@ final class ReportingController extends ChangeNotifier {
     DateTime Function()? now,
     this.artifactTransport,
   }) : _newKey = newKey ?? _secureKey,
-       _now = now ?? clock.now {
+       _now = now ?? appClock.now {
     _scope = ReportScope(
       sessionChanges: sessionChanges,
       initial: initialSession,

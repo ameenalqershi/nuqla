@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -99,7 +99,7 @@ Future<Trip?> findRecoverableTrip(NuqlaClient api,Session session,
   // Cash is confirmed at the end of the trip, so an unconfirmed one is recent. Looking back
   // [unpaidLookback] keeps the scan short for a captain with years of trips.
   if(candidates.isEmpty && session.role=='captain') {
-    await scan('completed',from:(now??clock.now)().toUtc().subtract(unpaidLookback));
+    await scan('completed',from:(now??appClock.now)().toUtc().subtract(unpaidLookback));
   }
   if(candidates.length>1)throw const FormatException('Multiple unpaid trips require reconciliation');
   if(candidates.isEmpty)return null;

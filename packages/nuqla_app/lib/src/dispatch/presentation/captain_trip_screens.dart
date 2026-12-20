@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -85,7 +85,7 @@ final class CaptainTripScreens extends ScreenFeature {
   static String _waitedText(Trip trip) {
     final since = trip.arrivedAt;
     if (since == null || trip.status != 'arrived') return 'مدة الانتظار غير متاحة';
-    final minutes = clock.now().difference(since).inMinutes;
+    final minutes = appClock.now().difference(since).inMinutes;
     return minutes < 1 ? 'وقت الانتظار أقل من دقيقة' : 'وقت الانتظار $minutes د';
   }
 

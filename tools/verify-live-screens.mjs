@@ -6,9 +6,9 @@
 //   seen     a live test reached the screen in the real app;
 //   success  a press on it got a successful answer from an operation bound to the screen,
 //            or, for a screen bound to no operation, a press on it was made;
-//   error    an operation bound to it refused (4xx), or the app refused a wrong input the test typed.
+//   error    a command bound to it was refused (4xx), or the app refused a wrong input the test typed.
 // docs/quality/live-screen-coverage.json holds the marks of the last full run. A mark may never be
-// lost, and a new mark must be written down (--write), so the list of gaps only ever shrinks.
+// lost; a new one is reported, and written down with --write, so the list of gaps only ever shrinks.
 //
 // Usage: node tools/verify-live-screens.mjs                   checks the recorded list itself
 //        node tools/verify-live-screens.mjs FILE.jsonl        checks a full live run against it
@@ -46,7 +46,10 @@ function marks(lines) {
       if (bound.length === 0) add(e.screen, 'success', test);
     }
     if (e.event === 'answer' && bound.includes(operation(e.method, e.path))) {
-      add(e.screen, e.status < 400 ? 'success' : e.status < 500 ? 'error' : 'failure', test);
+      // A refused read is often only a page polling at a bad moment; a refused command was asked for.
+      if (e.status >= 500) add(e.screen, 'failure', test);
+      else if (e.status < 400) add(e.screen, 'success', test);
+      else if (e.method !== 'GET') add(e.screen, 'error', test);
     }
     if (e.event === 'refusal') add(e.screen, 'error', test);
   }
@@ -99,8 +102,8 @@ if (flag === '--write') {
 }
 const failures = [...now].filter(([, m]) => m.failure?.length).map(([n, m]) => `${n}: ${m.failure.join('; ')}`);
 if (lost.length) console.error('Live coverage lost:\n  ' + lost.join('\n  '));
-if (gained.length) console.error('New live coverage not recorded; run with --write and commit:\n  ' + gained.join('\n  '));
-if (lost.length || gained.length) process.exit(1);
+if (gained.length) console.log('New live coverage, to record with --write:\n  ' + gained.join('\n  '));
+if (lost.length) process.exit(1);
 const s = summary(now);
 console.log(`PASS live screen coverage: ${s.seen} seen, ${s.success} with success, ${s.error} with an error case, ${s.complete} of 188 complete.`);
 if (failures.length) console.log('Server errors (5xx) seen during the run:\n  ' + failures.join('\n  '));

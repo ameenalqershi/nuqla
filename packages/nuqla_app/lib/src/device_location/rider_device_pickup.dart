@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
@@ -65,7 +65,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
   bool get busy=>_busy;
   bool get _live=>!_disposed&&!auth.busy&&!auth.restoring&&
     _session?.role=='rider'&&identical(_session,auth.session);
-  bool get _valid=>_live&&_visible&&_deadline?.isAfter(clock.now().toUtc())==true;
+  bool get _valid=>_live&&_visible&&_deadline?.isAfter(appClock.now().toUtc())==true;
   Address? get candidate=>_valid?_candidate:null;
   Address? confirmed(Session session)=>_valid&&identical(session,_session)?_confirmed:null;
   bool _current(int generation)=>_live&&generation==_generation;
@@ -92,7 +92,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
       if(!_visible){error='ارجع إلى التطبيق ثم أعد المحاولة';return false;}
       final fix=await source.read();
       if(!_current(generation)||!_visible)return false;
-      final now=clock.now().toUtc(),time=fix.recordedAt.toUtc();
+      final now=appClock.now().toUtc(),time=fix.recordedAt.toUtc();
       if(!_point(fix.point)||!fix.accuracyMeters.isFinite||
           fix.accuracyMeters<=0||fix.accuracyMeters>policy.maximumAccuracyMeters||
           time.isAfter(now)||now.difference(time)>policy.maximumAge||
@@ -102,14 +102,14 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
       final resolved=await client(session).reverseGeocode(body:fix.point);
       if(!_current(generation)||!_visible)return false;
       final deadline=time.add(policy.confirmationLifetime);
-      if(!deadline.isAfter(clock.now().toUtc())||!_point(resolved.point)||
+      if(!deadline.isAfter(appClock.now().toUtc())||!_point(resolved.point)||
           resolved.id=='00000000-0000-0000-0000-000000000000'||
           resolved.label.trim().isEmpty||resolved.formattedAddress.trim().isEmpty||
           _distance(fix.point,resolved.point)>policy.maximumSnapMeters) {
         error='تعذر مطابقة عنوان قريب من موقعك';return false;
       }
       _candidate=resolved;_deadline=deadline;
-      _expiry=Timer(deadline.difference(clock.now().toUtc()),clear);
+      _expiry=Timer(deadline.difference(appClock.now().toUtc()),clear);
       return true;
     }catch(e){
       if(_current(generation))error=e is ApiException?errorMessage(e):'تعذر تحديد الموقع؛ تحقق من GPS';
@@ -126,20 +126,20 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
     if(!_live||!_visible||!_point(point))return false;
     clear();
     final generation=_generation,session=_session!;
-    final selectedAt=clock.now().toUtc();
+    final selectedAt=appClock.now().toUtc();
     _busy=true;notifyListeners();
     try{
       final resolved=await client(session).reverseGeocode(body:point);
       if(!_current(generation)||!_visible)return false;
       final deadline=selectedAt.add(policy.confirmationLifetime);
-      if(!deadline.isAfter(clock.now().toUtc())||!_point(resolved.point)||
+      if(!deadline.isAfter(appClock.now().toUtc())||!_point(resolved.point)||
           resolved.id=='00000000-0000-0000-0000-000000000000'||
           resolved.label.trim().isEmpty||resolved.formattedAddress.trim().isEmpty||
           _distance(point,resolved.point)>policy.maximumSnapMeters) {
         error='تعذر مطابقة العنوان مع النقطة المختارة';return false;
       }
       _candidate=resolved;_deadline=deadline;
-      _expiry=Timer(deadline.difference(clock.now().toUtc()),clear);
+      _expiry=Timer(deadline.difference(appClock.now().toUtc()),clear);
       return true;
     }catch(e){
       if(_current(generation))error=errorMessage(e);

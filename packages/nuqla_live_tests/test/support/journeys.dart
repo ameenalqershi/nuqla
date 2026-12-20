@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -177,9 +176,7 @@ extension Journeys on WidgetTester {
     await touch(captain, 'captain-02-fig-19:2128');
     await seeScreen(captain, 3);
     await seeScreen(rider, 33);
-    captain.gps.drive(Gps.tahrir);
-    await until(() => captain.gps.arrived, 'the drive to the rider', within: const Duration(seconds: 90));
-    await pump(const Duration(seconds: 6));
+    await drives(captain, Gps.tahrir);
     await touch(captain, 'captain-03-fig-19:2132');
     await seeScreen(captain, 4);
     await touch(captain, 'captain-04-fig-19:2134');
@@ -191,9 +188,7 @@ extension Journeys on WidgetTester {
     await write(captain, 'trip-start-input', startCode(rider)!);
     await touch(captain, 'captain-05-fig-19:2136');
     await seeScreen(captain, 6);
-    captain.gps.drive(Gps.babYemen);
-    await until(() => captain.gps.arrived, 'the drive', within: const Duration(seconds: 90));
-    await pump(const Duration(seconds: 6));
+    await drives(captain, Gps.babYemen);
     await touch(captain, 'captain-06-fig-19:2138');
     await seeScreen(captain, 7);
     await touch(captain, 'captain-07-fig-19:2140');
@@ -249,7 +244,7 @@ extension Journeys on WidgetTester {
     await write(colleague, 'admin-secret', password);
     await touch(colleague, 'control-38-fig-19:2412');
     await see(colleague, colleague.text('رمز تطبيق المصادقة'));
-    await write(colleague, 'admin-secret', Live.totp(secret, clock.now().millisecondsSinceEpoch ~/ 30000));
+    await write(colleague, 'admin-secret', Live.totpNow(secret));
     await touch(colleague, 'control-38-fig-19:2412');
     await seeScreen(colleague, 1);
     return (email: email, password: password, secret: secret);
@@ -262,7 +257,7 @@ extension Journeys on WidgetTester {
     await write(desk, 'admin-secret', staff.password);
     await touch(desk, 'control-38-fig-19:2412');
     await see(desk, desk.text('رمز تطبيق المصادقة'));
-    await write(desk, 'admin-secret', Live.totp(staff.secret, clock.now().millisecondsSinceEpoch ~/ 30000));
+    await write(desk, 'admin-secret', Live.totpNow(staff.secret));
     await touch(desk, 'control-38-fig-19:2412');
     await seeScreen(desk, 1);
   }

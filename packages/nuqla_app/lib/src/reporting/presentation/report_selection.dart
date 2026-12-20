@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shell/screen_shell.dart';
 import '../application/reporting_controller.dart';
@@ -53,7 +53,7 @@ final class ReportSelection {
   }
 
   ReportRequest request(String kind) {
-    final now = clock.now().toUtc();
+    final now = appClock.now().toUtc();
     return ReportRequest(
       kind: kind,
       from: now.subtract(Duration(days: days)),

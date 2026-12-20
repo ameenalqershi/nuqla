@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -67,7 +67,7 @@ final class TripHistoryController extends ChangeNotifier {
   ListFilter filter=ListFilter();
   DateTime? _since;
   Future<void> load([ListFilter? next])async{
-    reset();filter=next??ListFilter();_since=filter.since(clock.now());
+    reset();filter=next??ListFilter();_since=filter.since(appClock.now());
     await _page(null);
   }
   Future<void> next()async{

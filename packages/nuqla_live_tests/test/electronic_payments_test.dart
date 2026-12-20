@@ -85,7 +85,7 @@ void main() {
     await reopen(tester, r: 17);
     await topUp(tester, '1013');
     await tester.seeScreen(rider, 43, within: const Duration(seconds: 40));
-    await tester.see(rider, rider.containing('لا يكفي'));
+    await tester.seeRefused(rider, 'لا يكفي');
     await tester.touch(rider, 'rider-43-fig-32:2570');
     await tester.until(() => rider.screen(43).evaluate().isEmpty, 'the retry to leave the refusal', on: rider);
 
@@ -100,7 +100,7 @@ void main() {
     await tester.seeScreen(rider, 53);
     await tester.write(rider, 'epay-send-phone', '123');
     await tester.touch(rider, 'rider-53-fig-32:2556');
-    await tester.see(rider, rider.text('اكتب رقم هاتف يمني صحيحًا'));
+    await tester.seeRefused(rider, 'اكتب رقم هاتف يمني صحيحًا');
     await tester.write(rider, 'epay-send-phone', friendNumber);
     await tester.write(rider, 'epay-send-amount', '500');
     await tester.touch(rider, 'rider-53-fig-32:2556');
@@ -186,7 +186,7 @@ void main() {
     await tester.see(control, control.key('change-value'));
     await tester.enterText(control.key('change-value'), '801');
     await tester.touch(control, 'change-next');
-    await tester.see(control, control.containing('لا يتجاوز'));
+    await tester.seeRefused(control, 'لا يتجاوز');
     await tester.touch(control, 'epay-back-amount');
     await tester.enterText(control.key('change-value'), '300');
     await tester.touch(control, 'change-next');

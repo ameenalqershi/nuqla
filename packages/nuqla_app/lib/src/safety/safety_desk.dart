@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -50,7 +50,7 @@ final class SafetyDesk extends ChangeNotifier {
   Incident? get incident => _live ? _incident : null;
   ShareLink? linkFor(Trip? trip) {
     final link = _link;
-    return _live && trip != null && link != null && link.$1 == trip.id && link.$2.expiresAt.isAfter(clock.now().toUtc()) ? link.$2 : null;
+    return _live && trip != null && link != null && link.$1 == trip.id && link.$2.expiresAt.isAfter(appClock.now().toUtc()) ? link.$2 : null;
   }
 
   Future<ShareLink?> share(Trip trip) async {

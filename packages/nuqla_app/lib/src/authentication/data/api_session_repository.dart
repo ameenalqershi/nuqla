@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -8,7 +8,7 @@ import '../domain/session_vault.dart';
 final class ApiSessionRepository implements SessionRepository {
   ApiSessionRepository({required Uri baseUri, required http.Client transport,
       required this.role, required SessionVault vault, DateTime Function()? now})
-      : _vault = vault, _now = now ?? clock.now {
+      : _vault = vault, _now = now ?? appClock.now {
     _publicApi = NuqlaClient(baseUri: baseUri, transport: transport);
     api = NuqlaClient(baseUri: baseUri, transport: transport, accessToken: accessToken);
   }
@@ -48,7 +48,11 @@ final class ApiSessionRepository implements SessionRepository {
     _session = value;
     try { await accessToken(); return _session; }
     on ApiException catch (error) {
-      if (error.statusCode == 401) { await _vault.clear(); _session = null; return null; }
+      // A sign-in that finished meanwhile is not undone by the refusal of the session it replaced.
+      if (error.statusCode == 401) {
+        if (!identical(_session, value)) return _session;
+        await _vault.clear(); _session = null; return null;
+      }
       // The server could not be asked. The stored session stays; the next request renews it.
       return _session;
     } on Object {
@@ -78,7 +82,7 @@ final class ApiSessionRepository implements SessionRepository {
         .then((value) => _save(value, generation));
     try { return (await pending).accessToken; }
     on ApiException catch (error) {
-      if (error.statusCode == 401) { _session = null; await _vault.clear(); _changes.add(null); }
+      if (error.statusCode == 401 && identical(_session, session)) { _session = null; await _vault.clear(); _changes.add(null); }
       rethrow;
     } finally { if (identical(_refreshing, pending)) _refreshing = null; }
   }

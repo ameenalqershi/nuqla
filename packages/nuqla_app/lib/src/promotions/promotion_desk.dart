@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -41,7 +41,7 @@ final class PromotionDesk extends ChangeNotifier {
       cursor = page.nextCursor;
     } while (cursor != null);
     // Running offers first, then the newest.
-    final now = clock.now().toUtc();
+    final now = appClock.now().toUtc();
     int rank(Promotion p) => !p.validTo.isAfter(now) ? 2 : p.enabled ? 0 : 1;
     all.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : b.validFrom.compareTo(a.validFrom));
     return () { offers = List.unmodifiable(all); loaded = true; };

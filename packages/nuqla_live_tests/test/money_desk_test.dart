@@ -94,7 +94,8 @@ void main() {
     expect(made.settlements, 1);
 
     // A week is longer than a staff session: both desks open on the sign-in page, and sign in again.
-    await reopen(tester, o: 26, k: 26);
+    await reopen(tester, o: 1, k: 1);
+    await tester.seeScreen(control, 38);
     await tester.ownerSignsIn(control);
     await tester.staffSignsIn(colleague, desk!);
 
@@ -121,7 +122,7 @@ void main() {
     // The person who asked cannot approve.
     await reopen(tester, o: 26);
     await openSettlement(control);
-    await tester.see(control, control.text('بانتظار موظف آخر'));
+    await tester.seeRefused(control, 'بانتظار موظف آخر');
     await tester.touch(control, 'control-33-fig-19:2400');
     await tester.pump(const Duration(seconds: 1));
     expect(control.screen(48).evaluate(), isEmpty);
@@ -166,6 +167,7 @@ void main() {
     await tester.touch(control, review);
     await tester.pump(const Duration(seconds: 1));
     expect(control.key('change-send').evaluate(), isEmpty);
+    tester.refusedHere(control, 'commission over 100%');
     await tester.write(control, 'control-commission-rate', '12.5');
     await tester.touch(control, 'control-58-start');
     await tester.touchOn(control, control.containing('غدًا •'));

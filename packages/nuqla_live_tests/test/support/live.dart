@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +23,8 @@ class LiveBinding extends LiveTestWidgetsFlutterBinding {
   static void start() {
     final binding = LiveBinding();
     binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+    // The apps' clock runs as far ahead as the tests moved the server's.
+    appClock = Clock(() => DateTime.now().add(Live.ahead));
     FlutterSecureStorage.setMockInitialValues({});
   }
 }
@@ -48,8 +49,8 @@ final class Live {
   /// Set when there is no server: the tests say why they did not run.
   static String? get skip => _running == null ? 'Run tools/live-tests.sh: these tests need the real server' : null;
 
-  /// How far the tests have moved time forward. The apps read it through `clock`
-  /// (test/flutter_test_config.dart), the server through its own clock, so both agree.
+  /// How far the tests have moved time forward. The apps read it through [appClock]
+  /// (see [LiveBinding.start]), the server through its own clock, so both agree.
   static Duration ahead = Duration.zero;
 
   /// Time passes on the server and in the apps at once, and the server's timed jobs run as they would
@@ -71,14 +72,16 @@ final class Live {
 
   int _lastStep = 0;
 
-  /// The owner's authenticator app. A code works once, so the next sign-in waits for the next one.
+  /// The owner's authenticator app. A code works once, so the next sign-in needs the next one:
+  /// time moves on to it instead of waiting for it.
   Future<String> adminCode() async {
-    int step() => clock.now().millisecondsSinceEpoch ~/ 30000;
-    while (step() <= _lastStep) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
+    int step() => appClock.now().millisecondsSinceEpoch ~/ 30000;
+    if (step() <= _lastStep) await advance(Duration(seconds: (_lastStep + 1) * 30 - appClock.now().millisecondsSinceEpoch ~/ 1000 + 1));
     return totp(_adminTotp, _lastStep = step());
   }
+
+  /// The code an authenticator app shows now, by the apps' clock.
+  static String totpNow(String secret) => totp(secret, appClock.now().millisecondsSinceEpoch ~/ 30000);
 
   static String totp(String secret, int step) {
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -176,19 +179,22 @@ final class _Vault implements SessionVault {
 /// The phone's GPS: wherever the test puts it, read fresh every time.
 final class Gps implements BackgroundTripLocationSource {
   GeoPoint _from = tahrir, _to = tahrir;
-  DateTime _left = DateTime.now();
+  DateTime _left = appClock.now();
   double _seconds = 0;
   bool _tracking = false;
   static const tahrir = GeoPoint(latitude: 15.3540, longitude: 44.2060),
       babYemen = GeoPoint(latitude: 15.3475, longitude: 44.2140);
 
   GeoPoint get at {
-    final done = _seconds == 0 ? 1.0 : (DateTime.now().difference(_left).inMilliseconds / 1000 / _seconds).clamp(0.0, 1.0);
+    final done = _seconds == 0 ? 1.0 : (appClock.now().difference(_left).inMilliseconds / 1000 / _seconds).clamp(0.0, 1.0);
     return GeoPoint(latitude: _from.latitude + (_to.latitude - _from.latitude) * done,
       longitude: _from.longitude + (_to.longitude - _from.longitude) * done);
   }
 
-  bool get arrived => DateTime.now().difference(_left).inMilliseconds >= _seconds * 1000;
+  bool get arrived => appClock.now().difference(_left).inMilliseconds >= _seconds * 1000;
+
+  /// How long the drive started last still takes, by the apps' clock.
+  Duration get left => Duration(milliseconds: max(0, (_seconds * 1000).ceil() - appClock.now().difference(_left).inMilliseconds));
 
   /// Drives in a straight line, as the test maps do.
   void drive(GeoPoint to, {double metersPerSecond = 35}) {
@@ -198,7 +204,7 @@ final class Gps implements BackgroundTripLocationSource {
     final east = (to.longitude - from.longitude) * metersPerDegree * cos(from.latitude * pi / 180);
     _from = from;
     _to = to;
-    _left = DateTime.now();
+    _left = appClock.now();
     _seconds = sqrt(north * north + east * east) / metersPerSecond;
   }
 
@@ -206,7 +212,7 @@ final class Gps implements BackgroundTripLocationSource {
   Future<bool> authorize() async => true;
   @override
   Future<LocationUpdate> read() async {
-    final now = DateTime.now().toUtc();
+    final now = appClock.now().toUtc(); // A fix carries the phone's time, which the tests may move forward.
     return LocationUpdate(point: at, recordedAt: now, accuracyMeters: 5, sequence: now.millisecondsSinceEpoch);
   }
 
@@ -425,6 +431,15 @@ Future<void> loadFonts() async {
 
 /// What a person does with a phone, waiting for the server as a person would.
 extension Hands on WidgetTester {
+  /// The captain drives to [to] at a car's speed, the clock moving with the car instead of waiting for it.
+  /// The phone then reports where it stopped, as it does every few seconds.
+  Future<void> drives(Phone phone, GeoPoint to) async {
+    phone.gps.drive(to);
+    final left = phone.gps.left;
+    if (left > Duration.zero) await passes(left + const Duration(seconds: 1));
+    await pump(const Duration(seconds: 6));
+  }
+
   /// Time passes for the server and every app, then the apps get a moment to read what changed.
   Future<({int settlements, int risks})> passes(Duration by) async {
     final made = await Live.server.advance(by);
@@ -475,6 +490,13 @@ extension Hands on WidgetTester {
     Coverage.during(this);
     final on = phone.open;
     if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), message);
+  }
+
+  /// The test has just checked, its own way, that the app refused a wrong input on the page it is on.
+  void refusedHere(Phone phone, String what) {
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), what);
   }
 
   Future<void> seeScreen(Phone phone, int number, {Duration within = const Duration(seconds: 25)}) async {
