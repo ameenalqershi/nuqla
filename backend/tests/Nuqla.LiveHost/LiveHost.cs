@@ -16,6 +16,7 @@ public static class LiveHost
 {
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "demo") return await Demo.DemoHost.RunAsync(args[1..]);
         if (args.Length != 2) { Console.Error.WriteLine("Usage: Nuqla.LiveHost REPOSITORY READY_FILE"); return 2; }
         var docker = Path.Combine(Path.GetFullPath(args[0]), "infra", "docker");
         var ready = Path.GetFullPath(args[1]);
@@ -57,7 +58,7 @@ public static class LiveHost
     }
 
     /// <summary>The deployed policy, then the owner's keys replaced by values that only work here.</summary>
-    private static Dictionary<string, string> Settings(string docker, string connection, string work, OutsideWorld outside)
+    internal static Dictionary<string, string> Settings(string docker, string connection, string work, OutsideWorld outside)
     {
         var settings = File.ReadAllLines(Path.Combine(docker, "policy.env"))
             .Where(line => line.Length > 0 && !line.StartsWith('#')).Select(line => line.Split('=', 2))
@@ -133,7 +134,7 @@ public static class LiveHost
         if (process.ExitCode != 0) throw new InvalidOperationException($"{command} failed.");
     }
 
-    private static string Base32(byte[] bytes)
+    internal static string Base32(byte[] bytes)
     {
         const string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         var bits = string.Concat(bytes.Select(b => Convert.ToString(b, 2).PadLeft(8, '0')));

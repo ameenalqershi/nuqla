@@ -68,6 +68,9 @@ public sealed class CategoryApprovalService(NuqlaDbContext db, IFleetCatalogStor
         var lost = Losing(change).Select(v => v.Id);
         await Approved(change).Where(v => !lost.Contains(v.Id)).ExecuteUpdateAsync(set => set
             .SetProperty(v => v.ApprovedCategoryVersion, change.ExpectedVersion + 1).SetProperty(v => v.Version, v => v.Version + 1), ct);
+        // Staff can only review a waiting vehicle, so the others go back to them instead of staying approved for rules that ended.
+        await Approved(change).ExecuteUpdateAsync(set => set.SetProperty(v => v.Approval, VehicleApproval.Pending)
+            .SetProperty(v => v.ApprovedCategoryVersion, (long?)null).SetProperty(v => v.Version, v => v.Version + 1), ct);
         db.Add(new AuditEntry(actor.Id, "category.update", Kind, change.CategoryId, Describe(change.Before),
             Describe(change.After) + (review == 0 ? "" : $" • مركبات تحتاج مراجعة: {review}"), now));
         db.Remove(proposal);

@@ -23,7 +23,8 @@ public static class LiveValueRegistration
         services.AddSingleton(s => LiveSettings.Stored(s.GetRequiredService<IServiceScopeFactory>()));
 
         Live<CaptainLevels>(p => [(Levels, p.ToString())], (p, live) => ReadLevels(live.Text(Levels)) ?? p);
-        Live<InvitationTerms>(p => [(JoinDays, Text(p.JoinDays)), (RewardDays, Text(p.RewardDays))], (p, live) => new(live.Whole(JoinDays, p.JoinDays), live.Whole(RewardDays, p.RewardDays)));
+        // No reward until staff choose an amount.
+        Live<InvitationTerms>(p => [(ServiceSettings.InvitationReward, ""), (JoinDays, Text(p.JoinDays)), (RewardDays, Text(p.RewardDays))], (p, live) => new(live.Whole(JoinDays, p.JoinDays), live.Whole(RewardDays, p.RewardDays)));
         Live<PromotionQuotaPolicy>(p => [(UsesPerRider, Text(p.PerActorQuota ?? 1))], (p, live) => p with { PerActorQuota = live.Whole(UsesPerRider, p.PerActorQuota ?? 1) });
         Live<InvitePage>(p => [(AndroidUrl, p.Android), (AppleUrl, p.Apple)], (p, live) => InvitePage.Create(live.Text(AndroidUrl) ?? p.Android, live.Text(AppleUrl) ?? p.Apple));
         Live<VerifiedTripArrivalPolicy>(p => [(ArrivalMeters, Text((long)p.RadiusMeters))],

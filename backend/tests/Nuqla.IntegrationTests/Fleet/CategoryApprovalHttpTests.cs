@@ -155,19 +155,32 @@ public sealed class CategoryApprovalHttpTests
             await Ok<Approval>(Send(HttpMethod.Post, request, owner, wider, 2));
             Assert.Equal(1, (await Read(second)).PendingChange!.VehiclesToReview);
             await Ok<VehicleCategory>(Send(HttpMethod.Put, path, second, wider, 2));
-            Assert.Equal((VehicleApproval.Disabled, 3L), await Eligible(small));
+            Assert.Equal((VehicleApproval.Disabled, 4L), await Eligible(small));
             Assert.Equal((VehicleApproval.Approved, 4L), await Eligible(large));
 
-            // New requirements send every vehicle back to review, but not while a trip looks for a captain.
+            // New requirements send every vehicle back to staff, who can approve it again.
+            var clean = wider with { VehicleRequirements = "Clean" };
+            await Ok<Approval>(Send(HttpMethod.Post, request, owner, clean, 3));
+            await Ok<VehicleCategory>(Send(HttpMethod.Put, path, second, clean, 3));
+            Assert.Equal((VehicleApproval.Pending, 5L), await Eligible(large));
+            await using (var db = Context())
+            {
+                var again = await db.Set<RegisteredVehicle>().SingleAsync(v => v.Id == large.Id);
+                again.Review(5, true, await db.Set<FleetCategory>().AsNoTracking().SingleAsync(), true);
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal((VehicleApproval.Approved, 6L), await Eligible(large));
+
+            // Not while a trip looks for a captain.
             var stricter = wider with { VehicleRequirements = "Air conditioning" };
-            await Ok<Approval>(Send(HttpMethod.Post, request, owner, stricter, 3));
+            await Ok<Approval>(Send(HttpMethod.Post, request, owner, stricter, 4));
             var trip = Guid.NewGuid(); var zone = Guid.NewGuid(); var rider = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", clock.Now);
             await using (var db = Context())
             {
                 await using var tx = await db.Database.BeginTransactionAsync();
                 var tariff = new FareTariff(Guid.NewGuid(), zone, category.Id, 1, 100, 200, 60, 0, 30, 10000, 1250, clock.Now, true);
                 var quote = FareCalculator.Issue(rider.Id, Guid.NewGuid(), Guid.NewGuid(), zone, category.Id, 4, 1500, 90, false, tariff, clock.Now, TimeSpan.FromMinutes(5));
-                quote.BindRouteEvidence(new(zone, 1, 10000, zone, 1, 10000, 3, 12.4, 44.2, 12.5, 44.3, clock.Now));
+                quote.BindRouteEvidence(new(zone, 1, 10000, zone, 1, 10000, 4, 12.4, 44.2, 12.5, 44.3, clock.Now));
                 var presentation = new FareQuotePresentation(quote, new(new(quote.PickupId, "Pickup", "Pickup", 12.4, 44.2),
                     new(quote.DestinationId, "Destination", "Destination", 12.5, 44.3), "Saver", 45, 60));
                 quote.MarkConsumed(trip, clock.Now.AddSeconds(1));
@@ -175,12 +188,12 @@ public sealed class CategoryApprovalHttpTests
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
             }
-            await Refused(409, Send(HttpMethod.Put, path, second, stricter, 3));
-            Assert.Equal((VehicleApproval.Approved, 4L), await Eligible(large));
+            await Refused(409, Send(HttpMethod.Put, path, second, stricter, 4));
+            Assert.Equal((VehicleApproval.Approved, 6L), await Eligible(large));
             Assert.NotNull((await Read(second)).PendingChange);
             await using (var db = Context())
             {
-                Assert.Equal(["category.propose", "category.propose", "category.propose", "category.update", "category.update"],
+                Assert.Equal(["category.propose", "category.propose", "category.propose", "category.propose", "category.update", "category.update", "category.update"],
                     (await db.Set<AuditEntry>().Where(a => a.ResourceType == "category").Select(a => a.Action).ToListAsync()).Order(StringComparer.Ordinal));
             }
             await app.StopAsync();
