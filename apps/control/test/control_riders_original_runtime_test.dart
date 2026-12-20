@@ -18,12 +18,13 @@ void main() {
   late List<http.Request> sent;
   late List<Uri> reads;
   var status = 'active', version = 4;
+  http.Response? refusal;
   RiderAdminSummary rider(String id, String name, int trips) => RiderAdminSummary(tripCount: trips, cancelledTripCount: 2, openTicketCount: 1,
     referenceNumber: 'R-1A2B3C4D', profile: Profile(id: id, fullName: name, phone: '+967770000001', status: id == riderId ? status : 'active', version: version));
   Map<String, String> last(String path) => reads.lastWhere((u) => u.path == '/api/v1$path').queryParameters;
 
   Future<void> open(WidgetTester tester, {List<String> grants = all}) async {
-    sent = []; reads = []; status = 'active'; version = 4;
+    sent = []; reads = []; status = 'active'; version = 4; refusal = null;
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deps = AppDependencies(role: 'control', enableControlRiders: true, enableControlTripRead: true, enableControlCaptains: true, enableSupport: true,
@@ -33,6 +34,7 @@ void main() {
         final path = r.url.path.replaceFirst('/api/v1', '');
         if (r.method == 'POST') {
           sent.add(r);
+          if (refusal case final refused?) return refused;
           status = (jsonDecode(r.body) as Map)['action'] == 'suspend' ? 'suspended' : 'active'; version++;
           return jsonResponse(rider(riderId, 'راكب حقيقي', 28).profile.toJson());
         }
@@ -135,6 +137,24 @@ void main() {
     await tapKey(tester, 'control-55-fig-32:2986'); await ready(tester, screen(10));
     await ready(tester, find.text('إعادة تفعيل الحساب'));
     expect(find.text('ID: R-1A2B3C4D • موقوف'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('original 48 tells the desk why the server refused a suspension', (tester) async {
+    await open(tester);
+    refusal = http.Response.bytes(utf8.encode(jsonEncode({'type': 'https://httpstatuses.com/409', 'title': 'لدى العميل رحلة أو طلب جارٍ. ألغه أولًا.',
+      'status': 409, 'code': 'state_conflict', 'traceId': '0HN-test'})), 409, headers: {'content-type': 'application/problem+json'});
+    await tapKey(tester, 'control-26-fig-19:2370'); await ready(tester, find.text('راكب حقيقي'));
+    await tapKey(tester, 'control-09-fig-19:2250'); await ready(tester, screen(10));
+    await tapKey(tester, 'control-10-fig-19:2262'); await ready(tester, screen(39));
+    await choose(tester, 'control-39-reason', 'سلوك غير لائق');
+    await choose(tester, 'control-39-period', '24 ساعة');
+    await tapKey(tester, 'control-39-local-1-48-20-754'); await ready(tester, find.text('تعليق حساب عميل'));
+    await tapKey(tester, 'control-48-fig-32:2890');
+    await ready(tester, find.text('لدى العميل رحلة أو طلب جارٍ. ألغه أولًا.'));
+    expect(sent.single.url.path, '/api/v1/riders/$riderId/account-actions');
+    expect(screen(48), findsOneWidget);
+    expect(screen(55), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
