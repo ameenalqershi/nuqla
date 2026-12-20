@@ -533,7 +533,9 @@
         "backend/tests/Nuqla.LiveHost/Demo/DemoDesk.cs",
         "backend/tests/Nuqla.UnitTests/Promotions",
         "packages/nuqla_app/lib/src/promotions",
-        "packages/nuqla_app/test/trip_due_test.dart"
+        "packages/nuqla_app/test/trip_due_test.dart",
+        "packages/nuqla_live_tests/test/all_apps_test.dart",
+        "packages/nuqla_live_tests/test/trip_choices_test.dart"
       ],
       "claimedAt": "2026-12-17T11:23:17.479Z"
     },
