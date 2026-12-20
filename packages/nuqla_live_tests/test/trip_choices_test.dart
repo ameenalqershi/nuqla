@@ -251,4 +251,45 @@ void main() {
     await reopen(tester, r: 33, s: 1);
     await tester.see(rider, rider.text(otherName));
   }, skip: skip != null, timeout: long);
+
+  testWidgets('a captain reports a problem with a photo, then answers with another one', (tester) async {
+    Future<void> describe(String text) async {
+      await tester.touch(captain, 'support-message');
+      await tester.see(captain, captain.key('support-message-text'));
+      await tester.enterText(captain.key('support-message-text'), text);
+      await tester.touch(captain, 'support-message-save');
+    }
+
+    Future<void> photo() async {
+      await tester.touch(captain, 'support-image');
+      await tester.touch(captain, 'document-image-gallery');
+    }
+
+    await reopen(tester, c: 17);
+    await tester.touch(captain, 'captain-17-fig-19:2184');
+    await tester.seeScreen(captain, 27);
+    await tester.touch(captain, 'support-category');
+    await tester.touchOn(captain, captain.text('مشكلة في الدفع'));
+    await describe('لم تصل التسوية');
+    await photo();
+    await tester.touch(captain, 'captain-27-fig-19:2198');
+    await tester.seeScreen(captain, 35, within: const Duration(seconds: 60));
+    await tester.see(captain, captain.text('بانتظار رد الدعم'));
+    await tester.touch(captain, 'captain-35-fig-32:2722');
+    await tester.seeScreen(captain, 46);
+    await describe('هل من جديد؟');
+    await photo();
+    await tester.touch(captain, 'captain-46-fig-32:2754');
+    await tester.seeScreen(captain, 35, within: const Duration(seconds: 60));
+    expect(captain.seen.where((e) => e.method == 'POST' && e.path.endsWith('/complete') && e.status < 300), hasLength(2));
+
+    // A newly opened app reads both messages from the server, and staff see the ticket.
+    await reopen(tester, c: 17, o: 19);
+    await tester.touch(captain, 'captain-17-fig-19:2186');
+    await tester.seeScreen(captain, 35);
+    await tester.touch(captain, 'support-conversation');
+    await tester.see(captain, captain.containing('هل من جديد؟'));
+    expect(captain.containing('لم تصل التسوية').evaluate(), isNotEmpty);
+    await tester.see(control, control.containing('مشكلة في الدفع'));
+  }, skip: skip != null, timeout: long);
 }
