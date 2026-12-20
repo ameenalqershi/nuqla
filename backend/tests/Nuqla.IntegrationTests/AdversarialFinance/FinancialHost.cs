@@ -22,6 +22,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Payments;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
 using Nuqla.Domain.Wallets;

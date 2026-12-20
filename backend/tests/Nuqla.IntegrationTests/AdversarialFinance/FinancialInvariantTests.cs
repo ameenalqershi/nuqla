@@ -38,7 +38,7 @@ public sealed class FinancialInvariantTests
         await using var h=await CreateAsync(); await h.Fund(100000);
         var quotes=new[]{await h.Quote(70000),await h.Quote(70000)};
         var results=await Race(2,i=>h.Send(h.Rider,HttpMethod.Post,"wallet/transfers",new TransferRequest(quotes[i].Id)));
-        try { Assert.Single(results.Where(r=>r.IsSuccessStatusCode)); Assert.Single(results.Where(r=>r.StatusCode==HttpStatusCode.Conflict)); }
+        try { Assert.Single(results,r=>r.IsSuccessStatusCode); Assert.Single(results,r=>r.StatusCode==HttpStatusCode.Conflict); }
         finally { foreach(var r in results)r.Dispose(); }
         Assert.Equal((30000L,0L),await h.Balance(h.Rider)); Assert.Equal((70000L,0L),await h.Balance(h.Friend));
         await using var db=h.Db(); Assert.Equal(1,await db.Set<WalletTransfer>().CountAsync(t=>t.CompletedAt!=null));
@@ -116,7 +116,7 @@ public sealed class FinancialInvariantTests
         await using var h=await CreateAsync(); await h.CreditCaptain(); var account=await h.PayoutAccount();
         var results=await Race(2,_=>h.Send(h.Captain,HttpMethod.Post,"withdrawals",new WithdrawalRequest(Money(150000),account.Id)));
         Guid id;
-        try { Assert.Single(results.Where(r=>r.IsSuccessStatusCode));Assert.Single(results.Where(r=>r.StatusCode==HttpStatusCode.Conflict)); id=(await Ok<Withdrawal>(Task.FromResult(results.Single(r=>r.IsSuccessStatusCode)))).Id; }
+        try { Assert.Single(results,r=>r.IsSuccessStatusCode);Assert.Single(results,r=>r.StatusCode==HttpStatusCode.Conflict); id=(await Ok<Withdrawal>(Task.FromResult(results.Single(r=>r.IsSuccessStatusCode)))).Id; }
         finally{foreach(var r in results)r.Dispose();}
         var key=Guid.NewGuid().ToString("N");
         await Race(4,_=>h.Post<Withdrawal>(h.First,$"withdrawals/{id}/decision",new Decision("reject","wrong_account"),key,1));
@@ -149,7 +149,7 @@ public sealed class FinancialInvariantTests
         await using var h=await CreateAsync();await h.Fund();
         var results=await Race(2,i=>i==0?h.Send(h.Captain,HttpMethod.Post,$"trips/{h.TripId}/cash-confirmation",version:5):h.Send(h.Rider,HttpMethod.Post,"payments",new PaymentRequest(h.TripId,PaymentSettlement.WalletProvider,Money(100000))));
         bool walletWon;
-        try { Assert.Single(results.Where(r=>r.IsSuccessStatusCode));Assert.All(results.Where(r=>!r.IsSuccessStatusCode),r=>Assert.Equal(HttpStatusCode.Conflict,r.StatusCode));walletWon=results[1].IsSuccessStatusCode; }
+        try { Assert.Single(results,r=>r.IsSuccessStatusCode);Assert.All(results.Where(r=>!r.IsSuccessStatusCode),r=>Assert.Equal(HttpStatusCode.Conflict,r.StatusCode));walletWon=results[1].IsSuccessStatusCode; }
         finally{foreach(var r in results)r.Dispose();}
         Assert.Equal((walletWon?400000L:500000L,0L),await h.Balance(h.Rider));Assert.Equal((walletWon?90000L:0L,0L),await h.Balance(h.Captain));
         await h.AssertPosting(WalletPostingKind.Payment,walletWon?1:0,walletWon?100000:0);await Balanced(h);
@@ -167,7 +167,7 @@ public sealed class FinancialInvariantTests
     {
         await using var h=await CreateAsync();await h.Fund();var payment=await h.Pay();
         var results=await Race(2,i=>h.Send(i==0?h.First:h.Second,HttpMethod.Post,"refunds",new RefundRequest(payment.Id,Money(70000),"wrong_amount","wallet")));
-        try { Assert.Single(results.Where(r=>r.IsSuccessStatusCode));Assert.Single(results.Where(r=>r.StatusCode==HttpStatusCode.Conflict)); }
+        try { Assert.Single(results,r=>r.IsSuccessStatusCode);Assert.Single(results,r=>r.StatusCode==HttpStatusCode.Conflict); }
         finally{foreach(var r in results)r.Dispose();}
         await using var db=h.Db();Assert.Equal(70000,await db.Set<Nuqla.Domain.Payments.RefundRequest>().SumAsync(r=>r.AmountMinor));
         Assert.Equal((400000L,0L),await h.Balance(h.Rider));await h.AssertPosting(WalletPostingKind.Refund,0,0);
