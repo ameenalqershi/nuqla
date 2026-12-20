@@ -153,6 +153,13 @@ internal sealed partial class DemoStory
             case 9:
                 var kind = (await owner.Get("vehicle-categories"))["items"]!.AsArray().Single(c => Id(c!) == DemoWorld.Categories[2].Id)!;
                 await Decide($"vehicle-categories/{Id(kind)}", new { name = "عائلي", seats = 6, enabled = true, vehicleRequirements = "مركبة واسعة بستة مقاعد وموديل 2012 أو أحدث" }, Version(kind), partner); // categories belong to every city
+                // New requirements take back the approval of every car of the category until staff look at it again.
+                foreach (var captain in captains.Where(c => c.Category == 2 && c.Approved))
+                {
+                    var reviewer = Desk("supervisor", captain.City);
+                    var car = (await reviewer.Get($"captains/{captain.Id}"))["captain"]!["vehicle"]!;
+                    await reviewer.Post($"vehicles/{Id(car)}/decision", new { decision = "approve" }, Version(car));
+                }
                 break;
             case 11:
                 await desk.Post("zones/approval-requests", new { input = new { name = "المطار", polygon = new[] { Geo((15.45, 44.20)), Geo((15.48, 44.20)), Geo((15.48, 44.24)), Geo((15.45, 44.24)) }, enabled = false, cityId = DemoWorld.Cities[0].Id, priceMultiplierBasisPoints = 10000 } });
