@@ -108,7 +108,7 @@ void main() {
     await tester.touch(rider, 'rider-42-fig-32:2566');
     // Only the family car is near, so the app opens on its category.
     await tester.seeScreen(rider, 6);
-    expect(rider.seen.where((e) => e.path.endsWith('/fares/options') && e.status == 200), isNotEmpty);
+    expect(rider.seen.where((e) => e.path.endsWith('/fare-quotes/options') && e.status == 200), isNotEmpty);
   }, skip: skip != null, timeout: long);
 
   testWidgets('a taxi goes to the taxi, and the family car is never offered it', (tester) async {
@@ -161,7 +161,7 @@ void main() {
     await tester.seeScreen(captain, 4);
 
     // The captain may report the rider only after waiting at the pickup as long as the policy says.
-    await tester.pump(const Duration(seconds: 305));
+    await tester.passes(const Duration(seconds: 305));
     await tester.touch(captain, 'captain-04-fig-32:2698');
     await tester.seeScreen(captain, 31);
     await tester.touch(captain, 'captain-31-fig-32:2700');
@@ -171,7 +171,7 @@ void main() {
 
     // Read back by newly opened apps.
     await reopen(tester, r: 26, o: 3);
-    await tester.see(rider, rider.containing('لم يحضر'));
+    await tester.see(rider, rider.containing('بلاغ عدم حضور'));
     await tester.touch(control, 'control-03-fig-19:2208');
     await tester.seeScreen(control, 4);
     await tester.see(control, control.containing('عائلي'));
@@ -235,8 +235,9 @@ void main() {
     await tester.see(control, control.text(otherName));
     // Nothing is sent before a captain and a reason are chosen.
     expect(control.key('control-05-fig-19:2228').evaluate(), isEmpty);
-    await tester.touchOn(control, find.ancestor(of: control.text(otherName), matching: find.byWidgetPredicate(
-        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('control-05-candidate-'))));
+    // The captain on the trip is not offered again: the other one is the only row.
+    expect(control.key('control-05-candidate-1').evaluate(), isEmpty);
+    await tester.touch(control, 'control-05-candidate-0');
     await tester.touch(control, 'design-field-reassign-reason');
     await tester.touchOn(control, control.text('الكابتن غير متاح'));
     await tester.touch(control, 'control-05-fig-19:2228');

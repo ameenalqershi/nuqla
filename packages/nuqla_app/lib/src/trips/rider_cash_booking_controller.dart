@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -47,7 +48,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       ? _cancellation : null;
   bool get canConfirmCancellation => cancellation != null &&
       cancellation!.canCancel && cancellation!.tripVersion == _trip?.version &&
-      cancellation!.expiresAt.isAfter(DateTime.now().toUtc());
+      cancellation!.expiresAt.isAfter(clock.now().toUtc());
   TripReceipt? get receipt => live && _receipt?.tripId == _trip?.id ? _receipt : null;
   void _clearCancellation() {
     _cancellation = null; _cancelKey = null; _cancelUncertain = false;
@@ -71,7 +72,7 @@ final class RiderCashBookingController extends ChangeNotifier {
   }
   Trip? get trip => live ? _trip : null;
   TripStartCode? get code => live && _trip?.status == 'arrived' &&
-      _code?.expiresAt.isAfter(DateTime.now().toUtc()) == true ? _code : null;
+      _code?.expiresAt.isAfter(clock.now().toUtc()) == true ? _code : null;
   bool get unresolved => live && _pending != null;
   bool _current(int generation) => live && generation == _epoch;
   void _authChanged() {
@@ -110,7 +111,7 @@ final class RiderCashBookingController extends ChangeNotifier {
     if (_pending == null) {
       final method = cash;
       if (!cashConfirmed || method == null || !quote.available ||
-          !quote.expiresAt.isAfter(DateTime.now().toUtc()) ||
+          !quote.expiresAt.isAfter(clock.now().toUtc()) ||
           pickup.id == destination.id || quote.amount.currency != 'YER' ||
           quote.amount.minorUnits < 0) {
         error = 'اختر عرضاً صالحاً وطريقة الدفع النقدي'; notifyListeners(); return false;
@@ -228,12 +229,12 @@ final class RiderCashBookingController extends ChangeNotifier {
       clearCode();
       final result = await api.getTripStartCode(id: current!.id);
       if (!RegExp(r'^[0-9]{6}$').hasMatch(result.code) ||
-          !result.expiresAt.isAfter(DateTime.now().toUtc())) {
+          !result.expiresAt.isAfter(clock.now().toUtc())) {
         throw const FormatException('Invalid start code');
       }
       return () {
         _code = result;
-        _codeExpiry = Timer(result.expiresAt.difference(DateTime.now().toUtc()), () {
+        _codeExpiry = Timer(result.expiresAt.difference(clock.now().toUtc()), () {
           if (_disposed) return;
           clearCode(); notifyListeners();
         });
@@ -251,7 +252,7 @@ final class RiderCashBookingController extends ChangeNotifier {
       if (result.tripId != current.id || result.reasonCode != reason ||
           result.tripVersion != current.version || result.fee.currency != 'YER' ||
           result.currency != 'YER' || result.fee.minorUnits != 0 ||
-          !result.expiresAt.isAfter(DateTime.now().toUtc())) {
+          !result.expiresAt.isAfter(clock.now().toUtc())) {
         throw const FormatException('Invalid pre-start cancellation quote');
       }
       return () { _cancellation = result; };

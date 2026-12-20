@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -33,7 +34,7 @@ final class HomewardScreens extends ScreenFeature {
       'homeward-until' =>
         active != null
             ? 'حتى ${yemenClock(active.until)}'
-            : 'حتى ${yemenClock(DateTime.now().add(Duration(hours: _homeHours)))}',
+            : 'حتى ${yemenClock(clock.now().add(Duration(hours: _homeHours)))}',
       'homeward-button' => active != null ? 'إيقاف وضع العودة' : 'تفعيل وضع العودة',
       _ => '—',
     });
@@ -126,7 +127,7 @@ final class HomewardScreens extends ScreenFeature {
     try {
       // Location updates change the version, so they wait until this is stored.
       await gps?.hold();
-      final until = DateTime.now().toUtc().add(Duration(hours: _homeHours));
+      final until = clock.now().toUtc().add(Duration(hours: _homeHours));
       final done =
           await duty.load() &&
           duty.data!.availability == 'online' &&

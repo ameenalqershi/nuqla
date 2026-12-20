@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
@@ -23,7 +24,7 @@ final class AccountPrivacy extends ChangeNotifier {
   final _keys = <String, String>{};
 
   bool get _live => !_disposed && !auth.busy && _session != null && identical(_session, auth.session);
-  static bool _usable(OtpChallenge? c) => c != null && c.expiresAt.isAfter(DateTime.now().toUtc());
+  static bool _usable(OtpChallenge? c) => c != null && c.expiresAt.isAfter(clock.now().toUtc());
   bool get codeSent => _live && _usable(_deletion);
 
   void begin() { ++_generation; busy = false; error = null; reason = null; _deletion = null; _keys.clear(); notifyListeners(); }

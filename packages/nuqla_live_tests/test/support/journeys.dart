@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -217,7 +218,8 @@ extension Journeys on WidgetTester {
   }
 
   /// Screen 35, then screen 38 on the colleague's own phone: activation, a password and an authenticator.
-  Future<void> ownerAddsColleague(Phone control, Phone colleague, {required String name, required String role, String city = 'صنعاء'}) async {
+  /// Returns what the colleague signs in with again: the email, the password and the authenticator key.
+  Future<Staff> ownerAddsColleague(Phone control, Phone colleague, {required String name, required String role, String city = 'صنعاء'}) async {
     await seeScreen(control, 35);
     final email = 'desk${digits(6)}@live.test';
     await write(control, 'control-staff-name', name);
@@ -247,11 +249,26 @@ extension Journeys on WidgetTester {
     await write(colleague, 'admin-secret', password);
     await touch(colleague, 'control-38-fig-19:2412');
     await see(colleague, colleague.text('رمز تطبيق المصادقة'));
-    await write(colleague, 'admin-secret', Live.totp(secret, DateTime.now().millisecondsSinceEpoch ~/ 30000));
+    await write(colleague, 'admin-secret', Live.totp(secret, clock.now().millisecondsSinceEpoch ~/ 30000));
     await touch(colleague, 'control-38-fig-19:2412');
     await seeScreen(colleague, 1);
+    return (email: email, password: password, secret: secret);
+  }
+
+  /// A colleague whose session ended signs in again on screen 38, with the next authenticator code.
+  Future<void> staffSignsIn(Phone desk, Staff staff) async {
+    await seeScreen(desk, 38);
+    await write(desk, 'admin-email', staff.email);
+    await write(desk, 'admin-secret', staff.password);
+    await touch(desk, 'control-38-fig-19:2412');
+    await see(desk, desk.text('رمز تطبيق المصادقة'));
+    await write(desk, 'admin-secret', Live.totp(staff.secret, clock.now().millisecondsSinceEpoch ~/ 30000));
+    await touch(desk, 'control-38-fig-19:2412');
+    await seeScreen(desk, 1);
   }
 }
+
+typedef Staff = ({String email, String password, String secret});
 
 /// The six digits the rider reads to the captain, and not a trip number.
 String? startCode(Phone rider) =>

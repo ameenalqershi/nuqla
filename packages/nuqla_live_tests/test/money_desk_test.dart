@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 
 import 'support/journeys.dart';
 import 'support/live.dart';
@@ -14,6 +12,7 @@ void main() {
   var rider = Phone.none, captain = Phone.none, control = Phone.none, colleague = Phone.none;
   const riderName = 'راكب المال', captainName = 'كابتن المال', colleagueName = 'زميل الاعتماد';
   final skip = Live.skip;
+  Staff? desk;
   const long = Timeout(Duration(minutes: 12));
 
   /// Closes the apps and opens them again, on any screen. The colleague's phone only when asked.
@@ -49,7 +48,7 @@ void main() {
     await tester.see(control, control.text('مشرف العمليات'));
     await tester.ownerWidens(control, 'control-23-fig-19:2348', [2, 3]);
     await reopen(tester, o: 35, k: 1);
-    await tester.ownerAddsColleague(control, colleague, name: colleagueName, role: 'مشرف العمليات');
+    desk = await tester.ownerAddsColleague(control, colleague, name: colleagueName, role: 'مشرف العمليات');
   }, skip: skip != null, timeout: long);
 
   testWidgets('four cash trips with the same rider raise one review, which staff decide without blocking anyone', (tester) async {
@@ -62,14 +61,9 @@ void main() {
 
     // The server looks for unusual patterns every minute; staff learn of it on screen 20.
     const label = 'رحلات متكررة مع الراكب نفسه';
-    final end = DateTime.now().add(const Duration(minutes: 3));
+    await tester.passes(const Duration(minutes: 1));
     await reopen(tester, o: 20);
-    while (control.containing('1 للمراجعة').evaluate().isEmpty) {
-      if (DateTime.now().isAfter(end)) fail('No review was raised. ${control.shown}');
-      await tester.pump(const Duration(seconds: 10));
-      await reopen(tester, o: 20);
-      await tester.settled([control]);
-    }
+    await tester.see(control, control.containing('1 للمراجعة'));
     await tester.touch(control, 'control-20-fig-19:2330');
     await tester.choose(control, label);
     await tester.seeScreen(control, 42);
@@ -95,8 +89,14 @@ void main() {
   }, skip: skip != null, timeout: Timeout(Duration(minutes: 20)));
 
   testWidgets('when the week ends, one person asks to approve the settlement, another approves, and the payment is recorded', (tester) async {
-    final closed = await http.post(Live.server.outside.resolve('/week-ends'));
-    expect([closed.statusCode, closed.body], [200, '1']);
+    // A week passes at once; the server's weekly job prepares the one captain's settlement.
+    final made = await tester.passes(const Duration(days: 7));
+    expect(made.settlements, 1);
+
+    // A week is longer than a staff session: both desks open on the sign-in page, and sign in again.
+    await reopen(tester, o: 26, k: 26);
+    await tester.ownerSignsIn(control);
+    await tester.staffSignsIn(colleague, desk!);
 
     Future<void> openSettlement(Phone desk, {bool paid = false}) async {
       await tester.touch(desk, 'control-26-fig-19:2372');

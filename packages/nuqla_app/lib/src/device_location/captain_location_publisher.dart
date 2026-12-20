@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -59,7 +60,7 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
             !identical(session,_session)||!_foreground)return;
         // The service carries no token, so its limit is the longest trip, not the 15 minutes of a token.
         // The trip ending, signing out or another account stops it before that.
-        final active=await native.startTripTracking(DateTime.now().toUtc().add(trackingLimit));
+        final active=await native.startTripTracking(clock.now().toUtc().add(trackingLimit));
         if(_disposed||epoch!=_backgroundEpoch||!_live||
             !identical(session,_session)) {
           // Stop is issued by the changed lease owner; a delayed reply
@@ -127,8 +128,8 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
       ?'التتبع في الخلفية غير نشط؛ أبق التطبيق مفتوحاً':null;
   bool get authorized=>_authorized && _live;
   bool get fresh=>authorized && _foreground && _acceptedAt!=null &&
-      !_acceptedAt!.isAfter(DateTime.now().toUtc()) &&
-      DateTime.now().toUtc().difference(_acceptedAt!)<=policy.maximumAge;
+      !_acceptedAt!.isAfter(clock.now().toUtc()) &&
+      clock.now().toUtc().difference(_acceptedAt!)<=policy.maximumAge;
   bool get _live=>!_disposed && !auth.busy && !auth.restoring &&
       _session?.role=='captain' && identical(_session,auth.session);
   bool get _canSend=>_live && (_foreground||backgroundTracking) && _authorized && _required && !_held &&
@@ -217,7 +218,7 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
       if(!await _verifyBackground(generation))return false;
       final fix=await source.read();
       if (!_valid(generation)) return false;
-      final now=DateTime.now().toUtc();
+      final now=clock.now().toUtc();
       final time=fix.recordedAt.toUtc();
       if (!fix.point.latitude.isFinite || fix.point.latitude.abs()>90 ||
           !fix.point.longitude.isFinite || fix.point.longitude.abs()>180 ||

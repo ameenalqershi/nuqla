@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../authentication/application/auth_controller.dart';
@@ -55,7 +56,7 @@ final class CaptainDutyController extends ChangeNotifier {
     if (current.availability == 'offline' && !await setOnline(true)) return false;
     return _run(() async {
       final result = await api.setAvailability(ifMatch: '"${_data!.version}"', body: Availability(state: 'break',
-          breakUntil: DateTime.now().toUtc().add(length), resumeMode: automatic ? 'automatic' : 'manual'));
+          breakUntil: clock.now().toUtc().add(length), resumeMode: automatic ? 'automatic' : 'manual'));
       if (result.availability != 'break') throw const FormatException('Unexpected duty receipt');
       return result;
     });

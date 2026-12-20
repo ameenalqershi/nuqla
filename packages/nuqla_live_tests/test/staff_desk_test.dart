@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -187,7 +188,7 @@ void main() {
     await tester.write(colleague, 'admin-secret', password);
     await tester.touch(colleague, 'control-38-fig-19:2412');
     await tester.see(colleague, colleague.text('رمز تطبيق المصادقة'));
-    await tester.write(colleague, 'admin-secret', Live.totp(secret, DateTime.now().millisecondsSinceEpoch ~/ 30000));
+    await tester.write(colleague, 'admin-secret', Live.totp(secret, clock.now().millisecondsSinceEpoch ~/ 30000));
     await tester.touch(colleague, 'control-38-fig-19:2412');
     await tester.seeScreen(colleague, 1);
 

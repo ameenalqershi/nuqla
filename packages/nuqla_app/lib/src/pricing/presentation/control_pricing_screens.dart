@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -204,7 +205,7 @@ final class ControlPricingScreens extends ScreenFeature {
   }
 
   Future<DateTime?> _chooseStart(BuildContext c) {
-    final now = DateTime.now(), earliest = editor.item!.effectiveFrom;
+    final now = clock.now(), earliest = editor.item!.effectiveFrom;
     return chooseFrom(c, 'بداية السريان', [
       for (final (days, label) in const [
         (1, 'غدًا'),

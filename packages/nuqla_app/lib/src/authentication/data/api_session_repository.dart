@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -7,7 +8,7 @@ import '../domain/session_vault.dart';
 final class ApiSessionRepository implements SessionRepository {
   ApiSessionRepository({required Uri baseUri, required http.Client transport,
       required this.role, required SessionVault vault, DateTime Function()? now})
-      : _vault = vault, _now = now ?? DateTime.now {
+      : _vault = vault, _now = now ?? clock.now {
     _publicApi = NuqlaClient(baseUri: baseUri, transport: transport);
     api = NuqlaClient(baseUri: baseUri, transport: transport, accessToken: accessToken);
   }

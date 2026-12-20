@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,20 @@ final class Live {
   /// Set when there is no server: the tests say why they did not run.
   static String? get skip => _running == null ? 'Run tools/live-tests.sh: these tests need the real server' : null;
 
+  /// How far the tests have moved time forward. The apps read it through `clock`
+  /// (test/flutter_test_config.dart), the server through its own clock, so both agree.
+  static Duration ahead = Duration.zero;
+
+  /// Time passes on the server and in the apps at once, and the server's timed jobs run as they would
+  /// by then: the weekly cash settlement and the risk scan. It answers what those jobs made.
+  Future<({int settlements, int risks})> advance(Duration by) async {
+    final reply = await http.post(outside.resolve('/clock/${by.inSeconds}'));
+    if (reply.statusCode != 200) throw StateError('The clock did not move: ${reply.statusCode} ${reply.body}');
+    ahead += Duration(seconds: by.inSeconds);
+    final j = jsonDecode(reply.body) as Map<String, dynamic>;
+    return (settlements: j['settlements'] as int, risks: j['risks'] as int);
+  }
+
   /// The code in the last text message this phone received.
   Future<String> smsCode(String phone) async {
     final reply = await http.get(outside.resolve('/sms/${Uri.encodeComponent(phone)}'));
@@ -58,7 +73,7 @@ final class Live {
 
   /// The owner's authenticator app. A code works once, so the next sign-in waits for the next one.
   Future<String> adminCode() async {
-    int step() => DateTime.now().millisecondsSinceEpoch ~/ 30000;
+    int step() => clock.now().millisecondsSinceEpoch ~/ 30000;
     while (step() <= _lastStep) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
@@ -76,13 +91,45 @@ final class Live {
   }
 }
 
+/// What the live tests did on each original screen, one JSON line per event, for
+/// tools/verify-live-screens.mjs: the screens seen, the buttons pressed, the server's answers
+/// to them, and the refusals the tests checked. Written only when NUQLA_LIVE_COVERAGE names a file.
+final class Coverage {
+  static final String? _file = Platform.environment['NUQLA_LIVE_COVERAGE'];
+  static String _test = '';
+  static final String _source = Platform.environment['NUQLA_LIVE_FILE'] ?? '';
+
+  static void during(WidgetTester tester) {
+    _test = tester.testDescription;
+  }
+
+  static String name(Phone phone, int screen) => '${phone.role}-${screen.toString().padLeft(2, '0')}';
+
+  static void _write(Map<String, Object?> event) {
+    final file = _file;
+    if (file == null || _test.isEmpty) return;
+    File(file).writeAsStringSync('${jsonEncode({'file': _source, 'test': _test, ...event})}\n', mode: FileMode.append);
+  }
+
+  static void seen(Phone phone, int screen) => _write({'event': 'see', 'screen': name(phone, screen)});
+  static void press(Phone phone, String screen, String? action) =>
+      _write({'event': 'press', 'screen': screen, 'action': action});
+  static void answer(Phone phone, String method, String path, int status) {
+    final screen = phone.pressedOn;
+    if (screen != null) _write({'event': 'answer', 'screen': screen, 'method': method, 'path': path, 'status': status});
+  }
+  static void refusal(Phone phone, String screen, String message) =>
+      _write({'event': 'refusal', 'screen': screen, 'message': message});
+}
+
 /// One answer of the server, as an app saw it.
 typedef Exchange = ({String method, String path, int status, String body});
 
 /// The phone's network. Signed storage addresses go to the storage the server uses.
 final class _Network extends http.BaseClient {
-  _Network(this.seen);
+  _Network(this.seen, this.phone);
   final List<Exchange> seen;
+  final Phone phone;
   int waiting = 0;
   final _inner = http.Client();
   @override
@@ -107,6 +154,7 @@ final class _Network extends http.BaseClient {
     }
     seen.add((method: request.method, path: url.path, status: reply.statusCode,
       body: reply.statusCode < 400 ? '' : utf8.decode(reply.bodyBytes)));
+    Coverage.answer(phone, request.method, url.path, reply.statusCode);
     return http.StreamedResponse(Stream.value(reply.bodyBytes), reply.statusCode,
       headers: reply.headers, request: request, contentLength: reply.bodyBytes.length);
   }
@@ -192,7 +240,9 @@ final class Phone {
   final List<Exchange> seen = [];
   final List<String> dialled = [];
   final List<({String name, String type, int size})> saved = [];
-  late final _Network _network = _Network(seen);
+  late final _Network _network = _Network(seen, this);
+  /// The screen of the last press, which the answers that follow belong to.
+  String? pressedOn;
   late final AppDependencies deps;
   bool get waiting => _network.waiting > 0;
 
@@ -375,6 +425,13 @@ Future<void> loadFonts() async {
 
 /// What a person does with a phone, waiting for the server as a person would.
 extension Hands on WidgetTester {
+  /// Time passes for the server and every app, then the apps get a moment to read what changed.
+  Future<({int settlements, int risks})> passes(Duration by) async {
+    final made = await Live.server.advance(by);
+    await pump(const Duration(milliseconds: 300));
+    return made;
+  }
+
   Future<void> show(List<Phone> phones, {Map<Phone, int> screens = const {}}) async {
     await binding.setSurfaceSize(Size(390.0 * phones.length, 844));
     await pumpWidget(Directionality(
@@ -412,16 +469,32 @@ extension Hands on WidgetTester {
   Future<void> see(Phone phone, Finder what, {Duration within = const Duration(seconds: 25)}) =>
       until(() => what.evaluate().isNotEmpty, what.describeMatch(Plurality.many), on: phone, within: within);
 
+  /// The app refuses what was typed or chosen, and says so: a wrong case the test asked for on purpose.
+  Future<void> seeRefused(Phone phone, String message) async {
+    await see(phone, phone.containing(message));
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), message);
+  }
+
   Future<void> seeScreen(Phone phone, int number, {Duration within = const Duration(seconds: 25)}) async {
     await see(phone, phone.screen(number), within: within);
+    Coverage.during(this);
+    Coverage.seen(phone, number);
     // The page slides in for 180 ms.
     await pump(const Duration(milliseconds: 250));
   }
 
-  Future<void> touch(Phone phone, String id) => touchOn(phone, phone.key(id));
+  Future<void> touch(Phone phone, String id) => touchOn(phone, phone.key(id), action: id);
 
-  Future<void> touchOn(Phone phone, Finder what) async {
+  Future<void> touchOn(Phone phone, Finder what, {String? action}) async {
     await see(phone, what);
+    Coverage.during(this);
+    final on = phone.open;
+    if (on.isNotEmpty) {
+      phone.pressedOn = Coverage.name(phone, on.last);
+      Coverage.press(phone, phone.pressedOn!, action);
+    }
     ScaffoldMessenger.maybeOf(element(what.first))?.clearSnackBars();
     await pump(const Duration(milliseconds: 300));
     // An answer that just arrived may have redrawn the page.

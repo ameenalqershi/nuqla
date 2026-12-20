@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -164,7 +165,7 @@ final class SignInScreens extends ScreenFeature {
       return;
     }
     final current = shell.auth.challenge;
-    if (resend && current != null && current.resendAfter.isAfter(DateTime.now().toUtc())) {
+    if (resend && current != null && current.resendAfter.isAfter(clock.now().toUtc())) {
       shell.notice(c, 'لم ينته وقت انتظار إعادة الإرسال');
       return;
     }

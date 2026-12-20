@@ -1,5 +1,4 @@
 // Live host: sandbox payments
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/journeys.dart';
@@ -15,7 +14,7 @@ void main() {
 
   const on = {'PAYMENTS'};
   var rider = Phone.none, friend = Phone.none, captain = Phone.none, control = Phone.none, colleague = Phone.none;
-  const riderName = 'راكب المحفظة', friendName = 'صديق المحفظة', captainName = 'كابتن المحفظة';
+  const riderName = 'راكب المحفظة', captainName = 'كابتن المحفظة';
   var friendNumber = '';
   final skip = Live.skip;
   const long = Timeout(Duration(minutes: 12));

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -10,7 +11,7 @@ import '../../authentication/application/auth_controller.dart';
 /// An unbound controller requires explicit host session lifecycle clearing.
 final class FareOptionsController extends ChangeNotifier {
   FareOptionsController(this.api, {DateTime Function()? now, AuthController? auth})
-    : _now = now ?? DateTime.now, _auth = auth {
+    : _now = now ?? clock.now, _auth = auth {
     _session = _auth?.session;
     _auth?.addListener(_sessionChanged);
   }

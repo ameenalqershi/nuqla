@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Nuqla.Infrastructure.Administration;
 using Nuqla.Infrastructure.Finance;
 
 /// <summary>
@@ -40,10 +41,30 @@ public static class LiveHost
             await CommandAsync("--apply-catalog");
             await CommandAsync("--bootstrap-admin", ("Bootstrap__Email", email), ("Bootstrap__Password", password), ("Bootstrap__TotpSecret", totp));
 
-            await using var api = new Api(outside, environment);
+            var clock = new LiveClock();
+            // Triggers read the database's clock. Its own schema answers first, moved forward with the server's.
+            await using (var db = new NpgsqlConnection(connection))
+            {
+                await db.OpenAsync();
+                await using var command = new NpgsqlCommand("""
+                    CREATE SCHEMA live_clock;
+                    CREATE TABLE live_clock.ahead(by interval NOT NULL);
+                    INSERT INTO live_clock.ahead VALUES (interval '0');
+                    CREATE FUNCTION live_clock.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+                        AS 'SELECT pg_catalog.clock_timestamp() + by FROM live_clock.ahead';
+                    CREATE FUNCTION live_clock.statement_timestamp() RETURNS timestamptz LANGUAGE sql STABLE
+                        AS 'SELECT pg_catalog.statement_timestamp() + by FROM live_clock.ahead';
+                    CREATE FUNCTION live_clock.now() RETURNS timestamptz LANGUAGE sql STABLE
+                        AS 'SELECT pg_catalog.now() + by FROM live_clock.ahead';
+                    """, db);
+                await command.ExecuteNonQueryAsync();
+            }
+            Environment.SetEnvironmentVariable("ConnectionStrings__Nuqla",
+                new NpgsqlConnectionStringBuilder(connection) { SearchPath = "live_clock,pg_catalog,public" }.ConnectionString);
+            await using var api = new Api(outside, environment, clock);
             api.UseKestrel(0);
             api.StartServer();
-            outside.WeekEnds = ct => WeekEndsAsync(api.Services, connection, ct);
+            outside.Advance = (by, ct) => AdvanceAsync(clock, connection, api.Services, by, ct);
             var address = api.ClientOptions.BaseAddress;
             await File.WriteAllTextAsync(ready + ".tmp", JsonSerializer.Serialize(new
             { api = address, outside = outside.Address, adminEmail = email, adminPassword = password, adminTotpSecret = totp }));
@@ -63,35 +84,24 @@ public static class LiveHost
         }
     }
 
-    /// <summary>A week ends: the cash trips nobody has settled yet move seven days back, every time of each
-    /// by the same amount, as if they had been driven last week. Then the server's own weekly job runs with
-    /// the server's own clock, so every record it writes carries the real time.</summary>
-    private static async Task<int> WeekEndsAsync(IServiceProvider services, string connection, CancellationToken ct)
+    /// <summary>Time passes: the server's clock moves forward, then the jobs that run on a timer run now,
+    /// as they would on their next tick: the weekly cash settlement and the risk scan.</summary>
+    private static async Task<(int Settlements, int Risks)> AdvanceAsync(LiveClock clock, string connection, IServiceProvider services, TimeSpan by, CancellationToken ct)
     {
+        if (by <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(by), "The clock only moves forward.");
         await using (var db = new NpgsqlConnection(connection))
         {
             await db.OpenAsync(ct);
-            await using var times = new NpgsqlCommand("""
-                SELECT string_agg(format('%1$I = %1$I - interval ''7 days''', column_name), ', ')
-                FROM information_schema.columns
-                WHERE table_schema = 'trips' AND table_name = 'trips' AND data_type = 'timestamp with time zone'
-                """, db);
-            var moved = (string)(await times.ExecuteScalarAsync(ct))!;
-            // The triggers that forbid rewriting an accepted trip stay off for this one statement only;
-            // the check constraints still hold, since every time moves by the same amount.
-            await using var tx = await db.BeginTransactionAsync(ct);
-            await using var shift = new NpgsqlCommand($"""
-                SET LOCAL session_replication_role = replica;
-                UPDATE trips.trips t SET {moved} WHERE t."CashConfirmedAt" IS NOT NULL AND NOT EXISTS
-                    (SELECT 1 FROM finance.cash_settlement_lines l WHERE l."TripId" = t."Id");
-                """, db, tx);
-            await shift.ExecuteNonQueryAsync(ct);
-            await tx.CommitAsync(ct);
+            await using var command = new NpgsqlCommand("UPDATE live_clock.ahead SET by = by + @by", db);
+            command.Parameters.AddWithValue("by", by);
+            await command.ExecuteNonQueryAsync(ct);
         }
+        clock.Advance(by);
         await using var scope = services.CreateAsyncScope();
         var (created, refused) = await scope.ServiceProvider.GetRequiredService<CashSettlementCycleService>().PrepareDueAsync(ct);
         if (refused > 0) throw new InvalidOperationException($"{refused} captains' cash evidence did not agree.");
-        return created;
+        var risks = await scope.ServiceProvider.GetRequiredService<RiskDetector>().ScanAsync(ct);
+        return (created, risks);
     }
 
     /// <summary>The deployed policy, then the owner's keys replaced by values that only work here.</summary>
@@ -185,11 +195,15 @@ public static class LiveHost
         return string.Concat(bits.Chunk(5).Select(c => letters[Convert.ToInt32(new string(c), 2)]));
     }
 
-    private sealed class Api(OutsideWorld outside, string environment) : WebApplicationFactory<Program>
+    private sealed class Api(OutsideWorld outside, string environment, LiveClock clock) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) => builder
             .UseEnvironment(environment).UseContentRoot(AppContext.BaseDirectory)
-            .ConfigureServices(services => services.ConfigureHttpClientDefaults(client =>
-                client.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside))));
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.ConfigureHttpClientDefaults(client =>
+                    client.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside)));
+            });
     }
 }

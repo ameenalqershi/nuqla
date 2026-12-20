@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../shell/screen_shell.dart';
@@ -50,7 +51,7 @@ final class DocumentPicker {
 
   /// A document that has already expired is never accepted.
   Future<DateTime?> expiry(BuildContext c, String help) {
-    final now = DateTime.now(), tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final now = clock.now(), tomorrow = DateTime(now.year, now.month, now.day + 1);
     return showDatePicker(
       context: c,
       firstDate: tomorrow,

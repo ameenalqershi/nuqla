@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -79,7 +80,7 @@ final class TripTrackingScreens extends ScreenFeature {
   }
 
   bool _freshTime(DateTime value) {
-    final now = DateTime.now().toUtc(), time = value.toUtc();
+    final now = clock.now().toUtc(), time = value.toUtc();
     return !time.isAfter(now) && now.difference(time) <= const Duration(seconds: 30);
   }
 
@@ -213,7 +214,7 @@ final class TripTrackingScreens extends ScreenFeature {
     } on FormatException {
       _clearShown();
     }
-    _expiry = Timer(until.difference(DateTime.now().toUtc()), () {
+    _expiry = Timer(until.difference(clock.now().toUtc()), () {
       if (shell.disposed || !identical(_route, published)) return;
       _clearShown();
       shell.redraw();

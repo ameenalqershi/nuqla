@@ -33,12 +33,18 @@ for argument in "$@"; do
 done
 dotnet build "$root/backend/tests/Nuqla.LiveHost" --configuration Release --verbosity quiet --nologo
 cd "$root/packages/nuqla_live_tests"
-[ ${#files[@]} -gt 0 ] || files=(test/*_test.dart)
+all=0
+[ ${#files[@]} -gt 0 ] || { files=(test/*_test.dart); all=1; }
 flutter pub get > /dev/null
+# What each test did on each screen, for tools/verify-live-screens.mjs. A run of every file starts it afresh.
+export NUQLA_LIVE_COVERAGE="${NUQLA_LIVE_COVERAGE:-$root/build/live-coverage.jsonl}"
+mkdir -p "$(dirname "$NUQLA_LIVE_COVERAGE")"
+if [ "$all" = 1 ]; then : > "$NUQLA_LIVE_COVERAGE"; fi
 failed=0
 for file in "${files[@]}"; do
   # A file that says so on its first line gets the trial payment provider; no other file does.
   if head -n 1 "$file" | grep -q '^// Live host: sandbox payments'; then export NUQLA_LIVE_PAYMENTS=sandbox; else unset NUQLA_LIVE_PAYMENTS; fi
+  export NUQLA_LIVE_FILE="$(basename "$file")"
   start_host
   flutter test --concurrency=1 ${options[@]+"${options[@]}"} "$file" || failed=1
   stop_host

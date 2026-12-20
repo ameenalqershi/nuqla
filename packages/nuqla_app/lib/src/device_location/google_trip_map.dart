@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -24,7 +25,7 @@ final class TripMapFrame {
   static bool validPoint(GeoPoint p)=>p.latitude.isFinite&&p.longitude.isFinite&&
       p.latitude.abs()<=90&&p.longitude.abs()<=180;
   bool get fresh {
-    final remaining=expiresAt.difference(DateTime.now().toUtc());
+    final remaining=expiresAt.difference(clock.now().toUtc());
     return remaining>Duration.zero&&remaining<=const Duration(seconds:30);
   }
   static List<double> _pair(GeoPoint p)=>[p.latitude,p.longitude];
