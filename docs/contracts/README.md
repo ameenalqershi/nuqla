@@ -2,7 +2,7 @@
 
 ## Current status
 The sections after this one describe the contract-only phase and are kept as its record. Since then:
-- The server maps all 193 operations. `x-implementation-status: implemented` marks the 25 that a server without settings exposes; the others switch on through server settings, and `RouteRegistrationTests` checks both sets against the routes the server actually maps.
+- The server maps 192 of the 193 operations. `listVehicles` has code and tests but no server maps it, and no app calls it: staff review vehicles inside `getCaptainById` and `reviewVehicle`. `x-implementation-status: implemented` marks the 25 that a server without settings exposes; the others switch on through server settings, and `RouteRegistrationTests` checks both sets against the routes the server actually maps.
 - Five operations that no server route or app ever used were removed on 2026-12-20, after the owner confirmed the approval policy:
   - Suspending or reactivating a rider or captain needs one member of staff with the permission, through `changeRiderAccount` or `changeCaptainAccount`. This replaces `suspendRider`, `requestRiderAccountApproval` and `requestCaptainAccountApproval`.
   - Approving a matched record needs one member of staff with the permission, through `decideReconciliation`. This replaces `requestReconciliationApproval`.

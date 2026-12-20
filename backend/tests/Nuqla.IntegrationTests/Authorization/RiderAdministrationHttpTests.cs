@@ -60,6 +60,7 @@ public sealed class RiderAdministrationHttpTests
             return account;
         }
         var owner = Control("owner"); var near = Control("near"); var far = Control("far");
+        var reader = Control("reader"); reader.SetPermissions(["cus-01.listRiders", "cus-01.getRider"]);
         var rider = Person("rider", "Rider Name", "+967770000001"); var captain = Person("captain", "Captain Name", "+967770000002");
         var stranger = Person("rider", "Stranger", "+967770000003");
         var zone = new ServiceZone(Guid.NewGuid(), global::RouteRegistrationTests.TestCity, "Sanaa",
@@ -76,7 +77,7 @@ public sealed class RiderAdministrationHttpTests
             {
                 await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
                 await DatabaseMigrator.MigrateAsync(db);
-                db.AddRange(owner, near, far, rider, captain, stranger);
+                db.AddRange(owner, near, far, reader, rider, captain, stranger);
                 await StaffProvisioning.EnsureAsync(db, owner, "owner@example.test", OperationAuthorization.AllControlPermissions(), clock.Now, default);
                 await db.SaveChangesAsync();
                 await using (var tx = await new EfUnitOfWork(db).BeginAsync("riders-test", default))
@@ -88,7 +89,7 @@ public sealed class RiderAdministrationHttpTests
                     await tx.CommitAsync(default);
                 }
                 var role = (await db.Set<StaffRoleRecord>().SingleAsync(r => r.Position == 1)).Id;
-                foreach (var (member, city) in new[] { (near, global::RouteRegistrationTests.TestCity), (far, Guid.NewGuid()) })
+                foreach (var (member, city) in new[] { (near, global::RouteRegistrationTests.TestCity), (reader, global::RouteRegistrationTests.TestCity), (far, Guid.NewGuid()) })
                     db.Add(new StaffAssignment(member.Id, role, city, member.FullName + "@example.test", owner.Id, clock.Now));
                 await db.SaveChangesAsync();
             }
@@ -105,10 +106,12 @@ public sealed class RiderAdministrationHttpTests
             builder.Services.RemoveAll<TimeProvider>();
             builder.Services.AddSingleton<TimeProvider>(clock);
             builder.Services.AddScoped<Nuqla.Infrastructure.Trips.TripReadService>();
+            // Phones register without the push company, which only sending needs.
+            builder.Services.AddScoped(s => new Nuqla.Infrastructure.Messaging.PushDeviceService(s.GetRequiredService<NuqlaDbContext>(), s.GetRequiredService<IUnitOfWork>(), clock));
             var composition = CashCycleComposition.Configure(builder);
             await using var app = builder.Build();
             app.UseExceptionHandler(); app.UseRouting(); app.UseAuthentication(); app.UseRateLimiter(); app.UseAuthorization();
-            composition.Map(app);
+            composition.Map(app); Nuqla.Api.Messaging.MessagingComposition.MapPush(app);
             await app.StartAsync();
             var tokens = new Dictionary<Guid, string>();
             await using (var scope = app.Services.CreateAsyncScope())
@@ -141,6 +144,15 @@ public sealed class RiderAdministrationHttpTests
                 using var response = await pending;
                 Assert.True(status == (int)response.StatusCode, $"{status} != {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
             }
+
+            // A phone belongs to whoever signed in on it last, and only riders and captains register one.
+            const string devices = "/notifications/devices/current"; var phone = new PushDeviceInput(new string('a', 40), "android");
+            await Refused(401, Send(HttpMethod.Put, devices, null, phone));
+            await Refused(403, Send(HttpMethod.Put, devices, near, phone));
+            await Refused(400, Send(HttpMethod.Put, devices, rider, phone with { Token = "short" }));
+            await Refused(400, Send(HttpMethod.Put, devices, rider, phone with { Platform = "desktop" }));
+            foreach (var person in new[] { rider, rider, captain }) await Refused(204, Send(HttpMethod.Put, devices, person, phone));
+            await using (var db = Context()) Assert.Equal(captain.Id, (await db.Set<PushDevice>().SingleAsync()).ActorId);
 
             // The rider travelled in the first city only; the one without a trip is open to every city.
             var all = await Ok<RiderAdminSummaryPage>(Send(HttpMethod.Get, "/riders", near));
@@ -183,6 +195,7 @@ public sealed class RiderAdministrationHttpTests
             }
             await Refused(403, Send(HttpMethod.Post, actions, far, suspend, detail.Profile.Version));
             await Refused(403, Send(HttpMethod.Post, actions, rider, suspend, detail.Profile.Version));
+            await Refused(403, Send(HttpMethod.Post, actions, reader, suspend, detail.Profile.Version));
             await Refused(412, Send(HttpMethod.Post, actions, near, suspend, detail.Profile.Version + 1));
             await Refused(400, Send(HttpMethod.Post, actions, near, suspend with { ReasonCode = "made_up" }, detail.Profile.Version));
             await Ok<TicketPage>(Send(HttpMethod.Get, "/tickets", rider));
@@ -200,7 +213,9 @@ public sealed class RiderAdministrationHttpTests
             {
                 Assert.False(await db.Set<AccountSuspension>().AnyAsync());
                 var audit = await db.Set<AuditEntry>().Where(x => x.ResourceType == "rider").OrderBy(x => x.Action).ToListAsync();
+                // One authorized person is enough, and every change names them once, however often it was sent.
                 Assert.Equal(["rider.reactivate", "rider.suspend"], audit.Select(x => x.Action));
+                Assert.All(audit, x => Assert.Equal((near.Id, rider.Id), (x.ActorId, x.ResourceId)));
             }
             await app.StopAsync();
         }

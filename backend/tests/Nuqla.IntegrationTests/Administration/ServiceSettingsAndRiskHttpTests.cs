@@ -278,6 +278,9 @@ public sealed class ServiceSettingsAndRiskHttpTests
             // The decision stays inside the city, happens once, and blocks nobody.
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "fraud-reviews"));
             await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            var opened = await Ok<FraudReview>(Send(local, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            Assert.Equal((large.Id, large.AlertType, large.AccountId, large.Amount, "pending", 1L), (opened.Id, opened.AlertType, opened.AccountId, opened.Amount, opened.Status, opened.Version));
             await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"fraud-reviews/{large.Id}/decision", new Decision("approve"), 1));
             await Refused(HttpStatusCode.BadRequest, Send(local, HttpMethod.Post, $"fraud-reviews/{large.Id}/decision", new Decision("reject"), 1));
             var again = Guid.NewGuid().ToString("N");

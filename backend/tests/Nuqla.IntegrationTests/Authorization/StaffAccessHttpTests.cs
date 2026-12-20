@@ -264,6 +264,10 @@ public sealed class StaffAccessHttpTests
             await using (var db = Context())
             {
                 Assert.Contains(await db.Set<AuditEntry>().Where(a => a.Action == "captain.suspend").Select(a => a.After!).ToListAsync(), a => a.Contains("شكوى موثقة", StringComparison.Ordinal));
+                // One authorized person is enough; each change names them once, though the first was sent twice.
+                var changes = await db.Set<AuditEntry>().Where(a => a.ActorId == owner.Id && (a.Action == "captain.suspend" || a.Action == "captain.reactivate")).ToListAsync();
+                Assert.Equal(["captain.reactivate", "captain.suspend", "captain.suspend"], changes.Select(a => a.Action).Order(StringComparer.Ordinal));
+                Assert.All(changes, a => Assert.Equal(captain.Id, a.ResourceId));
                 Assert.Empty(await db.Set<ResourceGrant>().ToListAsync());
                 // An exact revocation overrides the city scope.
                 var revoked = new ResourceGrant(created.Id, "cap-01.getCaptainById", "captain", captain.Id, owner.Id, clock.Now);
