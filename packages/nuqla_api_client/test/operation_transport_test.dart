@@ -285,24 +285,6 @@ void main() {
   expect(result.toJson(),full("RiderAdminSummary"));
   expect(called,1);
  });
- test("suspendRider HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/riders/12345678-1234-4234-8234-123456789abc/suspend");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(r.headers["If-Match"], "\"v1\"");
-   expect(jsonDecode(r.body), full("Reason"));
-   return http.Response(jsonEncode(full("Profile")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.suspendRider(body: Reason.fromJson(full("Reason")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
-  expect(result.toJson(),full("Profile"));
-  expect(called,1);
- });
  test("listPlaces HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {
@@ -3202,77 +3184,6 @@ void main() {
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
   final result=await client.requestSettlementApproval(body: SettlementDecision.fromJson(full("SettlementDecision")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
-  expect(result.toJson(),full("Approval"));
-  expect(called,1);
- });
- test("requestRefundApproval HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/refunds/approval-requests");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(jsonDecode(r.body), full("RefundRequest"));
-   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.requestRefundApproval(body: RefundRequest.fromJson(full("RefundRequest")), idempotencyKey: "fixture-key-1234567890");
-  expect(result.toJson(),full("Approval"));
-  expect(called,1);
- });
- test("requestCaptainAccountApproval HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/captains/12345678-1234-4234-8234-123456789abc/approval-requests");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(r.headers["If-Match"], "\"v1\"");
-   expect(jsonDecode(r.body), full("AccountAction"));
-   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.requestCaptainAccountApproval(body: AccountAction.fromJson(full("AccountAction")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
-  expect(result.toJson(),full("Approval"));
-  expect(called,1);
- });
- test("requestRiderAccountApproval HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/riders/12345678-1234-4234-8234-123456789abc/approval-requests");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(r.headers["If-Match"], "\"v1\"");
-   expect(jsonDecode(r.body), full("AccountAction"));
-   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.requestRiderAccountApproval(body: AccountAction.fromJson(full("AccountAction")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
-  expect(result.toJson(),full("Approval"));
-  expect(called,1);
- });
- test("requestReconciliationApproval HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/reconciliations/12345678-1234-4234-8234-123456789abc/approval-requests");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.headers["Idempotency-Key"], "fixture-key-1234567890");
-   expect(r.headers["If-Match"], "\"v1\"");
-   expect(jsonDecode(r.body), full("Decision"));
-   return http.Response(jsonEncode(full("Approval")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.requestReconciliationApproval(body: Decision.fromJson(full("Decision")), id: "12345678-1234-4234-8234-123456789abc", idempotencyKey: "fixture-key-1234567890", ifMatch: "\"v1\"");
   expect(result.toJson(),full("Approval"));
   expect(called,1);
  });

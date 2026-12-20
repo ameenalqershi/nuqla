@@ -311,8 +311,8 @@ void main() {
   testWidgets('a suspended captain can no longer work', (tester) async {
     await reopen(tester, c: 21, o: 6);
     await tester.touch(control, 'control-06-fig-32:2820');
-    await tester.see(control, control.text(captainName));
-    await tester.touch(control, 'control-67-fig-32:2938');
+    // Other files leave their own captains on the same server.
+    await tester.touchOn(control, control.text(captainName));
     await tester.seeScreen(control, 7);
     await tester.touch(control, 'control-07-fig-19:2248');
     await tester.seeScreen(control, 39);

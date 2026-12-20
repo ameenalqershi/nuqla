@@ -2,6 +2,12 @@
 
 فُحص الكود عند `c866b8a` (الطلب #105) يوم 2026-12-20، بالقراءة لا بالتشغيل. هذا سجل حالة، وليس شهادة قبول.
 
+**تحديث 2026-12-20 (الطلب #108):** أُغلقت فجوات باختبارات شُغّلت فعلًا: تسعة أزرار في `staff_desk_test.dart` (حي)، وعمليات المال النقدي وشركات الدفع والمطابقات وحسابات السحب وجهاز الإشعارات وقراءة بلاغ الاحتيال عبر HTTP. الأعداد والجداول أدناه تشمل هذا التحديث.
+
+**وفي الطلب نفسه لاحقًا:** 13 زرًا أخرى في `daily_actions_test.dart` (حي): الملف الشخصي للراكب والكابتن، ومكان محفوظ آخر، ورابط الدعوة، ووضع العودة، ومشاركة الرحلة، والاتصال بالطرفين، وتصفية الرحلات والكباتن، وسياسة الدخول، واقتراح منطقة وفئة، ورفض وثيقة بسبب. وأصلح الطلب عيبين: موظف مالية كان يقرأ مطابقات المدن الأخرى ويعتمدها، وكابتن يفتح الرئيسية قبل انتهاء التحقق من رحلته السابقة كانت حالته تبقى «غير متاحة».
+
+`control-36` و`control-52` (تصدير التقرير) لا يُختبران حيًا هنا: التطبيق ينزّل الملف عبر HTTPS فقط، وخادم الاختبار HTTP.
+
 ## كيف تُقرأ الأدلة
 ظهور معرّف زر أو مسار عملية داخل اختبار لا يثبت صحة الوظيفة. لذلك قُرئت التأكيدات نفسها، والدليل درجات:
 
@@ -17,9 +23,9 @@
 
 | التصنيف | الأزرار الوظيفية (81) |
 |---|---:|
-| لها ضغطة في اختبار حي | 33 |
-| منفذة، ومختبرة بخادم وهمي فقط | 33 |
-| منفذة، ولم يوجد اختبار يضغطها | 3 |
+| لها ضغطة في اختبار حي | 55 |
+| منفذة، ومختبرة بخادم وهمي فقط | 13 |
+| منفذة، ولم يوجد اختبار يضغطها | 1 |
 | معطلة بإعدادات الإصدار | 11 |
 | غير منفذة | 1 |
 
@@ -48,60 +54,28 @@
 | الزر | النص | العمليات |
 |---|---|---|
 | `rider-06-fig-19:2074` | تأكيد الحجز | bookTrip |
-| `rider-15-fig-19:2040` | حفظ العنوان | savePlace |
-| `rider-49-fig-32:2592` | إجراء بديل | requestOtp |
 
-`rider-06` و`rider-15` يشاركان الكود المختبر في `rider-04`/`rider-05` و`rider-14`، فالخطر محصور في اختيار الفئة أو النوع الصحيح.
+`rider-06` يشارك الكود المختبر في `rider-04`، فالخطر محصور في اختيار الفئة الصحيحة.
 
 ### مختبرة بخادم وهمي فقط
 | الزر | النص | العمليات |
 |---|---|---|
 | `rider-05-fig-19:2066` | تأكيد الحجز | bookTrip |
-| `rider-13-fig-32:2548` | حفظ | updateProfile, requestPhoneChange, confirmPhoneChange |
-| `rider-16-fig-19:2042` | حفظ | savePlace |
 | `rider-19-fig-19:2110` | تطبيق الرمز | checkCoupon |
-| `rider-28-local-1-None-20-754` | مشاركة الرابط | getReferral |
 | `rider-42-fig-32:2566` | إعادة البحث | quoteFareOptions |
 | `rider-56-local-1-None-20-754` | مشاركة الفاتورة | getReceipt |
-| `rider-57-local-1-None-20-754` | مشاركة الرابط | shareTrip |
 | `captain-27-fig-19:2198` | إرسال البلاغ | createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState, createIncident |
-| `captain-29-fig-32:2764` | تفعيل وضع العودة | setHomewardMode |
 | `captain-31-fig-32:2700` | تأكيد الإلغاء | quoteCancellation, transitionTrip |
-| `captain-45-fig-32:2752` | حفظ | updateProfile, requestPhoneChange, confirmPhoneChange |
 | `captain-46-fig-32:2754` | إرسال | createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState, addTicketMessage |
-| `captain-52-fig-32:2762` | تأكيد الرفض | rejectOffer |
 | `control-05-fig-19:2228` | تأكيد إعادة التعيين | reassignTrip |
-| `control-30-fig-32:2878` | حفظ قواعد التسعير | updatePricing |
-| `control-31-fig-32:2880` | حفظ القواعد | updateDispatch |
 | `control-33-fig-19:2400` | اعتماد التسوية | requestSettlementApproval |
-| `control-35-fig-32:2884` | إنشاء الحساب | createStaff |
 | `control-36-fig-32:2886` | تصدير التقرير | createExport |
-| `control-37-fig-32:2888` | حفظ المنطقة | createZone, updateZone |
-| `control-40-fig-19:2222` | الاتصال بالطرفين | createTripContact |
-| `control-40-local-5-69-20-272` | إلغاء الرحلة — مراجعة الأحداث | quoteCancellation, transitionTrip |
 | `control-42-fig-32:2968` | تسجيل قرار المراجعة | decideFraudReview |
-| `control-44-fig-32:2972` | حفظ الصلاحيات | updateStaffRole, updateStaff |
 | `control-52-fig-32:2902` | إعادة المحاولة | createExport |
-| `control-57-fig-32:2918` | تأكيد الرفض | reviewDocument |
 | `control-58-fig-32:2920` | مراجعة التعديل | updatePricing |
-| `control-59-fig-32:2922` | حفظ الفئة | updateCategory |
-| `control-62-fig-32:2928` | عرض النتائج | listTrips |
-| `control-63-fig-32:2930` | مراجعة القرار | resolveIncident, assignIncident |
-| `control-65-fig-32:2934` | عرض النتائج | listCaptains |
-| `control-66-fig-32:2936` | حفظ السياسة | updateSecurityPolicy |
 
 ### عمليات خادم ناقصة الاختبار عبر HTTP
-
-| العمليات | أقوى دليل موجود |
-|---|---|
-| `listExpenses` `addExpense` `deleteExpense` `getExpenseSummary` | خدمة: الملكية والحدود والتكرار (`CashRemittanceChecks`). الديمو والاختبار الحي يضيفان مصروفًا |
-| `getCaptainPerformance` `getLastShift` `getTripFinancialSummary` | خدمة (`CaptainPerformanceChecks`) |
-| `getSettlement` `requestSettlementApproval` `decideApproval` | خدمة (`CashConfirmationHttpTests`)، وعبر HTTP رفض غير المسجل فقط. الديمو ينفذ الطلب والقرار |
-| `getFinancialDashboard` | لم يوجد طلب HTTP لمساره |
-| `registerPushDevice` | خدمة (`ProviderAdapterTests`) |
-| `getFraudReview` | HTTP لحالة الرفض 404 فقط، دون قراءة ناجحة |
-| `listPaymentProviders` | الديمو فقط |
-| `getReconciliation` (واحدة) و`listPayoutMethods` | لم يوجد اختبار |
+لم يبقَ منها شيء مما رصده هذا التدقيق.
 
 ## 3. معطلة بسبب الإعدادات
 `NUQLA_PAYMENTS` و`NUQLA_PUSH` قيمتهما `false` في `infra/apps/*.example.json`، حتى يُختار مزود حقيقي. الشحن والتحويل والسحب والاسترداد مختبرة عبر HTTP بالمزود التجريبي (`ElectronicPaymentHttpTests`)، وواجهاتها بخادم وهمي، ولا مسار حي لها. لذلك لا تعمل هذه الأزرار في تطبيق مبني بإعدادات الإصدار، حتى على خادم الديمو.
@@ -117,8 +91,8 @@
 | `rider-53-fig-32:2556` | مراجعة التحويل | quoteTransfer |
 | `rider-55-local-1-7-20-754` | تأكيد التحويل | transferFunds |
 | `captain-26-fig-32:2718` | إرسال طلب السحب | createPayoutMethod, requestWithdrawal |
-| `control-34-fig-19:2404` | مراجعة الاسترداد | requestRefundApproval |
-| `control-43-fig-32:2970` | اعتماد المطابقة | requestReconciliationApproval |
+| `control-34-fig-19:2404` | مراجعة الاسترداد | createRefund, decideRefund |
+| `control-43-fig-32:2970` | اعتماد المطابقة | decideReconciliation |
 
 `rider-43` و`rider-45`: حالة الدفع مختبرة في `money_flow_test.dart`، لا الضغط على الزرين.
 
@@ -235,7 +209,7 @@
 | control-31 | تعديل التوزيع | updateDispatch, listDispatchRules | — |
 | control-32 | إنشاء عرض | createPromotion, updatePromotion | قسائم، قسائم مستخدمة، مكافأة دعوة مصروفة |
 | control-33 | اعتماد تسوية | decideSettlement, getCaptainById, getSettlement, requestSettlementApproval | كشوف أسبوعية، معتمدة، مرفوضة، تنتظر الشخص الثاني، عمولة محصلة، نشط، موقوف، متصل الآن |
-| control-34 | رد المبلغ | createRefund, decideRefund, getTrip, requestRefundApproval | استرداد منفذ، استرداد ينتظر الشخص الثاني، استرداد مرفوض، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
+| control-34 | رد المبلغ | createRefund, decideRefund, getTrip | استرداد منفذ، استرداد ينتظر الشخص الثاني، استرداد مرفوض، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-35 | إنشاء موظف | createStaff, listStaffRoles, listCities | موظفون |
 | control-36 | تصفية التقرير | queryReport, listCities, listCategories, createExport | مكتملة، ملغاة، عمولة محصلة، تقرير جاهز |
 | control-37 | إدارة المنطقة | createZone, updateZone, listCities, listZones | — |
@@ -257,11 +231,11 @@
 | captain-33 | المصروفات | listExpenses, addExpense | مصروفات |
 | captain-34 | تحديث الوثيقة | createDocumentUpload, submitDocument, createAttachmentUpload, completeDocumentUpload, getDocumentUploadState | وثيقة معتمدة، وثيقة مرفوضة، وثيقة تنتظر، وثيقة تنتهي خلال أسبوعين، مرفقات |
 | captain-35 | تفاصيل تذكرة الدعم | getTicket, addTicketMessage, getAttachmentAccess | تذكرة مفتوحة، قيد المعالجة، مغلقة |
-| control-39 | مراجعة تعليق حساب | getRider, suspendRider, changeCaptainAccount, changeRiderAccount, getCaptainById, requestCaptainAccountApproval, requestRiderAccountApproval | نشط، موقوف، إيقاف حتى موعد، متصل الآن |
+| control-39 | مراجعة تعليق حساب | getRider, changeCaptainAccount, changeRiderAccount, getCaptainById | نشط، موقوف، إيقاف حتى موعد، متصل الآن |
 | control-40 | إدارة حالة الرحلة | transitionTrip, getTripEvents, createTripContact, quoteCancellation, reassignTrip | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن، سجل التدقيق، نُقلت إلى كابتن آخر |
 | control-41 | تفاصيل التذكرة | getTicket, addTicketMessage, updateTicket, getAttachmentAccess, getTrip | تذكرة مفتوحة، قيد المعالجة، مغلقة، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-42 | مراجعة عملية مشبوهة | getFraudReview, decideFraudReview, listFraudReviews | محاولات شحن فاشلة، دفع مكرر، تحويل سريع، سحب غير معتاد، محفظة سحب مشتركة، رحلات متكررة لشخصين، تنتظر، سليمة، مؤكدة |
-| control-43 | تفاصيل المطابقة المالية | listReconciliations, getReconciliation, decideReconciliation, requestReconciliationApproval | مطابقة معتمدة، مطابقة تنتظر |
+| control-43 | تفاصيل المطابقة المالية | listReconciliations, getReconciliation, decideReconciliation | مطابقة معتمدة، مطابقة تنتظر |
 | control-44 | الصلاحيات الدقيقة | listStaff, updateStaff, listStaffRoles, updateStaffRole | موظفون |
 | control-45 | تقرير الرحلات التفصيلي | queryReport, getReportSummary, getTripReport | مكتملة، ملغاة، عمولة محصلة |
 | control-46 | تقرير الإيرادات التفصيلي | queryReport, getReportSummary, getRevenueReport | مكتملة، ملغاة، عمولة محصلة |

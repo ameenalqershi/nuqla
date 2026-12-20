@@ -436,7 +436,15 @@ extension Hands on WidgetTester {
   Future<void> write(Phone phone, String field, String value) async {
     final box = phone.key('design-field-$field');
     await see(phone, box);
-    await enterText(box, value);
-    await pump(const Duration(milliseconds: 60));
+    final text = find.descendant(of: box, matching: find.byType(EditableText), matchRoot: true);
+    // A field takes no text while its screen loads, which may start under the first letter. A person types again.
+    for (var tries = 0; tries < 5; tries++) {
+      await until(() => find.descendant(of: box, matching: find.byType(TextField), matchRoot: true)
+          .evaluate().every((e) => (e.widget as TextField).enabled ?? true), 'the field $field to accept text', on: phone);
+      await enterText(box, value);
+      await pump(const Duration(milliseconds: 60));
+      if (value.isEmpty || widget<EditableText>(text.first).controller.text.isNotEmpty) return;
+    }
+    fail('The field $field keeps no text. ${phone.shown}');
   }
 }
