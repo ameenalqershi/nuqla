@@ -29,6 +29,13 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore Nuqla.sln
       - run: dotnet test Nuqla.sln --no-restore --configuration Release
+      # What the integration tests prove for each operation may only grow. See docs/quality/api-coverage.json.
+      - run: dotnet test tests/Nuqla.IntegrationTests --no-build --configuration Release
+        env:
+          NUQLA_API_COVERAGE: ${{ runner.temp }}/api-coverage.jsonl
+          ASPNETCORE_HOSTINGSTARTUPASSEMBLIES: Nuqla.IntegrationTests
+      - run: node tools/verify-api-coverage.mjs "$RUNNER_TEMP/api-coverage.jsonl"
+        working-directory: .
   contract:
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +53,7 @@ jobs:
           node tools/verify-contracts.mjs
           node tools/verify-screen-audit.mjs
           node tools/verify-live-screens.mjs
+          node tools/verify-api-coverage.mjs
           git diff --exit-code
       - uses: subosito/flutter-action@v2
         with:
