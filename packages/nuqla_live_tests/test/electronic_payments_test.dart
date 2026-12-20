@@ -133,9 +133,10 @@ void main() {
     await tester.ownerApproves(control, captainName);
     await reopen(tester, r: 2, c: 53);
     await tester.captainGoesOnline(captain);
-    await tester.cashTrip(rider, captain, newName: riderName);
+    await tester.cashTrip(rider, captain, newName: riderName, collect: false);
 
-    // The rider pays the finished fare from the wallet.
+    // The trip has ended and the captain has not taken the cash: the rider pays the fare from the wallet.
+    await tester.seeScreen(rider, 9);
     await tester.touch(rider, 'rider-09-fig-32:2558');
     await tester.seeScreen(rider, 22);
     await tester.touch(rider, 'rider-22-local-3-None-20-191');

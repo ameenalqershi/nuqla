@@ -461,6 +461,10 @@ extension Hands on WidgetTester {
       textDirection: TextDirection.ltr,
       child: Row(children: [for (final p in phones) p.app(screen: screens[p])]),
     ));
+    Coverage.during(this);
+    for (final MapEntry(key: phone, value: screen) in screens.entries) {
+      if (phones.contains(phone)) Coverage.seen(phone, screen);
+    }
   }
 
   Future<void> until(bool Function() ready, String what, {Phone? on, Duration within = const Duration(seconds: 25)}) async {

@@ -161,8 +161,10 @@ public static class LiveHost
         var parsed = new NpgsqlConnectionStringBuilder(value ?? throw new InvalidOperationException("NUQLA_TEST_POSTGRES is required."));
         if (parsed.Database?.EndsWith("_test", StringComparison.Ordinal) != true)
             throw new InvalidOperationException("Only a database whose name ends in _test may be emptied.");
-        // Its own database, so it never meets the backend integration tests.
-        parsed.Database = "nuqla_live_test";
+        // Its own database, so it never meets the backend integration tests. Runs side by side name
+        // theirs nuqla_live_<name>_test, each emptying only its own.
+        if (!System.Text.RegularExpressions.Regex.IsMatch(parsed.Database, "^nuqla_live_([a-z0-9]+_)?test$"))
+            parsed.Database = "nuqla_live_test";
         return parsed.ConnectionString;
     }
 
@@ -171,7 +173,8 @@ public static class LiveHost
         var server = new NpgsqlConnectionStringBuilder(connection) { Database = "postgres", Pooling = false };
         await using var db = new NpgsqlConnection(server.ConnectionString);
         await db.OpenAsync();
-        foreach (var sql in new[] { "DROP DATABASE IF EXISTS nuqla_live_test WITH (FORCE)", "CREATE DATABASE nuqla_live_test" })
+        var name = new NpgsqlConnectionStringBuilder(connection).Database!; // checked by TestDatabase: letters, digits and _
+        foreach (var sql in new[] { $"DROP DATABASE IF EXISTS {name} WITH (FORCE)", $"CREATE DATABASE {name}" })
         {
             await using var command = new NpgsqlCommand(sql, db);
             await command.ExecuteNonQueryAsync();

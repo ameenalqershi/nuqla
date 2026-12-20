@@ -170,7 +170,9 @@ extension Journeys on WidgetTester {
   }
 
   /// From the rider's home to a paid cash fare and the captain's rating. The captain is online, wherever the last trip left him.
-  Future<void> cashTrip(Phone rider, Phone captain, {String? newName}) async {
+  /// With [collect] false it stops when the trip has ended and the captain has not yet taken the cash,
+  /// which is when the rider may still pay it another way.
+  Future<void> cashTrip(Phone rider, Phone captain, {String? newName, bool collect = true}) async {
     await riderBooks(rider, newName: newName);
     await seeScreen(captain, 2);
     await touch(captain, 'captain-02-fig-19:2128');
@@ -191,6 +193,10 @@ extension Journeys on WidgetTester {
     await drives(captain, Gps.babYemen);
     await touch(captain, 'captain-06-fig-19:2138');
     await seeScreen(captain, 7);
+    if (!collect) return;
+    // The cash button answers once the trip's money has loaded.
+    await until(() => captain.seen.any((e) => e.path.endsWith('/financial-summary') && e.status == 200), 'the fare', on: captain);
+    await settled([captain]);
     await touch(captain, 'captain-07-fig-19:2140');
     await seeScreen(captain, 28);
     await touch(captain, 'rating-star-5');
