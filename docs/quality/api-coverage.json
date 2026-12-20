@@ -77,7 +77,8 @@
    "unauthenticated",
    "forbidden",
    "invalid",
-   "missing"
+   "missing",
+   "conflict"
   ],
   "completeAttachmentUpload": [
    "success",
@@ -130,7 +131,8 @@
    "unauthenticated",
    "forbidden",
    "invalid",
-   "missing"
+   "missing",
+   "conflict"
   ],
   "createPayment": [
    "success",
@@ -555,7 +557,8 @@
    "success",
    "unauthenticated",
    "forbidden",
-   "missing"
+   "missing",
+   "conflict"
   ],
   "getVehicleFleetSummary": [
    "success",
@@ -818,7 +821,8 @@
    "unauthenticated",
    "forbidden",
    "invalid",
-   "missing"
+   "missing",
+   "conflict"
   ],
   "quoteFare": [
    "success",

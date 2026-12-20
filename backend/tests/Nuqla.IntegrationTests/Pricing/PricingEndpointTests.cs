@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
 using Nuqla.Infrastructure.Persistence;
@@ -45,6 +46,8 @@ public sealed class PricingEndpointTests
             captain = Token("captain");
             db.Add(new FareTariff(id, zone, category, 1, 100, 200, 60, 0, 30, 15000, 1250, now, true));
             db.Add(new FareTariff(id, zone, category, 2, 300, 200, 60, 0, 30, 15000, 1250, now.AddMinutes(1), true));
+            // Staff list only the tariffs they may reach: here one exact grant.
+            db.Add(new ResourceGrant(readerId, "prc-01.listPricing", "tariff", id, Guid.NewGuid(), now));
             await services.GetRequiredService<IUnitOfWork>().SaveAsync(default);
         }
 

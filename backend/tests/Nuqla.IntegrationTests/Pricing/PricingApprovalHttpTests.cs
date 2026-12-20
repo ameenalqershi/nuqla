@@ -142,7 +142,8 @@ public sealed class PricingApprovalHttpTests
             Assert.Equal((input, owner.Id, "owner"), (waiting.PendingChange!.Input, waiting.PendingChange.RequesterId, waiting.PendingChange.RequesterName));
             Assert.Equal("Sanaa", waiting.ZoneName);
             Assert.Null((await Rule(reader)).PendingChange);
-            Assert.Null((await Rule(foreign)).PendingChange);
+            // Staff of another city do not even see the tariff.
+            Assert.Empty((await Ok<PricingRulePage>(Send(HttpMethod.Get, "", foreign))).Items);
             await Refused(403, Send(HttpMethod.Put, rule, owner, input, 1));
             await Refused(403, Send(HttpMethod.Put, rule, foreign, input, 1));
             await Refused(403, Send(HttpMethod.Put, rule, second, input with { CommissionBasisPoints = 1300 }, 1));

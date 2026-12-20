@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Pricing;
+using Nuqla.Infrastructure.Authorization;
 using Nuqla.Domain.Pricing;
 using Nuqla.Infrastructure.Persistence;
 
@@ -26,9 +27,13 @@ public sealed class PricingRepository(NuqlaDbContext db) : IPricingRepository
         return candidates.SingleOrDefault();
     }
 
-    public async Task<IReadOnlyList<FareTariff>> ListLatestAsync(Guid? after, int take, CancellationToken ct) =>
-        await Tariffs.Where(x => !Tariffs.Any(y => y.Id == x.Id && y.Version > x.Version) &&
+    public async Task<IReadOnlyList<FareTariff>> ListLatestAsync(Guid actor, string permission, DateTimeOffset now,
+        Guid? after, int take, CancellationToken ct)
+    {
+        var scope = StaffScope.Resources(db, actor, permission, "tariff", now);
+        return await Tariffs.Where(x => scope.Contains(x.Id) && !Tariffs.Any(y => y.Id == x.Id && y.Version > x.Version) &&
             (after == null || x.Id.CompareTo(after.Value) > 0)).OrderBy(x => x.Id).Take(take).ToListAsync(ct);
+    }
 
     public Task<FareQuote?> FindQuoteAsync(Guid riderId, Guid quoteId, CancellationToken ct) =>
         db.Set<FareQuote>().AsNoTracking().SingleOrDefaultAsync(x => x.RiderId == riderId && x.Id == quoteId, ct);
