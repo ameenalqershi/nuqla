@@ -741,6 +741,15 @@
         "tools/test-agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
+    },
+    {
+      "issue": 106,
+      "agent": "codex-finance-adversarial-20261220",
+      "paths": [
+        "backend/tests/Nuqla.IntegrationTests/AdversarialFinance",
+        "docs/quality/finance-adversarial-20261220.md"
+      ],
+      "claimedAt": "2026-12-20T02:10:07.972Z"
     }
   ]
 }
