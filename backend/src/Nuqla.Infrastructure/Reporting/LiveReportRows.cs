@@ -92,9 +92,10 @@ public sealed partial class LiveReportSource : IReportRows
         var rows = await trips.Where(t => t.CashConfirmedAt >= s.From && t.CashConfirmedAt < s.To).OrderBy(t => t.Id).Take(Limit)
             .Select(t => new { t.Id, At = t.CashConfirmedAt!.Value, Gross = t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value),
                 Commission = t.FinalCommissionMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value), Cash = true }).ToListAsync(ct);
-        rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= s.From && e.RecordedAt < s.To && trips.Any(t => t.Id == e.TripId))
-            .OrderBy(e => e.TripId).Take(Limit)
-            .Select(e => new { Id = e.TripId, At = e.RecordedAt, Gross = e.GrossMinor, Commission = e.CommissionMinor, Cash = false }).ToListAsync(ct));
+        rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= s.From && e.RecordedAt < s.To)
+            .Join(trips, e => e.TripId, t => t.Id, (e, t) => new { Id = e.TripId, At = e.RecordedAt, Gross = e.GrossMinor - Math.Min(t.DiscountMinor, e.GrossMinor),
+                Commission = e.CommissionMinor - Math.Min(t.DiscountMinor, e.GrossMinor), Cash = false })
+            .OrderBy(e => e.Id).Take(Limit).ToListAsync(ct));
         var refunds = await db.Set<PaymentOperation>().AsNoTracking().Where(p => p.Kind == PaymentKind.Refund && p.Status == PaymentStatus.Succeeded &&
             p.UpdatedAt >= s.From && p.UpdatedAt < s.To && trips.Any(t => t.Id == p.TripId)).OrderBy(p => p.Id).Take(Limit)
             .Select(p => new { Id = p.TripId, At = p.UpdatedAt, p.AmountMinor }).ToListAsync(ct);

@@ -7,13 +7,14 @@ using Nuqla.Application.Promotions;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Promotions;
 using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Support;
 
 namespace Nuqla.Infrastructure.Promotions;
 
 /// <summary>A new rider names who invited them, and the inviter earns one personal discount after the new
-/// rider's first completed trip. No amount is set until staff set one, and then it counts from that moment.</summary>
+/// rider's first completed trip, usable in the city of that trip. No amount is set until staff set one, and then it counts from that moment.</summary>
 public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipant attribution, ReferralReadService own, TimeProvider clock, InvitationTerms terms, IServiceSettings? settings = null)
 {
     private static readonly TimeSpan Lookback = TimeSpan.FromDays(2);
@@ -38,17 +39,21 @@ public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipa
         if (settings is null) return 0;
         var now = clock.GetUtcNow(); var since = now - Lookback; var issued = 0;
         var due = await db.Set<ReferralAttribution>().AsNoTracking().Where(a => !db.Set<VersionedPromotion>().Any(p => p.Id == a.ReferredId))
-            .Select(a => new { a.ReferrerId, a.ReferredId, First = db.Set<TripLifecycle>().Where(t => t.RiderId == a.ReferredId && t.Status == TripLifecycleStatus.Completed).Min(t => t.CompletedAt) })
+            .Select(a => new { a.ReferrerId, a.ReferredId, First = db.Set<TripLifecycle>().Where(t => t.RiderId == a.ReferredId && t.Status == TripLifecycleStatus.Completed).Min(t => t.CompletedAt),
+                // The reward belongs to the city where the invited friend finished that first trip.
+                City = db.Set<TripLifecycle>().Where(t => t.RiderId == a.ReferredId && t.Status == TripLifecycleStatus.Completed).OrderBy(t => t.CompletedAt).ThenBy(t => t.Id)
+                    .Select(t => db.Set<ServiceZoneRow>().Where(z => z.Id == t.ZoneId).Select(z => (Guid?)z.CityId).FirstOrDefault()).FirstOrDefault() })
             .Where(a => a.First >= since).OrderBy(a => a.First).Take(100).ToListAsync(ct);
         foreach (var row in due)
         {
+            if (row.City is not { } city) continue;
             if (ServiceSettings.Amount(await settings.ReadAsync(ServiceSettings.InvitationReward, row.First, ct)) is not { } amount) continue;
             await using var tx = await new EfUnitOfWork(db).BeginAsync(PromotionCatalogService.CatalogLock, ct);
             if (await db.Set<VersionedPromotion>().AnyAsync(p => p.Id == row.ReferredId, ct)) continue;
             var code = "GIFT" + Convert.ToHexString(RandomNumberGenerator.GetBytes(5));
             var start = now.AddTicks(-(now.UtcTicks % 10));
             db.Add(new VersionedPromotion(new PromotionTerms(row.ReferredId, code, "مكافأة دعوة صديق", start, start.AddDays(terms.RewardDays), true,
-                DiscountKind.Fixed, PromotionEligibility.All, null, amount, null, 1, 1), owner: row.ReferrerId));
+                DiscountKind.Fixed, PromotionEligibility.All, null, amount, null, 1, 1, city), owner: row.ReferrerId));
             var store = new SupportNoticeStore(db);
             if (await store.GetActivePreferencesAsync(row.ReferrerId, ct) is { } p)
             {

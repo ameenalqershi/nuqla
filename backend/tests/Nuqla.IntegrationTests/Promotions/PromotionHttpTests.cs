@@ -44,8 +44,9 @@ public sealed class PromotionHttpTests
     private static readonly Guid Session = Guid.NewGuid();
     private static readonly Guid Quote = Guid.NewGuid();
     private static readonly Guid Campaign = Guid.NewGuid();
+    private static readonly Guid City = Guid.NewGuid(), Zone = Guid.NewGuid();
     private static PromotionInput Input => new("CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
-        true, "percentage", "all", 5000);
+        true, "percentage", "all", City, 5000);
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
 
     // Test-only identities, never registered by production composition.
@@ -85,12 +86,18 @@ public sealed class PromotionHttpTests
         public bool ReturnInvisibleCatalogRow { get; set; }
         public bool ReturnInconsistentCouponCounts { get; set; }
         public bool ReturnInvalidReferralUrl { get; set; }
-        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct, Guid? rider = null) =>
+        // The staff member of these tests holds the one city.
+        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? visibleAt, Guid? after, int take, CancellationToken ct,
+            Guid? rider = null, PromotionStaffScope? staff = null) =>
             Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => ReturnInvisibleCatalogRow || visibleAt is null ||
                 (x.Enabled && x.ValidFrom <= visibleAt && x.ValidTo > visibleAt))
                 .Where(x => after is null || x.Id.CompareTo(after.Value) > 0).OrderBy(x => x.Id).Take(take).ToArray());
         public Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Rows.SingleOrDefault(x => x.Id == id));
+        public Task<bool> ReachesAsync(PromotionStaffScope staff, Guid promotionId, CancellationToken ct) =>
+            Task.FromResult(Rows.Any(x => x.Id == promotionId && x.CityId == City));
+        public Task<IReadOnlyList<Guid>> CitiesAsync(Guid actorId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Guid>>(actorId == Staff ? [City] : []);
         public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct) =>
             Task.FromResult(Rows.Any(x => x.Code == code && x.Id != exceptId));
         public void Add(VersionedPromotion promotion) => Rows.Add(promotion);
@@ -99,7 +106,8 @@ public sealed class PromotionHttpTests
             var p = Rows.SingleOrDefault(x => x.Code == code);
             return Task.FromResult(p is null ? null : new CouponCheckSnapshot(p.Terms,
                 new CouponAccountFacts(riderId, 0, 0, ReturnInconsistentCouponCounts ? 1 : 0),
-                quoteId == Quote && riderId == Rider ? new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1000, "YER", false) : null, false));
+                quoteId == Quote && riderId == Rider ? new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1000, "YER", false, Zone) : null, false,
+                quoteId == Quote && riderId == Rider ? City : null));
         }
         public Task<ReferralProfile?> ReadAsync(Guid riderId, CancellationToken ct) =>
             Task.FromResult(riderId == Rider ? new ReferralProfile(Rider, "REF", ReturnInvalidReferralUrl ? "http://example.invalid/r" : "https://example.invalid/r") : null);
@@ -253,7 +261,7 @@ public sealed class PromotionHttpTests
     {
         await using var host = await Host.StartAsync();
         host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "CODE", "Offer",
-            Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, null, null)));
+            Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, null, null, City)));
         const string path = "/api/v1/coupons/check";
         host.Login("captain");
         Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.PostAsJsonAsync(path, new CouponCheck("CODE", Quote))).StatusCode);
@@ -274,10 +282,10 @@ public sealed class PromotionHttpTests
         host.Login("rider");
         host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "CODE", "Offer",
             Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage, PromotionEligibility.All,
-            5000, null, null, null, null)));
+            5000, null, null, null, null, City)));
         host.Data.Rows.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "HIDDEN", "Hidden",
             Now.AddDays(-1), Now.AddDays(1), false, DiscountKind.Percentage, PromotionEligibility.All,
-            5000, null, null, null, null)));
+            5000, null, null, null, null, City)));
 
         async Task AssertUnavailable(HttpResponseMessage response)
         {
@@ -400,6 +408,8 @@ public sealed class PromotionHttpTests
                 var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
                 await using var ddl = new NpgsqlCommand(db.Database.GenerateCreateScript(), connection);
                 await ddl.ExecuteNonQueryAsync();
+                // The staff member of this host works in the offer's city.
+                await Coverage.PromotionCityData.AssignAsync(db, Staff, City);
             }
             await app.StartAsync();
             using var client = app.GetTestClient();
@@ -552,7 +562,9 @@ public sealed class PromotionHttpTests
 
                 db.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "ACTUALREAD", "Offer",
                     Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
-                    PromotionEligibility.All, 5000, null, null, 10, 1)));
+                    PromotionEligibility.All, 5000, null, null, 10, 1, City)));
+                // The quotes start in a zone of the offer's city.
+                await Coverage.PromotionCityData.AddZoneAsync(db, tariff.ZoneId, City);
                 db.AddRange(
                     new IncentiveCampaign(campaignId, "Assigned", Now.AddDays(-1), Now.AddDays(1), 2, 1000),
                     new IncentiveCampaign(otherCampaignId, "Other", Now.AddDays(-1), Now.AddDays(1), 2, 2000),
@@ -625,7 +637,7 @@ public sealed class PromotionHttpTests
                 Assert.Null(await guard.StageAsync(actor, price, bookingId, false, default));
                 var binding = await sp.GetRequiredService<PersistedCouponBookingParticipant>().BindForIssueAsync(
                     actor, new TrustedCouponQuote(price.Id, price.RiderId, price.AmountMinorUnits,
-                        price.Currency, price.ExpiresAt), input.Code, default);
+                        price.Currency, price.ExpiresAt, price.ZoneId), input.Code, default);
                 Assert.Equal(500, binding.DiscountMinor);
                 await db.SaveChangesAsync();
                 var error = await Assert.ThrowsAsync<AppFault>(() =>

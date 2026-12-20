@@ -390,7 +390,7 @@ public sealed class SupportHttpTests
                         100, 200, 60, 0, 30, 10000, 1250, Now, true);
                     var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "SUPPORTSERIAL", "Preserved promotion",
                         Now.AddDays(-1), Now.AddDays(1), true, DiscountKind.Percentage,
-                        PromotionEligibility.All, 1000, null, null, 3, null));
+                        PromotionEligibility.All, 1000, null, null, 3, null, Guid.NewGuid()));
                     // The offer is written as the older server wrote it, before personal offers existed.
                     await db.Database.ExecuteSqlInterpolatedAsync($"""
                         INSERT INTO promotions.catalog ("Id","Code","Title","ValidFrom","ValidTo","Enabled","Kind","Eligibility","BasisPoints","TotalQuota","Version")

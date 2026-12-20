@@ -16,6 +16,11 @@ final class PromotionDesk extends ChangeNotifier {
   bool _disposed = false, busy = false, loaded = false;
   String? error;
   List<Promotion> offers = const [];
+  /// The cities where this staff member may create an offer, as the server listed them:
+  /// their own city, or every city for the owner. Empty for riders.
+  List<String> cities = const [];
+  /// The names of those cities, read with the offers; a city missing here is shown unnamed.
+  Map<String, String> cityNames = const {};
   Incentive? goal;
   CaptainPerformance? performance;
   Referral? invitation;
@@ -33,19 +38,41 @@ final class PromotionDesk extends ChangeNotifier {
 
   Future<bool> loadOffers() async => canRead && await _run((api) async {
     final all = <Promotion>[];
+    List<String>? places;
     String? cursor;
     do {
       final page = await api.listPromotions(cursor: cursor, limit: 100);
       if (page.nextCursor != null && page.nextCursor == cursor) throw const FormatException('Repeated promotion cursor');
       all.addAll(page.items);
+      places ??= page.cityIds;
       cursor = page.nextCursor;
     } while (cursor != null);
+    final names = <String, String>{};
+    if (may('cus-02.listCities') && (places?.isNotEmpty ?? false)) {
+      // Names only help staff choose; the offers still open when they cannot be read.
+      try {
+        String? next;
+        do {
+          final page = await api.listCities(cursor: next, limit: 100);
+          if (page.nextCursor != null && page.nextCursor == next) break;
+          for (final c in page.items) { names[c.id] = c.name; }
+          next = page.nextCursor;
+        } while (next != null);
+      } on ApiException catch (_) {}
+    }
     // Running offers first, then the newest.
     final now = appClock.now().toUtc();
     int rank(Promotion p) => !p.validTo.isAfter(now) ? 2 : p.enabled ? 0 : 1;
     all.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : b.validFrom.compareTo(a.validFrom));
-    return () { offers = List.unmodifiable(all); loaded = true; };
+    return () { offers = List.unmodifiable(all); cities = List.unmodifiable(places ?? const <String>[]); cityNames = Map.unmodifiable(names); loaded = true; };
   });
+
+  /// Where a new offer goes: a staff member of one city uses that city, the owner the first city listed.
+  /// Null when the staff member may not place an offer anywhere.
+  String? get newOfferCity => cities.firstOrNull;
+
+  /// The name staff read for [id].
+  String cityName(String id) => cityNames[id] ?? 'مدينة غير مسمّاة';
 
   Future<bool> loadGoal() async => _role('captain') && await _run((api) async {
     final page = await api.listIncentives(limit: 1);
@@ -159,7 +186,7 @@ final class PromotionDesk extends ChangeNotifier {
     final value = auth.busy || auth.restoring ? null : auth.session;
     if (_disposed || identical(value, _session)) return;
     _session = value; ++_generation;
-    offers = const []; loaded = false; goal = null; invitation = null; code = null; _discounts.clear(); _sent = null; busy = false; error = null;
+    offers = const []; cities = const []; cityNames = const {}; loaded = false; goal = null; invitation = null; code = null; _discounts.clear(); _sent = null; busy = false; error = null;
     notifyListeners();
   }
 

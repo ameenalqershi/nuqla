@@ -487,7 +487,7 @@ public sealed class CoordinatedFareStorageTests
             var booking=new BookingRequest(quote.Id,InitialCashPolicy.MethodId,io.Pickup,io.Destination);
             if(coupon)
             {
-                await Promotions.CouponJourneyChecks.OfferAsync(app.Services,client,operatorAccount.Id,token,quote,now,
+                await Promotions.CouponJourneyChecks.OfferAsync(app.Services,client,token,quote,now,
                     changed=>Book(booking with{CouponCode=changed.Code,CouponDiscount=changed.Discount},Guid.NewGuid().ToString("N"),token));
                 booking=booking with{CouponCode=Promotions.CouponJourneyChecks.Code,CouponDiscount=new(98,"YER")};
             }

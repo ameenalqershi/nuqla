@@ -149,18 +149,24 @@ internal static class C4TripWorld
 }
 
 /// <summary>Round four, the meter's edges: the configured maximum duration and sample cap (TripMeter.Observe
-/// and TripMeteringAuthority, both fail closed), the per-fix accuracy limit during the ride, the booked tariff
+/// and TripMeteringAuthority never meter past them; since round five the trip falls back to the booked estimate), the per-fix accuracy limit during the ride, the booked tariff
 /// revision against a later revision, and the peak multiplier at completion. Every effect is read back from the
 /// database and the API.</summary>
 public sealed class C4TripMeterEdgeTests
 {
-    private static async Task AssertNotCompleted(C3TripWorld w)
+    /// <summary>Since round five an invalidated meter no longer traps the trip: completion at the destination
+    /// bills exactly the booked quote and commission, with no sealed evidence and no payment operation.</summary>
+    private static async Task AssertCompletedAtEstimate(C3TripWorld w)
     {
         var t=await w.Lifecycle();
-        Assert.Equal((TripLifecycleStatus.InProgress,4L),(t.Status,t.Version));
-        Assert.Null(t.FinalFareMinor);Assert.Null(t.CompletedAt);Assert.Null(t.CompletionEvidenceId);
+        Assert.Equal((TripLifecycleStatus.Completed,5L,(TripFareBasis?)TripFareBasis.Estimated),(t.Status,t.Version,t.FareBasis));
+        Assert.Equal((t.QuotedFareMinor,t.QuotedCommissionMinor),(t.FinalFareMinor!.Value,t.FinalCommissionMinor!.Value));
+        Assert.Null(t.CompletionEvidenceId);
+        var meter=(await w.Meter())!;
+        Assert.True(meter.Invalidated);Assert.Null(meter.SealedAt);
         Assert.Equal(0,await w.Read(db=>db.Set<PaymentOperation>().CountAsync(p=>p.TripId==w.Trip)));
-        await w.Expect(409,"captain","GET",w.T+"/financial-summary",code:"state_conflict");
+        var summary=JsonDocument.Parse(await w.Expect(200,"captain","GET",w.T+"/financial-summary")).RootElement;
+        Assert.Equal(t.QuotedFareMinor,summary.GetProperty("fare").GetProperty("minorUnits").GetInt64());
     }
 
     /// <summary>MeterMaximumDurationSeconds is the shortest allowed by MeteredTripPolicy.Validate (60 s).
@@ -183,25 +189,39 @@ public sealed class C4TripMeterEdgeTests
         Assert.NotNull((await w.Meter())!.SealedAt);
     }
 
-    /// <summary>TripMeteringAuthority refuses to seal when now - StartedAt exceeds the maximum duration, even
-    /// with a valid meter and a fresh destination fix; a later fix past the maximum invalidates the meter for good.</summary>
+    /// <summary>Rewritten to the owner-approved rule (round five). The meter never seals a trip measured past the
+    /// maximum duration, and a fix recorded past it invalidates the meter; the trip is no longer trapped: completion
+    /// at the destination with a fresh fix falls back to the booked estimate.</summary>
     [PostgresFact]
-    public async Task A_trip_over_the_meter_maximum_duration_is_never_completed_and_charges_nothing()
+    public async Task A_trip_over_the_meter_maximum_duration_is_not_metered_and_completes_at_the_booked_estimate()
     {
         await using var w=await C4TripWorld.CreateAsync("dur61",s=>s["CashCycle:MeterMaximumDurationSeconds"]="60");
         await w.StartAsync();
         await C4TripWorld.DriveAsync(w,4,15);
-        // The last fix is at +60 s (fresh, at the destination), but completion is asked at +61 s.
-        w.Clock.Now=w.Clock.Now.AddSeconds(1);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
         var meter=(await w.Meter())!;
         Assert.False(meter.Invalidated);Assert.Null(meter.SealedAt);Assert.Equal(5,meter.Samples);
-        // A new fix recorded past the maximum invalidates the meter; no later completion can bill it.
+        // A new fix recorded past the maximum invalidates the meter; it is never sealed.
+        w.Clock.Now=w.Clock.Now.AddSeconds(1);
         await w.FixOk(C3TripWorld.Destination);
         meter=(await w.Meter())!;
         Assert.True(meter.Invalidated);Assert.Equal(5,meter.Samples);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
-        await AssertNotCompleted(w);
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
+        await AssertCompletedAtEstimate(w);
+        Assert.Equal(61,(await w.Lifecycle()).ActualDurationSeconds);
+    }
+
+    /// <summary>Completion asked past the maximum duration with a still-valid meter and a fresh destination fix
+    /// (recorded at +60 s, asked at +61 s): not sealed, completes at the booked estimate.</summary>
+    [PostgresFact]
+    public async Task Completion_asked_after_the_meter_maximum_duration_falls_back_to_the_booked_estimate()
+    {
+        await using var w=await C4TripWorld.CreateAsync("dur61b",s=>s["CashCycle:MeterMaximumDurationSeconds"]="60");
+        await w.StartAsync();
+        await C4TripWorld.DriveAsync(w,4,15);
+        w.Clock.Now=w.Clock.Now.AddSeconds(1);
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
+        await AssertCompletedAtEstimate(w);
+        Assert.Equal(C4TripWorld.ExpectedMillimeters(4)/1000,(await w.Lifecycle()).ActualDistanceMeters);
     }
 
     /// <summary>TripMeter.Observe: Samples (the start anchor counts as one) may reach MeterMaximumSamples; a fix
@@ -220,8 +240,10 @@ public sealed class C4TripMeterEdgeTests
         Assert.Equal((meters,C3TripWorld.ExpectedFare(meters,80).Fare),(t.ActualDistanceMeters!.Value,t.FinalFareMinor!.Value));
     }
 
+    /// <summary>Rewritten to the owner-approved rule (round five): the meter is still invalidated, completion
+    /// at the destination falls back to the booked estimate instead of being refused.</summary>
     [PostgresFact]
-    public async Task A_fix_beyond_the_meter_sample_cap_invalidates_the_meter_and_completion_is_refused()
+    public async Task A_fix_beyond_the_meter_sample_cap_invalidates_the_meter_and_completion_falls_back_to_the_estimate()
     {
         await using var w=await C4TripWorld.CreateAsync("cap4",s=>s["CashCycle:MeterMaximumSamples"]="4");
         await w.StartAsync();
@@ -234,12 +256,13 @@ public sealed class C4TripMeterEdgeTests
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Destination);
         meter=(await w.Meter())!;
         Assert.True(meter.Invalidated);Assert.Equal(4,meter.Samples);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
-        await AssertNotCompleted(w);
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
+        await AssertCompletedAtEstimate(w);
     }
 
     /// <summary>A fix whose accuracy is worse than MeterMaximumAccuracyMeters (10 m) but within the location
-    /// limit (50 m) is accepted as a location yet permanently invalidates the meter. 10 m exactly is allowed.</summary>
+    /// limit (50 m) is accepted as a location yet permanently invalidates the meter. 10 m exactly is allowed.
+    /// Rewritten to the owner-approved rule (round five): completion then falls back to the booked estimate.</summary>
     [PostgresFact]
     public async Task A_fix_with_accuracy_worse_than_the_meter_limit_during_the_ride_invalidates_the_meter_for_good()
     {
@@ -256,8 +279,9 @@ public sealed class C4TripMeterEdgeTests
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Between(0.75));
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Destination);
         Assert.Equal((true,2,billed),((await w.Meter())!.Invalidated,(await w.Meter())!.Samples,(await w.Meter())!.DistanceMillimeters));
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
-        await AssertNotCompleted(w);
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
+        await AssertCompletedAtEstimate(w);
+        Assert.Equal(billed/1000,(await w.Lifecycle()).ActualDistanceMeters);
     }
 
     /// <summary>TripLifecycle.MarkCompleted prices with the trip's booked tariff revision (TariffId+TariffVersion);

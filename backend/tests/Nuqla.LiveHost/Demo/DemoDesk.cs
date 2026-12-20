@@ -6,17 +6,18 @@ internal sealed partial class DemoStory
 {
     private async Task PromotionsAsync()
     {
-        async Task Offer(string code, string title, int? percent, long? amount, int from, int until, string who = "all", bool enabled = true, long? most = null) =>
+        // Every offer belongs to one city; most run in the capital, one in Aden.
+        async Task Offer(string code, string title, int? percent, long? amount, int from, int until, string who = "all", bool enabled = true, long? most = null, int city = 0) =>
             await owner.Post("promotions", new JsonObject
             {
-                ["code"] = code, ["title"] = title, ["discountKind"] = percent is null ? "fixed" : "percentage", ["eligibility"] = who, ["enabled"] = enabled,
+                ["code"] = code, ["cityId"] = DemoWorld.Cities[city].Id, ["title"] = title, ["discountKind"] = percent is null ? "fixed" : "percentage", ["eligibility"] = who, ["enabled"] = enabled,
                 ["discountBasisPoints"] = percent * 100, ["discountAmount"] = amount is { } a ? System.Text.Json.JsonSerializer.SerializeToNode(Yer(a)) : null,
                 ["maximumDiscount"] = most is { } m ? System.Text.Json.JsonSerializer.SerializeToNode(Yer(m)) : null,
                 ["validFrom"] = started.AddDays(from), ["validTo"] = started.AddDays(until),
             }.Where(p => p.Value is not null).Aggregate(new JsonObject(), (all, p) => { all[p.Key] = p.Value!.DeepClone(); return all; }));
         await Offer("NUQLA20", "خصم 20% على رحلتك", 20, null, 0, size.Days + 30, most: 500);
         await Offer("AHLAN", "أهلًا بك: 300 ريال على أول رحلة", null, 300, 0, size.Days + 60, "firstTrip");
-        await Offer("WEEKEND10", "خصم نهاية الأسبوع", 10, null, 0, size.Days + 10, most: 400);
+        await Offer("WEEKEND10", "خصم نهاية الأسبوع", 10, null, 0, size.Days + 10, most: 400, city: 1);
         await Offer("OPENING", "عرض الافتتاح", 30, null, 0, Math.Max(1, size.Days / 3), most: 800);
         await Offer("RAMADAN", "عرض رمضان القادم", 15, null, size.Days + 40, size.Days + 70);
         await Offer("STOPPED", "عرض أوقفته الإدارة", 25, null, 0, size.Days + 30, enabled: false);

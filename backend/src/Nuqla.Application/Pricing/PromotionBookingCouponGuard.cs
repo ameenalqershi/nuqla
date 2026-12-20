@@ -19,7 +19,7 @@ public sealed class PromotionBookingCouponGuard(ICouponQuoteBindingStore binding
         if (binding is null || !requireCoupon)
             throw new AppFault(409, "state_conflict", "يلزم استخدام مسار الحجز المطابق لارتباط القسيمة");
         var redemption = await coupons.RedeemForBookingAsync(actor,
-            new TrustedCouponQuote(quote.Id, quote.RiderId, quote.AmountMinorUnits, quote.Currency, quote.ExpiresAt),
+            new TrustedCouponQuote(quote.Id, quote.RiderId, quote.AmountMinorUnits, quote.Currency, quote.ExpiresAt, quote.ZoneId),
             bookingId, ct);
         return new(redemption.QuoteId, redemption.RiderId, redemption.BookingId,
             redemption.GrossFareMinor, redemption.DiscountMinor);

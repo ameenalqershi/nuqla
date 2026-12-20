@@ -18,6 +18,7 @@ public static class PromotionConfiguration
             t.HasCheckConstraint("ck_promotion_code_title", "length(trim(\"Code\")) > 0 AND length(trim(\"Title\")) > 0");
             t.HasCheckConstraint("ck_promotion_eligibility", "\"Eligibility\" IN ('All','FirstTrip')");
             t.HasCheckConstraint("ck_promotion_discount", "(\"Kind\" = 'Percentage' AND \"BasisPoints\" IS NOT NULL AND \"BasisPoints\" BETWEEN 1 AND 10000 AND \"FixedMinor\" IS NULL) OR (\"Kind\" = 'Fixed' AND \"BasisPoints\" IS NULL AND \"FixedMinor\" IS NOT NULL AND \"FixedMinor\" > 0)");
+            t.HasCheckConstraint("ck_promotion_city", "\"CityId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
             t.HasCheckConstraint("ck_promotion_limits", "(\"MaximumMinor\" IS NULL OR \"MaximumMinor\" > 0) AND (\"TotalQuota\" IS NULL OR \"TotalQuota\" > 0) AND (\"PerActorQuota\" IS NULL OR \"PerActorQuota\" > 0)");
         });
         p.HasKey(x => x.Id);
@@ -30,6 +31,7 @@ public static class PromotionConfiguration
         p.Property(x => x.Version).IsConcurrencyToken();
         p.HasIndex(x => x.Code).IsUnique();
         p.HasIndex(x => x.OwnerId);
+        p.HasIndex(x => x.CityId);
         p.HasIndex(x => new { x.Enabled, x.ValidFrom, x.ValidTo });
 
         var r = model.Entity<CouponRedemption>();

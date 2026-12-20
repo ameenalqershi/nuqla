@@ -4,7 +4,9 @@ namespace Nuqla.Domain.Trips;
 
 /// <summary>Durable bounded aggregate, not a historical location trail.
 /// Sequence and timestamp bind each segment to the previous accepted latest
-/// location; missing/invalid coverage permanently invalidates the meter.
+/// location. A gap longer than the policy is bridged with the straight line
+/// between the two fixes when that line is still physically plausible, and
+/// counted; any other missing/invalid coverage permanently invalidates the meter.
 /// No coordinates or device secrets are copied into this record.</summary>
 public sealed class TripMeter
 {
@@ -23,6 +25,10 @@ public sealed class TripMeter
     public long DistanceMillimeters {get;private set;}
     public int Samples {get;private set;}
     public bool Invalidated {get;private set;}
+    /// <summary>How many gaps over the policy's maximum were billed as a straight line.</summary>
+    public int BridgedGaps {get;private set;}
+    /// <summary>When the last bridged gap closed (the fix that ended it).</summary>
+    public DateTimeOffset? LastGapBridgedAt {get;private set;}
     public DateTimeOffset? SealedAt {get;private set;}
 
     public TripMeter(TripLifecycle trip,Guid vehicle,Guid policy,long policyVersion,string policyHash,
@@ -60,16 +66,21 @@ public sealed class TripMeter
         // uncertainty of both accepted readings. Conservative lower bound
         // avoids adding GPS jitter to the billed distance.
         var lower=Math.Max(0,distance-previous.AccuracyMeters-current.AccuracyMeters);
-        if(elapsed<=0||elapsed>maximumGapSeconds||!double.IsFinite(lower)||lower/elapsed>maximumSpeed)
+        if(elapsed<=0||!double.IsFinite(lower)||lower/elapsed>maximumSpeed)
         {Invalidate();return;}
+        // A longer gap at a plausible speed is bridged: the same conservative
+        // straight line is billed, never a guessed road distance.
+        var bridged=elapsed>maximumGapSeconds;
         try
         {
             // A segment beginning before the verified start is not billed.
             DistanceMillimeters=checked(DistanceMillimeters+(previous.RecordedAt<StartedAt?0:(long)Math.Floor(lower*1000)));
             Samples=checked(Samples+1);
+            if(bridged)BridgedGaps=checked(BridgedGaps+1);
         }
         catch(OverflowException){Invalidate();return;}
         LastRecordedAt=current.RecordedAt;LastSequence=current.Sequence;
+        if(bridged)LastGapBridgedAt=current.RecordedAt;
     }
     public MeteredCompletionEvidence Seal(TripLifecycle trip,LocationObservation latest,bool peak,DateTimeOffset now)
     {

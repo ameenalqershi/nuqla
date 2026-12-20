@@ -5,9 +5,12 @@ using Nuqla.Domain.Promotions;
 
 namespace Nuqla.Application.Promotions;
 
+/// <summary>ZoneId is the quoted trip's pickup zone.</summary>
 public sealed record CouponQuoteFacts(Guid QuoteId, Guid OwnerId, DateTimeOffset ExpiresAt,
-    long FareMinor, string Currency, bool AlreadyRedeemed);
-public sealed record CouponCheckSnapshot(PromotionTerms Terms, CouponAccountFacts Account, CouponQuoteFacts? Quote, bool FirstTripAlreadyClaimed);
+    long FareMinor, string Currency, bool AlreadyRedeemed, Guid ZoneId);
+/// <summary>TripCityId is the city of the quote's pickup zone; null without a quote or for an unknown zone.</summary>
+public sealed record CouponCheckSnapshot(PromotionTerms Terms, CouponAccountFacts Account, CouponQuoteFacts? Quote,
+    bool FirstTripAlreadyClaimed, Guid? TripCityId);
 
 /// <summary>Read consistent authoritative promotion, rider, trip and quote facts. Never use client prices.
 /// Quote-less checks omit Quote; quote-specific reads must not disclose another rider's quote.
@@ -46,7 +49,7 @@ public sealed class CouponCheckService(ICouponCheckReader reader, TimeProvider c
             decision = CouponPolicy.Evaluate(snapshot.Terms, code,
                 new CouponContext(actor.Id, quote.QuoteId, quote.OwnerId, PromotionTimestamp.Persisted(quote.ExpiresAt), quote.FareMinor,
                     snapshot.Account.CompletedTrips, snapshot.Account.TotalRedemptions,
-                    snapshot.Account.ActorRedemptions, quote.AlreadyRedeemed), now, rounding);
+                    snapshot.Account.ActorRedemptions, quote.AlreadyRedeemed, snapshot.TripCityId), now, rounding);
         }
         if (decision.Eligible && snapshot.Terms.Eligibility == PromotionEligibility.FirstTrip && snapshot.FirstTripAlreadyClaimed)
             return new CouponResult(false, ReasonCode: "coupon_ineligible");

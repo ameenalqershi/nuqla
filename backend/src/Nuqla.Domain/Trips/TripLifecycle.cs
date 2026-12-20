@@ -52,6 +52,8 @@ public sealed class TripLifecycle
     public bool? FinalPeakApplies { get; private set; }
     public long? FinalFareMinor { get; private set; }
     public long? FinalCommissionMinor { get; private set; }
+    /// <summary>Set at completion: metered, or the booked estimate when the meter could not be trusted.</summary>
+    public TripFareBasis? FareBasis { get; private set; }
     public DateTimeOffset? CashConfirmedAt { get; private set; }
     public string? CashConfirmationKeyHash { get; private set; }
     public long? CashConfirmationRequestVersion { get; private set; }
@@ -204,6 +206,36 @@ public sealed class TripLifecycle
         FinalPeakApplies = evidence.PeakApplies;
         FinalFareMinor = measured.AmountMinorUnits;
         FinalCommissionMinor = measured.CommissionMinorUnits;
+        FareBasis = TripFareBasis.Metered;
+        Apply(TripLifecycleStatus.Completed, version, timestamp);
+    }
+
+    /// <summary>Completes at exactly the fare and commission quoted and booked, when the
+    /// meter was invalidated or is unavailable. The assigned captain completes this way only
+    /// after the server verified the destination; control staff (captainId null) only for a
+    /// trip the server found stuck. Records the real elapsed time and the distance the meter
+    /// did measure, never a client price.</summary>
+    public void MarkCompletedAtEstimate(long expectedVersion, Guid? captainId,
+        TripCompletionEvidence evidence, DateTimeOffset at)
+    {
+        if (captainId is { } captain) RequireCaptain(captain);
+        ArgumentNullException.ThrowIfNull(evidence);
+        if (Status != TripLifecycleStatus.InProgress || StartedAt is not { } started ||
+            evidence.Basis != TripFareBasis.Estimated || evidence.MeasuredMeters < 0 ||
+            QuotedFareMinor < 0 || QuotedCommissionMinor < 0 || QuotedCommissionMinor > QuotedFareMinor)
+            throw new InvalidOperationException("An in-progress trip and estimated completion evidence required.");
+        var (version, timestamp) = Next(expectedVersion, at);
+        var seconds = Math.Floor((timestamp - started).TotalSeconds);
+        if (seconds < 0 || seconds > int.MaxValue) throw new InvalidOperationException("Elapsed trip time invalid.");
+        CompletedAt = timestamp;
+        CompletionEvidenceId = null;
+        CompletionPolicyId = evidence.PolicyId;
+        ActualDistanceMeters = evidence.MeasuredMeters;
+        ActualDurationSeconds = (int)seconds;
+        FinalPeakApplies = null;
+        FinalFareMinor = QuotedFareMinor;
+        FinalCommissionMinor = QuotedCommissionMinor;
+        FareBasis = TripFareBasis.Estimated;
         Apply(TripLifecycleStatus.Completed, version, timestamp);
     }
 

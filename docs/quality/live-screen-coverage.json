@@ -875,6 +875,8 @@
    ],
    "success": [
     "control_screens_test.dart: analytics, the demand forecast and the live fleet read an empty platform as empty",
+    "control_screens_test.dart: the owner reads every report, narrows the trips report to a city and a week, and reads it again",
+    "daily_actions_test.dart: a rider and a captain complete their profiles",
     "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
     "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
    ],
@@ -1813,13 +1815,15 @@
     "all_apps_test.dart: a rider saves the home address and finds it again",
     "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
     "daily_actions_test.dart: a rider names another place and copies the invitation link",
+    "daily_actions_test.dart: a running trip is shared, and staff can call both people",
     "money_desk_test.dart: four cash trips with the same rider raise one review, which staff decide without blocking anyone",
-    "rider_screens_test.dart: a whole taxi trip: shared on the way, back after the network drops, a receipt and a rating with stars",
+    "rider_screens_test.dart: a new rider has no notifications, and the location page leads to the pickup",
+    "rider_screens_test.dart: a search too short is refused, and one that finds nothing says so",
     "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason",
     "rider_screens_test.dart: from the menu the rider edits the profile, and a wrong email or emergency number is refused",
     "rider_screens_test.dart: the trip is in the history with its receipt, and its notice is read",
     "staff_desk_test.dart: a rider saves the work address as work, not as home",
-    "staff_desk_test.dart: an emergency on a running trip reaches staff, who assign and close it",
+    "trip_choices_test.dart: a family trip reaches the family car, and the captain reports the rider who never came",
     "trip_choices_test.dart: a taxi goes to the taxi, and the family car is never offered it",
     "trip_choices_test.dart: with no car near, the rider searches again once a captain is online"
    ],
@@ -2258,6 +2262,8 @@
     "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
    ],
    "success": [
+    "all_apps_test.dart: the owner publishes a discount and the rider applies it",
+    "rider_screens_test.dart: the invitation page shows the rider's own code from the server",
     "rider_screens_test.dart: with no vouchers yet, an empty or wrong discount code is refused",
     "trip_choices_test.dart: a code typed on screen 19 is checked by the server, and a wrong one is refused"
    ],
@@ -2351,7 +2357,6 @@
     "trip_choices_test.dart: staff move an accepted trip to another captain, who takes it"
    ],
    "success": [
-    "captain_screens_test.dart: with no offer, a captain reads his earnings; an offer the rider cancelled cannot be taken, and a refusal needs a reason",
     "rider_screens_test.dart: an unavailable way to pay and an offer left too long are refused; a search is cancelled with a reason"
    ],
    "error": []

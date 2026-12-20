@@ -77,7 +77,7 @@ public sealed class ReferralIncentiveTests
     public void QuoteLessEligibilityNeverPromisesAmount()
     {
         var terms = new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Start, Start.AddDays(1),
-            true, DiscountKind.Percentage, PromotionEligibility.FirstTrip, 1000, null, null, 5, 1);
+            true, DiscountKind.Percentage, PromotionEligibility.FirstTrip, 1000, null, null, 5, 1, Guid.NewGuid());
         var facts = new CouponAccountFacts(Guid.NewGuid(), 0, 0, 0);
         var preview = CouponPolicy.EvaluateEligibility(terms, "CODE", facts, Start);
         Assert.True(preview.Eligible);

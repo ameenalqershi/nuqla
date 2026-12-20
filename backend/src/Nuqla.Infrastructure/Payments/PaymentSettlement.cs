@@ -7,6 +7,7 @@ using Nuqla.Domain.Payments;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Domain.Wallets;
+using Nuqla.Infrastructure.Finance;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Support;
 using Nuqla.Infrastructure.Wallets;
@@ -83,7 +84,10 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         // The company bears any discount, so the captain's net never depends on it.
         var credit = operation.Kind == PaymentKind.Tip ? operation.AmountMinor : trip.FinalFareMinor!.Value - trip.FinalCommissionMinor!.Value;
         if (credit > 0) await wallet.PostAsync(WalletPostingKind.Earning, operation.Id, trip.CaptainId!.Value, credit, ct);
-        if (operation.Kind == PaymentKind.Fare) await TipAutomaticallyAsync(operation, now, ct);
+        if (operation.Kind != PaymentKind.Fare) return;
+        // A captured fare is revenue at once, as a confirmed cash trip is: no staff step in between.
+        await FinanceService.RecordOnCaptureAsync(db, operation, now, ct);
+        await TipAutomaticallyAsync(operation, now, ct);
     }
 
     /// <summary>The rider asked for this share in advance. An empty wallet only skips the tip, never the fare.</summary>

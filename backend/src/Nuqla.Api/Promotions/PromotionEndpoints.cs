@@ -26,7 +26,8 @@ public static class PromotionEndpoints
             throw new ArgumentOutOfRangeException(nameof(quotas));
         services.AddSingleton(quotas);
         services.AddScoped<IPromotionCatalogRepository>(sp =>
-            new PromotionCatalogRepository(sp.GetRequiredService<NuqlaDbContext>()));
+            new PromotionCatalogRepository(sp.GetRequiredService<NuqlaDbContext>(),
+                sp.GetService<Nuqla.Infrastructure.CaptainOnboarding.CaptainRegistrationPolicy>()));
         services.AddScoped<PromotionCatalogService>();
         return services;
     }

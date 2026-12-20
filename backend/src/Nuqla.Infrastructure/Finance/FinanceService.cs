@@ -21,6 +21,11 @@ public sealed class FinanceService(NuqlaDbContext db,TimeProvider clock,IFinance
     public sealed record EarningReceipt(Guid Id,Guid PaymentId,long Gross,long Commission,long Net);
     public sealed record WithdrawalReceipt(Guid Id,long Amount,long Fee,WithdrawalStatus Status,long Version);
 
+    /// <summary>Marks an earning recorded by the capture of the fare itself, not by a staff member.</summary>
+    public static readonly Guid CapturePolicy=Guid.Parse("0f6c2a8e-5d41-4b7a-9e3c-7a2d1c5e0a01");
+
+    /// <summary>Kept for staff: a payment whose earning was recorded when it was captured answers with that
+    /// same receipt and changes nothing. Otherwise the reconciled, final collection is recorded as before.</summary>
     public async Task<EarningReceipt> RecordEarningAsync(AuthenticatedActor actor,Guid paymentId,CancellationToken ct)
     {
         Validate(actor,"control",paymentId);RequireClean();
@@ -32,6 +37,13 @@ public sealed class FinanceService(NuqlaDbContext db,TimeProvider clock,IFinance
         if(proof is null || proof.PaymentId!=paymentId || proof.EvidenceId==Guid.Empty || proof.PolicyId==Guid.Empty ||
             proof.ProviderId==Guid.Empty || !proof.FinalAndNonReversible || proof.Currency!="YER" || proof.CollectedMinor<=0)
             throw Conflict();
+        var prior=await db.Set<CaptainEarning>().AsNoTracking().SingleOrDefaultAsync(e=>e.PaymentId==paymentId,ct);
+        if(prior is not null && prior.PolicyId==CapturePolicy)
+        {
+            var captured=await db.Set<PaymentOperation>().AsNoTracking().SingleAsync(p=>p.Id==paymentId,ct);
+            if(captured.ProviderId!=proof.ProviderId || captured.AmountMinor!=proof.CollectedMinor) throw Conflict();
+            CheckSession(login);return Result(prior);
+        }
         var payment=await db.Set<PaymentOperation>().AsNoTracking().SingleOrDefaultAsync(p=>p.Id==paymentId,ct);
         if(payment is null || payment.Kind!=PaymentKind.Fare || payment.Status!=PaymentStatus.Succeeded ||
             payment.ProviderId!=proof.ProviderId || payment.AmountMinor!=proof.CollectedMinor ||
@@ -42,9 +54,8 @@ public sealed class FinanceService(NuqlaDbContext db,TimeProvider clock,IFinance
         var trip=await db.Set<TripLifecycle>().AsNoTracking().SingleOrDefaultAsync(t=>t.Id==payment.TripId,ct);
         if(trip is null || trip.Status!=TripLifecycleStatus.Completed || trip.RiderId!=payment.RiderId ||
             trip.CaptainId is not {} captain || trip.FinalFareMinor!=payment.AmountMinor ||
-            trip.FinalCommissionMinor is not {} commission || captain==actor.Id)
+            trip.FinalCommissionMinor is null || captain==actor.Id)
             throw Conflict();
-        var prior=await db.Set<CaptainEarning>().AsNoTracking().SingleOrDefaultAsync(e=>e.PaymentId==paymentId,ct);
         if(prior is not null)
         {
             if(prior.EvidenceId!=proof.EvidenceId || prior.PolicyId!=proof.PolicyId) throw Conflict();
@@ -52,10 +63,34 @@ public sealed class FinanceService(NuqlaDbContext db,TimeProvider clock,IFinance
         }
         if(await db.Set<CaptainEarning>().AnyAsync(e=>e.EvidenceId==proof.EvidenceId || e.TripId==trip.Id,ct)) throw Conflict();
         CheckSession(login);
-        var earning=new CaptainEarning(paymentId,trip.Id,captain,proof.EvidenceId,proof.PolicyId,
-            actor.Id,payment.AmountMinor,commission,clock.GetUtcNow());
+        var earning=Earning(payment,trip,proof.EvidenceId,proof.PolicyId,actor.Id,clock.GetUtcNow());
         db.Add(earning);await tx.CommitAsync(ct);return Result(earning);
     }
+
+    /// <summary>Records the captain's earning and the company's commission in the transaction that captures the
+    /// fare, under the payment lock the caller holds. Exactly once per payment: a repeat finds the earning and
+    /// adds nothing, and the unique payment, trip and evidence keys refuse a second row from a race.</summary>
+    internal static async Task RecordOnCaptureAsync(NuqlaDbContext db,PaymentOperation payment,DateTimeOffset now,CancellationToken ct)
+    {
+        if(db.Database.CurrentTransaction is null) throw new InvalidOperationException("An earning requires the capture's transaction.");
+        if(payment.Kind!=PaymentKind.Fare || payment.Status!=PaymentStatus.Succeeded)
+            throw new InvalidOperationException("Only a captured fare is revenue.");
+        // Lock order payments -> wallet -> finance: no finance holder takes the wallet lock.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({LockKey},0))",ct);
+        if(await db.Set<CaptainEarning>().AnyAsync(e=>e.PaymentId==payment.Id,ct)) return;
+        var trip=await db.Set<TripLifecycle>().AsNoTracking().SingleAsync(t=>t.Id==payment.TripId,ct);
+        if(trip.Status!=TripLifecycleStatus.Completed || trip.RiderId!=payment.RiderId || trip.CaptainId is null ||
+            trip.FinalCommissionMinor is null || trip.AmountDueMinor!=payment.AmountMinor)
+            throw new InvalidOperationException("The captured fare does not match its trip.");
+        db.Add(Earning(payment,trip,payment.EvidenceId,CapturePolicy,payment.RiderId,now));
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The one rule for both paths: the trip's final fare, its commission and the captain's share of it.
+    /// A coupon the company bears is not part of the earning; reports take it from the company's commission.</summary>
+    private static CaptainEarning Earning(PaymentOperation payment,TripLifecycle trip,Guid evidence,Guid policy,Guid recordedBy,DateTimeOffset now)=>
+        new(payment.Id,trip.Id,trip.CaptainId!.Value,evidence,policy,recordedBy,trip.FinalFareMinor!.Value,trip.FinalCommissionMinor!.Value,now);
 
     public async Task<Balance> ReadAsync(AuthenticatedActor actor,CancellationToken ct)
     {

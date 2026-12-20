@@ -55,5 +55,5 @@ public sealed class CoordinatedCouponFareParticipant(PricingService pricing,
     }
 
     private static TrustedCouponQuote Facts(FareQuote quote) =>
-        new(quote.Id, quote.RiderId, quote.AmountMinorUnits, quote.Currency, quote.ExpiresAt);
+        new(quote.Id, quote.RiderId, quote.AmountMinorUnits, quote.Currency, quote.ExpiresAt, quote.ZoneId);
 }

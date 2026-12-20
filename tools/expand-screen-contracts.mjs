@@ -239,6 +239,10 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('TripRating','tipBasisPoints?:int');
  extend('Promotion','discountKind:enum:percentage|fixed eligibility:enum:all|firstTrip');
  extend('PromotionInput','discountKind:enum:percentage|fixed eligibility:enum:all|firstTrip');
+ // Every offer belongs to one city; staff are told the cities where they may create one.
+ extend('Promotion','cityId?:uuid');
+ extend('PromotionInput','cityId:uuid');
+ extend('PromotionPage','cityIds?:uuid[]');
  extend('Availability','resumeMode?:enum:manual|automatic');
  extend('PaymentProviderStatus','enabled:bool version:long');
  extend('Zone','demand?:enum:low|balanced|high');
@@ -270,6 +274,10 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  params('listSettlements',[['status','str'],['captainId','uuid']]);
  extend('Settlement','discount?:Money bonus?:Money due?:Money dueTo?:enum:company|captain');
  extend('Trip','discount?:Money');
+ extend('Trip','fareBasis?:enum:metered|estimated');
+ op('transitionTrip')['x-domain-invariants']=[...(op('transitionTrip')['x-domain-invariants']||[]),
+  'complete by the assigned captain requires a fresh fix at the destination. A trustworthy GPS meter sets the fare (fareBasis metered); a GPS gap at a plausible speed is bridged with the straight line and shown as the timeline event meter_gap_bridged. If the meter was invalidated (implausible jump, poor accuracy, sample cap, duration limit or broken sequence) the trip completes at exactly the quoted and booked fare and commission (fareBasis estimated, completed event estimated_fare), never a client price.',
+  'complete by control staff (trp-01.transitionTrip, the trip\'s city) requires reasonCode meter_unavailable and is allowed only for an inProgress trip that is stuck: its meter is invalidated, or the captain\'s latest accepted fix is older than the metering policy\'s staff completion delay; otherwise 409 state_conflict. It completes at the booked estimate, releases the captain\'s duty, leaves cash collection to the captain and writes an audit entry. Idempotency-Key and If-Match as for every action.'];
  extend('BookingRequest','couponDiscount?:Money');
  A('ADM-01','control','post','/reports/trips/summary','getTripReport','ReportFilter','TripReportSummary');
  A('ADM-01','control','post','/reports/revenue/summary','getRevenueReport','ReportFilter','RevenueReportSummary');

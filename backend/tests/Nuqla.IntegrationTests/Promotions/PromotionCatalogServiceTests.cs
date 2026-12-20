@@ -11,10 +11,11 @@ public sealed class PromotionCatalogServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
     private static readonly Guid Staff = Guid.NewGuid();
+    private static readonly Guid City = Guid.NewGuid(), OtherCity = Guid.NewGuid();
     private static AuthenticatedActor Actor(string role, params string[] permissions) =>
         new(Staff, Guid.NewGuid(), role, permissions);
     private static PromotionInput Input => new("CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
-        true, "percentage", "firstTrip", 5000, null, new Money(100, "YER"));
+        true, "percentage", "firstTrip", City, 5000, null, new Money(100, "YER"));
 
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
     private sealed class Repository : IPromotionCatalogRepository
@@ -24,11 +25,19 @@ public sealed class PromotionCatalogServiceTests
         public DateTimeOffset? VisibleAt { get; private set; }
         public Guid? After { get; private set; }
         public int Take { get; private set; }
-        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct, Guid? rider = null)
+        public PromotionStaffScope? Scope { get; private set; }
+        /// <summary>The cities the staff member holds; the city scope follows them.</summary>
+        public List<Guid> Cities { get; } = [City];
+        public Task<IReadOnlyList<VersionedPromotion>> ListAsync(DateTimeOffset? riderVisibleAt, Guid? after, int take, CancellationToken ct,
+            Guid? rider = null, PromotionStaffScope? staff = null)
         {
-            VisibleAt = riderVisibleAt; After = after; Take = take;
-            return Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Take(take).ToArray());
+            VisibleAt = riderVisibleAt; After = after; Take = take; Scope = staff;
+            return Task.FromResult<IReadOnlyList<VersionedPromotion>>(Rows.Where(x => staff is null || Cities.Contains(x.CityId)).Take(take).ToArray());
         }
+        public Task<bool> ReachesAsync(PromotionStaffScope staff, Guid promotionId, CancellationToken ct) =>
+            Task.FromResult(Rows.Any(x => x.Id == promotionId && Cities.Contains(x.CityId)));
+        public Task<IReadOnlyList<Guid>> CitiesAsync(Guid actorId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Guid>>(Cities.ToArray());
         public Task<VersionedPromotion?> GetAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Rows.SingleOrDefault(x => x.Id == id));
         public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct) =>
@@ -154,5 +163,46 @@ public sealed class PromotionCatalogServiceTests
             f.Service.ListAsync(Actor("rider"), null, 25, default))).Status);
         Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() =>
             f.Service.ListAsync(Actor("rider"), "bad", 25, default))).Status);
+    }
+
+    [Fact]
+    public async Task StaffOfOneCityNeitherCreateNorReadNorChangeNorMoveIntoAnotherCity()
+    {
+        var f = new Fixture();
+        var created = await f.Create();
+        Assert.Equal(City, created.CityId);
+        var page = await f.Service.ListAsync(Actor("control", "eng-01.listPromotions"), null, 25, default);
+        Assert.Equal([City], page.CityIds);
+        Assert.Equal(Staff, f.Repo.Scope!.ActorId);
+        Assert.Equal("eng-01.listPromotions", f.Repo.Scope.Permission);
+        Assert.Null((await f.Service.ListAsync(Actor("rider"), null, 25, default)).CityIds);
+        Assert.Null(f.Repo.Scope);
+
+        var update = Actor("control", "eng-01.updatePromotion");
+        // Creating in, or moving into, a city the staff member does not hold.
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() => f.Service.CreateAsync(Actor("control", "eng-01.createPromotion"),
+            Input with { Code = "ELSEWHERE", CityId = OtherCity }, "elsewhere-idempotency", default))).Status);
+        Assert.Equal(403, (await Assert.ThrowsAsync<AppFault>(() =>
+            f.Service.UpdateAsync(update, created.Id, Input with { CityId = OtherCity }, 1, default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<AppFault>(() => f.Service.CreateAsync(Actor("control", "eng-01.createPromotion"),
+            Input with { Code = "NOCITY", CityId = Guid.Empty }, "nocity-idempotency", default))).Status);
+        Assert.Single(f.Repo.Rows);
+
+        // Once the staff member holds only the other city, this promotion is missing for them, whatever its version.
+        f.Repo.Cities.Clear(); f.Repo.Cities.Add(OtherCity);
+        Assert.Empty((await f.Service.ListAsync(Actor("control", "eng-01.listPromotions"), null, 25, default)).Items);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+            f.Service.UpdateAsync(update, created.Id, Input with { Enabled = false }, 1, default))).Status);
+        Assert.Equal(404, (await Assert.ThrowsAsync<AppFault>(() =>
+            f.Service.UpdateAsync(update, created.Id, Input with { Enabled = false }, 7, default))).Status);
+        var row = f.Repo.Rows.Single();
+        Assert.Equal(1, row.Version);
+        Assert.True(row.Enabled);
+        Assert.Equal(City, row.CityId);
+
+        // The owner holds both and may move it.
+        f.Repo.Cities.Add(City);
+        var moved = await f.Service.UpdateAsync(update, created.Id, Input with { CityId = OtherCity }, 1, default);
+        Assert.Equal(OtherCity, moved.CityId);
     }
 }
