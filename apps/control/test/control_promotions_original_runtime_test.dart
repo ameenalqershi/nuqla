@@ -11,7 +11,7 @@ import 'control_trip_original_runtime_test.dart' show controlSession, ready;
 
 Money yer(int minor) => Money(minorUnits: minor, currency: 'YER');
 Finder screen(int n) => find.byKey(ValueKey('screen-$n'));
-const all = ['eng-01.listPromotions', 'eng-01.createPromotion', 'eng-01.updatePromotion'];
+const all = ['eng-01.listPromotions', 'eng-01.createPromotion', 'eng-01.updatePromotion', 'cus-02.listCities'];
 const sanaa = '11111111-1111-4111-8111-111111111111', aden = '22222222-2222-4222-8222-222222222222';
 
 /// The answer of a sheet or a dialog arrives outside the test's own clock.
@@ -28,17 +28,22 @@ void main() {
   var places = const [sanaa];
   late List<http.Request> sent;
   late int failures;
+  var cityReads = 0;
   String id(int n) => '${'abcdef'[n]}0000000-2222-4222-8222-222222222222';
   Promotion offer(int n, String code, {bool enabled = true, int days = 9, int version = 1}) => Promotion(id: id(n), code: code, title: 'خصم 20%', discountBasisPoints: 2000,
       validFrom: DateTime.utc(2026, 12, 1 + n), validTo: DateTime.now().toUtc().add(Duration(days: days)), enabled: enabled, version: version, maximumDiscount: yer(50000), discountKind: 'percentage', eligibility: 'all', cityId: aden);
 
   Future<void> open(WidgetTester tester, {List<String> permissions = all}) async {
-    sent = []; failures = 0;
+    sent = []; failures = 0; cityReads = 0;
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deps = AppDependencies(role: 'control', enablePromotions: true, enableSupport: false, baseUri: Uri.parse('https://api.test'),
       vault: MemoryVault()..value = controlSession(permissions),
       transport: MockClient((r) async {
+        if (r.method == 'GET' && r.url.path == '/api/v1/cities') {
+          cityReads++;
+          return jsonResponse(const CityPage(items: [City(id: sanaa, name: 'صنعاء', enabled: true), City(id: aden, name: 'عدن', enabled: true)]).toJson());
+        }
         if (r.method == 'GET') { expect(r.url.path, '/api/v1/promotions'); return jsonResponse(PromotionPage(items: offers, cityIds: places).toJson()); }
         sent.add(r);
         if (failures > 0) { failures--; throw http.ClientException('lost'); }
@@ -87,6 +92,8 @@ void main() {
       await tapKey(tester, publish);
       await ready(tester, find.byKey(const ValueKey('change-publish')));
       expect(find.text('خصم 300 ر.ي لأول رحلة'), findsOneWidget);
+      // One city: no question, and the confirmation names it.
+      expect(find.text('يسري في صنعاء فقط'), findsOneWidget);
       await tapKey(tester, 'change-publish');
       await ready(tester, i == 0 ? screen(32) : screen(18));
     }
@@ -148,11 +155,38 @@ void main() {
     await tapKey(tester, 'control-32-fig-32:2882');
   }
 
-  testWidgets('the owner\'s new offer goes to the first city listed for them', (tester) async {
-    offers = []; places = const [aden, sanaa];
+  testWidgets('the owner chooses the city of a new offer by name, and nothing is sent until they do', (tester) async {
+    offers = []; places = const [sanaa, aden];
     addTearDown(() => places = const [sanaa]);
     await open(tester);
     await writeNew(tester);
+    await ready(tester, find.text('المدينة التي يسري فيها العرض'));
+    expect(find.text('صنعاء'), findsOneWidget);
+    expect(find.byKey(const ValueKey('change-publish')), findsNothing);
+    // Closing the sheet keeps the form and sends nothing.
+    await tester.tapAt(const Offset(195, 60)); await settle(tester);
+    expect(find.text('المدينة التي يسري فيها العرض'), findsNothing);
+    expect(screen(32), findsOneWidget);
+    expect(sent, isEmpty);
+    await tapKey(tester, 'control-32-fig-32:2882');
+    await pick(tester, 'عدن');
+    await ready(tester, find.byKey(const ValueKey('change-publish')));
+    expect(find.text('يسري في عدن فقط'), findsOneWidget);
+    await tapKey(tester, 'change-publish');
+    await ready(tester, screen(18));
+    expect((jsonDecode(sent.single.body) as Map)['cityId'], aden);
+    expect(cityReads, greaterThan(0));
+  });
+
+  testWidgets('when city names cannot be read the owner still chooses, by an unnamed city', (tester) async {
+    offers = []; places = const [sanaa, aden];
+    addTearDown(() => places = const [sanaa]);
+    await open(tester, permissions: const ['eng-01.listPromotions', 'eng-01.createPromotion', 'eng-01.updatePromotion']);
+    await writeNew(tester);
+    await ready(tester, find.text('المدينة التي يسري فيها العرض'));
+    expect(cityReads, 0);
+    expect(find.text('مدينة غير مسمّاة'), findsNWidgets(2));
+    await tester.tap(find.text('مدينة غير مسمّاة').last); await settle(tester);
     await ready(tester, find.byKey(const ValueKey('change-publish')));
     await tapKey(tester, 'change-publish');
     await ready(tester, screen(18));

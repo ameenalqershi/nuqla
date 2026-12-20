@@ -16,7 +16,9 @@ const _true = {
   'captain 47': {'15 دقيقة'}, // the shortest break, chosen first
   'captain 11': {'من 5'}, // the highest rating
   'control 14': {'وزن 40%', 'وزن 25%', 'وزن 20%', 'وزن 15%'}, // the rules in force
-  'control 27': {'آخر 7 أيام', 'من 5'}, // the period that was asked for, the highest rating
+  // The period that was asked for, the highest rating, and the server's busiest hours: the run's own
+  // trips fall in 17:00–20:00 when the run happens in that window, as it did on 20 December.
+  'control 27': {'آخر 7 أيام', 'من 5', 'الذروة 17:00 – 20:00'},
   'control 66': {'30 دقيقة', '5'}, // the policy in force
 };
 

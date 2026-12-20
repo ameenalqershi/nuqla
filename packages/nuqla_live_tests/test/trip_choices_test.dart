@@ -190,6 +190,8 @@ void main() {
     await tester.tap(find.text('OK').evaluate().isEmpty ? find.byType(TextButton).last : find.text('OK'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.touch(control, 'control-32-fig-32:2882');
+    // The offer goes to the one city the server lists for this desk, and the confirmation names it.
+    await tester.see(control, control.text('يسري في صنعاء فقط'));
     await tester.touch(control, 'change-publish');
     await tester.seeScreen(control, 18);
 
