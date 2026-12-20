@@ -105,13 +105,13 @@ internal sealed class FinancialHost : IAsyncDisposable
             var tariff = new FareTariff(Guid.NewGuid(), zone, Guid.NewGuid(), 1, 100000, 0, 0, 0, 0, 10000, 1000, at, true);
             var quote = FareCalculator.Issue(Rider.Id, Guid.NewGuid(), Guid.NewGuid(), zone, tariff.CategoryId, 4, 1500, 90, false, tariff, at, TimeSpan.FromMinutes(5));
             quote.BindRouteEvidence(new(zone,1,10000,zone,1,10000,1,15.35,44.2,15.4,44.3,at));
+            db.Add(new FareQuotePresentation(quote,new(new(quote.PickupId,"Pickup","Pickup",15.35,44.2),new(quote.DestinationId,"Destination","Destination",15.4,44.3),"اقتصادي",35,60)));
             TripId = Guid.NewGuid(); quote.MarkConsumed(TripId, at.AddSeconds(1));
             var trip = TripLifecycle.CreateSearching(TripId, Rider.Id, InitialCashPolicy.MethodId, quote);
             trip.Assign(1, Captain.Id, Guid.NewGuid(), at.AddSeconds(2));
             trip.MarkArrived(2,Captain.Id,at.AddSeconds(3)); trip.MarkStarted(3,Captain.Id,at.AddSeconds(4));
             trip.MarkCompleted(4,Captain.Id,new(TripId,4,Guid.NewGuid(),Guid.NewGuid(),2500,60,false,at.AddSeconds(94)),tariff,at.AddSeconds(94));
             db.AddRange(tariff,quote,trip);
-            db.Add(new FareQuotePresentation(quote,new(new(quote.PickupId,"Pickup","Pickup",15.35,44.2),new(quote.DestinationId,"Destination","Destination",15.4,44.3),"اقتصادي",35,60)));
             await db.SaveChangesAsync();
         }
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
