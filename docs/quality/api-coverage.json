@@ -440,7 +440,8 @@
    "success",
    "unauthenticated",
    "forbidden",
-   "missing"
+   "missing",
+   "conflict"
   ],
   "getReconciliation": [
    "success",
@@ -960,6 +961,7 @@
    "unauthenticated",
    "forbidden",
    "invalid",
+   "missing",
    "conflict"
   ],
   "resolveIncident": [
