@@ -27,6 +27,20 @@ const marks = ['success', 'unauthenticated', 'forbidden', 'invalid', 'missing', 
 const allRoles = ['rider', 'captain', 'control'];
 const shape = path => path.replace(/\{[^}]+\}/g, '{}');
 
+// Marks an operation cannot earn as the API is built, each with the reason. Checked: a mark listed here
+// that a run does earn is reported, so the list only ever shrinks.
+const hiddenIds = 'staff resources scoped by city answer 403 for an id that does not exist, so a staff member learns nothing of records outside their reach';
+const exempt = {
+  missing: Object.fromEntries(['assignIncident', 'changeCaptainAccount', 'changeRiderAccount', 'decideApproval', 'decideSettlement',
+    'getApproval', 'getCaptainById', 'getIncident', 'getTripEvents', 'listCaptainDocuments', 'listDispatchCandidates', 'reassignTrip',
+    'requestCategoryApproval', 'requestPricingApproval', 'requestSettlementApproval', 'resolveIncident', 'reviewCaptain',
+    'reviewDocument', 'reviewVehicle', 'updateCategory', 'updatePricing'].map(id => [id, hiddenIds])),
+};
+exempt.missing.revokeShare = 'stopping a share answers 204 whatever the trip: a captain who left the trip may still stop a link they made';
+const unserved = 'not served: only MapReportingDashboard maps it, and the deployed API does not call it';
+exempt.unauthenticated = { getReportSummary: unserved, listEvents: unserved };
+exempt.invalid = { getReportSummary: unserved };
+
 const operations = new Map();
 for (const [path, methods] of Object.entries(spec.paths)) {
   for (const [method, op] of Object.entries(methods)) {
@@ -37,7 +51,7 @@ for (const [path, methods] of Object.entries(spec.paths)) {
     if (!anonymous && (allRoles.some(r => !roles.includes(r)) || op['x-control-permission'])) needs.push('forbidden');
     if (op.requestBody || (op.parameters ?? []).some(p => p.in === 'query' && p.required)) needs.push('invalid');
     if (path.includes('{')) needs.push('missing');
-    operations.set(`${method.toUpperCase()} ${shape(path)}`, { id: op.operationId, needs });
+    operations.set(`${method.toUpperCase()} ${shape(path)}`, { id: op.operationId, needs: needs.filter(m => !exempt[m]?.[op.operationId]) });
   }
 }
 
@@ -78,7 +92,7 @@ const before = fs.existsSync(recorded) ? JSON.parse(fs.readFileSync(recorded))
 const ids = [...operations.values()].map(o => o.id).sort();
 if (!write || fs.existsSync(recorded)) {
   assert.deepEqual(Object.keys(before.operations).sort(), ids, 'every operation of the contract, and only those');
-  assert.deepEqual(before.summary, summarize(before.operations), 'the summary is stale');
+  if (!write) assert.deepEqual(before.summary, summarize(before.operations), 'the summary is stale');
 }
 
 const report = table => {
@@ -97,6 +111,8 @@ if (!file) {
 }
 
 const now = Object.fromEntries([...read(file)].sort(([a], [b]) => a.localeCompare(b)));
+const earned = Object.entries(exempt).flatMap(([m, ids]) => Object.keys(ids).filter(id => now[id]?.includes(m)).map(id => `${id} ${m}`));
+if (earned.length) console.log('Exempt marks now earned; take them off the exempt list:\n  ' + earned.join('\n  '));
 const lost = [], gained = [];
 for (const id of ids) for (const m of marks) {
   const had = (before.operations[id] ?? []).includes(m), has = now[id].includes(m);

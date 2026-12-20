@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -40,7 +41,9 @@ public sealed class ApiCoverage : IHostingStartup
 
     private static void Write(string file, HttpContext context)
     {
-        if (context.GetEndpoint() is not RouteEndpoint endpoint) return;
+        // An answer written by the exception handler has lost its endpoint; the handler keeps it.
+        var matched = context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint;
+        if (matched is not RouteEndpoint endpoint) return;
         var line = JsonSerializer.Serialize(new
         {
             method = context.Request.Method,
@@ -48,7 +51,6 @@ public sealed class ApiCoverage : IHostingStartup
             status = context.Response.StatusCode,
             session = context.Request.Headers.Authorization.Count > 0,
             key = context.Request.Headers.ContainsKey("Idempotency-Key"),
-            code = context.Items.TryGetValue("problem-code", out var code) ? code : null,
         });
         lock (Gate) File.AppendAllText(file, line + "\n");
     }
