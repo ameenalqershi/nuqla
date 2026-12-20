@@ -281,9 +281,12 @@ void main() {
     await tester.touch(captain, 'captain-02-fig-19:2128');
     await answers(tester, captain, 'POST', '/accept', ok: false);
     await tester.seeScreen(captain, 38);
+    final back = captain.seen.length;
     await tester.touch(captain, 'captain-38-fig-32:2732');
     await tester.seeScreen(captain, 1);
-    await answers(tester, captain, 'GET', '/offers');
+    // Back on the map, the captain's offers are read again.
+    await tester.until(() => captain.seen.skip(back).any((e) => e.method == 'GET' && e.path.contains('/offers') && e.status < 300),
+        'the offers read again', on: captain);
   }, skip: skip != null, timeout: long);
 
   testWidgets('arriving far from the rider and reporting a no-show too early are refused; after the wait it ends without a fee',
