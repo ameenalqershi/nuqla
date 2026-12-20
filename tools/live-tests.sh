@@ -37,6 +37,8 @@ cd "$root/packages/nuqla_live_tests"
 flutter pub get > /dev/null
 failed=0
 for file in "${files[@]}"; do
+  # A file that says so on its first line gets the trial payment provider; no other file does.
+  if head -n 1 "$file" | grep -q '^// Live host: sandbox payments'; then export NUQLA_LIVE_PAYMENTS=sandbox; else unset NUQLA_LIVE_PAYMENTS; fi
   start_host
   flutter test --concurrency=1 ${options[@]+"${options[@]}"} "$file" || failed=1
   stop_host

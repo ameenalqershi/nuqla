@@ -58,7 +58,7 @@ extension Journeys on WidgetTester {
   }
 
   /// Screens 23, 24, 25, 16 and 34: name, identity, vehicle and its papers.
-  Future<String> captainJoins(Phone captain, {required String name}) async {
+  Future<String> captainJoins(Phone captain, {required String name, String category = 'اقتصادي'}) async {
     final phone = await captainSignsIn(captain);
     await see(captain, captain.text('+967$phone'));
     await write(captain, 'captain-join-name', name);
@@ -76,7 +76,7 @@ extension Journeys on WidgetTester {
       await write(captain, 'captain-vehicle-$key', value);
     }
     await touch(captain, 'captain-25-fig-32:2716');
-    await touchOn(captain, captain.text('اقتصادي'));
+    await touchOn(captain, captain.text(category));
     final color = captain.key('vehicle-color');
     await see(captain, color);
     await enterText(color, 'أبيض');
@@ -156,4 +156,103 @@ extension Journeys on WidgetTester {
     }
     await seeScreen(rider, 32);
   }
+
+  /// A choice in a sheet, which may be longer than the phone.
+  Future<void> choose(Phone phone, String text) async {
+    final tile = find.ancestor(of: phone.containing(text), matching: find.byType(ListTile));
+    for (var i = 0; i < 4 && tile.evaluate().isEmpty && phone.type(ListView).evaluate().isNotEmpty; i++) {
+      await pump(const Duration(milliseconds: 400));
+      if (tile.evaluate().isNotEmpty) break;
+      await drag(phone.type(ListView).last, const Offset(0, -150));
+      await pump(const Duration(milliseconds: 300));
+    }
+    await touchOn(phone, tile);
+  }
+
+  /// From the rider's home to a paid cash fare and the captain's rating. The captain is online, wherever the last trip left him.
+  Future<void> cashTrip(Phone rider, Phone captain, {String? newName}) async {
+    await riderBooks(rider, newName: newName);
+    await seeScreen(captain, 2);
+    await touch(captain, 'captain-02-fig-19:2128');
+    await seeScreen(captain, 3);
+    await seeScreen(rider, 33);
+    captain.gps.drive(Gps.tahrir);
+    await until(() => captain.gps.arrived, 'the drive to the rider', within: const Duration(seconds: 90));
+    await pump(const Duration(seconds: 6));
+    await touch(captain, 'captain-03-fig-19:2132');
+    await seeScreen(captain, 4);
+    await touch(captain, 'captain-04-fig-19:2134');
+    await seeScreen(captain, 5);
+    await seeScreen(rider, 34);
+    await touch(rider, 'rider-34-fig-19:2084');
+    await seeScreen(rider, 35);
+    await until(() => startCode(rider) != null, 'the start code', on: rider);
+    await write(captain, 'trip-start-input', startCode(rider)!);
+    await touch(captain, 'captain-05-fig-19:2136');
+    await seeScreen(captain, 6);
+    captain.gps.drive(Gps.babYemen);
+    await until(() => captain.gps.arrived, 'the drive', within: const Duration(seconds: 90));
+    await pump(const Duration(seconds: 6));
+    await touch(captain, 'captain-06-fig-19:2138');
+    await seeScreen(captain, 7);
+    await touch(captain, 'captain-07-fig-19:2140');
+    await seeScreen(captain, 28);
+    await touch(captain, 'rating-star-5');
+    await touch(captain, 'captain-28-fig-19:2142');
+    await seeScreen(captain, 1);
+    await seeScreen(rider, 9);
+  }
+
+  /// Screens 23, 44 and 49: a role gains groups of rights.
+  Future<void> ownerWidens(Phone control, String row, List<int> groups) async {
+    await seeScreen(control, 23);
+    await touch(control, row);
+    await touch(control, 'staff-role-permissions');
+    await seeScreen(control, 44);
+    for (final group in groups) {
+      await touch(control, 'control-44-group-$group');
+    }
+    await touch(control, 'control-44-fig-32:2972');
+    await seeScreen(control, 49);
+  }
+
+  /// Screen 35, then screen 38 on the colleague's own phone: activation, a password and an authenticator.
+  Future<void> ownerAddsColleague(Phone control, Phone colleague, {required String name, required String role, String city = 'صنعاء'}) async {
+    await seeScreen(control, 35);
+    final email = 'desk${digits(6)}@live.test';
+    await write(control, 'control-staff-name', name);
+    await write(control, 'control-staff-email', email);
+    for (final (key, choice) in [('control-35-role', role), ('control-35-city', city)]) {
+      await touch(control, key);
+      await touchOn(control, find.widgetWithText(ListTile, choice));
+    }
+    await touch(control, 'control-35-fig-32:2884');
+    await see(control, control.key('staff-activation-code'));
+    final code = widget<SelectableText>(control.type(SelectableText)).data!;
+    await touchOn(control, control.text('تم'));
+    await seeScreen(control, 49);
+
+    const password = 'a long password for the desk';
+    await write(colleague, 'admin-email', email);
+    await write(colleague, 'admin-secret', code);
+    await touch(colleague, 'control-38-fig-19:2412');
+    await see(colleague, colleague.key('staff-password'));
+    for (final key in ['staff-password', 'staff-password-again']) {
+      await enterText(colleague.key(key), password);
+    }
+    await touch(colleague, 'staff-activate');
+    await see(colleague, colleague.key('staff-activation-done'));
+    final secret = widget<SelectableText>(colleague.type(SelectableText)).data!;
+    await touch(colleague, 'staff-activation-done');
+    await write(colleague, 'admin-secret', password);
+    await touch(colleague, 'control-38-fig-19:2412');
+    await see(colleague, colleague.text('رمز تطبيق المصادقة'));
+    await write(colleague, 'admin-secret', Live.totp(secret, DateTime.now().millisecondsSinceEpoch ~/ 30000));
+    await touch(colleague, 'control-38-fig-19:2412');
+    await seeScreen(colleague, 1);
+  }
 }
+
+/// The six digits the rider reads to the captain, and not a trip number.
+String? startCode(Phone rider) =>
+    RegExp(r'(?<!\d)\d{6}(?!\d)').firstMatch(rider.shown.replaceAll(RegExp(r'\d{6,}(?= \|)(?<=• \d+)'), ''))?.group(0);

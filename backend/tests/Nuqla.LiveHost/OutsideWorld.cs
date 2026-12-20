@@ -31,6 +31,8 @@ public sealed class OutsideWorld : IAsyncDisposable
     public string? Folder { get; init; }
     public string? Message(string phone) => messages.TryGetValue(phone, out var text) ? text : null;
     public int ScannerPort => ((IPEndPoint)scanner.LocalEndpoint).Port;
+    /// <summary>The weekly settlement job, run as it runs once this week is over. Set by the live host.</summary>
+    public Func<CancellationToken, Task<int>>? WeekEnds { get; set; }
 
     public static Task<OutsideWorld> StartAsync() => StartAsync(new());
 
@@ -46,6 +48,13 @@ public sealed class OutsideWorld : IAsyncDisposable
         // What the phone reads: its own messages.
         app.MapGet("/sms/{phone}", (string phone) => world.messages.TryGetValue(phone, out var text)
             ? Results.Text(text) : Results.NotFound());
+        // Time the tests cannot wait for: this week ends, and its settlements are prepared.
+        app.MapPost("/week-ends", async (CancellationToken ct) =>
+        {
+            if (world.WeekEnds is not { } ends) return Results.NotFound();
+            try { return Results.Text((await ends(ct)).ToString(CultureInfo.InvariantCulture)); }
+            catch (Exception e) when (e is not OperationCanceledException) { return Results.Text(e.ToString(), statusCode: 500); }
+        });
         // What the phone sends to and reads from private storage with a signed address.
         app.Map("/storage/{**key}", async (string key, HttpContext c) =>
         {

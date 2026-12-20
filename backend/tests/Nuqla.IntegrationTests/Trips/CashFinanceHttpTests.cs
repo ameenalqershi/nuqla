@@ -270,6 +270,12 @@ public sealed class CashFinanceHttpTests
             await Refused(403, Send(captain, HttpMethod.Post, Decide(proposal), Answer("approve", proposal), 1));
             await Refused(409, Send(second, HttpMethod.Post, Decide(proposal), new ApprovalConfirmation("approve", new string('0', 64)), 1), "command_digest_mismatch");
             await Refused(403, Send(far, HttpMethod.Get, "approvals/" + proposal.Id));
+            // No app reads approvals yet: whoever may not decide them may not read them either.
+            foreach (var outsider in new[] { reader, captain })
+            {
+                await Refused(403, Send(outsider, HttpMethod.Get, "approvals/" + proposal.Id));
+                await Refused(403, Send(outsider, HttpMethod.Get, "approvals"));
+            }
             Assert.DoesNotContain((await Get<ApprovalPage>(far, "approvals")).Items, a => a.Id == proposal.Id);
             Assert.Contains((await Get<ApprovalPage>(second, "approvals")).Items, a => a == proposal);
             var pay = new SettlementDecision("approve", ExternalReference: "TRX-90017", CollectionMethod: "transfer");

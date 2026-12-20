@@ -179,10 +179,13 @@ final photo = base64Decode(
 /// One of the three apps with its original screens and the settings it is released with.
 final class Phone {
   /// [again] is the same phone after its app was closed: the stored session is still there.
-  Phone(this.role, {Phone? again}) : _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
+  /// [switchedOn] names release settings, such as PAYMENTS, that this test turns on; the files in infra/apps stay as they are.
+  Phone(this.role, {Phone? again, Set<String> switchedOn = const {}})
+    : switchedOn = again?.switchedOn ?? switchedOn, _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
     deps = _release(this);
   }
   final String role;
+  final Set<String> switchedOn;
   final GlobalKey _key;
   final _Vault _vault;
   final Gps gps;
@@ -232,7 +235,7 @@ final class Phone {
 
   /// Before the first test.
   static final none = Phone._();
-  Phone._() : role = '', _key = GlobalKey(), _vault = _Vault(), gps = Gps();
+  Phone._() : role = '', switchedOn = const {}, _key = GlobalKey(), _vault = _Vault(), gps = Gps();
 
   bool _disposed = false;
   void dispose() {
@@ -254,7 +257,7 @@ AppDependencies _release(Phone phone) {
     return settings['NUQLA_$name'] as T?;
   }
 
-  bool on(String name) => read<bool>(name) ?? false;
+  bool on(String name) => (read<bool>(name) ?? false) || phone.switchedOn.contains(name);
   Duration seconds(String name) => Duration(seconds: read<int>(name)!);
   Map<String, String> reasons(String name) => {
     for (final pair in (read<String>(name) ?? '').split(';').where((p) => p.isNotEmpty))

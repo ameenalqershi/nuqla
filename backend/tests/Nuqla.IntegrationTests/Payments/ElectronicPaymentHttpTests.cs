@@ -363,6 +363,8 @@ public sealed class ElectronicPaymentHttpTests
             var companies = (await Get<PaymentProviderStatusPage>(first, "payment-providers")).Items;
             Assert.Equal(7, companies.Count); Assert.Equal((jawali, "unavailable"), companies.Where(p => !p.Enabled).Select(p => (p.Id, p.Status)).Single());
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "payment-providers"));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, $"payment-providers/{jawali}"));
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, $"payment-providers/{jawali}"));
             await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, "payment-providers"));
             await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "wallet/top-up-quotes", new TopUpQuoteRequest(Yer(5000), jawali)));
             var summary = await Get<PaymentOperationsSummary>(first, "payments/summary");

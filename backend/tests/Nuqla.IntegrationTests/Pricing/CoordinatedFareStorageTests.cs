@@ -401,6 +401,11 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
             using (var wrongRole = await Post(optionsPath, request, captainToken))
                 Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
+            // The single quote no app asks for yet answers only a rider too.
+            using (var anonymous = await Post(quotePath, request, null))
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using (var wrongRole = await Post(quotePath, request, captainToken))
+                Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
             Assert.Equal(0, io.RouteCalls);
             var wire = WireValidator.FromEmbeddedContract();
             async Task<FareOptions> Issue(FareRequest payload)
