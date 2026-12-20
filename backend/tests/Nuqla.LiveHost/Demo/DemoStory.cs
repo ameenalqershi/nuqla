@@ -55,6 +55,9 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
     /// <summary>A moment of a day in Yemen, which is three hours ahead.</summary>
     private DateTimeOffset At(int day, double hour) => new DateTimeOffset(started.UtcDateTime.Date, TimeSpan.Zero).AddDays(day).AddHours(hour - 3);
     private readonly DateTimeOffset started = engine.Now;
+    /// <summary>Work of the last day also happens when the demo is made at night: some hours before its end at the latest.</summary>
+    private DateTimeOffset Today(int day, double hour, double before) =>
+        day == size.Days && engine.End.AddHours(-before) is var late && At(day, hour) > late ? late : At(day, hour);
     private DemoStaff Desk(string role, City? city) => engine.Pick(staff.Where(s => s.Role == role && (city is null || s.City == city)).ToArray());
 
     public DemoPeople People() => new(
@@ -92,8 +95,8 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
                 if (at > At(0, 10) && at < engine.End.AddMinutes(-2)) engine.Start(at, "ride", RideAsync);
             }
             var today = day;
-            engine.Start(At(day, 10), "desk", () => MorningAsync(today));
-            engine.Start(At(day, 17), "desk", () => EveningAsync(today));
+            engine.Start(Today(day, 10, 4), "desk", () => MorningAsync(today));
+            engine.Start(Today(day, 17, 2), "desk", () => EveningAsync(today));
             if (day % 8 == 1 || day == size.Days && size.Days > 1) engine.Start(At(day, 4.2), "same two people", () => PairAsync(today));
         }
         for (var minute = 5; started.AddMinutes(minute) < engine.End; minute += 10) engine.Start(started.AddMinutes(minute), "workers", () => engine.RingAsync());
@@ -216,10 +219,15 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
         {
             if ((d + n) % 7 == 6 && d != size.Days) continue; // a day of rest
             var from = d == size.Days ? 6 + n % 10 * .5 : n % 4 == 3 ? 14 + n % 3 : 6.5 + n % 5;
-            var at = At(d, from);
+            var at = Today(d, from, 3 - n % 10 * .1);
             if (d == day && at < engine.Now) at = engine.Now.AddMinutes(1);
             var until = at.AddHours(d == size.Days ? 20 : engine.Roll(6, 11));
-            engine.Start(at, "shift", () => ShiftAsync(captain, n, until));
+            var final = d == size.Days;
+            engine.Start(at, "shift", async () =>
+            {
+                while (final && captain.OnDuty) await engine.After(120); // yesterday's evening has not ended
+                await ShiftAsync(captain, n, until);
+            });
         }
 
     }

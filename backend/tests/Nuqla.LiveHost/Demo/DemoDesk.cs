@@ -240,8 +240,8 @@ internal sealed partial class DemoStory
     {
         await owner.Get("dashboard"); // staff look at it each evening
         if (day % 5 != 0) return;
-        var kinds = new[] { "trips", "revenue", "captains", "riders", "payments", "audit" };
-        await ExportAsync(kinds[day / 5 % 6], Math.Max(1, Math.Min(7, day)), day % 2 == 0 ? "pdf" : "csv");
+        var kinds = new[] { "trips", "revenue", "captains", "riders", "payments" }; // the audit log never leaves the system
+        await ExportAsync(kinds[day / 5 % 5], Math.Max(1, Math.Min(7, day)), day % 2 == 0 ? "pdf" : "csv");
     }
 
     /// <summary>The file is made while its owner is still signed in.</summary>
