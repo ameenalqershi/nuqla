@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - label: released-main
-            production_ref: 85419a5
+            production_ref: 85419a5193a83ab2b1d25b0fe9cb946ef6ad005f
           - label: proposed-city-scope-fix
             production_ref: 5326b8e202b2754081f5c59bdb88b85c5ef6cf8b
     services:
