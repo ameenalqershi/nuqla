@@ -436,6 +436,9 @@ extension Hands on WidgetTester {
   Future<void> write(Phone phone, String field, String value) async {
     final box = phone.key('design-field-$field');
     await see(phone, box);
+    // A field takes no text while its screen still loads, from a person or from a test.
+    await until(() => find.descendant(of: box, matching: find.byType(TextField), matchRoot: true)
+        .evaluate().every((e) => (e.widget as TextField).enabled ?? true), 'the field $field to accept text', on: phone);
     await enterText(box, value);
     await pump(const Duration(milliseconds: 60));
   }

@@ -2,6 +2,8 @@
 
 فُحص الكود عند `c866b8a` (الطلب #105) يوم 2026-12-20، بالقراءة لا بالتشغيل. هذا سجل حالة، وليس شهادة قبول.
 
+**تحديث 2026-12-20 (الطلب #108):** أُغلقت فجوات باختبارات شُغّلت فعلًا: تسعة أزرار في `staff_desk_test.dart` (حي)، وعمليات المال النقدي وجهاز الإشعارات وقراءة بلاغ الاحتيال عبر HTTP. الأعداد والجداول أدناه تشمل هذا التحديث.
+
 ## كيف تُقرأ الأدلة
 ظهور معرّف زر أو مسار عملية داخل اختبار لا يثبت صحة الوظيفة. لذلك قُرئت التأكيدات نفسها، والدليل درجات:
 
@@ -17,9 +19,9 @@
 
 | التصنيف | الأزرار الوظيفية (81) |
 |---|---:|
-| لها ضغطة في اختبار حي | 33 |
-| منفذة، ومختبرة بخادم وهمي فقط | 33 |
-| منفذة، ولم يوجد اختبار يضغطها | 3 |
+| لها ضغطة في اختبار حي | 42 |
+| منفذة، ومختبرة بخادم وهمي فقط | 26 |
+| منفذة، ولم يوجد اختبار يضغطها | 1 |
 | معطلة بإعدادات الإصدار | 11 |
 | غير منفذة | 1 |
 
@@ -48,8 +50,6 @@
 | الزر | النص | العمليات |
 |---|---|---|
 | `rider-06-fig-19:2074` | تأكيد الحجز | bookTrip |
-| `rider-15-fig-19:2040` | حفظ العنوان | savePlace |
-| `rider-49-fig-32:2592` | إجراء بديل | requestOtp |
 
 `rider-06` و`rider-15` يشاركان الكود المختبر في `rider-04`/`rider-05` و`rider-14`، فالخطر محصور في اختيار الفئة أو النوع الصحيح.
 
@@ -69,24 +69,17 @@
 | `captain-31-fig-32:2700` | تأكيد الإلغاء | quoteCancellation, transitionTrip |
 | `captain-45-fig-32:2752` | حفظ | updateProfile, requestPhoneChange, confirmPhoneChange |
 | `captain-46-fig-32:2754` | إرسال | createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState, addTicketMessage |
-| `captain-52-fig-32:2762` | تأكيد الرفض | rejectOffer |
 | `control-05-fig-19:2228` | تأكيد إعادة التعيين | reassignTrip |
-| `control-30-fig-32:2878` | حفظ قواعد التسعير | updatePricing |
-| `control-31-fig-32:2880` | حفظ القواعد | updateDispatch |
 | `control-33-fig-19:2400` | اعتماد التسوية | requestSettlementApproval |
-| `control-35-fig-32:2884` | إنشاء الحساب | createStaff |
 | `control-36-fig-32:2886` | تصدير التقرير | createExport |
 | `control-37-fig-32:2888` | حفظ المنطقة | createZone, updateZone |
 | `control-40-fig-19:2222` | الاتصال بالطرفين | createTripContact |
-| `control-40-local-5-69-20-272` | إلغاء الرحلة — مراجعة الأحداث | quoteCancellation, transitionTrip |
 | `control-42-fig-32:2968` | تسجيل قرار المراجعة | decideFraudReview |
-| `control-44-fig-32:2972` | حفظ الصلاحيات | updateStaffRole, updateStaff |
 | `control-52-fig-32:2902` | إعادة المحاولة | createExport |
 | `control-57-fig-32:2918` | تأكيد الرفض | reviewDocument |
 | `control-58-fig-32:2920` | مراجعة التعديل | updatePricing |
 | `control-59-fig-32:2922` | حفظ الفئة | updateCategory |
 | `control-62-fig-32:2928` | عرض النتائج | listTrips |
-| `control-63-fig-32:2930` | مراجعة القرار | resolveIncident, assignIncident |
 | `control-65-fig-32:2934` | عرض النتائج | listCaptains |
 | `control-66-fig-32:2936` | حفظ السياسة | updateSecurityPolicy |
 
@@ -94,12 +87,6 @@
 
 | العمليات | أقوى دليل موجود |
 |---|---|
-| `listExpenses` `addExpense` `deleteExpense` `getExpenseSummary` | خدمة: الملكية والحدود والتكرار (`CashRemittanceChecks`). الديمو والاختبار الحي يضيفان مصروفًا |
-| `getCaptainPerformance` `getLastShift` `getTripFinancialSummary` | خدمة (`CaptainPerformanceChecks`) |
-| `getSettlement` `requestSettlementApproval` `decideApproval` | خدمة (`CashConfirmationHttpTests`)، وعبر HTTP رفض غير المسجل فقط. الديمو ينفذ الطلب والقرار |
-| `getFinancialDashboard` | لم يوجد طلب HTTP لمساره |
-| `registerPushDevice` | خدمة (`ProviderAdapterTests`) |
-| `getFraudReview` | HTTP لحالة الرفض 404 فقط، دون قراءة ناجحة |
 | `listPaymentProviders` | الديمو فقط |
 | `getReconciliation` (واحدة) و`listPayoutMethods` | لم يوجد اختبار |
 
