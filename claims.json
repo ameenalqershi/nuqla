@@ -367,11 +367,16 @@
         "apps/rider/lib/features/design/generated/screen_38.dart",
         "apps/rider/lib/features/design/generated/screen_56.dart",
         "apps/rider/test/cancellation_receipt_original_runtime_test.dart",
-        "apps/rider/test/trip_history_original_runtime_test.dart"
+        "apps/rider/test/trip_history_original_runtime_test.dart",
+        "backend/src/Nuqla.Application/Trips",
+        "backend/src/Nuqla.Domain/Trips",
+        "backend/src/Nuqla.Infrastructure/Trips",
+        "backend/tests/Nuqla.IntegrationTests/Coverage",
+        "backend/tests/Nuqla.IntegrationTests/Trips",
+        "backend/tests/Nuqla.UnitTests/Trips",
+        "packages/nuqla_app/lib/src/trips"
       ],
-      "claimedAt": "2026-12-16T03:03:04.520Z",
-      "recoveredFrom": "nuqla-owner-resume-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/14#issuecomment-7806052188"
+      "claimedAt": "2026-12-16T03:03:04.520Z"
     },
     {
       "issue": 15,
