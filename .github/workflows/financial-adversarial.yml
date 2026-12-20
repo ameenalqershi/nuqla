@@ -1,0 +1,77 @@
+name: Financial adversarial evidence
+on:
+  push:
+    branches: [test/finance-adversarial-20261220]
+    paths:
+      - backend/tests/Nuqla.IntegrationTests/AdversarialFinance/**
+      - .github/workflows/financial-adversarial.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: financial-evidence-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  financial-evidence:
+    name: financial-${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: released-main
+            production_ref: 85419a5
+          - label: proposed-city-scope-fix
+            production_ref: 5326b8e202b2754081f5c59bdb88b85c5ef6cf8b
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nuqla_test
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_test;Username=nuqla_test;Password=ephemeral_ci_only
+      NUQLA_REQUIRE_POSTGRES: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.production_ref }}
+          path: product
+      - uses: actions/checkout@v4
+        with:
+          path: evidence
+          sparse-checkout: backend/tests/Nuqla.IntegrationTests/AdversarialFinance
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Overlay tests only and record exact revisions
+        run: |
+          git -C product rev-parse HEAD > production-commit.txt
+          git -C evidence rev-parse HEAD > tests-commit.txt
+          cp -R evidence/backend/tests/Nuqla.IntegrationTests/AdversarialFinance product/backend/tests/Nuqla.IntegrationTests/
+      - name: Run financial acceptance tests against real PostgreSQL
+        working-directory: product
+        run: >-
+          dotnet test backend/tests/Nuqla.IntegrationTests/Nuqla.IntegrationTests.csproj
+          --configuration Release
+          --filter FullyQualifiedName~AdversarialFinance
+          --logger "trx;LogFileName=financial.trx"
+          --results-directory ../results
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-${{ matrix.label }}-${{ github.run_attempt }}
+          path: |
+            results/*.trx
+            production-commit.txt
+            tests-commit.txt
+          retention-days: 30
