@@ -396,6 +396,7 @@
         "backend/tests/Nuqla.UnitTests/Trips",
         "docs/DEMO.ar.md",
         "docs/HANDOFF.md",
+        "docs/quality/screen-scenario-audit.ar.md",
         "packages/nuqla_app/android_maps",
         "packages/nuqla_app/lib/src/device_location",
         "packages/nuqla_app/lib/src/device_location/google_trip_map.dart",
