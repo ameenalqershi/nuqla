@@ -285,8 +285,11 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
         if (n % 3 == 0)
             foreach (var (label, kind, place) in new[] { ("المنزل", "home", rider.City.Places[n % rider.City.Places.Length]), ("العمل", "work", rider.City.Places[(n + 4) % rider.City.Places.Length]), ("بيت الأهل", "other", rider.City.Places[(n + 2) % rider.City.Places.Length]) }.Take(1 + n % 3))
                 await rider.Post("me/places", new { label, kind, address = await FindAsync(rider, place) });
-        if (n % 12 == 7 && riders.FirstOrDefault(r => r.Id != default && r != rider && r.Wallet && !r.Closed) is { } friend)
+        if (n % 12 == 7 && riders.Where(r => r.Id != default && r != rider && !r.Closed).ToArray() is { Length: > 0 } friends)
+        {
+            var friend = engine.Pick(friends);
             await rider.Post("referral/redemptions", new { code = (string)(await friend.Get("referral"))["code"]! });
+        }
         if (rider.Wallet) { await engine.After(engine.Roll(300, 7200)); await TopUpAsync(rider, engine.Roll(4, 40) * 500); }
     }
 }

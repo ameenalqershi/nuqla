@@ -48,7 +48,7 @@ internal static class DemoCoverage
         ("العروض والدعوات", "قسائم", "promotions.catalog", 6),
         ("العروض والدعوات", "قسائم مستخدمة", "promotions.redemptions", 5),
         ("العروض والدعوات", "دعوات أصدقاء", "promotions.referral_attributions", 1),
-        ("العروض والدعوات", "مكافأة دعوة مصروفة", "support.notices WHERE \"Title\"='مكافأة دعوتك'", 1),
+        ("العروض والدعوات", "مكافأة دعوة مصروفة", "promotions.catalog WHERE \"OwnerId\" IS NOT NULL", 1),
         ("العروض والدعوات", "كابتن بلغ هدف الأسبوع", "finance.cash_settlement_drafts WHERE \"BonusMinor\">0", 1),
         .. Each("الدعم", "support.tickets", "\"Status\"", 1, ("تذكرة مفتوحة", "Open"), ("قيد المعالجة", "InProgress"), ("مغلقة", "Closed")),
         ("الدعم", "مرفقات", "support.ticket_attachments WHERE \"TicketId\" IS NOT NULL", 1),

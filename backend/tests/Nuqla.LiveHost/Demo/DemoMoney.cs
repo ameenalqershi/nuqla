@@ -74,6 +74,7 @@ internal sealed partial class DemoStory
                 if (await RideAsync(rider, .5, true, done % 2 == 0 ? (a, b) : (b, a)) is not null) done++;
                 await engine.After(60);
             }
+            while (captain.Busy) await engine.After(60);
             if (captain.Approved) await captain.AvailableAsync(new { state = "offline" });
         }
         finally { (captain.OnDuty, rider.Busy) = (false, false); }

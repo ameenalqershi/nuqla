@@ -190,7 +190,8 @@ internal sealed partial class DemoStory
             try
             {
                 var fresh = await rider.Get($"trips/{id}");
-                var amount = (fresh["amountDue"] ?? fresh["finalFare"])!.DeepClone();
+                var amount = fresh["finalFare"]!.DeepClone();
+                if (fresh["discount"] is { } less) amount["minorUnits"] = Minor(amount) - Minor(less);
                 var balance = Minor((await rider.Get("wallet"))["available"]!);
                 var direct = balance < Minor(amount) && engine.Chance(.5);
                 if (balance >= Minor(amount) * 11 / 10 || direct)
