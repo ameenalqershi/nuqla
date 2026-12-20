@@ -100,8 +100,8 @@
 | `rider-53-fig-32:2556` | مراجعة التحويل | quoteTransfer |
 | `rider-55-local-1-7-20-754` | تأكيد التحويل | transferFunds |
 | `captain-26-fig-32:2718` | إرسال طلب السحب | createPayoutMethod, requestWithdrawal |
-| `control-34-fig-19:2404` | مراجعة الاسترداد | requestRefundApproval |
-| `control-43-fig-32:2970` | اعتماد المطابقة | requestReconciliationApproval |
+| `control-34-fig-19:2404` | مراجعة الاسترداد | createRefund, decideRefund |
+| `control-43-fig-32:2970` | اعتماد المطابقة | decideReconciliation |
 
 `rider-43` و`rider-45`: حالة الدفع مختبرة في `money_flow_test.dart`، لا الضغط على الزرين.
 
@@ -218,7 +218,7 @@
 | control-31 | تعديل التوزيع | updateDispatch, listDispatchRules | — |
 | control-32 | إنشاء عرض | createPromotion, updatePromotion | قسائم، قسائم مستخدمة، مكافأة دعوة مصروفة |
 | control-33 | اعتماد تسوية | decideSettlement, getCaptainById, getSettlement, requestSettlementApproval | كشوف أسبوعية، معتمدة، مرفوضة، تنتظر الشخص الثاني، عمولة محصلة، نشط، موقوف، متصل الآن |
-| control-34 | رد المبلغ | createRefund, decideRefund, getTrip, requestRefundApproval | استرداد منفذ، استرداد ينتظر الشخص الثاني، استرداد مرفوض، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
+| control-34 | رد المبلغ | createRefund, decideRefund, getTrip | استرداد منفذ، استرداد ينتظر الشخص الثاني، استرداد مرفوض، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-35 | إنشاء موظف | createStaff, listStaffRoles, listCities | موظفون |
 | control-36 | تصفية التقرير | queryReport, listCities, listCategories, createExport | مكتملة، ملغاة، عمولة محصلة، تقرير جاهز |
 | control-37 | إدارة المنطقة | createZone, updateZone, listCities, listZones | — |
@@ -240,11 +240,11 @@
 | captain-33 | المصروفات | listExpenses, addExpense | مصروفات |
 | captain-34 | تحديث الوثيقة | createDocumentUpload, submitDocument, createAttachmentUpload, completeDocumentUpload, getDocumentUploadState | وثيقة معتمدة، وثيقة مرفوضة، وثيقة تنتظر، وثيقة تنتهي خلال أسبوعين، مرفقات |
 | captain-35 | تفاصيل تذكرة الدعم | getTicket, addTicketMessage, getAttachmentAccess | تذكرة مفتوحة، قيد المعالجة، مغلقة |
-| control-39 | مراجعة تعليق حساب | getRider, suspendRider, changeCaptainAccount, changeRiderAccount, getCaptainById, requestCaptainAccountApproval, requestRiderAccountApproval | نشط، موقوف، إيقاف حتى موعد، متصل الآن |
+| control-39 | مراجعة تعليق حساب | getRider, changeCaptainAccount, changeRiderAccount, getCaptainById | نشط، موقوف، إيقاف حتى موعد، متصل الآن |
 | control-40 | إدارة حالة الرحلة | transitionTrip, getTripEvents, createTripContact, quoteCancellation, reassignTrip | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن، سجل التدقيق، نُقلت إلى كابتن آخر |
 | control-41 | تفاصيل التذكرة | getTicket, addTicketMessage, updateTicket, getAttachmentAccess, getTrip | تذكرة مفتوحة، قيد المعالجة، مغلقة، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-42 | مراجعة عملية مشبوهة | getFraudReview, decideFraudReview, listFraudReviews | محاولات شحن فاشلة، دفع مكرر، تحويل سريع، سحب غير معتاد، محفظة سحب مشتركة، رحلات متكررة لشخصين، تنتظر، سليمة، مؤكدة |
-| control-43 | تفاصيل المطابقة المالية | listReconciliations, getReconciliation, decideReconciliation, requestReconciliationApproval | مطابقة معتمدة، مطابقة تنتظر |
+| control-43 | تفاصيل المطابقة المالية | listReconciliations, getReconciliation, decideReconciliation | مطابقة معتمدة، مطابقة تنتظر |
 | control-44 | الصلاحيات الدقيقة | listStaff, updateStaff, listStaffRoles, updateStaffRole | موظفون |
 | control-45 | تقرير الرحلات التفصيلي | queryReport, getReportSummary, getTripReport | مكتملة، ملغاة، عمولة محصلة |
 | control-46 | تقرير الإيرادات التفصيلي | queryReport, getReportSummary, getRevenueReport | مكتملة، ملغاة، عمولة محصلة |

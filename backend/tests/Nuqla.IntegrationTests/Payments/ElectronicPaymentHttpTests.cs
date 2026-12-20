@@ -375,6 +375,13 @@ public sealed class ElectronicPaymentHttpTests
             Assert.Equal(records[0], await Get<Reconciliation>(first, record));
             await Refused(HttpStatusCode.NotFound, Send(first, HttpMethod.Get, $"reconciliations/{Guid.NewGuid()}"));
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, record));
+            // Another city's finance staff neither see these records nor approve them.
+            Assert.Empty((await Get<ReconciliationPage>(far, "reconciliations")).Items);
+            foreach (var r in records)
+            {
+                await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Get, $"reconciliations/{r.Id}"));
+                await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"reconciliations/{r.Id}/decision", new Decision("approve"), 1));
+            }
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Post, record + "/decision", new Decision("approve"), 1));
             Assert.Equal("approved", (await Post<Reconciliation>(first, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 1)).Status);
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Post, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 2));
