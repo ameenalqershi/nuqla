@@ -362,6 +362,7 @@
         "apps/captain/lib/features/design/generated/screen_31.dart",
         "apps/captain/lib/features/design/generated/screen_50.dart",
         "apps/captain/test/trip_history_original_runtime_test.dart",
+        "apps/control/test/control_staff_completion_original_runtime_test.dart",
         "apps/rider/lib/features/design/generated/screen_26.dart",
         "apps/rider/lib/features/design/generated/screen_37.dart",
         "apps/rider/lib/features/design/generated/screen_38.dart",
