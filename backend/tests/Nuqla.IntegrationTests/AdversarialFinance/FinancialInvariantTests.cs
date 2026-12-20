@@ -211,4 +211,25 @@ public sealed class FinancialInvariantTests
         await using var db=h.Db();var record=await db.Set<ProviderRecord>().SingleAsync();
         await Status(HttpStatusCode.NotFound,h.Send(h.Far,HttpMethod.Post,$"reconciliations/{record.OperationId}/decision",new Decision("approve"),version:1));
     }
+    [PostgresFact]
+    public async Task Same_city_staff_can_read_and_approve_without_a_second_employee()
+    {
+        await using var h=await CreateAsync();await h.Fund();await h.Pay();
+        Guid id;await using(var db=h.Db())id=(await db.Set<ProviderRecord>().SingleAsync()).OperationId;
+        Assert.Equal("matched",(await h.Get<Reconciliation>(h.First,$"reconciliations/{id}")).Status);
+        var key=Guid.NewGuid().ToString("N");
+        var approved=await h.Post<Reconciliation>(h.First,$"reconciliations/{id}/decision",new Decision("approve"),key,1);
+        Assert.Equal("approved",approved.Status);Assert.Equal(2,approved.Version);
+        Assert.Equal(approved,await h.Post<Reconciliation>(h.First,$"reconciliations/{id}/decision",new Decision("approve"),key,1));
+        await using var check=h.Db();var persisted=await check.Set<ProviderRecord>().SingleAsync();
+        Assert.Equal(h.First.Id,persisted.ApprovedBy);Assert.Equal(2,persisted.Version);
+    }
+    [PostgresFact]
+    public async Task Reconciliation_list_contains_own_city_but_excludes_other_city()
+    {
+        await using var h=await CreateAsync();await h.Fund();await h.Pay();
+        var own=await h.Get<ReconciliationPage>(h.First,"reconciliations");Assert.Single(own.Items);
+        var outside=await h.Get<ReconciliationPage>(h.Far,"reconciliations");Assert.Empty(outside.Items);
+    }
+
 }
