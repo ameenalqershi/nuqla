@@ -163,7 +163,7 @@ public static class LiveHost
             throw new InvalidOperationException("Only a database whose name ends in _test may be emptied.");
         // Its own database, so it never meets the backend integration tests. Runs side by side name
         // theirs nuqla_live_<name>_test, each emptying only its own.
-        if (!System.Text.RegularExpressions.Regex.IsMatch(parsed.Database, "^nuqla_live_([a-z0-9]+_)?test$"))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(parsed.Database, "^nuqla_live_([a-z0-9]+_)*test$"))
             parsed.Database = "nuqla_live_test";
         return parsed.ConnectionString;
     }

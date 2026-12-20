@@ -168,8 +168,10 @@ void main() {
     // Every answer of the provider is a record staff can match.
     await reopen(tester, o: 15);
     await tester.touch(control, 'control-15-fig-19:2290');
-    await tester.choose(control, 'SBX-');
+    // The list names the record by its own reference; its page shows the provider's.
+    await tester.choose(control, 'جيب (تجريبي)');
     await tester.seeScreen(control, 43);
+    await tester.see(control, control.containing('SBX-'));
     await tester.see(control, control.text('متطابقة'));
     await tester.touch(control, 'control-43-fig-32:2970');
     await tester.seeScreen(control, 48);
@@ -177,7 +179,14 @@ void main() {
     await tester.see(control, control.text('معتمدة'));
 
     // A part of the fare goes back to the wallet: one asks, the other decides.
-    await reopen(tester, o: 17);
+    double? balance() => switch (RegExp(r'رصيد المحفظة \| ([0-9.]+) ر\.ي').firstMatch(rider.shown)) {
+      final m? => double.parse(m.group(1)!),
+      _ => null,
+    };
+    await reopen(tester, o: 17, r: 7);
+    await tester.until(() => balance() != null, 'the wallet balance', on: rider);
+    await tester.settled([rider, control]);
+    final before = balance()!;
     await tester.settled([control]);
     await tester.touch(control, 'control-17-fig-19:2308');
     await tester.choose(control, 'طلب استرداد جديد');
@@ -202,16 +211,20 @@ void main() {
 
     await reopen(tester, k: 17);
     await tester.settled([colleague]);
-    await tester.touch(colleague, 'control-17-fig-19:2306');
+    // The only waiting refund is the first row.
+    await tester.touch(colleague, 'control-17-fig-19:2304');
     await tester.seeScreen(colleague, 34);
     await tester.touch(colleague, 'control-34-fig-19:2404');
     await tester.choose(colleague, 'اعتماد الاسترداد');
     await tester.seeScreen(colleague, 48);
     await tester.touch(colleague, 'control-48-fig-32:2890');
-    await tester.seeScreen(colleague, 56);
+    // Decided: the desk is back on its list, with nothing left waiting.
+    await tester.seeScreen(colleague, 17);
+    await tester.see(colleague, colleague.text('لا توجد طلبات معلقة'));
 
     // The rider's newly opened app has the money back.
     await reopen(tester, r: 7);
-    await tester.see(rider, rider.containing('300.00'), within: const Duration(seconds: 40));
+    await tester.until(() => balance() == before + 300, 'the 300 back in the wallet, from ${before.toStringAsFixed(2)}',
+        on: rider, within: const Duration(seconds: 40));
   }, skip: skip != null, timeout: long);
 }

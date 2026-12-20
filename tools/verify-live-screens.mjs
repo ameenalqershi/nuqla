@@ -25,7 +25,9 @@ const screens = new Map(audit.screens.map(s => [s.screen, s]));
 const routes = Object.entries(spec.paths).flatMap(([path, methods]) => Object.entries(methods).map(([method, op]) => ({
   method: method.toUpperCase(), id: op.operationId,
   pattern: new RegExp('^' + path.replace(/\{[^}]+\}/g, '[^/]+') + '$'),
-})));
+  holes: (path.match(/\{/g) ?? []).length,
+}))).sort((a, b) => a.holes - b.holes);
+// A literal path wins over a template that also matches it: /captains/locations is not /captains/{id}.
 const operation = (method, path) => routes.find(r => r.method === method && r.pattern.test(path))?.id;
 
 function marks(lines) {

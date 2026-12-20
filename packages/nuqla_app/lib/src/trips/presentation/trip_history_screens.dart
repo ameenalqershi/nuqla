@@ -142,7 +142,7 @@ final class TripHistoryScreens extends ScreenFeature {
     if (history == null) return;
     await history.load();
     if (_rider && history.rows.isEmpty && !history.busy && history.error == null && history.canList &&
-        ModalRoute.of(c)?.settings.name == '/screen/$_list' && shell.here(c)) {
+        shell.here(c) && ModalRoute.of(c)?.settings.name == '/screen/$_list') {
       shell.go(c, 48, replace: true);
     }
   }

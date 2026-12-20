@@ -200,6 +200,20 @@ public sealed class B2CityScopeTests
     }
 
     [PostgresFact]
+    public async Task A_tariff_of_another_city_granted_for_a_change_is_listed_to_its_editor()
+    {
+        await using var w=await BWorld.CreateAsync("b2pricegrant");
+        var c=await B2Cities.CreateAsync(w);
+        await using(var db=w.Db())
+        {
+            db.Add(new ResourceGrant(w.People["ctl"].Id,"prc-01.updatePricing","tariff",c.Tariff2,w.People["owner"].Id,DateTimeOffset.UtcNow.AddMinutes(-1)));
+            await db.SaveChangesAsync();
+        }
+        B2Cities.Sees(await c.Ok("ctl","GET","/api/v1/pricing-rules?limit=100"),[c.Tariff1,c.Tariff2],[],"ctl pricing with a grant");
+        B2Cities.Sees(await c.Ok("far","GET","/api/v1/pricing-rules?limit=100"),[c.Tariff2],[c.Tariff1],"far pricing");
+    }
+
+    [PostgresFact]
     public async Task Owner_lists_the_pricing_rules_of_both_cities()
     {
         await using var w=await BWorld.CreateAsync("b2priceowner");
