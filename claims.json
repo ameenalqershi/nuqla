@@ -396,6 +396,7 @@
         "backend/tests/Nuqla.UnitTests/Trips",
         "docs/DEMO.ar.md",
         "docs/HANDOFF.md",
+        "docs/quality/live-screen-coverage.json",
         "docs/quality/screen-scenario-audit.ar.md",
         "packages/nuqla_app/android_maps",
         "packages/nuqla_app/lib/src/device_location",
@@ -407,7 +408,8 @@
         "packages/nuqla_app/test/trip_cycle_test.dart",
         "packages/nuqla_live_tests",
         "tools/demo.sh",
-        "tools/live-tests.sh"
+        "tools/live-tests.sh",
+        "tools/verify-live-screens.mjs"
       ],
       "claimedAt": "2026-12-14T01:53:07.843Z"
     },
