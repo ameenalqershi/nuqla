@@ -386,6 +386,7 @@
         "apps/rider/test/google_map_original_runtime_test.dart",
         "apps/rider/test/trip_recovery_original_runtime_test.dart",
         "apps/rider/test/trip_tracking_original_runtime_test.dart",
+        "backend/src/Nuqla.Api/Http/ApiProblems.cs",
         "backend/src/Nuqla.Api/Trips",
         "backend/src/Nuqla.Application/Trips",
         "backend/src/Nuqla.Domain/Trips",
@@ -411,6 +412,7 @@
         "packages/nuqla_app/test/trip_cycle_test.dart",
         "packages/nuqla_live_tests",
         "tools/demo.sh",
+        "tools/generate-dart-client.mjs",
         "tools/live-tests.sh",
         "tools/verify-api-coverage.mjs",
         "tools/verify-live-screens.mjs"
