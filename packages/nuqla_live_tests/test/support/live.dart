@@ -432,12 +432,20 @@ Future<void> loadFonts() async {
 /// What a person does with a phone, waiting for the server as a person would.
 extension Hands on WidgetTester {
   /// The captain drives to [to] at a car's speed, the clock moving with the car instead of waiting for it.
-  /// The phone then reports where it stopped, as it does every few seconds.
+  /// It moves 15 seconds at a time and waits for the phone to report each position, since a running
+  /// meter refuses a trip with more than 30 seconds between two positions. Then one more from the end.
   Future<void> drives(Phone phone, GeoPoint to) async {
     phone.gps.drive(to);
-    final left = phone.gps.left;
-    if (left > Duration.zero) await passes(left + const Duration(seconds: 1));
-    await pump(const Duration(seconds: 6));
+    bool reported(int before) => phone.seen.skip(before).any((e) => e.method == 'POST' && e.path.contains('location') && e.status < 300);
+    for (var arrived = false; !arrived;) {
+      final step = phone.gps.left < const Duration(seconds: 15) ? phone.gps.left + const Duration(seconds: 1) : const Duration(seconds: 15);
+      arrived = phone.gps.left <= step;
+      final before = phone.seen.length;
+      await passes(step);
+      await until(() => reported(before), 'the phone to report where it is', on: phone);
+    }
+    final before = phone.seen.length;
+    await until(() => reported(before), 'the position at the end', on: phone);
   }
 
   /// Time passes for the server and every app, then the apps get a moment to read what changed.
