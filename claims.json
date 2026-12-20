@@ -746,6 +746,7 @@
       "issue": 106,
       "agent": "codex-finance-adversarial-20261220",
       "paths": [
+        ".github/workflows/financial-adversarial.yml",
         "backend/tests/Nuqla.IntegrationTests/AdversarialFinance",
         "docs/quality/finance-adversarial-20261220.md"
       ],
