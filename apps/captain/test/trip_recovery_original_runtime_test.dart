@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,6 +134,38 @@ void main(){
     expect(keys[0],keys[1]);
     expect(find.byKey(const ValueKey('screen-53')),findsOneWidget);
     expect(find.byKey(const ValueKey('screen-7')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a captain who opens the home screen before the check of the last trip ends still gets the state',
+      (tester) async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final slow=Completer<void>();
+    var dutyReads=0;
+    final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
+      cashConfirmationJournal:MemoryCashJournal(),captainCommandJournal:MemoryCommandJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        if(r.url.path=='/api/v1/trips'){await slow.future;return jsonResponse(const TripPage(items:[]).toJson());}
+        if(r.url.path=='/api/v1/captains/me'){
+          dutyReads++;
+          return jsonResponse(const Captain(id:actor,fullName:'كابتن فعلي',phone:'+967777123456',
+            status:'approved',availability:'offline',version:8).toJson());
+        }
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:53,dependencies:deps));
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-53')).evaluate().isNotEmpty);
+    await tapKey(tester,'captain-53-fig-32:2676');
+    expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
+    expect(dutyReads,0);
+    slow.complete();
+    await waitFor(tester,()=>find.byKey(const ValueKey('screen-21')).evaluate().isNotEmpty);
+    expect(dutyReads,1);
+    expect(find.text('الحالة مؤكدة من الخادم'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

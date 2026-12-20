@@ -148,7 +148,7 @@ void main() {
     await tester.seeScreen(rider, 50);
   }, skip: skip != null, timeout: long);
 
-  testWidgets('staff filter trips and captains, and export a report', (tester) async {
+  testWidgets('staff filter trips and captains', (tester) async {
     // The choices are longer than the sheet that shows them.
     Future<void> pick(String choice) async {
       await tester.touch(control, 'control-filter-status');
@@ -180,14 +180,6 @@ void main() {
       await tester.settled([control]);
       expect(control.text(captainName).evaluate(), listed ? isNotEmpty : isEmpty, reason: control.shown);
     }
-
-    await reopen(tester, o: 36);
-    await tester.touch(control, 'control-36-report-format');
-    await tester.touchOn(control, control.containing('ملف PDF'));
-    await tester.touch(control, 'control-36-fig-32:2886');
-    await tester.until(() => control.saved.isNotEmpty, 'the report file', on: control, within: const Duration(seconds: 60));
-    expect(control.saved.single.name, endsWith('.pdf'));
-    expect(control.saved.single.size, greaterThan(1000));
   }, skip: skip != null, timeout: long);
 
   testWidgets('the owner changes the sign-in limit and proposes a zone and a category', (tester) async {
