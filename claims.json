@@ -515,14 +515,11 @@
         "backend/src/Nuqla.Infrastructure/Payments",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ElectronicMoneyConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/PaymentConfiguration.cs",
-        "backend/tests/Nuqla.IntegrationTests/Payments/ElectronicPaymentHttpTests.cs",
         "backend/tests/Nuqla.IntegrationTests/Payments/HmacPaymentEventVerifierTests.cs",
         "backend/tests/Nuqla.IntegrationTests/Payments/PaymentPersistenceTests.cs",
         "backend/tests/Nuqla.UnitTests/Payments",
         "backend/tests/Nuqla.UnitTests/Payments/ElectronicMoneyStateMachineTests.cs",
-        "docs/contracts/screen-field-action-audit.json",
-        "packages/nuqla_app/lib/src/payments",
-        "tools/bind-screens.mjs"
+        "packages/nuqla_app/lib/src/payments"
       ],
       "claimedAt": "2026-12-15T23:31:10.886Z"
     },
@@ -675,6 +672,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
         "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/Payments/ElectronicPaymentHttpTests.cs",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting/LiveReportsHttpTests.cs",
         "backend/tests/Nuqla.IntegrationTests/RouteRegistrationTests.cs",
@@ -686,10 +684,12 @@
         "docs/contracts/fixtures",
         "docs/contracts/implemented-operations.json",
         "docs/contracts/openapi.v1.json",
+        "docs/contracts/screen-field-action-audit.json",
         "docs/contracts/screen-traceability.json",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart",
         "tools/audit-screen-contracts.mjs",
+        "tools/bind-screens.mjs",
         "tools/finalize-screen-contracts.mjs",
         "tools/verify-contracts.mjs"
       ],
