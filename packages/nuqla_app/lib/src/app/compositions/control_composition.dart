@@ -68,6 +68,7 @@ import '../../trips/operator_cancellation_controller.dart';
 import '../../trips/presentation/control_trip_screens.dart';
 import '../../trips/presentation/operator_cancellation.dart';
 import '../../trips/trip_history_controller.dart';
+import '../../trips/staff_completion_controller.dart';
 import 'app_composition.dart';
 
 /// The 75 original control screens.
@@ -287,6 +288,7 @@ final class ControlComposition extends AppComposition {
         _handoff,
         trips,
         cancellation: cancel == null ? null : OperatorCancellation(shell, trips!, cancel),
+        completion: trips == null ? null : shell.watch(StaffCompletionController(auth, client)),
         mayReassign: (trip) => reassign?.eligible(trip) == true,
         safety: d.enableSafety,
       ),

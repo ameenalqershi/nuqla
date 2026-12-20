@@ -152,6 +152,12 @@ final class PromotionEditorScreens extends ScreenFeature {
       return;
     }
     final editing = _editing, basis = _percentage ? amount : null;
+    // A changed offer stays in its city; a new one goes to the staff member's own city.
+    final city = editing?.cityId ?? desk.newOfferCity;
+    if (city == null) {
+      shell.notice(c, 'لا توجد مدينة يمكنك نشر العروض فيها');
+      return;
+    }
     final fixed = _percentage ? null : Money(minorUnits: amount!, currency: 'YER');
     final most = _percentage && limitText.isNotEmpty ? Money(minorUnits: limit!, currency: 'YER') : null;
     final title = promotionDiscount(basis, fixed, _kind.$2);
@@ -166,6 +172,7 @@ final class PromotionEditorScreens extends ScreenFeature {
       validFrom: editing?.validFrom ?? appClock.now().toUtc(),
       validTo: _end!,
       enabled: editing?.enabled ?? true,
+      cityId: city,
     );
     final sure = await confirmChange(
       c,

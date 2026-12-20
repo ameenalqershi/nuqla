@@ -17,8 +17,9 @@ namespace Nuqla.Infrastructure.Trips;
 
 /// <summary>Actual persisted meter using coordinated accepted location updates.
 /// All writes share fleet/location locks; start/completion additionally hold
-/// the trip lock. Missing continuity, policy changes or invalid geometry fail
-/// closed. No historical GPS copy, maps estimate or client price accepted.</summary>
+/// the trip lock. Missing continuity, policy changes or invalid geometry never
+/// bill a metered fare: they fall back to the booked estimate. No historical GPS
+/// copy, maps estimate or client price accepted.</summary>
 public sealed class TripMeteringAuthority(NuqlaDbContext db,TimeProvider clock,MeteredTripPolicy policy,
     IDispatchAcceptanceFence fence,IPickupLocationReadFence location):ITripCompletionAuthority
 {
@@ -71,6 +72,15 @@ public sealed class TripMeteringAuthority(NuqlaDbContext db,TimeProvider clock,M
     }
 
     public async Task<MeteredCompletionEvidence?> ReadApprovedMeteredAsync(AuthenticatedActor actor,Guid tripId,
+        long tripVersion,Guid vehicleId,CancellationToken ct)=>
+        await ReadCompletionAsync(actor,tripId,tripVersion,vehicleId,ct) is {Basis:TripFareBasis.Metered} result
+            ? result.Metered : null;
+
+    /// <summary>The captain completes only at the destination with a fresh fix. A meter that
+    /// still holds seals and prices the trip; a meter that was invalidated (implausible jump,
+    /// poor accuracy, sample cap, duration limit, broken sequence or changed policy) gives way
+    /// to the booked estimate instead of trapping the trip.</summary>
+    public async Task<TripCompletionEvidence?> ReadCompletionAsync(AuthenticatedActor actor,Guid tripId,
         long tripVersion,Guid vehicleId,CancellationToken ct)
     {
         policy.Validate();
@@ -79,18 +89,49 @@ public sealed class TripMeteringAuthority(NuqlaDbContext db,TimeProvider clock,M
         var trip=await db.Set<TripLifecycle>().SingleOrDefaultAsync(t=>t.Id==tripId&&t.CaptainId==actor.Id,ct);
         var meter=await db.Set<TripMeter>().SingleOrDefaultAsync(m=>m.TripId==tripId,ct);
         if(actor.Role!="captain"||trip is null||trip.Version!=tripVersion||trip.PaymentMethodId!=InitialCashPolicy.MethodId||
-            trip.Status!=TripLifecycleStatus.InProgress||meter is null||meter.Invalidated||meter.SealedAt is not null||
-            meter.CaptainId!=actor.Id||meter.VehicleId!=vehicleId||meter.TripVersion!=tripVersion||
-            meter.PolicyId!=policy.Id||meter.PolicyVersion!=policy.Version||meter.PolicyHash!=policy.Fingerprint())
+            trip.Status!=TripLifecycleStatus.InProgress||meter is null||meter.SealedAt is not null||
+            meter.CaptainId!=actor.Id||meter.VehicleId!=vehicleId||meter.TripVersion!=tripVersion)
             return null;
         await fence.AcquireLocationAsync(actor.Id,ct);
         var latest=await location.LockLatestAsync(actor.Id,ct);
         var now=clock.GetUtcNow();
-        if(!FreshEndpoint(latest,trip.DestinationPoint,now)||latest!.Sequence!=meter.LastSequence||
-            latest.RecordedAt!=meter.LastRecordedAt||now-meter.StartedAt>TimeSpan.FromSeconds(policy.MaximumDurationSeconds))
-            return null;
-        try{return meter.Seal(trip,latest,policy.PeakApplies,now);}
-        catch(InvalidOperationException){return null;}
+        if(!FreshEndpoint(latest,trip.DestinationPoint,now))return null;
+        if(!meter.Invalidated&&(meter.PolicyId!=policy.Id||meter.PolicyVersion!=policy.Version||
+            meter.PolicyHash!=policy.Fingerprint()||latest!.Sequence!=meter.LastSequence||
+            latest.RecordedAt!=meter.LastRecordedAt||now-meter.StartedAt>TimeSpan.FromSeconds(policy.MaximumDurationSeconds)))
+            meter.Invalidate();
+        if(!meter.Invalidated)
+        {
+            try{return TripCompletionEvidence.FromMeter(meter.Seal(trip,latest!,policy.PeakApplies,now));}
+            catch(InvalidOperationException){meter.Invalidate();}
+        }
+        return Estimate(meter);
     }
+
+    /// <summary>A trip is stuck when its meter is invalidated, or when the captain's latest
+    /// accepted fix (or the lack of any) is older than StaffCompletionAfterSeconds.</summary>
+    public async Task<TripCompletionEvidence?> ReadStuckAsync(Guid tripId,long tripVersion,Guid captainId,CancellationToken ct)
+    {
+        policy.Validate();
+        await new TripDispatchParticipant(db,clock).RequireTripLockAsync(tripId,ct);
+        await new EfFleetDutyStore(db).RequireDispatchTransactionAsync(ct);
+        var trip=await db.Set<TripLifecycle>().SingleOrDefaultAsync(t=>t.Id==tripId&&t.CaptainId==captainId,ct);
+        if(trip is null||trip.Version!=tripVersion||trip.PaymentMethodId!=InitialCashPolicy.MethodId||
+            trip.Status!=TripLifecycleStatus.InProgress)return null;
+        var meter=await db.Set<TripMeter>().SingleOrDefaultAsync(m=>m.TripId==tripId,ct);
+        if(meter is not null&&(meter.SealedAt is not null||meter.CaptainId!=captainId))return null;
+        await fence.AcquireLocationAsync(captainId,ct);
+        var latest=await location.LockLatestAsync(captainId,ct);
+        var now=clock.GetUtcNow();
+        var silent=latest is null||now-latest.RecordedAt>TimeSpan.FromSeconds(policy.StaffCompletionAfterSeconds);
+        if(meter?.Invalidated!=true&&!silent)return null;
+        // The meter did not set this fare; it is closed for good.
+        if(meter is {Invalidated:false})meter.Invalidate();
+        return Estimate(meter);
+    }
+
+    private static TripCompletionEvidence Estimate(TripMeter? meter)=>
+        TripCompletionEvidence.AtEstimate(meter?.PolicyId,(meter?.DistanceMillimeters??0)/1000);
+
     private static AppFault Conflict()=>new(409,"state_conflict","قياسات موقع الرحلة غير مكتملة أو غير موثوقة");
 }

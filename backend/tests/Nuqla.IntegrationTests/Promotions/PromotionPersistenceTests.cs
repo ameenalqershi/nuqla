@@ -14,6 +14,8 @@ public sealed class PromotionPersistenceTests
 {
     private static readonly string Schema = "promotion_test_" + Guid.NewGuid().ToString("N");
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
+    // Every quote of these tests starts in one zone of the offers' city.
+    private static readonly Guid City = Guid.NewGuid(), Zone = Guid.NewGuid();
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
     private sealed class TripFacts : IRiderCouponTripFactsSource
     {
@@ -26,7 +28,7 @@ public sealed class PromotionPersistenceTests
         {
             var q = quotes.SingleOrDefault(x => x.RiderId == riderId && x.QuoteId == quoteId);
             return Task.FromResult(q is null ? null : new CouponQuoteFacts(q.QuoteId, q.RiderId,
-                q.ExpiresAt, q.GrossFareMinor, q.Currency, false));
+                q.ExpiresAt, q.GrossFareMinor, q.Currency, false, q.ZoneId));
         }
     }
     private sealed class TestContext(DbContextOptions<TestContext> options) : DbContext(options)
@@ -83,10 +85,11 @@ public sealed class PromotionPersistenceTests
     private static VersionedPromotion Campaign(string code, PromotionEligibility eligibility = PromotionEligibility.All,
         int? quota = 1, bool enabled = true) =>
         new(new PromotionTerms(Guid.NewGuid(), code, "Offer", Now.AddHours(-1), Now.AddHours(1), enabled,
-            DiscountKind.Percentage, eligibility, 5000, null, null, quota, null));
-    private static TrustedCouponQuote Quote(Guid rider) => new(Guid.NewGuid(), rider, 1001, "YER", Now.AddMinutes(5));
+            DiscountKind.Percentage, eligibility, 5000, null, null, quota, null, City));
+    private static TrustedCouponQuote Quote(Guid rider) => new(Guid.NewGuid(), rider, 1001, "YER", Now.AddMinutes(5), Zone);
     private static AuthenticatedActor Actor(Guid rider) => new(rider, Guid.NewGuid(), "rider", []);
-    private static PromotionRepository Repo(TestContext db, params TrustedCouponQuote[] quotes) => new(db, new TripFacts(), new Quotes(quotes));
+    private static PromotionRepository Repo(TestContext db, params TrustedCouponQuote[] quotes) => new(db, new TripFacts(), new Quotes(quotes),
+        Coverage.PromotionCityData.Zones((Zone, City)));
     private static CouponBookingService Service(PromotionRepository repo) => new(repo, new Clock(), DiscountRounding.Down);
 
     private static async Task<QuotedCoupon> Bind(Store store, TrustedCouponQuote quote, string code)
@@ -203,7 +206,7 @@ public sealed class PromotionPersistenceTests
             var tracked = (await Repo(other).GetAsync(one.Id, default))!;
             var t = tracked.Terms;
             tracked.Update(new PromotionTerms(t.Id, t.Code, "Updated", t.ValidFrom, t.ValidTo, t.Enabled,
-                t.Kind, t.Eligibility, t.BasisPoints, t.FixedMinor, t.MaximumMinor, t.TotalQuota, t.PerActorQuota), 1);
+                t.Kind, t.Eligibility, t.BasisPoints, t.FixedMinor, t.MaximumMinor, t.TotalQuota, t.PerActorQuota, t.CityId), 1);
             await other.SaveChangesAsync(); await tx.CommitAsync();
         }
         stale.Update(stale.Terms, 1);
@@ -246,7 +249,7 @@ public sealed class PromotionPersistenceTests
         {
             var repo = Repo(db, quote);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                repo.LockAndReadAsync(rider, quote.QuoteId, "CODE", default));
+                repo.LockAndReadAsync(rider, quote.QuoteId, "CODE", Zone, default));
             var preview = new CouponCheckService(repo, new Clock(), DiscountRounding.Down);
             var own = await preview.CheckAsync(Actor(rider), new("CODE", quote.QuoteId), default);
             Assert.Equal(500, own.Discount!.MinorUnits);
@@ -524,7 +527,7 @@ public sealed class PromotionPersistenceTests
         var quote = Quote(rider) with { ExpiresAt = Now.AddMinutes(5).AddTicks(7) };
         var promotion = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "PRECISION", "Offer",
             Now.AddMinutes(-1).AddTicks(7), Now.AddMinutes(8).AddTicks(9), true,
-            DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, 1, null));
+            DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, 1, null, City));
         await using var store = await Store.CreateAsync(promotion);
         QuotedCoupon binding;
         await using (var db = store.Context())
@@ -580,7 +583,7 @@ public sealed class PromotionPersistenceTests
             await using var holder = store.Context();
             await using var holderTx = await holder.Database.BeginTransactionAsync(ct);
             // Take exactly the same transaction-scoped advisory lock as the production adapter.
-            await Repo(holder).LockAndReadAsync(rider, issued.QuoteId, "LOCKWAIT", ct);
+            await Repo(holder).LockAndReadAsync(rider, issued.QuoteId, "LOCKWAIT", Zone, ct);
             await using var waiter = store.Context();
             await waiter.Database.OpenConnectionAsync(ct);
             var pid = ((NpgsqlConnection)waiter.Database.GetDbConnection()).ProcessID;

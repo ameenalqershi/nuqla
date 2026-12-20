@@ -10,12 +10,13 @@ public sealed class CouponBookingServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
     private static readonly Guid Rider = Guid.NewGuid();
+    private static readonly Guid City = Guid.NewGuid(), Zone = Guid.NewGuid();
     private static AuthenticatedActor Actor => new(Rider, Guid.NewGuid(), "rider", []);
-    private static TrustedCouponQuote Quote => new(Guid.NewGuid(), Rider, 1001, "YER", Now.AddMinutes(10));
+    private static TrustedCouponQuote Quote => new(Guid.NewGuid(), Rider, 1001, "YER", Now.AddMinutes(10), Zone);
     private static VersionedPromotion Promotion(PromotionEligibility eligibility = PromotionEligibility.FirstTrip) =>
         new(new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Now.AddMinutes(-1), Now.AddMinutes(5),
-            true, DiscountKind.Percentage, eligibility, 5000, null, null, 2, 1));
-    private static CouponBookingSnapshot Snapshot => new(Promotion(), new CouponAccountFacts(Rider, 0, 0, 0), false, false);
+            true, DiscountKind.Percentage, eligibility, 5000, null, null, 2, 1, City));
+    private static CouponBookingSnapshot Snapshot => new(Promotion(), new CouponAccountFacts(Rider, 0, 0, 0), false, false, City);
     private sealed class Clock : TimeProvider
     {
         public DateTimeOffset NowAt { get; set; } = Now;
@@ -27,10 +28,11 @@ public sealed class CouponBookingServiceTests
         public int Reads { get; private set; }
         public Action? AfterLockRead { get; set; }
         public List<CouponRedemption> Staged { get; } = [];
-        public Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code, CancellationToken ct)
+        public Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code, Guid pickupZoneId, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             Assert.Equal(Rider, riderId);
+            Assert.Equal(Zone, pickupZoneId);
             Assert.NotEqual(Guid.Empty, quoteId);
             Assert.Equal("CODE", code);
             Reads++;
@@ -58,6 +60,17 @@ public sealed class CouponBookingServiceTests
         Assert.Equal(500, result.DiscountMinor);
         Assert.Equal(501, result.NetFareMinor);
         Assert.Equal(Now.AddMinutes(5), result.ExpiresAt);
+        Assert.Empty(repo.Staged);
+    }
+
+    [Fact]
+    public async Task ATripStartingInAnotherCityGetsNeitherBindingNorRedemption()
+    {
+        var repo = new Repo(Snapshot); var quote = Quote; var service = Service(repo);
+        var binding = await service.EvaluateForQuoteAsync(Actor, quote, "CODE", default);
+        repo.Snapshot = Snapshot with { TripCityId = Guid.NewGuid() };
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => service.EvaluateForQuoteAsync(Actor, Quote, "CODE", default))).Status);
+        Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => service.RedeemForBookingAsync(Actor, quote, Guid.NewGuid(), binding, default))).Status);
         Assert.Empty(repo.Staged);
     }
 

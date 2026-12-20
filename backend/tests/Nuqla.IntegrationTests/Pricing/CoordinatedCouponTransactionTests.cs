@@ -100,15 +100,18 @@ public sealed class CoordinatedCouponTransactionTests
         var route = new ResolvedFareContext(Guid.NewGuid(), Guid.NewGuid(), tariff.ZoneId, tariff.CategoryId,
             4, 1500, 90, false, new(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
                 15.3, 44.2, 15.4, 44.3, now));
+        // The quotes start in a zone of the offer's city.
+        var city = Guid.NewGuid();
         var campaign = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "TEST", "Test",
             now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
-            PromotionEligibility.All, 1000, null, null, 1, null));
+            PromotionEligibility.All, 1000, null, null, 1, null, city));
         (PricingService Pricing, CoordinatedCouponFareParticipant Participant) Services(NuqlaDbContext db)
         {
             var work = new EfUnitOfWork(db);
             var repo = new PricingRepository(db);
             var promotions = new PromotionRepository(db, new TripFacts(),
-                new CouponQuoteFactsAdapter(new CouponFareFactsReader(repo, clock)));
+                new CouponQuoteFactsAdapter(new CouponFareFactsReader(repo, clock)),
+                proposedConstraints ? Coverage.PromotionCityData.Zones((tariff.ZoneId, city)) : null);
             var bindings = new CouponQuoteBindingStore(db);
             var coupons = new PersistedCouponBookingParticipant(
                 new CouponBookingService(promotions, clock, DiscountRounding.NearestTiesUp), bindings);
@@ -152,7 +155,7 @@ public sealed class CoordinatedCouponTransactionTests
                     seed.AddRange(category, vehicle, new FleetDutyRecord(duty),
                         new UserAccount(captain, IdentityTestHost.Phone(), "captain", now),
                         new UserAccount(actor.Id, IdentityTestHost.Phone(), "rider", now));
-                    new ZoneRepository(seed).Add(new ServiceZone(tariff.ZoneId, Guid.NewGuid(), "Coupon zone",
+                    new ZoneRepository(seed).Add(new ServiceZone(tariff.ZoneId, city, "Coupon zone",
                         [new(15,44),new(15,45),new(16,45),new(16,44)], true, 10000));
                     await zones.CommitAsync(default);
                 }

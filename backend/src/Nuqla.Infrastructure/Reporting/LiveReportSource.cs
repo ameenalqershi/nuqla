@@ -121,8 +121,11 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
         var rows = await trips.Where(t => t.CashConfirmedAt >= from && t.CashConfirmedAt < to)
             .Select(t => new Collection(t.CashConfirmedAt!.Value, t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value),
                 t.FinalCommissionMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor!.Value), true)).ToListAsync(ct);
-        rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= from && e.RecordedAt < to && trips.Any(t => t.Id == e.TripId))
-            .Select(e => new Collection(e.RecordedAt, e.GrossMinor, e.CommissionMinor, false)).ToListAsync(ct));
+        // An electronic fare is collected when its earning is recorded, at its capture. The earning holds the whole
+        // fare; the rider paid it less the coupon, which the company bears exactly as for cash.
+        rows.AddRange(await db.Set<CaptainEarning>().AsNoTracking().Where(e => e.RecordedAt >= from && e.RecordedAt < to)
+            .Join(trips, e => e.TripId, t => t.Id, (e, t) => new Collection(e.RecordedAt, e.GrossMinor - Math.Min(t.DiscountMinor, e.GrossMinor),
+                e.CommissionMinor - Math.Min(t.DiscountMinor, e.GrossMinor), false)).ToListAsync(ct));
         return rows;
     }
     private static Collected Total(IEnumerable<Collection> rows) =>

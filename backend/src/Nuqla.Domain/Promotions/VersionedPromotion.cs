@@ -29,8 +29,10 @@ public sealed class VersionedPromotion
     public long? MaximumMinor { get; private set; }
     public int? TotalQuota { get; private set; }
     public int? PerActorQuota { get; private set; }
+    /// <summary>The one city the offer belongs to; staff of that city manage it.</summary>
+    public Guid CityId { get; private set; }
     public PromotionTerms Terms => new(Id, Code, Title, ValidFrom, ValidTo, Enabled, Kind,
-        Eligibility, BasisPoints, FixedMinor, MaximumMinor, TotalQuota, PerActorQuota);
+        Eligibility, BasisPoints, FixedMinor, MaximumMinor, TotalQuota, PerActorQuota, CityId);
     public long Version { get; private set; }
 
     public void Update(PromotionTerms replacement, long expectedVersion)
@@ -48,6 +50,6 @@ public sealed class VersionedPromotion
         Code = terms.Code; Title = terms.Title; ValidFrom = terms.ValidFrom; ValidTo = terms.ValidTo;
         Enabled = terms.Enabled; Kind = terms.Kind; Eligibility = terms.Eligibility;
         BasisPoints = terms.BasisPoints; FixedMinor = terms.FixedMinor; MaximumMinor = terms.MaximumMinor;
-        TotalQuota = terms.TotalQuota; PerActorQuota = terms.PerActorQuota;
+        TotalQuota = terms.TotalQuota; PerActorQuota = terms.PerActorQuota; CityId = terms.CityId;
     }
 }

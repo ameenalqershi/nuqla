@@ -230,17 +230,17 @@ public sealed class A4MoneyCityScopeTests
     public Task FinancialDashboardCountsOnlyTheStaffCityAndAnotherCityCannotBeAskedFor() => A4World.Run(async w =>
     {
         var (near, far) = (w.Cities[0], w.Cities[1]);
-        // A city's money today: the cash trip, a tenth of it for the company and still owed in the settlement, and the
-        // refund still waiting. The wallet fare is not yet revenue here: the dashboard counts electronic money only once
-        // a captain earning is recorded for it (FinanceService.RecordEarningAsync), which this fixture does not do.
+        // A city's money today: the cash trip and the fare paid from the wallet, a tenth of each for the company, the
+        // cash commission still owed in the settlement, and the refund still waiting. The wallet fare is revenue from
+        // its capture, with no staff step: its earning is recorded in the payment's own transaction.
         static (long, long, long, long, long, int) Of(FinancialDashboard d) =>
             (d.Revenue.MinorUnits / 100, d.Commission.MinorUnits / 100, d.Cash.MinorUnits / 100, d.Electronic.MinorUnits / 100, d.PendingSettlement.MinorUnits / 100, d.PendingRefunds);
-        Assert.Equal((1000L, 100L, 1000L, 0L, 100L, 1), Of(await w.Get<FinancialDashboard>(w.Near1, "dashboard/financial")));
-        Assert.Equal((2000L, 200L, 2000L, 0L, 200L, 1), Of(await w.Get<FinancialDashboard>(w.Far1, "dashboard/financial")));
-        Assert.Equal((3000L, 300L, 3000L, 0L, 300L, 2), Of(await w.Get<FinancialDashboard>(w.Owner, "dashboard/financial")));
+        Assert.Equal((2000L, 200L, 1000L, 1000L, 100L, 1), Of(await w.Get<FinancialDashboard>(w.Near1, "dashboard/financial")));
+        Assert.Equal((4000L, 400L, 2000L, 2000L, 200L, 1), Of(await w.Get<FinancialDashboard>(w.Far1, "dashboard/financial")));
+        Assert.Equal((6000L, 600L, 3000L, 3000L, 300L, 2), Of(await w.Get<FinancialDashboard>(w.Owner, "dashboard/financial")));
         // The owner may narrow to one city; a city's staff may not ask for another.
-        Assert.Equal((2000L, 200L, 2000L, 0L, 200L, 1), Of(await w.Get<FinancialDashboard>(w.Owner, $"dashboard/financial?cityId={far.Id}")));
-        Assert.Equal((1000L, 100L, 1000L, 0L, 100L, 1), Of(await w.Get<FinancialDashboard>(w.Near1, $"dashboard/financial?cityId={near.Id}")));
+        Assert.Equal((4000L, 400L, 2000L, 2000L, 200L, 1), Of(await w.Get<FinancialDashboard>(w.Owner, $"dashboard/financial?cityId={far.Id}")));
+        Assert.Equal((2000L, 200L, 1000L, 1000L, 100L, 1), Of(await w.Get<FinancialDashboard>(w.Near1, $"dashboard/financial?cityId={near.Id}")));
         await w.Hidden(w.Near1, $"dashboard/financial?cityId={far.Id}");
         await w.Hidden(w.Far1, $"dashboard/financial?cityId={near.Id}");
     });

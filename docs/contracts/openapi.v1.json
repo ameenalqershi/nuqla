@@ -8243,7 +8243,11 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "complete by the assigned captain requires a fresh fix at the destination. A trustworthy GPS meter sets the fare (fareBasis metered); a GPS gap at a plausible speed is bridged with the straight line and shown as the timeline event meter_gap_bridged. If the meter was invalidated (implausible jump, poor accuracy, sample cap, duration limit or broken sequence) the trip completes at exactly the quoted and booked fare and commission (fareBasis estimated, completed event estimated_fare), never a client price.",
+          "complete by control staff (trp-01.transitionTrip, the trip's city) requires reasonCode meter_unavailable and is allowed only for an inProgress trip that is stuck: its meter is invalidated, or the captain's latest accepted fix is older than the metering policy's staff completion delay; otherwise 409 state_conflict. It completes at the booked estimate, releases the captain's duty, leaves cash collection to the captain and writes an audit entry. Idempotency-Key and If-Match as for every action."
+        ]
       }
     },
     "/api/v1/trips/{id}/rating": {
@@ -30212,6 +30216,13 @@
           },
           "discount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "fareBasis": {
+            "type": "string",
+            "enum": [
+              "metered",
+              "estimated"
+            ]
           }
         },
         "required": [
@@ -31344,6 +31355,10 @@
               "all",
               "firstTrip"
             ]
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -31353,7 +31368,8 @@
           "validTo",
           "enabled",
           "discountKind",
-          "eligibility"
+          "eligibility",
+          "cityId"
         ]
       },
       "Promotion": {
@@ -31408,6 +31424,10 @@
               "all",
               "firstTrip"
             ]
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -33191,6 +33211,13 @@
           },
           "nextCursor": {
             "type": "string"
+          },
+          "cityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [

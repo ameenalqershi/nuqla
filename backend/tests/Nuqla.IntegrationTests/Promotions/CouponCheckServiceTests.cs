@@ -12,12 +12,13 @@ public sealed class CouponCheckServiceTests
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
     private static readonly Guid Rider = Guid.NewGuid();
     private static readonly Guid Quote = Guid.NewGuid();
+    private static readonly Guid City = Guid.NewGuid(), Zone = Guid.NewGuid();
     private static AuthenticatedActor Actor(string role = "rider") => new(Rider, Guid.NewGuid(), role, []);
     private static CouponCheckSnapshot Snapshot => new(
         new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
-            true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, 1000, 5, 1),
+            true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, 1000, 5, 1, City),
         new CouponAccountFacts(Rider, 0, 0, 0),
-        new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1001, "YER", false), false);
+        new CouponQuoteFacts(Quote, Rider, Now.AddMinutes(1), 1001, "YER", false, Zone), false, City);
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
     private sealed class Reader(CouponCheckSnapshot? snapshot) : ICouponCheckReader
     {
@@ -45,6 +46,18 @@ public sealed class CouponCheckServiceTests
         Assert.Equal(Rider, reader.ReadRider);
         Assert.Equal(Quote, reader.ReadQuote);
         Assert.Equal("CODE", reader.ReadCode);
+    }
+
+    [Fact]
+    public async Task AQuoteInAnotherCityIsIneligibleAndGetsNoDiscount()
+    {
+        foreach (var city in new Guid?[] { Guid.NewGuid(), null })
+        {
+            var result = await Service(new Reader(Snapshot with { TripCityId = city })).CheckAsync(Actor(), new CouponCheck("CODE", Quote), default);
+            Assert.False(result.Eligible);
+            Assert.Null(result.Discount);
+            Assert.Equal("coupon_ineligible", result.ReasonCode);
+        }
     }
 
     [Fact]
@@ -126,7 +139,7 @@ public sealed class CouponCheckServiceTests
     {
         var snapshot = Snapshot;
         var terms = new PromotionTerms(Guid.NewGuid(), "CODE", "First trip", Now.AddDays(-1), Now.AddDays(1),
-            true, DiscountKind.Percentage, PromotionEligibility.FirstTrip, 5000, null, null, 5, 1);
+            true, DiscountKind.Percentage, PromotionEligibility.FirstTrip, 5000, null, null, 5, 1, City);
         var reader = new Reader(snapshot with { Terms = terms, FirstTripAlreadyClaimed = true });
         foreach (var request in new[] { new CouponCheck("CODE"), new CouponCheck("CODE", Quote) })
         {

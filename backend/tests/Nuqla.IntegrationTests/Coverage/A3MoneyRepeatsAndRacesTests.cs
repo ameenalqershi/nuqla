@@ -362,7 +362,7 @@ internal sealed class A3World
     }
 
     public PromotionInput Promotion(string code, string title = "عرض تجريبي", DateTimeOffset? validTo = null, bool enabled = true, string eligibility = "all") =>
-        new(code, title, Clock.Now.AddDays(-1), validTo ?? Clock.Now.AddDays(10), enabled, "percentage", eligibility, 1000);
+        new(code, title, Clock.Now.AddDays(-1), validTo ?? Clock.Now.AddDays(10), enabled, "percentage", eligibility, global::RouteRegistrationTests.TestCity, 1000);
 
     public static async Task Run(Func<A3World, Task> test)
     {

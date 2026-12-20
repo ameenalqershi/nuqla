@@ -2483,6 +2483,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<int?>("BasisPoints")
                         .HasColumnType("integer");
 
+                    b.Property<Guid>("CityId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -2534,6 +2537,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CityId");
+
                     b.HasIndex("Code")
                         .IsUnique();
 
@@ -2543,6 +2548,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("catalog", "promotions", t =>
                         {
+                            t.HasCheckConstraint("ck_promotion_city", "\"CityId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
                             t.HasCheckConstraint("ck_promotion_code_title", "length(trim(\"Code\")) > 0 AND length(trim(\"Title\")) > 0");
 
                             t.HasCheckConstraint("ck_promotion_discount", "(\"Kind\" = 'Percentage' AND \"BasisPoints\" IS NOT NULL AND \"BasisPoints\" BETWEEN 1 AND 10000 AND \"FixedMinor\" IS NULL) OR (\"Kind\" = 'Fixed' AND \"BasisPoints\" IS NULL AND \"FixedMinor\" IS NOT NULL AND \"FixedMinor\" > 0)");
@@ -3324,6 +3331,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<long>("DiscountMinor")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("FareBasis")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<long?>("FinalCommissionMinor")
                         .HasColumnType("bigint");
 
@@ -3454,7 +3465,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_trip_cash_confirmation", "(\"CashConfirmedAt\" IS NULL AND \"CashConfirmationKeyHash\" IS NULL AND \"CashConfirmationRequestVersion\" IS NULL)\nOR (\"CashConfirmedAt\" IS NOT NULL AND \"CashConfirmationKeyHash\" IS NOT NULL\n AND \"CashConfirmationKeyHash\" ~ '^[0-9a-f]{64}$'\n AND \"CashConfirmationRequestVersion\" IS NOT NULL AND \"CashConfirmationRequestVersion\" > 0\n AND \"CashConfirmationRequestVersion\" < \"Version\"\n AND \"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CashConfirmedAt\" BETWEEN \"CompletedAt\" AND \"UpdatedAt\"\n AND \"PaymentMethodId\" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)");
 
-                            t.HasCheckConstraint("ck_trip_completion", "(\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL\n AND \"CompletionEvidenceId\" IS NOT NULL AND \"CompletionPolicyId\" IS NOT NULL\n AND \"ActualDistanceMeters\" IS NOT NULL AND \"ActualDistanceMeters\" > 0\n AND \"ActualDurationSeconds\" IS NOT NULL AND \"ActualDurationSeconds\" > 0\n AND \"ActualDurationSeconds\" <= EXTRACT(EPOCH FROM (\"CompletedAt\" - \"StartedAt\"))\n AND \"FinalPeakApplies\" IS NOT NULL\n AND \"FinalFareMinor\" IS NOT NULL AND \"FinalFareMinor\" >= 0\n AND \"FinalCommissionMinor\" IS NOT NULL\n AND \"FinalCommissionMinor\" BETWEEN 0 AND \"FinalFareMinor\")\nOR (\"Status\" <> 'Completed' AND \"CompletedAt\" IS NULL\n AND \"CompletionEvidenceId\" IS NULL AND \"CompletionPolicyId\" IS NULL\n AND \"ActualDistanceMeters\" IS NULL AND \"ActualDurationSeconds\" IS NULL\n AND \"FinalPeakApplies\" IS NULL AND \"FinalFareMinor\" IS NULL AND \"FinalCommissionMinor\" IS NULL)");
+                            t.HasCheckConstraint("ck_trip_completion", "(\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL AND \"FareBasis\" = 'Metered'\n AND \"CompletionEvidenceId\" IS NOT NULL AND \"CompletionPolicyId\" IS NOT NULL\n AND \"ActualDistanceMeters\" IS NOT NULL AND \"ActualDistanceMeters\" > 0\n AND \"ActualDurationSeconds\" IS NOT NULL AND \"ActualDurationSeconds\" > 0\n AND \"ActualDurationSeconds\" <= EXTRACT(EPOCH FROM (\"CompletedAt\" - \"StartedAt\"))\n AND \"FinalPeakApplies\" IS NOT NULL\n AND \"FinalFareMinor\" IS NOT NULL AND \"FinalFareMinor\" >= 0\n AND \"FinalCommissionMinor\" IS NOT NULL\n AND \"FinalCommissionMinor\" BETWEEN 0 AND \"FinalFareMinor\")\nOR (\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL AND \"FareBasis\" = 'Estimated'\n AND \"CompletionEvidenceId\" IS NULL\n AND \"ActualDistanceMeters\" IS NOT NULL AND \"ActualDistanceMeters\" >= 0\n AND \"ActualDurationSeconds\" IS NOT NULL AND \"ActualDurationSeconds\" >= 0\n AND \"ActualDurationSeconds\" <= EXTRACT(EPOCH FROM (\"CompletedAt\" - \"StartedAt\"))\n AND \"FinalPeakApplies\" IS NULL\n AND \"FinalFareMinor\" IS NOT NULL AND \"FinalFareMinor\" = \"QuotedFareMinor\"\n AND \"FinalCommissionMinor\" IS NOT NULL AND \"FinalCommissionMinor\" = \"QuotedCommissionMinor\")\nOR (\"Status\" <> 'Completed' AND \"CompletedAt\" IS NULL AND \"FareBasis\" IS NULL\n AND \"CompletionEvidenceId\" IS NULL AND \"CompletionPolicyId\" IS NULL\n AND \"ActualDistanceMeters\" IS NULL AND \"ActualDurationSeconds\" IS NULL\n AND \"FinalPeakApplies\" IS NULL AND \"FinalFareMinor\" IS NULL AND \"FinalCommissionMinor\" IS NULL)");
 
                             t.HasCheckConstraint("ck_trip_points", "\"PickupLatitude\" BETWEEN -90 AND 90 AND \"DestinationLatitude\" BETWEEN -90 AND 90\nAND \"PickupLongitude\" BETWEEN -180 AND 180 AND \"DestinationLongitude\" BETWEEN -180 AND 180\nAND (\"PickupLatitude\" <> \"DestinationLatitude\" OR \"PickupLongitude\" <> \"DestinationLongitude\")\nAND \"PickupId\" <> \"DestinationId\"");
 
@@ -3473,6 +3484,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("BridgedGaps")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("CaptainId")
                         .HasColumnType("uuid");
 
@@ -3484,6 +3498,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("Invalidated")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastGapBridgedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("LastRecordedAt")
                         .HasColumnType("timestamp with time zone");

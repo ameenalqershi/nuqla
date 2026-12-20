@@ -223,7 +223,8 @@ internal sealed class C3TripWorld : IAsyncDisposable
 }
 
 /// <summary>Round three, the end of a trip with the real meter: arrival only near the pickup, the no-show
-/// after the wait, completion priced from the GPS meter, and how a gap or a jump in the fixes is handled.
+/// after the wait, completion priced from the GPS meter, and how a gap or a jump in the fixes is handled
+/// (since round five: a plausible gap is bridged, a jump falls back to the booked estimate).
 /// Every effect is read back from the database and the API.</summary>
 public sealed class C3TripCompletionTests
 {
@@ -337,32 +338,33 @@ public sealed class C3TripCompletionTests
             earnings.GetProperty("net").GetProperty("minorUnits").GetInt64()));
     }
 
-    /// <summary>TripMeter.Observe: "missing/invalid coverage permanently invalidates the meter", and
-    /// TripMeteringAuthority fails closed. A gap over MeterMaximumGapSeconds (30 s) is not bridged: the fix
-    /// itself is accepted as a location, the meter is invalidated and completion is refused, for good.</summary>
+    /// <summary>Rewritten to the owner-approved rule (round five): a gap over MeterMaximumGapSeconds (30 s) at a
+    /// plausible speed no longer invalidates the meter. The 31 s leg (about 275 m, 9 m/s) is billed as the straight
+    /// line, counted as one bridged gap, and the trip completes metered at the destination.</summary>
     [PostgresFact]
-    public async Task A_gap_over_the_meter_maximum_invalidates_the_meter_and_completion_is_refused_without_a_fare()
+    public async Task A_gap_over_the_meter_maximum_at_a_plausible_speed_is_bridged_and_completion_is_metered()
     {
         await using var w=await C3TripWorld.CreateAsync("gap");
         await w.StartAsync();
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Between(0.25));
         w.Clock.Now=w.Clock.Now.AddSeconds(31);await w.FixOk(C3TripWorld.Between(0.5));
-        Assert.True((await w.Meter())!.Invalidated);
-        // Later fixes do not heal it, even reaching the destination on time.
+        var meter=(await w.Meter())!;
+        Assert.False(meter.Invalidated);Assert.Equal((1,3),(meter.BridgedGaps,meter.Samples));
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Between(0.75));
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Destination);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
+        var meters=C3TripWorld.ExpectedMillimeters()/1000;
         var t=await w.Lifecycle();
-        Assert.Equal((TripLifecycleStatus.InProgress,4L),(t.Status,t.Version));
-        Assert.Null(t.FinalFareMinor);Assert.Null(t.CompletedAt);
-        var meter=(await w.Meter())!;
-        Assert.True(meter.Invalidated);Assert.Null(meter.SealedAt);
-        await w.Expect(409,"captain","GET",w.T+"/financial-summary",code:"state_conflict");
+        Assert.Equal((TripLifecycleStatus.Completed,5L,meters,91,C3TripWorld.ExpectedFare(meters,91).Fare,(TripFareBasis?)TripFareBasis.Metered),
+            (t.Status,t.Version,t.ActualDistanceMeters!.Value,t.ActualDurationSeconds!.Value,t.FinalFareMinor!.Value,t.FareBasis));
+        meter=(await w.Meter())!;
+        Assert.False(meter.Invalidated);Assert.NotNull(meter.SealedAt);Assert.Equal(1,meter.BridgedGaps);
     }
 
+    /// <summary>Rewritten to the owner-approved rule (round five): an impossible jump still invalidates the meter,
+    /// but at the destination with a fresh fix the trip completes at exactly the booked quote, not trapped.</summary>
     [PostgresFact]
-    public async Task A_physically_impossible_jump_invalidates_the_meter_and_completion_is_refused()
+    public async Task A_physically_impossible_jump_invalidates_the_meter_and_completion_falls_back_to_the_booked_estimate()
     {
         await using var w=await C3TripWorld.CreateAsync("jump");
         await w.StartAsync();
@@ -371,9 +373,10 @@ public sealed class C3TripCompletionTests
         await w.FixOk(new(C3TripWorld.Pickup.Latitude+0.02,C3TripWorld.Pickup.Longitude));
         Assert.True((await w.Meter())!.Invalidated);
         w.Clock.Now=w.Clock.Now.AddSeconds(20);await w.FixOk(C3TripWorld.Destination);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4,"state_conflict");
+        await w.Expect(200,"captain","POST",w.T+"/actions",C3TripWorld.Complete,4);
         var t=await w.Lifecycle();
-        Assert.Equal((TripLifecycleStatus.InProgress,4L,(long?)null),(t.Status,t.Version,t.FinalFareMinor));
+        Assert.Equal((TripLifecycleStatus.Completed,5L,t.QuotedFareMinor,(TripFareBasis?)TripFareBasis.Estimated),(t.Status,t.Version,t.FinalFareMinor!.Value,t.FareBasis));
+        Assert.True((await w.Meter())!.Invalidated);
     }
 
     [PostgresFact]

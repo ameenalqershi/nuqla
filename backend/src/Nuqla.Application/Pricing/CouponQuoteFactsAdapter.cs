@@ -9,6 +9,6 @@ public sealed class CouponQuoteFactsAdapter(CouponFareFactsReader reader) : ICou
     {
         var facts = await reader.ReadOwnedAsync(riderId, quoteId, ct);
         return facts is null ? null : new CouponQuoteFacts(facts.QuoteId, facts.RiderId,
-            facts.ExpiresAt, facts.GrossFareMinor, facts.Currency, false);
+            facts.ExpiresAt, facts.GrossFareMinor, facts.Currency, false, facts.ZoneId);
     }
 }

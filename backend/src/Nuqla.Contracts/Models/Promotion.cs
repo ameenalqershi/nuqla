@@ -15,4 +15,5 @@ public sealed record Promotion(
     [property: JsonPropertyName("eligibility"), JsonRequired] string Eligibility,
     [property: JsonPropertyName("discountBasisPoints"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DiscountBasisPoints = null,
     [property: JsonPropertyName("discountAmount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? DiscountAmount = null,
-    [property: JsonPropertyName("maximumDiscount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? MaximumDiscount = null);
+    [property: JsonPropertyName("maximumDiscount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Money? MaximumDiscount = null,
+    [property: JsonPropertyName("cityId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CityId = null);

@@ -14584,6 +14584,138 @@
     }
   },
   {
+    "name": "Trip",
+    "variant": "fareBasis wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "fareBasis": false
+    }
+  },
+  {
+    "name": "Trip",
+    "variant": "fareBasis enum",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "referenceNumber": "اختبار NUQLA",
+      "riderId": "12345678-1234-4234-8234-123456789abc",
+      "rider": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "displayName": "اختبار NUQLA"
+      },
+      "paymentMethod": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "kind": "cash",
+        "label": "اختبار NUQLA",
+        "enabled": true
+      },
+      "timeline": [
+        {
+          "status": "اختبار NUQLA",
+          "occurredAt": "2026-12-13T01:00:00.000Z"
+        }
+      ],
+      "bookedAt": "2026-12-13T01:00:00.000Z",
+      "status": "searching",
+      "pickup": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "destination": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "label": "اختبار NUQLA",
+        "formattedAddress": "اختبار NUQLA",
+        "point": {
+          "latitude": 2,
+          "longitude": 2
+        }
+      },
+      "quote": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "categoryId": "12345678-1234-4234-8234-123456789abc",
+        "categoryName": "اختبار NUQLA",
+        "seats": 2,
+        "amount": {
+          "minorUnits": 123456789,
+          "currency": "YER"
+        },
+        "distanceMeters": 123456789,
+        "durationSeconds": 2,
+        "pickupEtaMinSeconds": 2,
+        "pickupEtaMaxSeconds": 2,
+        "available": true,
+        "expiresAt": "2026-12-13T01:00:00.000Z",
+        "tariffVersion": 123456789
+      },
+      "paymentStatus": "pending",
+      "version": 123456789,
+      "updatedAt": "2026-12-13T01:00:00.000Z",
+      "fareBasis": "not-a-valid-enum"
+    }
+  },
+  {
     "name": "TripAction",
     "variant": "missing action",
     "value": {}
@@ -24298,7 +24430,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24311,7 +24444,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24323,7 +24457,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24336,7 +24471,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24348,7 +24484,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24361,7 +24498,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24373,7 +24511,8 @@
       "validFrom": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24386,7 +24525,8 @@
       "validTo": null,
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24398,7 +24538,8 @@
       "validFrom": "2026-12-13T01:00:00.000Z",
       "validTo": "2026-12-13T01:00:00.000Z",
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24411,7 +24552,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": null,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24423,7 +24565,8 @@
       "validFrom": "2026-12-13T01:00:00.000Z",
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24436,7 +24579,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": null,
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24448,7 +24592,8 @@
       "validFrom": "2026-12-13T01:00:00.000Z",
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
-      "discountKind": "percentage"
+      "discountKind": "percentage",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24461,7 +24606,35 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": null
+      "eligibility": null,
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "PromotionInput",
+    "variant": "missing cityId",
+    "value": {
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "discountKind": "percentage",
+      "eligibility": "all"
+    }
+  },
+  {
+    "name": "PromotionInput",
+    "variant": "null cityId",
+    "value": {
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "discountKind": "percentage",
+      "eligibility": "all",
+      "cityId": null
     }
   },
   {
@@ -24475,6 +24648,7 @@
       "enabled": true,
       "discountKind": "percentage",
       "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
       "unexpectedProperty": true
     }
   },
@@ -24488,7 +24662,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24501,7 +24676,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24515,6 +24691,7 @@
       "enabled": true,
       "discountKind": "percentage",
       "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
       "discountBasisPoints": "not-a-number"
     }
   },
@@ -24529,6 +24706,7 @@
       "enabled": true,
       "discountKind": "percentage",
       "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
       "discountBasisPoints": 2147483648
     }
   },
@@ -24543,6 +24721,7 @@
       "enabled": true,
       "discountKind": "percentage",
       "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
       "discountAmount": false
     }
   },
@@ -24556,7 +24735,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24569,7 +24749,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24582,7 +24763,8 @@
       "validTo": false,
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24595,7 +24777,8 @@
       "validTo": "2026-02-30T00:00:00Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24608,7 +24791,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": 0,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24622,6 +24806,7 @@
       "enabled": true,
       "discountKind": "percentage",
       "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc",
       "maximumDiscount": false
     }
   },
@@ -24635,7 +24820,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": false,
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24648,7 +24834,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "not-a-valid-enum",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24661,7 +24848,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": false
+      "eligibility": false,
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -24674,7 +24862,36 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "not-a-valid-enum"
+      "eligibility": "not-a-valid-enum",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
+    }
+  },
+  {
+    "name": "PromotionInput",
+    "variant": "cityId wrong type",
+    "value": {
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "discountKind": "percentage",
+      "eligibility": "all",
+      "cityId": false
+    }
+  },
+  {
+    "name": "PromotionInput",
+    "variant": "cityId uuid",
+    "value": {
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "discountKind": "percentage",
+      "eligibility": "all",
+      "cityId": "not-a-uuid"
     }
   },
   {
@@ -25226,6 +25443,38 @@
       "version": 123456789,
       "discountKind": "percentage",
       "eligibility": "not-a-valid-enum"
+    }
+  },
+  {
+    "name": "Promotion",
+    "variant": "cityId wrong type",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "version": 123456789,
+      "discountKind": "percentage",
+      "eligibility": "all",
+      "cityId": false
+    }
+  },
+  {
+    "name": "Promotion",
+    "variant": "cityId uuid",
+    "value": {
+      "id": "12345678-1234-4234-8234-123456789abc",
+      "code": "اختبار NUQLA",
+      "title": "اختبار NUQLA",
+      "validFrom": "2026-12-13T01:00:00.000Z",
+      "validTo": "2026-12-13T01:00:00.000Z",
+      "enabled": true,
+      "version": 123456789,
+      "discountKind": "percentage",
+      "eligibility": "all",
+      "cityId": "not-a-uuid"
     }
   },
   {
@@ -35647,6 +35896,26 @@
         }
       ],
       "nextCursor": false
+    }
+  },
+  {
+    "name": "PromotionPage",
+    "variant": "cityIds wrong type",
+    "value": {
+      "items": [
+        {
+          "id": "12345678-1234-4234-8234-123456789abc",
+          "code": "اختبار NUQLA",
+          "title": "اختبار NUQLA",
+          "validFrom": "2026-12-13T01:00:00.000Z",
+          "validTo": "2026-12-13T01:00:00.000Z",
+          "enabled": true,
+          "version": 123456789,
+          "discountKind": "percentage",
+          "eligibility": "all"
+        }
+      ],
+      "cityIds": {}
     }
   },
   {

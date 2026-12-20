@@ -299,7 +299,7 @@ public sealed class AMoneyCoverageTests
 
             // Promotions: written by staff with the permission only, malformed ones refused.
             string Promotion(string code, string kind = "percentage") =>
-                $"{{\"code\":\"{code}\",\"title\":\"عرض تجريبي\",\"validFrom\":\"{clock.Now.AddDays(-1):O}\",\"validTo\":\"{clock.Now.AddDays(10):O}\",\"enabled\":true,\"discountKind\":\"{kind}\",\"eligibility\":\"all\",\"discountBasisPoints\":1000}}";
+                $"{{\"code\":\"{code}\",\"title\":\"عرض تجريبي\",\"validFrom\":\"{clock.Now.AddDays(-1):O}\",\"validTo\":\"{clock.Now.AddDays(10):O}\",\"enabled\":true,\"discountKind\":\"{kind}\",\"eligibility\":\"all\",\"cityId\":\"{(global::RouteRegistrationTests.TestCity)}\",\"discountBasisPoints\":1000}}";
             var promotions = await Read(first, "promotions");
             await Expect(400, first, post, "promotions", Promotion("BAD1", "bogus"));
             await Expect(400, first, post, "promotions", "{\"code\":\"BAD2\"}");
