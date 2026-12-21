@@ -700,8 +700,11 @@
       "issue": 106,
       "agent": "codex-finance-adversarial-20261220",
       "paths": [
+        ".github/workflows/adversarial-operations.yml",
         ".github/workflows/financial-adversarial.yml",
         "backend/tests/Nuqla.IntegrationTests/AdversarialFinance",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialOperations",
+        "docs/quality/adversarial-operations-20261221.md",
         "docs/quality/finance-adversarial-20261220.md"
       ],
       "claimedAt": "2026-12-20T02:10:07.972Z"
