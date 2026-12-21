@@ -612,6 +612,7 @@
         "apps/control/test/original_runtime_test.dart",
         "backend/src/Nuqla.Api/Composition/CashCycleComposition.cs",
         "backend/src/Nuqla.Api/Composition/ServiceRegistration.cs",
+        "backend/src/Nuqla.Api/Http/OperationAuthorization.cs",
         "backend/src/Nuqla.Api/Http/RequestContracts.cs",
         "backend/src/Nuqla.Api/Program.cs",
         "backend/src/Nuqla.Api/Reporting",
