@@ -725,6 +725,17 @@
         "tools/test-agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
+    },
+    {
+      "issue": 120,
+      "agent": "codex-adversarial-life-20261222",
+      "paths": [
+        ".github/workflows/adversarial-lifecycle.yml",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialLifecycle",
+        "backend/tests/Nuqla.UnitTests/AdversarialLifecycle",
+        "docs/quality/adversarial-lifecycle-20261222.md"
+      ],
+      "claimedAt": "2026-12-21T23:35:43.284Z"
     }
   ]
 }
