@@ -212,6 +212,9 @@ public sealed class SafetyHttpTests
             Assert.Null(sos.ContactPhone);
             var again = await Ok<Incident>(Send(HttpMethod.Post, "/incidents", rider, help with { Location = new(15.37, 44.22) }));
             Assert.Equal((sos.Id, 2L), (again.Id, again.Version));
+            // A place that is not on Earth never replaces the last good one.
+            await Refused(400, Send(HttpMethod.Post, "/incidents", rider, help with { Location = new(91, 44.22) }));
+            await Refused(400, Send(HttpMethod.Post, "/incidents", rider, help with { Description = "help\0me" }));
             Assert.Equal(["بلاغ طوارئ جديد"], await Notices(near));
             Assert.Equal(["بلاغ طوارئ جديد"], await Notices(owner));
             Assert.Empty(await Notices(far));
@@ -233,6 +236,26 @@ public sealed class SafetyHttpTests
             await Refused(412, Send(HttpMethod.Post, report + "/assignment", near, new IncidentAssignment(near.Id), 1));
             var taken = await Ok<Incident>(Send(HttpMethod.Post, report + "/assignment", near, new IncidentAssignment(near.Id), 2));
             Assert.Equal(("investigating", "near"), (taken.Status, taken.AssignedStaffName));
+            // A decision refused inside the report leaves the report, its audit trail and the request key as they were,
+            // both when the request layer refuses it and when only the report itself can.
+            await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("resolve", "handled", Notes: "bad\0note"), 3));
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
+                var session = await db.Set<LoginSession>().Where(x => x.ActorId == near.Id).Select(x => x.Id).SingleAsync();
+                var fault = await Assert.ThrowsAsync<AppFault>(() => scope.ServiceProvider.GetRequiredService<IncidentService>().DecideAsync(
+                    new AuthenticatedActor(near.Id, session, "control", Staff), sos.Id,
+                    new IncidentDecision("resolve", "handled", Notes: "bad\0note"), 3, "refused-decision-0001", default));
+                Assert.Equal((400, "validation_failed"), (fault.Status, fault.Code));
+            }
+            await using (var db = Context())
+            {
+                var kept = await db.Set<Nuqla.Domain.Safety.Incident>().AsNoTracking().SingleAsync(x => x.Id == sos.Id);
+                Assert.Equal((Nuqla.Domain.Safety.IncidentStatus.Investigating, 3L, (Guid?)near.Id, (string?)null, (string?)null, 15.37),
+                    (kept.Status, kept.Version, kept.AssignedStaffId, kept.DecisionReason, kept.DecisionNotes, kept.Latitude!.Value));
+                Assert.Equal(["incident.assign"], await db.Set<AuditEntry>().Where(x => x.ResourceType == "incident").Select(x => x.Action).ToListAsync());
+                Assert.False(await db.IdempotencyRecords.AnyAsync(x => x.Key == "refused-decision-0001"));
+            }
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("resolve", "handled"), 3));
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("resolve", "escalated", Notes: "x"), 3));
             await Refused(400, Send(HttpMethod.Post, report + "/decision", near, new IncidentDecision("escalate", "escalated", near.Id, "Needs a manager"), 3));

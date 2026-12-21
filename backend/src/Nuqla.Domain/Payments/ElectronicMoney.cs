@@ -4,6 +4,13 @@ namespace Nuqla.Domain.Payments;
 internal static class Instant
 {
     public static DateTimeOffset Of(DateTimeOffset at) => new(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero);
+    /// <summary>A lifetime that would store an expiry equal to the creation time is no lifetime.</summary>
+    public static bool Lasts(DateTimeOffset now, TimeSpan lifetime) => lifetime > TimeSpan.Zero && Of(now + lifetime) > Of(now);
+    /// <summary>A step never happens before the step it follows.</summary>
+    public static void After(DateTimeOffset previous, DateTimeOffset now)
+    {
+        if (Of(now) < previous) throw new InvalidOperationException("A later step cannot happen before the earlier one.");
+    }
 }
 
 public enum TopUpStatus { Quoted, Pending, Succeeded, Failed }
@@ -15,7 +22,7 @@ public sealed class TopUp
     private TopUp() { }
     public TopUp(Guid rider, Guid provider, long amount, DateTimeOffset now, TimeSpan lifetime)
     {
-        if (rider == Guid.Empty || provider == Guid.Empty || amount <= 0 || lifetime <= TimeSpan.Zero) throw new ArgumentException("Invalid top-up.");
+        if (rider == Guid.Empty || provider == Guid.Empty || amount <= 0 || !Instant.Lasts(now, lifetime)) throw new ArgumentException("Invalid top-up.");
         Id = Guid.NewGuid(); RiderId = rider; ProviderId = provider; AmountMinor = amount;
         CreatedAt = UpdatedAt = Instant.Of(now); ExpiresAt = Instant.Of(now + lifetime); Version = 1;
     }
@@ -34,11 +41,13 @@ public sealed class TopUp
     public void Submit(DateTimeOffset now)
     {
         if (Status != TopUpStatus.Quoted || now >= ExpiresAt) throw new InvalidOperationException("The quote cannot be paid.");
+        Instant.After(CreatedAt, now);
         Move(TopUpStatus.Pending, now);
     }
     public void Finish(string? failure, DateTimeOffset now)
     {
         if (Status != TopUpStatus.Pending) throw new InvalidOperationException("The top-up is not pending.");
+        Instant.After(UpdatedAt, now);
         FailureCode = failure; Move(failure is null ? TopUpStatus.Succeeded : TopUpStatus.Failed, now);
     }
     private void Move(TopUpStatus next, DateTimeOffset now) { Status = next; UpdatedAt = Instant.Of(now); Version++; }
@@ -50,7 +59,7 @@ public sealed class WalletTransfer
     private WalletTransfer() { }
     public WalletTransfer(Guid sender, Guid recipient, long amount, string? notes, DateTimeOffset now, TimeSpan lifetime)
     {
-        if (sender == Guid.Empty || recipient == Guid.Empty || sender == recipient || amount <= 0 || notes is { Length: 0 or > 200 } || lifetime <= TimeSpan.Zero)
+        if (sender == Guid.Empty || recipient == Guid.Empty || sender == recipient || amount <= 0 || notes is { Length: 0 or > 200 } || !Instant.Lasts(now, lifetime))
             throw new ArgumentException("Invalid transfer.");
         Id = Guid.NewGuid(); SenderId = sender; RecipientId = recipient; AmountMinor = amount; Notes = notes;
         CreatedAt = Instant.Of(now); ExpiresAt = Instant.Of(now + lifetime);
@@ -66,6 +75,7 @@ public sealed class WalletTransfer
     public void Complete(DateTimeOffset now)
     {
         if (CompletedAt is not null || now >= ExpiresAt) throw new InvalidOperationException("The transfer quote cannot be used.");
+        Instant.After(CreatedAt, now);
         CompletedAt = Instant.Of(now);
     }
 }
@@ -101,6 +111,7 @@ public sealed class RefundRequest
     public void Decide(Guid staff, bool approve, DateTimeOffset now)
     {
         if (Status != RefundStatus.Pending || staff == Guid.Empty || staff == RequestedBy) throw new InvalidOperationException("Another staff member must decide.");
+        Instant.After(UpdatedAt, now);
         DecidedBy = staff; Move(approve ? RefundStatus.Approved : RefundStatus.Rejected, now);
     }
     public void Finish(bool succeeded, DateTimeOffset now)
@@ -108,7 +119,7 @@ public sealed class RefundRequest
         if (Status != RefundStatus.Approved) throw new InvalidOperationException("The refund is not approved.");
         Move(succeeded ? RefundStatus.Succeeded : RefundStatus.Failed, now);
     }
-    private void Move(RefundStatus next, DateTimeOffset now) { Status = next; UpdatedAt = Instant.Of(now); Version++; }
+    private void Move(RefundStatus next, DateTimeOffset now) { Instant.After(UpdatedAt, now); Status = next; UpdatedAt = Instant.Of(now); Version++; }
 }
 
 /// <summary>Where a captain receives withdrawn money.</summary>
@@ -165,14 +176,16 @@ public sealed class PayoutRequest
     {
         if (Status != PayoutStatus.Pending || staff == Guid.Empty || staff == CaptainId || !approve && string.IsNullOrWhiteSpace(reason))
             throw new InvalidOperationException("Invalid withdrawal decision.");
+        Instant.After(UpdatedAt, now);
         DecidedBy = staff; ReasonCode = approve ? null : reason; Move(approve ? PayoutStatus.Processing : PayoutStatus.Rejected, now);
     }
     public void Finish(string? failure, DateTimeOffset now)
     {
         if (Status != PayoutStatus.Processing) throw new InvalidOperationException("The withdrawal is not being paid.");
+        Instant.After(UpdatedAt, now);
         ReasonCode = failure; Move(failure is null ? PayoutStatus.Succeeded : PayoutStatus.Failed, now);
     }
-    private void Move(PayoutStatus next, DateTimeOffset now) { Status = next; UpdatedAt = Instant.Of(now); Version++; }
+    private void Move(PayoutStatus next, DateTimeOffset now) { Instant.After(UpdatedAt, now); Status = next; UpdatedAt = Instant.Of(now); Version++; }
 }
 
 /// <summary>What the provider reports about one finished operation, next to our own amount.</summary>

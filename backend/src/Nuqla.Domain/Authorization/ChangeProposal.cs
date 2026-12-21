@@ -30,5 +30,6 @@ public sealed class ChangeProposal
     }
 
     public bool ApprovableBy(Guid approver, long version, string digest, DateTimeOffset now) =>
-        approver != Guid.Empty && approver != RequesterId && version == ResourceVersion && digest == Digest && now < ExpiresAt;
+        approver != Guid.Empty && approver != RequesterId && version == ResourceVersion && digest == Digest &&
+        CreatedAt <= now && now < ExpiresAt;
 }

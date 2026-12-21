@@ -1,0 +1,95 @@
+name: Adversarial operations evidence
+on:
+  push:
+    branches: [test/finance-adversarial-20261220]
+    paths:
+      - backend/tests/Nuqla.IntegrationTests/AdversarialOperations/**
+      - backend/tests/Nuqla.IntegrationTests/AdversarialFinance/**
+      - .github/workflows/adversarial-operations.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: adversarial-operations-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  adversarial:
+    name: adversarial-${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [matrix, wire, paired]
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: nuqla_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NUQLA_REQUIRE_POSTGRES: '1'
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_test;Username=nuqla_test;Password=ephemeral_ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Record revision
+        run: |
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/commit.txt
+      - name: Adversarial matrix and financial invariants
+        if: matrix.mode == 'matrix'
+        env:
+          NUQLA_ADVERSARIAL_MATRIX: ${{ github.workspace }}/evidence/matrix.jsonl
+        run: >-
+          dotnet test backend/tests/Nuqla.IntegrationTests/Nuqla.IntegrationTests.csproj
+          --configuration Release
+          --filter 'FullyQualifiedName~AdversarialOperations|FullyQualifiedName~AdversarialFinance'
+          --logger "trx;LogFileName=matrix.trx"
+          --results-directory evidence
+      - name: All existing integration journeys with response-contract oracle
+        timeout-minutes: 15
+        if: matrix.mode == 'wire'
+        env:
+          NUQLA_ADVERSARIAL_WIRE: ${{ github.workspace }}/evidence/wire.jsonl
+          ASPNETCORE_HOSTINGSTARTUPASSEMBLIES: Nuqla.IntegrationTests
+        run: >-
+          dotnet test backend/tests/Nuqla.IntegrationTests/Nuqla.IntegrationTests.csproj
+          --configuration Release
+          --filter 'FullyQualifiedName!~AdversarialOperations'
+          --logger "trx;LogFileName=wire.trx"
+          --results-directory evidence
+      - name: Mutate genuine requests before the original integration action
+        timeout-minutes: 15
+        if: matrix.mode == 'paired'
+        env:
+          NUQLA_ADVERSARIAL_PAIRED: ${{ github.workspace }}/evidence/paired.jsonl
+          ASPNETCORE_HOSTINGSTARTUPASSEMBLIES: Nuqla.IntegrationTests
+        run: >-
+          dotnet test backend/tests/Nuqla.IntegrationTests/Nuqla.IntegrationTests.csproj
+          --configuration Release
+          --filter 'FullyQualifiedName!~AdversarialOperations'
+          --logger "trx;LogFileName=paired.trx"
+          --results-directory evidence
+      - name: Summarize independent evidence (even on test failure)
+        if: always()
+        run: >-
+          node backend/tests/Nuqla.IntegrationTests/AdversarialOperations/summarize.mjs
+          ${{ matrix.mode }} evidence/${{ matrix.mode }}.jsonl evidence/${{ matrix.mode }}-summary.json
+      - name: Preserve response and assertion evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adversarial-${{ matrix.mode }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 30

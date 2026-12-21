@@ -1,3 +1,5 @@
+using Nuqla.Api.Http;
+using Nuqla.Contracts.V1;
 using Nuqla.Api.Composition;
 using Nuqla.Api.Health;
 using Nuqla.Api.Identity;
@@ -40,6 +42,13 @@ app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     context.Response.Headers.XContentTypeOptions = "nosniff";
+    // Text the database cannot store is invalid input wherever it comes from, not a server failure.
+    if (!WireValidator.Storable(context.Request.Path.Value ?? "") ||
+        context.Request.Query.Any(q => !WireValidator.Storable(q.Key) || q.Value.Any(v => v is not null && !WireValidator.Storable(v))))
+    {
+        await ApiProblems.WriteAsync(context, 400, "validation_failed", "بيانات الطلب غير صحيحة");
+        return;
+    }
     await next();
 });
 app.UseRouting();
