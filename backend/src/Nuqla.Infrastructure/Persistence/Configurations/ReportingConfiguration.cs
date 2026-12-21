@@ -29,6 +29,7 @@ public static class ReportingConfiguration
         exports.Property(x => x.Format).HasColumnName("format").HasMaxLength(3).IsRequired();
         exports.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(8).IsConcurrencyToken();
         exports.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+        exports.Property(x => x.ReadyAt).HasColumnName("ready_at");
         exports.Property(x => x.ArtifactDeletedAt).HasColumnName("artifact_deleted_at");
         exports.Property(x => x.ArtifactKey).HasColumnName("artifact_key").HasMaxLength(128);
         exports.Property(x => x.Selection).HasColumnName("selection").HasColumnType("jsonb")

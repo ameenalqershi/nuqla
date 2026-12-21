@@ -26,7 +26,9 @@ public sealed class TripShareGrant
     {
         if (tripId == Guid.Empty || issuerId == Guid.Empty)
             throw new ArgumentException("Trip and issuer identities are required.");
-        if (maximumLifetime <= TimeSpan.Zero || expiresAt <= now ||
+        // PostgreSQL keeps microseconds: compare what will be stored, so the link never expires as it is made.
+        static DateTimeOffset Stored(DateTimeOffset at) => new(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero);
+        if (maximumLifetime <= TimeSpan.Zero || Stored(expiresAt) <= Stored(now) ||
             expiresAt - now > maximumLifetime)
             throw new ArgumentOutOfRangeException(nameof(expiresAt));
 

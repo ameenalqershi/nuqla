@@ -34,6 +34,7 @@ public sealed class RiskReview
     {
         if (Status != RiskReviewStatus.Pending || staff == Guid.Empty || confirmedReason is not null && !Reasons.Contains(confirmedReason, StringComparer.Ordinal))
             throw new InvalidOperationException("Invalid review decision.");
+        if (now < CreatedAt) throw new InvalidOperationException("A review cannot be decided before it was raised.");
         Status = confirmedReason is null ? RiskReviewStatus.Cleared : RiskReviewStatus.Confirmed;
         ReasonCode = confirmedReason; DecidedBy = staff; DecidedAt = now; Version++;
     }
