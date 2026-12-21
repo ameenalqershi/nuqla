@@ -34,3 +34,6 @@ The ready_at cases directly test database constraints, not a demonstrated public
 The duplicate report rows are injected at the trusted source boundary and do not prove that
 the production report source emits duplicates.
 The prior rounds' suites remain separate. This is not exhaustive proof of every API operation.
+
+- Trip meter/tracking cross-domain consistency for equal-time stationary samples, later stationary control, and rejection of reassignment after trip start. The equal-time case is a policy consistency expectation, not a demonstrated wrong fare.
+- Promotion code/title and wallet internal transfer notes: reject text that PostgreSQL cannot store.
