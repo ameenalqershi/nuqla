@@ -708,17 +708,6 @@
         "tools/test-agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
-    },
-    {
-      "issue": 117,
-      "agent": "codex-adversarial-integrity-20261222",
-      "paths": [
-        ".github/workflows/adversarial-integrity.yml",
-        "backend/tests/Nuqla.IntegrationTests/AdversarialIntegrity",
-        "backend/tests/Nuqla.UnitTests/AdversarialIntegrity",
-        "docs/quality/adversarial-integrity-20261222.md"
-      ],
-      "claimedAt": "2026-12-21T21:10:55.945Z"
     }
   ]
 }
