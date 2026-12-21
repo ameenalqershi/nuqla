@@ -1,14 +1,61 @@
-# Independent adversarial state qualification — round 2
-Baseline: 97147baa2267b1b280f3e82c06c91fb85e42dadc (main). Related: #106, #107, #111.
-This is a test-only branch, not production or release authorization. No external payments, live users or VPS test runs.
+# التأهيل الخصومي المستقل — ثوابت الحالة والحدود (21 ديسمبر 2026)
 
-## Hypotheses and controls
-- Settlement amount: signed 64-bit range, mathematical BigInteger oracle, remittance, both normal and overflowing values.
-- Incident: invalid decision/notes must not mutate aggregate; invalid coordinate repeat/NaN must be rejected.
-- Clocks: OTP before issuance, consumed account challenge, top-up/transfer chronology, sub-storage-precision lifetime; clocks are controlled test inputs, not evidence of a remote attack.
-- Rejected operations: dispatch, busy captain, documents, support, notice recipient identity, trip challenge, terminal payment, promotion scope.
-- Financial and geographic oracles: 500 deterministic fare computations, bounded ledger legs, financial report shares and geographic distances.
-- HTTP/PostgreSQL: malformed saved-place conditional header, NUL persistence/rollback/key reuse, concurrent compare-and-swap, OTP canonical phone and clock regression.
+## النسخة والدليل
 
-## Evidence
-Pending GitHub Actions. A red domain test establishes only the failing domain invariant, not necessarily a reachable public API or a committed database change. A red HTTP test with a successful control and persisted-state assertion establishes the specific observed backend behavior. No result is presumed.
+- الأساس: main `97147baa2267b1b280f3e82c06c91fb85e42dadc`.
+- نسخة الاختبارات المنفذة: `9e5a7e971fa7b4e8d8e1ec429947397cb38ebf28`، طلب #114، قضية #112.
+- التنفيذ: [GitHub Actions 50886195526](https://github.com/ameenalqershi/nuqla/actions/runs/50886195526) — .NET 10، HTTP TestServer، PostgreSQL 17 تجريبي حقيقي، مزود SMS وهمي مسجل.
+- [Domain job](https://github.com/ameenalqershi/nuqla/actions/runs/50886195526/job/157070365580): 38 حالة، 17 فشل، 21 نجاح، 0 تخطي.
+- [HTTP job](https://github.com/ameenalqershi/nuqla/actions/runs/50886195526/job/157070366146): 6 حالات، 5 فشل، 1 نجاح، 0 تخطي.
+- الإجمالي: 44 حالة، 22 فشل، 22 نجاح، 0 تخطي. عدد الحالات ليس عدد العيوب المستقلة.
+- أرشيف TRX: domain-evidence (17475301859)، http-evidence (17474917287).
+- لا اختبار على VPS أو بيانات تشغيل أو تحويل أموال حقيقية أو SMS حقيقي. لا تعديل إنتاجي.
+
+## نتائج HTTP مع دليل حالة محفوظة
+
+| ID | الاختبار | المتوقع | المشاهد | تقييم الأثر |
+|---|---|---|---|---|
+| ADV-HTTP-01 | EmbeddedNulInSavedPlaceMustBeRejectedWithoutPersistingOrPoisoningKey | 400، لا حفظ، إعادة الطلب الصالح بنفس المفتاح تنجح | 500 في ثلاثة مواضع نصية؛ عدد الصفوف قبل/بعد 0/0، 1/1، 2/2؛ إعادة صحيحة نجحت | خطأ تحقق/استجابة 500؛ لا فساد بيانات أو تسميم مفتاح مثبت |
+| ADV-HTTP-01 | EmbeddedNulUpdateMustNotChangeStoredPlaceAndValidRetryMustSucceed | 400، السجل لا يتغير | 500؛ تحقق الاختبار أولًا من بقاء النص والإصدار 1 ونجاح إعادة التحديث الصالح للإصدار 2 | نفس السبب المحتمل في الإنشاء والتعديل؛ المعاملة تراجعت |
+| ADV-HTTP-02 | MalformedConditionalHeaderCannotMutatePlace | 400 وعدم تغيير السجل | 200 لجميع 3 صيغ تالفة، والإصدار المحفوظ 2 بدل 1 وتغير النص | قبول صيغة If-Match غير صالحة؛ ليس تجاوزًا للصلاحيات ولا برهانًا لتجاوز إصدار قديم |
+| ADV-HTTP-03 | OtpPhoneWithTrailingNewlineMustNotCreateChallenge | 400، لا إرسال ولا صف | 200، إرسال واحد لمزود SMS التجريبي، تحدٍ واحد في PostgreSQL | تحقق غير صارم من الهوية النصية؛ لا اختراق حساب أو إرسال حقيقي مثبت |
+| ADV-HTTP-04 | OtpCannotAuthenticateWhenAuthoritativeClockPrecedesIssuance | 400، التحدي غير مستهلك | 200، Consumed=True محفوظة | خلل التسلسل الزمني عند رجوع ساعة الخادم؛ ليس قدرة لمستخدم خارجي على التحكم بالساعة |
+
+ضابط تزامن: `SimultaneousConditionalUpdatesOnlyOneCanCommit` نجح، من 12 تحديثًا متزامنًا بإصدار واحد، سمح بتحديث واحد فقط وبقي الإصدار 2، ورُفض الآخرون بـ412.
+
+## نتائج Domain مع نطاق الإثبات
+
+| ID | السبب/الاختبار | فشل | دليل |
+|---|---|---:|---|
+| ADV-FIN-01 | SettlementDueAndRemittanceMustNotWrap | 2 | القيمة الحسابية -9223372036854775809 تحولت إلى +9223372036854775807، و-18446744073709551613 تحولت إلى +3. الحدود القابلة للتمثيل نجحت. لا إثبات لإمكانية إنتاج هذه القيم عبر API أو تسجيل Remittance حقيقية. |
+| ADV-SAF-01 | FailedIncidentDecisionMustLeaveOriginalState / InvalidIncidentNotesMustNotPartiallyAssignOrWriteReason | 4 | رفض السبب/الملاحظات، لكن Open/1 تحول إلى Investigating/2، عُيّن موظف، وفي حالة كتب السبب أيضًا. فساد حالة الذاكرة بعد الاستثناء، وليس إثبات حفظ DB؛ يلزم اختبار ضمان rollback على مستوى الخدمة. |
+| ADV-SAF-02 | RepeatIncidentCannotCorruptCoordinates / IncidentCannotBeConstructedWithNonFiniteCoordinate | 5 | لم يرمِ النظام الاستثناء عند 91/181/NaN/Infinity في Repeat أو NaN في الإنشاء. WireValidator يتحقق من الأعداد، لذلك الوصول عبر HTTP غير مثبت. |
+| ADV-PAY-01 | TopUpCannotCompleteBeforeItWasSubmitted | 1 | لا استثناء عند Finish بوقت قبل Submit. وصول صريح من API غير مثبت. |
+| ADV-PAY-02 | TransferCannotCompleteBeforeQuoteExists | 1 | لا استثناء عند Complete قبل إصدار العرض. |
+| ADV-PAY-03 | UnrepresentablyShortQuoteLifetimeMustBeRejected | 1 | إنشاء TopUp بمدة 100 ns رغم التخزين بالميكروثانية؛ وقت الانتهاء قد يساوي الإنشاء، وليس دليل خسارة أموال. |
+| ADV-AUTH-01 | FutureProposalIsNotYetApprovable | 1 | ApprovableBy أعاد true قبل CreatedAt. فرضية دفاع زمني على المستوى الداخلي. |
+| ADV-AUTH-02 | OtpDoesNotExistBeforeIssuance | 1 | CanVerify true قبل الإنشاء؛ نفس سبب ADV-HTTP-04 المؤكد HTTP عند تراجع الساعة. |
+| ADV-AUTH-03 | ConsumedAccountChallengeCannotBecomeVerifiableAgain | 1 | CanVerify true رغم Consumed. **نتيجة غير حاسمة كعيب أمني**: خدمة AccountPrivacyService.ConsumeAsync تعيد فحص Consumed؛ CheckAsync يسبق تنفيذ أمر idempotency. قد يكون هذا مقصودًا لدعم إعادة الرد. لا استنتاج لإعادة التنفيذ؛ يلزم اختبار خدمة يثبت أثرًا غير مشروعًا قبل تغييرها. |
+
+## اختبارات ناجحة ذات دلالة
+
+- Oracle مستقل BigInteger لـ500 حساب تسعير ثابت ومتغير، واختبار تجاوز سعة السعر (رفض بدل التفاف).
+- دفاتر المحفظة: أرجل القيود والهوية، رفض الصفر والسالب والتحويل للنفس.
+- منع تغيير نتيجة دفع نهائية، رفض إعادة عرض توزيع منتهٍ، منع إعادة تعيين كابتن مشغول، حفظ فشل رمز بداية الرحلة خلال التجديد.
+- رفض الوثيقة بواسطة صاحبها، التغييرات المرفوضة في تذاكر الدعم لا تغير الإصدار/الرسائل، منع استبدال مستلمي الإشعار بعدد مماثل.
+- عدم تجاوز الخصم قيمة الأجرة والسقف وحدود المدينة/المالك، النسب المالية عند long.MaxValue، المسافات الجغرافية المنتهية والمتناظرة.
+- تزامن تحديث PostgreSQL عبر HTTP: 12 محاولة متنافسة، عملية ناجحة واحدة.
+
+## ترتيب المعالجة وإعادة التأهيل
+
+1. ADV-FIN-01: تحقق بنطاق حساب أوسع قبل إنشاء التسوية، ومنع تجاوز نطاق مبلغ التخزين والإرجاع؛ اختبار الحدود والخدمة وDB، وعدم تحويل أو تعديل الأموال الحقيقية.
+2. ADV-HTTP-03 وADV-HTTP-02 وADV-HTTP-01: مطابقة الهاتف للنهاية المطلقة، تحليل If-Match بصيغة مقبولة صراحة، رفض NUL قبل الحفظ؛ نفس الاختبارات يجب أن تمر بعد الإصلاح.
+3. ADV-SAF-01/02: تحقق كامل قبل أي تعديل، قيود إحداثيات موحدة، وضابط HTTP/المعاملة لتأكيد عدم تسرب التغيير.
+4. ADV-HTTP-04 وADV-PAY-01/02/03 وADV-AUTH-01: استيفاء حدود وقت الإنشاء والانتهاء ومنع الرجوع الزمني، وإعادة تجربة الساعة على مستوى الخدمة.
+5. ADV-AUTH-03: ليس تذكرة ثغرة مثبتة؛ فحص إعادة التشغيل والـ idempotency على مستوى الخدمة قبل تحديد المطلوب.
+
+## علاقة الجولة بكل عمليات API
+
+الحملة السابقة #106/#107 غطت 193 عملية في العقد على نفس أساس main؛ [السجل 50863856117](https://github.com/ameenalqershi/nuqla/actions/runs/50863856117): 3946 نتيجة (3743 ناجحة، 3 فشل مسارات، 2 فجوات، 198 غير حاسمة). التحوير المقارن 586 (232 نجاح، 352 غير حاسمة، 2 فشل). [تشغيل 50874353938](https://github.com/ameenalqershi/nuqla/actions/runs/50874353938/job/157029211656) أثبت قبول تسوية دفع وطلب اتصال بلا مفتاح idempotency. إصلاح #111 وإزالة/تحديث عقد المسارات في #113 منفصلان ولم يُدمجا هنا. الجولة الجديدة تكمل تلك الحملة ولا تعيد تعريف كل نتيجة قديمة على أنها جديدة.
+
+لا يُعد فشل Domain وحده إثباتًا لهجوم HTTP، ولا نجاح عينة إثباتًا لاكتمال كل مسار ممكن. المتبقي: تحويل العيوب إلى إصلاحات مستقلة محجوزة، اختبارات معاملات PostgreSQL للخطر المالي والسلامة عبر الخدمة، حالات التزامن والأعطال المزودة لكل هدف عالي الأهمية، وإعادة تأهيل 198+352 عينة غير حاسمة من الحملة السابقة. تظل المسودة مفتوحة إلى أن تُحسم تلك النتائج وتُراجع الإصلاحات.
