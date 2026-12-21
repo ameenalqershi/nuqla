@@ -24,15 +24,15 @@ public sealed class StateFixTests
     [Fact]
     public void A_clean_phone_still_passes_the_contract() => Assert.DoesNotContain("$.phone: pattern", Otp("+967770000001"));
 
-    [Theory]
-    [InlineData("a\0b", false)]
-    [InlineData("\ud800", false)]
-    [InlineData("x\udc00", false)]
-    [InlineData("\ud83d\ude00 ok", true)]
-    [InlineData("سطر\nآخر", true)]
-    [InlineData("", true)]
-    public void Only_text_the_database_can_store_is_accepted(string text, bool storable) =>
-        Assert.Equal(storable, WireValidator.Storable(text));
+    // Built in code: xUnit turns a lone surrogate in [InlineData] into U+FFFD before the test sees it.
+    [Fact]
+    public void Only_text_the_database_can_store_is_accepted()
+    {
+        foreach (var refused in new[] { "a\0b", new string('\ud800', 1), "x" + new string('\udc00', 1), new string('\ud83d', 1) + "end" })
+            Assert.False(WireValidator.Storable(refused), string.Join(" ", refused.Select(c => ((int)c).ToString("x4"))));
+        foreach (var kept in new[] { "\ud83d\ude00 ok", "سطر\nآخر", "" })
+            Assert.True(WireValidator.Storable(kept));
+    }
 
     [Fact]
     public void Contract_strings_with_nul_are_invalid_wherever_they_appear()
