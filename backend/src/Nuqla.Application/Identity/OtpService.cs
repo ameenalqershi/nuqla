@@ -9,7 +9,7 @@ public sealed class OtpService(IIdentityRepository repository, ISecretService se
 {
     public async Task<OtpChallenge> RequestAsync(OtpRequest request, CancellationToken ct)
     {
-        if (!Regex.IsMatch(request.Phone, @"^\+9677[0-9]{8}$") || request.Role is not ("rider" or "captain"))
+        if (!Regex.IsMatch(request.Phone, @"\A\+9677[0-9]{8}\z") || request.Role is not ("rider" or "captain"))
             throw AppFault.Invalid("أدخل رقم هاتف يمني صحيحًا مع رمز الدولة +967");
         var now = clock.GetUtcNow();
         await using var tx = await work.BeginAsync("otp-phone:" + request.Phone, ct);
