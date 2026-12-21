@@ -19,9 +19,21 @@ if (mode==='matrix') {
   for(const r of rows)counts[r.Outcome]=(counts[r.Outcome]??0)+1;
   const groups=ops.map(o=>({operation:o.id,area:o.area,probes:rows.filter(r=>r.Operation===o.id)}));
   const withControl=groups.filter(o=>o.probes.some(r=>r.OriginalStatus>=200&&r.OriginalStatus<300));
+  // One verdict per operation and probe: any failure decides it, then any attributed refusal; a pair whose
+  // mutation was only ever refused the same way as its original stays "not-reached", never counted as passed.
+  const bad=new Set(['failed','accepted-control-not-successful','server-error-control-not-successful']);
+  const pairs=new Map();
+  for(const r of rows){const k=r.Operation+' '+r.Probe;(pairs.get(k)??pairs.set(k,[]).get(k)).push(r);}
+  const resolved=[...pairs].map(([k,rs])=>{const [operation,probe]=k.split(' ');
+    const verdict=rs.some(r=>bad.has(r.Outcome))?'failed':rs.some(r=>r.Outcome==='passed')?'passed':
+      rs.every(r=>r.Outcome==='not-reached')?'not-reached':'inconclusive';
+    return {operation,probe,verdict,basis:[...new Set(rs.map(r=>r.Basis??''))].filter(Boolean)};});
+  const byVerdict={};for(const p of resolved)byVerdict[p.verdict]=(byVerdict[p.verdict]??0)+1;
   result={mode,operations:ops.length,observedOperations:groups.filter(o=>o.probes.length).length,
-    operationsWithSuccessfulControl:withControl.length,counts,operationsDetail:groups};
-  fail=Boolean(counts.failed||counts['accepted-control-not-successful']||counts['server-error-control-not-successful']);
+    operationsWithSuccessfulControl:withControl.length,counts,pairs:resolved.length,pairVerdicts:byVerdict,
+    unresolvedPairs:resolved.filter(p=>p.verdict!=='passed'),
+    unobservedOperations:groups.filter(o=>!o.probes.length).map(o=>o.operation),operationsDetail:groups};
+  fail=Boolean(byVerdict.failed);
 } else {
   const groups=ops.map(o=>{
     const records=rows.filter(r=>r.operation===o.id);
@@ -49,6 +61,6 @@ fs.writeFileSync(output,JSON.stringify(result,null,2)+'\n');
 const {operationsDetail,...summary}=result;
 console.log(JSON.stringify(summary,null,2));
 if (mode==='matrix') for(const r of rows.filter(x=>x.Outcome==='failed')) console.log(r.Operation,r.Probe,r.Actor,r.Status,r.Detail);
-else if(mode==='paired')for(const r of rows.filter(x=>x.Outcome!=='passed'&&x.Outcome!=='inconclusive'))console.log(r.Operation,r.Probe,r.MutantStatus,r.OriginalStatus,r.Outcome);
+else if(mode==='paired')for(const p of result.unresolvedPairs)console.log(p.verdict,p.operation,p.probe,p.basis.join('; '));
 else for(const o of result.operationsDetail.filter(x=>Object.keys(x.anomalies).length)) console.log(o.operation,JSON.stringify(o.anomalies));
 if (fail) process.exitCode=1;

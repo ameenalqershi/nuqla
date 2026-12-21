@@ -229,10 +229,13 @@ public sealed class OperationMatrixTests
             {
                 var r = await host.Send(op, op.AllowedActor, op.Body ? op.BodySample : null,
                     omitHeader: invalid ? null : header, badHeader: invalid ? header : null);
-                // Canonical sample is structurally valid, not necessarily domain-valid, so a 4xx is only a blocked probe.
-                var verdict = r.Status is >= 200 and < 300 || r.Status >= 500 && r.Status != 503 ? "failed" : "inconclusive";
+                // A required header is checked before the body or the resource (#116), so the refusal must be the
+                // header's own 400 even though the sample body and resource are not valid for the domain.
+                var own = header == "If-Match" ? "يلزم إرسال إصدار البيانات في If-Match" : "يلزم مفتاح طلب صالح لمنع تكرار العملية";
+                var named = r.Status == 400 && ResponseProblem(r.Status, r.Text).Length == 0 && r.Text.Contains(own, StringComparison.Ordinal);
+                var verdict = named ? "passed" : r.Status is 429 or 503 ? "inconclusive" : "failed";
                 e.Record(op, (invalid ? "invalid-" : "absent-") + header, op.AllowedActor, r.Status, verdict,
-                    verdict == "failed" ? "required invalid/missing header reached success or server error" : "blocked; header-specific cause not established");
+                    verdict switch { "passed" => "", "inconclusive" => "rate limited or unavailable", _ => "required header not refused first with its own 400" });
             }
             snapshot = await CheckState(host, op, e, "header", snapshot);
         }
