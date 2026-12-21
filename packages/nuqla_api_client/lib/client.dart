@@ -211,15 +211,6 @@ final class NuqlaClient {
     final result = await _send('PUT', '/api/v1/captains/me/availability', authenticated: true, body: body.toJson(), headers: {"If-Match": ifMatch});
     return Captain.fromJson(result!);
   }
-  Future<VehiclePage> listVehicles({String? cursor, int? limit, String? cityId, String? categoryId, String? documentStatus}) async {
-    if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
-    if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    if (cityId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, cityId, "cityId");
-    if (categoryId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, categoryId, "categoryId");
-    if (documentStatus != null) WireValidator.requireParameter({"type":"string"}, documentStatus, "documentStatus");
-    final result = await _send('GET', '/api/v1/vehicles', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (cityId != null) "cityId": cityId.toString(), if (categoryId != null) "categoryId": categoryId.toString(), if (documentStatus != null) "documentStatus": documentStatus.toString()});
-    return VehiclePage.fromJson(result!);
-  }
   Future<Vehicle> reviewVehicle({required Decision body, required String id, required String idempotencyKey, required String ifMatch}) async {
     WireValidator.requireParameter({"type":"string","format":"uuid"}, id, "id");
     WireValidator.requireParameter({"type":"string","minLength":16,"maxLength":128}, idempotencyKey, "Idempotency-Key");
@@ -613,12 +604,6 @@ final class NuqlaClient {
     final result = await _send('GET', '/api/v1/reports/exports/${Uri.encodeComponent(id)}', authenticated: true);
     return ExportJob.fromJson(result!);
   }
-  Future<LiveEventPage> listEvents({String? cursor, int? limit}) async {
-    if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
-    if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/events', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
-    return LiveEventPage.fromJson(result!);
-  }
   Future<SettingPage> listSettings({String? cursor, int? limit}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
@@ -655,12 +640,6 @@ final class NuqlaClient {
   Future<FareOptions> quoteFareOptions({required FareRequest body}) async {
     final result = await _send('POST', '/api/v1/fare-quotes/options', authenticated: true, body: body.toJson());
     return FareOptions.fromJson(result!);
-  }
-  Future<CaptainLocationPage> listCaptainLocations({String? cursor, int? limit}) async {
-    if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
-    if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/captains/locations', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
-    return CaptainLocationPage.fromJson(result!);
   }
   Future<ReceivedRatingPage> listReceivedRatings({String? cursor, int? limit}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
@@ -958,10 +937,6 @@ final class NuqlaClient {
     final result = await _send('PUT', '/api/v1/security/policy', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey, "If-Match": ifMatch});
     return SecurityPolicy.fromJson(result!);
   }
-  Future<ReportSummary> getReportSummary({required ReportRequest body}) async {
-    final result = await _send('POST', '/api/v1/reports/summary', authenticated: true, body: body.toJson());
-    return ReportSummary.fromJson(result!);
-  }
   Future<DemandForecast> getDemandForecast({String? cityId}) async {
     if (cityId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, cityId, "cityId");
     final result = await _send('GET', '/api/v1/demand-forecast', authenticated: true, query: {if (cityId != null) "cityId": cityId.toString()});
@@ -1043,10 +1018,6 @@ final class NuqlaClient {
   Future<PaymentOperationsSummary> getPaymentOperationsSummary() async {
     final result = await _send('GET', '/api/v1/payments/summary', authenticated: true);
     return PaymentOperationsSummary.fromJson(result!);
-  }
-  Future<MapContext> getMapContext({required GeoPoint body}) async {
-    final result = await _send('POST', '/api/v1/locations/context', authenticated: true, body: body.toJson());
-    return MapContext.fromJson(result!);
   }
   Future<SupportContact> getSupportContact() async {
     final result = await _send('GET', '/api/v1/support/contact', authenticated: true);

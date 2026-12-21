@@ -394,8 +394,4 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
         }, ct);
     }
 
-    // Not offered by this host; the operations are not mapped.
-    public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult<ReportSummary?>(null);
-    public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor, long after, int take, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<LiveEvent>?>(null);
 }

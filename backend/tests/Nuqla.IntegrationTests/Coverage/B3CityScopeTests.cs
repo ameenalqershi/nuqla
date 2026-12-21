@@ -36,8 +36,8 @@ public sealed class B3CityScopeTests
         await using var w=await BWorld.CreateAsync("b3vehicles");
         var c=await B2Cities.CreateAsync(w);
         var (category,v1,v2)=await Vehicles(c);
-        // GET /api/v1/vehicles (listVehicles) is an explicit opt-in (FleetEndpoints.MapScopedFleetVehicleReader) that this
-        // deployment does not map: no city's staff, not even the owner, can list vehicles, so none leak.
+        // There is no vehicle list (listVehicles left the contract unused): no city's staff, not even the owner,
+        // can list vehicles, so none leak.
         foreach(var who in new[]{"ctl","owner"})await w.Expect(404,who,"GET","/api/v1/vehicles?limit=100");
         // Totals count only the staff member's city.
         Assert.Equal(1,CategoryCount(await c.Ok("ctl","GET","/api/v1/vehicles/summary"),category));

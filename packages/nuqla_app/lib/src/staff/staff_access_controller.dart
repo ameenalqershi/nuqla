@@ -15,7 +15,7 @@ const staffPermissionGroups=<List<String>>[
    'pay-02.listPaymentProviders','pay-02.getPaymentProvider','fin-01.listWithdrawals','fin-01.getWithdrawal','fin-01.decideWithdrawal','fin-01.listReconciliations','fin-01.getReconciliation','fin-01.decideReconciliation',
    'pay-02.listFraudReviews','pay-02.getFraudReview','pay-02.decideFraudReview','adm-02.listSettings','adm-02.updateSetting','pay-01.getRiderWallet',
    'fin-01.getFinancialDashboard','fin-01.listSettlements','fin-01.getSettlement','fin-01.requestSettlementApproval','fin-01.decideSettlement','id-02.listApprovals','id-02.getApproval','id-02.decideApproval'],
-  ['adm-01.getDashboard','adm-01.getReportSummary','adm-01.getAnalyticsSummary','adm-01.getDemandForecast','adm-01.getTripReport','adm-01.getRevenueReport',
+  ['adm-01.getDashboard','adm-01.getAnalyticsSummary','adm-01.getDemandForecast','adm-01.getTripReport','adm-01.getRevenueReport',
     'adm-01.getCaptainReport','adm-01.getRiderReport','adm-01.getPaymentReport','adm-01.queryReport'],
   ['eng-02.previewNotification','eng-02.sendNotification','cap-01.listCaptains','cap-01.getCaptainById','cap-01.listCaptainDocuments','cap-01.reviewDocument','cap-01.reviewCaptain',
     'cap-01.getFleetManagementSummary','cap-01.getVehicleFleetSummary','cap-02.reviewVehicle','cap-02.listCategories','cap-02.updateCategory','cap-02.requestCategoryApproval','eng-02.getAttachmentAccess','cus-01.listRiders','cus-01.getRider','id-02.changeRiderAccount','id-02.changeCaptainAccount'],

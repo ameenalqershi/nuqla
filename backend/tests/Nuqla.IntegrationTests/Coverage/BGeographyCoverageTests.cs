@@ -90,48 +90,4 @@ public sealed class BGeographyCoverageTests
         await w.Expect(400,"rider","POST","/api/v1/locations/search","{\"query\":\"x\"}",code:"validation_failed");
         await w.Expect(400,"rider","POST","/api/v1/locations/reverse","{\"latitude\":95,\"longitude\":44.2}",code:"validation_failed");
     }
-
-    [PostgresFact]
-    public async Task Explicitly_activated_map_and_vehicle_reads_need_a_session_and_a_well_formed_body()
-    {
-        await using var w=await BWorld.CreateAsync("geoext");
-        var builder=WebApplication.CreateBuilder(new WebApplicationOptions{EnvironmentName="Testing"});
-        builder.WebHost.UseTestServer();
-        builder.Configuration["ConnectionStrings:Nuqla"]=w.ConnectionString;
-        builder.AddNuqla();
-        builder.Services.AddGeographyTracking(new LocationAcceptancePolicy(TimeSpan.FromMinutes(2),TimeSpan.Zero,100));
-        builder.Services.AddSingleton(new GeographyReadHttpTests.Facts());
-        builder.Services.AddMapContext<GeographyReadHttpTests.CityAuthority>();
-        builder.Services.AddCaptainLocationReads<GeographyReadHttpTests.CaptainAuthority>();
-        builder.Services.AddFleetCatalog();
-        builder.Services.AddSingleton<IFleetVehicleReadAuthority>(new Nuqla.IntegrationTests.Fleet.ScopedFleetVehicleReaderTests.ScopeSource());
-        builder.Services.AddScopedFleetVehicleReader();
-        await using var app=builder.Build();
-        app.UseExceptionHandler();app.UseRouting();app.UseAuthentication();app.UseRateLimiter();app.UseAuthorization();
-        app.MapGeographyContext();app.MapCaptainLocationReads();app.MapScopedFleetVehicleReader();
-        await app.StartAsync();
-        string token;
-        await using(var scope=app.Services.CreateAsyncScope())
-        {
-            var db=scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-            var rider=await db.Set<UserAccount>().SingleAsync(a=>a.Id==w.People["rider"].Id);
-            token=scope.ServiceProvider.GetRequiredService<SessionService>().Create(rider).AccessToken;
-            await db.SaveChangesAsync();
-        }
-        using var client=app.GetTestClient();
-        async Task<int> Send(HttpMethod method,string path,string? auth,string? json=null)
-        {
-            using var request=new HttpRequestMessage(method,path);
-            if(auth!=null)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-            if(json!=null)request.Content=new StringContent(json,Encoding.UTF8,"application/json");
-            using var response=await client.SendAsync(request);
-            return (int)response.StatusCode;
-        }
-        Assert.Equal(401,await Send(HttpMethod.Get,"/api/v1/captains/locations",null));
-        Assert.Equal(401,await Send(HttpMethod.Get,"/api/v1/vehicles",null));
-        Assert.Equal(401,await Send(HttpMethod.Post,"/api/v1/locations/context",null,"{\"latitude\":15.35,\"longitude\":44.2}"));
-        Assert.Equal(400,await Send(HttpMethod.Post,"/api/v1/locations/context",token,"{}"));
-        Assert.Equal(400,await Send(HttpMethod.Post,"/api/v1/locations/context",token,"{\"latitude\":\"north\",\"longitude\":44.2}"));
-        Assert.Equal(400,await Send(HttpMethod.Post,"/api/v1/locations/context",token,"{\"latitude\":15,\"longitude\":44,\"unexpected\":true}"));
-    }
 }

@@ -78,11 +78,11 @@ export function finalizeScreenContracts({dto,schemas,paths,ops,add,schema}) {
      op(id).responses['503'].description='Required service temporarily unavailable';
    }
  };
- temporaryUnavailable(['getDashboard','listEvents','getReportSummary','getDemandForecast','getAnalyticsSummary',
+ temporaryUnavailable(['getDashboard','getDemandForecast','getAnalyticsSummary',
    'getTripReport','getRevenueReport','getCaptainReport','getRiderReport','getPaymentReport'],['report_source_unavailable']);
  temporaryUnavailable(['createExport'],['report_format_unavailable']);
  temporaryUnavailable(['quoteFare','quoteFareOptions'],['maps_unavailable','storage_unavailable']);
  temporaryUnavailable(['createAttachmentUpload','getAttachmentAccess','listPromotions','checkCoupon','getReferral'],['storage_unavailable']);
- temporaryUnavailable(['searchLocations','reverseGeocode','getTripRoute','getMapContext'],['maps_unavailable']);
+ temporaryUnavailable(['searchLocations','reverseGeocode','getTripRoute'],['maps_unavailable']);
 
 }

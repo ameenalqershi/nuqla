@@ -26,8 +26,7 @@ console.log('PASS: typed errors and hub method/control-event schemas');
 
 // The current outage contract must be generated, operation-specific and typed.
 const requiredUnavailable = {
-  getDashboard:['report_source_unavailable'],listEvents:['report_source_unavailable'],
-  getReportSummary:['report_source_unavailable'],getDemandForecast:['report_source_unavailable'],
+  getDashboard:['report_source_unavailable'],getDemandForecast:['report_source_unavailable'],
   getAnalyticsSummary:['report_source_unavailable'],getTripReport:['report_source_unavailable'],
   getRevenueReport:['report_source_unavailable'],getCaptainReport:['report_source_unavailable'],
   getRiderReport:['report_source_unavailable'],getPaymentReport:['report_source_unavailable'],
@@ -35,7 +34,7 @@ const requiredUnavailable = {
   quoteFare:['maps_unavailable','storage_unavailable'],quoteFareOptions:['maps_unavailable','storage_unavailable'],
   createAttachmentUpload:['storage_unavailable'],getAttachmentAccess:['storage_unavailable'],
   listPromotions:['storage_unavailable'],checkCoupon:['storage_unavailable'],getReferral:['storage_unavailable'],
-  searchLocations:['maps_unavailable'],reverseGeocode:['maps_unavailable'],getTripRoute:['maps_unavailable'],getMapContext:['maps_unavailable'],
+  searchLocations:['maps_unavailable'],reverseGeocode:['maps_unavailable'],getTripRoute:['maps_unavailable'],
 };
 for(const [id,codes] of Object.entries(requiredUnavailable)) {
   const unavailable=operations.get(id)?.responses['503'];
