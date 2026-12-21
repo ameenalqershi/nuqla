@@ -67,8 +67,6 @@ public sealed class GeographyReadHttpTests
             builder.Services.AddDbContext<NuqlaDbContext>(Configure);
             builder.Services.AddGeographyTracking(new LocationAcceptancePolicy(TimeSpan.FromMinutes(2),TimeSpan.Zero,100));
             builder.Services.AddTripTracking<TripAuthority>();
-            builder.Services.AddMapContext<CityAuthority>();
-            builder.Services.AddCaptainLocationReads<CaptainAuthority>();
             builder.Services.AddFleetDemandReads<DemandAuthority>(
                 new FleetDemandReadPolicy(TimeSpan.FromMinutes(2),5000,15000,10));
             var state = new Facts();
@@ -83,8 +81,6 @@ public sealed class GeographyReadHttpTests
             app.UseAuthorization();
             app.MapGeographyTracking();
             app.MapTripTracking();
-            app.MapGeographyContext();
-            app.MapCaptainLocationReads();
             app.MapFleetDemandReads();
             await app.StartAsync();
 
@@ -93,7 +89,7 @@ public sealed class GeographyReadHttpTests
             var captain = await Seed(app,"captain");
             var otherCaptain = await Seed(app,"captain");
             var staff = await Seed(app,"control","map-01.getTripLocation","map-01.getTripRoute",
-                "map-01.getMapContext","map-01.listCaptainLocations","map-01.getFleetSnapshot","map-01.createZone");
+                "map-01.getFleetSnapshot","map-01.createZone");
             var limited = await Seed(app,"control");
             state.Rider = rider.ActorId;
             state.Captain = captain.ActorId;
@@ -130,26 +126,6 @@ public sealed class GeographyReadHttpTests
             await Expect(client,HttpMethod.Get,trip+"/location",rider.AccessToken,HttpStatusCode.NotFound);
             state.RevokeTrip = false;
 
-            const string context = "/api/v1/locations/context";
-            await Expect(client,HttpMethod.Post,context,limited.AccessToken,HttpStatusCode.Forbidden,point);
-            await Expect(client,HttpMethod.Post,context,rider.AccessToken,HttpStatusCode.BadRequest,new{latitude=15,longitude=44,unexpected=true});
-            await Expect(client,HttpMethod.Post,context,rider.AccessToken,HttpStatusCode.NotFound,new GeoPoint(10,10));
-            var map = await Read<MapContext>(client,HttpMethod.Post,context,rider.AccessToken,point);
-            Assert.Equal(state.City,map.CityId);
-            Assert.Equal(point,map.Point);
-
-            const string locations = "/api/v1/captains/locations";
-            await Expect(client,HttpMethod.Get,locations,captain.AccessToken,HttpStatusCode.Forbidden);
-            await Expect(client,HttpMethod.Get,locations,limited.AccessToken,HttpStatusCode.Forbidden);
-            await Expect(client,HttpMethod.Get,locations+"?cursor=invalid",staff.AccessToken,HttpStatusCode.BadRequest);
-            var list = await Read<CaptainLocationPage>(client,HttpMethod.Get,locations,staff.AccessToken);
-            var item = Assert.Single(list.Items);
-            Assert.Equal(captain.ActorId,item.CaptainId);
-            Assert.Equal("online",item.Availability);
-            state.RevokeCaptain = true;
-            await Expect(client,HttpMethod.Get,locations,staff.AccessToken,HttpStatusCode.Conflict);
-            state.RevokeCaptain = false;
-
             const string fleet = "/api/v1/fleet/snapshot";
             var demand = "/api/v1/demand-map?cityId="+state.City;
             await Expect(client,HttpMethod.Get,fleet,captain.AccessToken,HttpStatusCode.Forbidden);
@@ -173,7 +149,7 @@ public sealed class GeographyReadHttpTests
                 account.Suspend();
                 await db.SaveChangesAsync();
             }
-            await Expect(client,HttpMethod.Get,locations,staff.AccessToken,HttpStatusCode.Unauthorized);
+            await Expect(client,HttpMethod.Get,fleet,staff.AccessToken,HttpStatusCode.Unauthorized);
         }
         finally
         {
@@ -218,8 +194,7 @@ public sealed class GeographyReadHttpTests
         public Guid City {get;}=Guid.NewGuid();
         public Guid Trip {get;}=Guid.NewGuid();
         public DateTimeOffset Started;
-        public bool RevokeTrip,RevokeCaptain,Incomplete;
-        public CaptainLocationScope Scope => new(Captain,1,1,Started,"online");
+        public bool RevokeTrip,Incomplete;
     }
     public sealed class TripAuthority(Facts facts):ITripTrackingAuthority
     {
@@ -227,18 +202,6 @@ public sealed class GeographyReadHttpTests
             Task.FromResult<TripTrackingScope?>(facts.RevokeTrip||id!=facts.Trip||
                 (actor.Id!=facts.Rider&&actor.Id!=facts.Captain&&actor.Id!=facts.Staff)?null:
                 new(facts.Trip,facts.Rider,facts.Captain,1,facts.Started,true,new(15.4,44.3)));
-    }
-    public sealed class CityAuthority(Facts facts):ICityGeographyAuthority
-    {
-        public Task<CityGeographyFacts?> ResolveAsync(AuthenticatedActor actor,Guid cityId,GeoCoordinate point,CancellationToken ct)=>
-            Task.FromResult<CityGeographyFacts?>(cityId==facts.City?new(cityId,"صنعاء","YE",point,1):null);
-    }
-    public sealed class CaptainAuthority(Facts facts):ICaptainLocationAuthority
-    {
-        public Task<IReadOnlyList<CaptainLocationScope>> ListAsync(AuthenticatedActor actor,Guid? after,int take,CancellationToken ct)=>
-            Task.FromResult<IReadOnlyList<CaptainLocationScope>>(actor.Id==facts.Staff&&after is null?[facts.Scope]:[]);
-        public Task<CaptainLocationScope?> ResolveAsync(AuthenticatedActor actor,Guid id,GeoCoordinate point,CancellationToken ct)=>
-            Task.FromResult<CaptainLocationScope?>(actor.Id==facts.Staff&&id==facts.Captain&&!facts.RevokeCaptain?facts.Scope:null);
     }
     public sealed class DemandAuthority(Facts facts):IFleetDemandAuthority
     {

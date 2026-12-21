@@ -12,7 +12,6 @@ All rows require actual authorized original-screen journey, canonical typed resp
 |---|---|---|---|---|
 | `updateVehicle` | `PUT /api/v1/captains/me/vehicle` | REMAINING | FleetCatalog schema, exact own-vehicle/version scope; CAP-02 original screen journey | Qualify catalog routes separately, confirm authority and traceability. |
 | `setAvailability` | `PUT /api/v1/captains/me/availability` | BLOCKED | CAP-01 approved review evidence, durable duty and MAP location/destination policy | Provide real review and location authority; qualify duty HTTP handlers and races. |
-| `listVehicles` | `GET /api/v1/vehicles` | BLOCKED | IFleetVehicleReadAuthority / ID-02 resource scope | Supply durable scoped authority; verify original administrative list. |
 | `reviewVehicle` | `POST /api/v1/vehicles/{id}/decision` | BLOCKED | CAP-01 and ID-02 independent approval authority | Qualify review command with actual evidence and audit. |
 | `listCategories` | `GET /api/v1/vehicle-categories` | QUALIFYING | Read-only migrated TestServer/session acceptance qualified at CAP b2e5bd2; original catalog consumer and explicit activation decision still required | Map only MapFleetCategoryCatalog after exact authorization; do not map MapFleetCatalog or own-vehicle write. See bounded review below. |
 | `updateCategory` | `PUT /api/v1/vehicle-categories/{id}` | BLOCKED | Scoped fleet category administration and independent approval | Qualify real authorized versioned administration. |
@@ -27,10 +26,8 @@ All rows require actual authorized original-screen journey, canonical typed resp
 | `listZones` | `GET /api/v1/zones` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
 | `createZone` | `POST /api/v1/zones` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
 | `updateZone` | `PUT /api/v1/zones/{id}` | BLOCKED | IZoneAdministrationAuthority, approved city/zone data; no legacy qualification routes | Use scoped registration and qualify each exact operation. |
-| `listCaptainLocations` | `GET /api/v1/captains/locations` | BLOCKED | ICaptainLocationAuthority / CAP and ID-02 | Supply complete scoped location source; verify privacy and UI. |
 | `getFleetSnapshot` | `GET /api/v1/fleet/snapshot` | BLOCKED | IFleetDemandAuthority, approved FleetDemandReadPolicy, current CAP/DSP/TRP state | Provide actual source, freshness and scoped aggregate evidence. |
 | `getDemandMap` | `GET /api/v1/demand-map` | BLOCKED | IFleetDemandAuthority, approved FleetDemandReadPolicy, current CAP/DSP/TRP state | Provide actual source, freshness and scoped aggregate evidence. |
-| `getMapContext` | `POST /api/v1/locations/context` | BLOCKED | ICityGeographyAuthority, approved city data and real selected point | Qualify actual authority and original context slots. |
 | `getTripRoute` | `GET /api/v1/trips/{id}/route` | BLOCKED | ITripTrackingAuthority / TRP and ID-02; approved route provider for geometry | Qualify participant access, current trip and route privacy. |
 
 ## PRC-01 — issue #11 (feature owner)
@@ -82,8 +79,6 @@ All rows require actual authorized original-screen journey, canonical typed resp
 | `queryReport` | `POST /api/v1/reports/query` | BLOCKED | IReportDataScope + IReportRows complete authorized per-operation source | Implement real filtered source, pagination and original report/filter journey. |
 | `createExport` | `POST /api/v1/reports/exports` | BLOCKED | Real report scope/rows, approved worker/retention, private storage root and HTTPS gateway; PDF renderer or explicit format policy | Qualify durable queue, authenticated download, retention schedules and original export screens. |
 | `getExport` | `GET /api/v1/reports/exports/{id}` | BLOCKED | Real report scope/rows, approved worker/retention, private storage root and HTTPS gateway; PDF renderer or explicit format policy | Qualify durable queue, authenticated download, retention schedules and original export screens. |
-| `listEvents` | `GET /api/v1/events` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped event stream | Provide durable cursor/permission/source authority and original event screen. |
-| `getReportSummary` | `POST /api/v1/reports/summary` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped aggregates/history | Qualify complete metrics and exact filters; original screens. |
 | `getDemandForecast` | `GET /api/v1/demand-forecast` | BLOCKED | IReportDataScope + IDashboardReportSource, actual fleet/history and approved ForecastPolicy | Qualify composite freshness, sample assumptions and original forecast screen. |
 | `getAnalyticsSummary` | `GET /api/v1/dashboard/analytics` | BLOCKED | IReportDataScope + IDashboardReportSource actual scoped aggregates/history | Qualify complete metrics and exact filters; original screens. |
 | `getTripReport` | `POST /api/v1/reports/trips/summary` | BLOCKED | IReportDataScope + ITripReportSource / TRP and FIN exact cohort | Provide real trip and financial evidence; qualify original trip screen. |

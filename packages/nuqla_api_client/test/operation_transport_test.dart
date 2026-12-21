@@ -551,22 +551,6 @@ void main() {
   expect(result.toJson(),full("Captain"));
   expect(called,1);
  });
- test("listVehicles HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "GET");
-   expect(r.url.path, "/api/v1/vehicles");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","cityId":"12345678-1234-4234-8234-123456789abc","categoryId":"12345678-1234-4234-8234-123456789abc","documentStatus":"fixture value"});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.body, isEmpty);
-   return http.Response(jsonEncode(full("VehiclePage")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listVehicles(cursor: "fixture value", limit: 1, cityId: "12345678-1234-4234-8234-123456789abc", categoryId: "12345678-1234-4234-8234-123456789abc", documentStatus: "fixture value");
-  expect(result.toJson(),full("VehiclePage"));
-  expect(called,1);
- });
  test("reviewVehicle HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {
@@ -1693,22 +1677,6 @@ void main() {
   expect(result.toJson(),full("ExportJob"));
   expect(called,1);
  });
- test("listEvents HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "GET");
-   expect(r.url.path, "/api/v1/events");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1"});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.body, isEmpty);
-   return http.Response(jsonEncode(full("LiveEventPage")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listEvents(cursor: "fixture value", limit: 1);
-  expect(result.toJson(),full("LiveEventPage"));
-  expect(called,1);
- });
  test("listSettings HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {
@@ -1820,22 +1788,6 @@ void main() {
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
   final result=await client.quoteFareOptions(body: FareRequest.fromJson(full("FareRequest")));
   expect(result.toJson(),full("FareOptions"));
-  expect(called,1);
- });
- test("listCaptainLocations HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "GET");
-   expect(r.url.path, "/api/v1/captains/locations");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1"});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(r.body, isEmpty);
-   return http.Response(jsonEncode(full("CaptainLocationPage")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listCaptainLocations(cursor: "fixture value", limit: 1);
-  expect(result.toJson(),full("CaptainLocationPage"));
   expect(called,1);
  });
  test("listReceivedRatings HTTP contract", () async {
@@ -2733,22 +2685,6 @@ void main() {
   expect(result.toJson(),full("SecurityPolicy"));
   expect(called,1);
  });
- test("getReportSummary HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/reports/summary");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(jsonDecode(r.body), full("ReportRequest"));
-   return http.Response(jsonEncode(full("ReportSummary")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.getReportSummary(body: ReportRequest.fromJson(full("ReportRequest")));
-  expect(result.toJson(),full("ReportSummary"));
-  expect(called,1);
- });
  test("getDemandForecast HTTP contract", () async {
   var called=0;
   final transport=MockClient((r) async {
@@ -3021,22 +2957,6 @@ void main() {
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
   final result=await client.getPaymentOperationsSummary();
   expect(result.toJson(),full("PaymentOperationsSummary"));
-  expect(called,1);
- });
- test("getMapContext HTTP contract", () async {
-  var called=0;
-  final transport=MockClient((r) async {
-   called++;
-   expect(r.method, "POST");
-   expect(r.url.path, "/api/v1/locations/context");
-   expect(r.url.queryParameters, {});
-   expect(r.headers['Authorization'], 'Bearer fixture-token');
-   expect(jsonDecode(r.body), full("GeoPoint"));
-   return http.Response(jsonEncode(full("MapContext")), 200, headers: {'content-type':'application/json'});
-  });
-  final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.getMapContext(body: GeoPoint.fromJson(full("GeoPoint")));
-  expect(result.toJson(),full("MapContext"));
   expect(called,1);
  });
  test("getSupportContact HTTP contract", () async {

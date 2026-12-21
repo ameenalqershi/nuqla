@@ -2989,30 +2989,6 @@
     }
   },
   {
-    "name": "LiveEvent",
-    "variant": "required",
-    "value": {
-      "eventId": "12345678-1234-4234-8234-123456789abc",
-      "sequence": 123456789,
-      "occurredAt": "2026-12-13T01:00:00.000Z",
-      "type": "اختبار NUQLA",
-      "resourceId": "12345678-1234-4234-8234-123456789abc",
-      "version": 123456789
-    }
-  },
-  {
-    "name": "LiveEvent",
-    "variant": "full",
-    "value": {
-      "eventId": "12345678-1234-4234-8234-123456789abc",
-      "sequence": 123456789,
-      "occurredAt": "2026-12-13T01:00:00.000Z",
-      "type": "اختبار NUQLA",
-      "resourceId": "12345678-1234-4234-8234-123456789abc",
-      "version": 123456789
-    }
-  },
-  {
     "name": "TripStartCode",
     "variant": "required",
     "value": {
@@ -3087,42 +3063,6 @@
         "durationSeconds": 2,
         "calculatedAt": "2026-12-13T01:00:00.000Z"
       }
-    }
-  },
-  {
-    "name": "CaptainLocation",
-    "variant": "required",
-    "value": {
-      "captainId": "12345678-1234-4234-8234-123456789abc",
-      "location": {
-        "point": {
-          "latitude": 2,
-          "longitude": 2
-        },
-        "recordedAt": "2026-12-13T01:00:00.000Z",
-        "accuracyMeters": 2,
-        "sequence": 123456789
-      },
-      "availability": "offline"
-    }
-  },
-  {
-    "name": "CaptainLocation",
-    "variant": "full",
-    "value": {
-      "captainId": "12345678-1234-4234-8234-123456789abc",
-      "location": {
-        "point": {
-          "latitude": 2,
-          "longitude": 2
-        },
-        "recordedAt": "2026-12-13T01:00:00.000Z",
-        "accuracyMeters": 2,
-        "headingDegrees": 2,
-        "speedMetersPerSecond": 2,
-        "sequence": 123456789
-      },
-      "availability": "offline"
     }
   },
   {
@@ -3680,49 +3620,6 @@
           },
           "breakUntil": "2026-12-13T01:00:00.000Z",
           "resumeMode": "manual"
-        }
-      ],
-      "nextCursor": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "VehiclePage",
-    "variant": "required",
-    "value": {
-      "items": [
-        {
-          "id": "12345678-1234-4234-8234-123456789abc",
-          "captainId": "12345678-1234-4234-8234-123456789abc",
-          "categoryId": "12345678-1234-4234-8234-123456789abc",
-          "make": "اختبار NUQLA",
-          "model": "اختبار NUQLA",
-          "plate": "اختبار NUQLA",
-          "color": "اختبار NUQLA",
-          "seats": 2,
-          "status": "pending",
-          "version": 123456789,
-          "manufactureYear": 1900
-        }
-      ]
-    }
-  },
-  {
-    "name": "VehiclePage",
-    "variant": "full",
-    "value": {
-      "items": [
-        {
-          "id": "12345678-1234-4234-8234-123456789abc",
-          "captainId": "12345678-1234-4234-8234-123456789abc",
-          "categoryId": "12345678-1234-4234-8234-123456789abc",
-          "make": "اختبار NUQLA",
-          "model": "اختبار NUQLA",
-          "plate": "اختبار NUQLA",
-          "color": "اختبار NUQLA",
-          "seats": 2,
-          "status": "pending",
-          "version": 123456789,
-          "manufactureYear": 1900
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4865,39 +4762,6 @@
     }
   },
   {
-    "name": "LiveEventPage",
-    "variant": "required",
-    "value": {
-      "items": [
-        {
-          "eventId": "12345678-1234-4234-8234-123456789abc",
-          "sequence": 123456789,
-          "occurredAt": "2026-12-13T01:00:00.000Z",
-          "type": "اختبار NUQLA",
-          "resourceId": "12345678-1234-4234-8234-123456789abc",
-          "version": 123456789
-        }
-      ]
-    }
-  },
-  {
-    "name": "LiveEventPage",
-    "variant": "full",
-    "value": {
-      "items": [
-        {
-          "eventId": "12345678-1234-4234-8234-123456789abc",
-          "sequence": 123456789,
-          "occurredAt": "2026-12-13T01:00:00.000Z",
-          "type": "اختبار NUQLA",
-          "resourceId": "12345678-1234-4234-8234-123456789abc",
-          "version": 123456789
-        }
-      ],
-      "nextCursor": "اختبار NUQLA"
-    }
-  },
-  {
     "name": "SettingPage",
     "variant": "required",
     "value": {
@@ -4959,51 +4823,6 @@
           "occurredAt": "2026-12-13T01:00:00.000Z",
           "correlationId": "اختبار NUQLA",
           "actorDisplayName": "اختبار NUQLA"
-        }
-      ],
-      "nextCursor": "اختبار NUQLA"
-    }
-  },
-  {
-    "name": "CaptainLocationPage",
-    "variant": "required",
-    "value": {
-      "items": [
-        {
-          "captainId": "12345678-1234-4234-8234-123456789abc",
-          "location": {
-            "point": {
-              "latitude": 2,
-              "longitude": 2
-            },
-            "recordedAt": "2026-12-13T01:00:00.000Z",
-            "accuracyMeters": 2,
-            "sequence": 123456789
-          },
-          "availability": "offline"
-        }
-      ]
-    }
-  },
-  {
-    "name": "CaptainLocationPage",
-    "variant": "full",
-    "value": {
-      "items": [
-        {
-          "captainId": "12345678-1234-4234-8234-123456789abc",
-          "location": {
-            "point": {
-              "latitude": 2,
-              "longitude": 2
-            },
-            "recordedAt": "2026-12-13T01:00:00.000Z",
-            "accuracyMeters": 2,
-            "headingDegrees": 2,
-            "speedMetersPerSecond": 2,
-            "sequence": 123456789
-          },
-          "availability": "offline"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -6464,52 +6283,6 @@
     }
   },
   {
-    "name": "ReportSummary",
-    "variant": "required",
-    "value": {
-      "kind": "اختبار NUQLA",
-      "metrics": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "series": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
-    "name": "ReportSummary",
-    "variant": "full",
-    "value": {
-      "kind": "اختبار NUQLA",
-      "metrics": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "series": [
-        {
-          "key": "اختبار NUQLA",
-          "value": 2,
-          "unit": "اختبار NUQLA"
-        }
-      ],
-      "from": "2026-12-13T01:00:00.000Z",
-      "to": "2026-12-13T01:00:00.000Z"
-    }
-  },
-  {
     "name": "DemandForecast",
     "variant": "required",
     "value": {
@@ -7334,32 +7107,6 @@
     "variant": "full",
     "value": {
       "party": "rider"
-    }
-  },
-  {
-    "name": "MapContext",
-    "variant": "required",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "point": {
-        "latitude": 2,
-        "longitude": 2
-      }
-    }
-  },
-  {
-    "name": "MapContext",
-    "variant": "full",
-    "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
-      "cityName": "اختبار NUQLA",
-      "streetName": "اختبار NUQLA",
-      "districtName": "اختبار NUQLA",
-      "point": {
-        "latitude": 2,
-        "longitude": 2
-      }
     }
   },
   {

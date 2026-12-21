@@ -82,24 +82,6 @@ DemandForecast checkedForecast(DemandForecast value, {required String? cityId, r
   );
 }
 
-/// The next page must continue [known] without a gap backwards, a repeated
-/// event, or a cursor that was already used.
-List<LiveEvent> checkedEvents(List<LiveEvent> known, LiveEventPage page, Set<String> usedCursors, DateTime latest) {
-  final ids = known.map((e) => e.eventId.toLowerCase()).toSet();
-  var last = known.isEmpty ? 0 : known.last.sequence;
-  if (_invalidPage(page.items.length, page.nextCursor, usedCursors)) throw const FormatException('Invalid event page');
-  for (final event in page.items) {
-    if (event.sequence <= last ||
-        !ids.add(event.eventId.toLowerCase()) ||
-        event.version < 1 ||
-        event.occurredAt.isAfter(latest)) {
-      throw const FormatException('Invalid event sequence');
-    }
-    last = event.sequence;
-  }
-  return List.unmodifiable([...known, ...page.items]);
-}
-
 const reportPageSize = 25;
 bool _invalidPage(int count, String? next, Set<String> usedCursors) =>
     count > reportPageSize || next != null && (next.isEmpty || count == 0 || usedCursors.contains(next));
@@ -114,17 +96,4 @@ List<ReportRow> checkedRows(List<ReportRow> known, ReportRowPage page, Set<Strin
     ...known,
     for (final r in page.items) ReportRow(id: r.id, label: r.label, metrics: List.unmodifiable(r.metrics)),
   ]);
-}
-
-ReportSummary checkedSummary(ReportSummary result, ReportRequest asked) {
-  if (result.kind != asked.kind || !result.from.isAtSameMomentAs(asked.from) || !result.to.isAtSameMomentAs(asked.to)) {
-    throw const FormatException('Mismatched summary');
-  }
-  return ReportSummary(
-    kind: result.kind,
-    from: result.from,
-    to: result.to,
-    metrics: List.unmodifiable(result.metrics),
-    series: List.unmodifiable(result.series),
-  );
 }
