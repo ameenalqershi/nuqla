@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: adversarial-operations-${{ github.ref }}
+  group: adversarial-operations-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   adversarial:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [matrix, wire]
+        mode: [matrix, wire, paired]
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
@@ -58,6 +58,7 @@ jobs:
           --logger "trx;LogFileName=matrix.trx"
           --results-directory evidence
       - name: All existing integration journeys with response-contract oracle
+        timeout-minutes: 15
         if: matrix.mode == 'wire'
         env:
           NUQLA_ADVERSARIAL_WIRE: ${{ github.workspace }}/evidence/wire.jsonl
@@ -67,6 +68,18 @@ jobs:
           --configuration Release
           --filter 'FullyQualifiedName!~AdversarialOperations'
           --logger "trx;LogFileName=wire.trx"
+          --results-directory evidence
+      - name: Mutate genuine requests before the original integration action
+        timeout-minutes: 15
+        if: matrix.mode == 'paired'
+        env:
+          NUQLA_ADVERSARIAL_PAIRED: ${{ github.workspace }}/evidence/paired.jsonl
+          ASPNETCORE_HOSTINGSTARTUPASSEMBLIES: Nuqla.IntegrationTests
+        run: >-
+          dotnet test backend/tests/Nuqla.IntegrationTests/Nuqla.IntegrationTests.csproj
+          --configuration Release
+          --filter 'FullyQualifiedName!~AdversarialOperations'
+          --logger "trx;LogFileName=paired.trx"
           --results-directory evidence
       - name: Summarize independent evidence (even on test failure)
         if: always()

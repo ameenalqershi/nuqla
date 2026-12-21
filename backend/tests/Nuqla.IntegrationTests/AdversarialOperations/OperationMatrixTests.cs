@@ -123,6 +123,13 @@ public sealed class OperationMatrixTests
         var snapshot = await host.SnapshotAsync();
         foreach (var op in OperationSpec.All.Where(o => o.Body && Served(host, o)))
         {
+            // Authentication uses an IP-partitioned 30/minute limit. Isolate those commands
+            // so rate limiting cannot mask malformed-body validation.
+            bool authenticationRateLimited = op.Route.StartsWith("/api/v1/auth/", StringComparison.Ordinal) ||
+                op.Id is "requestDeletion" or "requestPhoneChange" or "confirmPhoneChange";
+            await using var dedicated = authenticationRateLimited ? await OperationHost.StartAsync() : null;
+            var activeHost = dedicated ?? host;
+            var before = dedicated != null ? await activeHost.SnapshotAsync() : snapshot;
             Assert.Empty(Wire.Validate(op.BodySchema!, op.Sample)); // reject a bad test fixture before using it
             foreach (var (name, body) in InvalidBodies(op))
             {
@@ -131,7 +138,7 @@ public sealed class OperationMatrixTests
                     using var malformed = JsonDocument.Parse(body);
                     Assert.NotEmpty(Wire.Validate(op.BodySchema!, malformed.RootElement));
                 }
-                var response = await host.Send(op, op.AllowedActor, body);
+                var response = await activeHost.Send(op, op.AllowedActor, body);
                 // A denial for a missing resource or unavailable provider does not prove the body validation.
                 var outcome = response.Status is 400 or 422 ? "passed" :
                     response.Status is 401 or 403 or 404 or 409 or 412 or 429 or 503 ? "inconclusive" : "failed";
@@ -139,7 +146,43 @@ public sealed class OperationMatrixTests
                 if (outcome == "passed" && detail.Length != 0) outcome = "failed";
                 e.Record(op, name, op.AllowedActor, response.Status, outcome, detail);
             }
-            snapshot = await CheckState(host, op, e, "invalid-body", snapshot);
+            var after = await CheckState(activeHost, op, e, "invalid-body", before);
+            if (dedicated == null) snapshot = after;
+        }
+        e.Finish();
+    }
+
+    [PostgresFact]
+    public async Task Every_request_schema_is_mutated_one_field_at_a_time_against_the_real_API()
+    {
+        await using var host = await OperationHost.StartAsync(); var e = new Evidence();
+        var snapshot = await host.SnapshotAsync();
+        foreach (var op in OperationSpec.All.Where(o => o.Body && Served(host, o)))
+        {
+            var variants = FieldMutations.For(op);
+            // A separate host per bounded batch for rate-limited operations, preserving the actual
+            // rate limiter. All other operations share one isolated database.
+            bool limited = op.Route.StartsWith("/api/v1/auth/", StringComparison.Ordinal) ||
+                op.Id is "requestDeletion" or "requestPhoneChange" or "confirmPhoneChange" or "acceptOffer" or
+                "bookTrip" or "reassignTrip" or "updateLocation" or "shareTrip" or "quoteFare" or "quoteFareOptions"
+                or "getMapContext" or "reverseGeocode";
+            foreach (var batch in variants.Chunk(limited ? 20 : 500))
+            {
+                await using var dedicated = limited ? await OperationHost.StartAsync() : null;
+                var activeHost = dedicated ?? host;
+                var before = dedicated != null ? await activeHost.SnapshotAsync() : snapshot;
+                foreach (var (name, body) in batch)
+                {
+                    var r = await activeHost.Send(op, op.AllowedActor, body);
+                    var verdict = r.Status is 400 or 422 ? "passed" :
+                        r.Status is 401 or 403 or 404 or 409 or 412 or 429 or 503 ? "inconclusive" : "failed";
+                    var detail = verdict == "passed" ? ResponseProblem(r.Status, r.Text) : "single-field schema violation should be refused";
+                    if (verdict == "passed" && detail.Length > 0) verdict = "failed";
+                    e.Record(op, name, op.AllowedActor, r.Status, verdict, detail);
+                }
+                var after = await CheckState(activeHost, op, e, "field-mutation", before);
+                if (dedicated == null) snapshot = after;
+            }
         }
         e.Finish();
     }

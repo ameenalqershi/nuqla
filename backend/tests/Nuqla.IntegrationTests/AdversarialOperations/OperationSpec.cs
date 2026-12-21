@@ -35,12 +35,13 @@ internal sealed record OperationSpec(string Id, string Area, string Method, stri
             var path = Path.Combine(dir.FullName, "docs", "contracts", "fixtures", "wire.json");
             if (!File.Exists(path)) continue;
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            return doc.RootElement.EnumerateArray().Where(v => v.GetProperty("variant").GetString() == "required")
-              .ToDictionary(v => v.GetProperty("name").GetString()!, v => v.GetProperty("value").Clone(), StringComparer.Ordinal);
+            return doc.RootElement.EnumerateArray()
+              .ToDictionary(v => v.GetProperty("name").GetString()! + ":" + v.GetProperty("variant").GetString()!, v => v.GetProperty("value").Clone(), StringComparer.Ordinal);
         }
         throw new InvalidOperationException("Canonical wire fixtures not found in checkout.");
     });
-    public JsonElement Sample => Samples.Value[BodySchema ?? throw new InvalidOperationException("No request body")];
+    public JsonElement Sample => Samples.Value[(BodySchema ?? throw new InvalidOperationException("No request body")) + ":required"];
+    public JsonElement FullSample => Samples.Value.GetValueOrDefault(BodySchema + ":full", Sample);
     public string BodySample => Sample.GetRawText();
     public string? SuccessSchema(int status)
     {

@@ -35,8 +35,8 @@ public sealed class OperationWireEvidence : IHostingStartup
             {
                 if (!context.Request.Path.StartsWithSegments("/api/v1")) { await invoke(); return; }
                 var original = context.Response.Body;
-                await using var buffer = new MemoryStream();
-                context.Response.Body = buffer;
+                using var buffer = new MemoryStream();
+                context.Response.Body = new CaptureStream(original, buffer);
                 try
                 {
                     await invoke();
@@ -44,13 +44,35 @@ public sealed class OperationWireEvidence : IHostingStartup
                     if (endpoint is RouteEndpoint route && route.RoutePattern.RawText is { } raw &&
                         Operations.TryGetValue(context.Request.Method + " " + OperationSpec.Normalize(raw), out var op))
                         Record(file, op, context.Response.StatusCode, context.Response.ContentType, buffer.ToArray());
-                    buffer.Position = 0;
-                    await buffer.CopyToAsync(original, context.RequestAborted);
                 }
                 finally { context.Response.Body = original; }
             });
             next(app);
         };
+    }
+
+    // Forward bytes immediately: a passive oracle must not change TestServer streaming or flushing.
+    // The API pages are bounded, and the test response buffer is not exposed outside the test run.
+    private sealed class CaptureStream(Stream target, MemoryStream captured) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => target.CanWrite;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => target.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => target.FlushAsync(cancellationToken);
+        public override void Write(byte[] buffer, int offset, int count)
+        { captured.Write(buffer, offset, count); target.Write(buffer, offset, count); }
+        public override void Write(ReadOnlySpan<byte> buffer)
+        { captured.Write(buffer); target.Write(buffer); }
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        { captured.Write(buffer, offset, count); return target.WriteAsync(buffer, offset, count, cancellationToken); }
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        { captured.Write(buffer.Span); return target.WriteAsync(buffer, cancellationToken); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     private static void Record(string file, OperationSpec op, int status, string? media, byte[] body)
@@ -79,10 +101,11 @@ public sealed class OperationWireEvidence : IHostingStartup
             {
                 using var doc = JsonDocument.Parse(body);
                 errors.AddRange(Wire.Validate(expected, doc.RootElement));
-                if (expected == "Problem" && doc.RootElement.TryGetProperty("status", out var s) &&
+                if (expected == "Problem" && doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("status", out var s) &&
                     s.TryGetInt32(out int value) && value != status) errors.Add("HTTP/Problem status disagreement");
             }
             catch (JsonException) { errors.Add("invalid or missing JSON"); }
+            catch (InvalidOperationException) { errors.Add("response schema could not be evaluated"); }
         }
         var line = JsonSerializer.Serialize(new { operation = op.Id, area = op.Area, status, success, schema = expected, errors });
         lock (Gate) File.AppendAllText(file, line + "\n");
