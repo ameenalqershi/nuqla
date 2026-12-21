@@ -178,6 +178,14 @@ public sealed class AccountPrivacyHttpTests
             Assert.Equal((fresh, 3), (moved.Phone, moved.Version));
             Assert.Equal(fresh, (await Ok<Profile>(Send(HttpMethod.Post, confirm, stranger, new PhoneChangeConfirmation(sent.ChallengeId, code), 2, key))).Phone);
             Assert.Equal("verification_invalid", await Error(Send(HttpMethod.Post, confirm, stranger, new PhoneChangeConfirmation(sent.ChallengeId, code), 3)));
+            // A used code answers only the request that used it: no other key reaches its check, so it cannot be guessed at.
+            int Attempts() { using var db = Context(); return db.Set<AccountChallenge>().AsNoTracking().Single(c => c.Id == sent.ChallengeId).Attempts; }
+            var tried = Attempts();
+            for (var i = 0; i < 3; i++)
+                Assert.Equal("verification_invalid", await Error(Send(HttpMethod.Post, confirm, stranger, new PhoneChangeConfirmation(sent.ChallengeId, wrong), 3)));
+            Assert.Equal(tried, Attempts());
+            Assert.Equal((fresh, 3L), (await Ok<Profile>(Send(HttpMethod.Post, confirm, stranger, new PhoneChangeConfirmation(sent.ChallengeId, code), 2, key))) is var replayed ? (replayed.Phone, replayed.Version) : default);
+            await using (var db = Context()) Assert.Equal(1, await db.IdempotencyRecords.CountAsync(r => r.ActorId == stranger.Id && r.OperationId == "confirmPhoneChange"));
 
             // A number that already has an account of the same kind is refused, and only once proved.
             clock.Now = clock.Now.AddMinutes(2);
