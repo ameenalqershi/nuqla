@@ -2,7 +2,7 @@
 import '../wire_validator.dart';
 import 'money.dart';
 final class Promotion {
-  const Promotion({required this.id, required this.code, required this.title, this.discountBasisPoints, this.discountAmount, required this.validFrom, required this.validTo, required this.enabled, required this.version, this.maximumDiscount, required this.discountKind, required this.eligibility});
+  const Promotion({required this.id, required this.code, required this.title, this.discountBasisPoints, this.discountAmount, required this.validFrom, required this.validTo, required this.enabled, required this.version, this.maximumDiscount, required this.discountKind, required this.eligibility, this.cityId});
   final String id;
   final String code;
   final String title;
@@ -15,6 +15,7 @@ final class Promotion {
   final Money? maximumDiscount;
   final String discountKind;
   final String eligibility;
+  final String? cityId;
   factory Promotion.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("Promotion", json);
     return Promotion(
@@ -30,6 +31,7 @@ final class Promotion {
     maximumDiscount: json["maximumDiscount"] == null ? null : Money.fromJson(json["maximumDiscount"] as Map<String, dynamic>),
     discountKind: json["discountKind"] as String,
     eligibility: json["eligibility"] as String,
+    cityId: json["cityId"] == null ? null : json["cityId"] as String,
   );
   }
   Map<String, dynamic> toJson() {
@@ -46,6 +48,7 @@ final class Promotion {
     if (maximumDiscount != null) "maximumDiscount": maximumDiscount!.toJson(),
     "discountKind": discountKind,
     "eligibility": eligibility,
+    if (cityId != null) "cityId": cityId!,
   };
     WireValidator.requireValid("Promotion", json);
     return json;

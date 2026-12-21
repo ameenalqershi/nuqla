@@ -4,9 +4,10 @@ using Nuqla.Domain.Promotions;
 
 namespace Nuqla.Application.Promotions;
 
-/// <summary>Construct from the server-issued fare before any promotion discount, not a client DTO.</summary>
+/// <summary>Construct from the server-issued fare before any promotion discount, not a client DTO.
+/// ZoneId is the quote's pickup zone: its city decides which offers apply.</summary>
 public sealed record TrustedCouponQuote(Guid QuoteId, Guid RiderId, long GrossFareMinor,
-    string Currency, DateTimeOffset ExpiresAt);
+    string Currency, DateTimeOffset ExpiresAt, Guid ZoneId);
 
 /// <summary>Immutable server binding; must be persisted with the fare quote, never accepted from the client.</summary>
 public sealed record QuotedCoupon(Guid PromotionId, long PromotionVersion, string Code,
@@ -15,8 +16,9 @@ public sealed record QuotedCoupon(Guid PromotionId, long PromotionVersion, strin
     public long NetFareMinor => checked(GrossFareMinor - DiscountMinor);
 }
 
+/// <summary>TripCityId is the city of the quote's pickup zone; null for an unknown zone.</summary>
 public sealed record CouponBookingSnapshot(VersionedPromotion Promotion, CouponAccountFacts Account,
-    bool QuoteAlreadyRedeemed, bool FirstTripAlreadyClaimed);
+    bool QuoteAlreadyRedeemed, bool FirstTripAlreadyClaimed, Guid? TripCityId);
 
 public sealed record CouponRedemption(Guid PromotionId, long PromotionVersion, Guid QuoteId,
     Guid RiderId, Guid BookingId, long GrossFareMinor, long DiscountMinor,
@@ -32,7 +34,7 @@ public sealed record CouponRedemption(Guid PromotionId, long PromotionVersion, G
 /// </summary>
 public interface ICouponBookingRepository
 {
-    Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code, CancellationToken ct);
+    Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code, Guid pickupZoneId, CancellationToken ct);
     Task StageRedemptionAsync(CouponRedemption redemption, CancellationToken ct);
 }
 
@@ -85,7 +87,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
     private async Task<CouponBookingSnapshot> Read(AuthenticatedActor actor, TrustedCouponQuote quote,
         string code, CancellationToken ct)
     {
-        var snapshot = await repository.LockAndReadAsync(actor.Id, quote.QuoteId, code.Trim(), ct)
+        var snapshot = await repository.LockAndReadAsync(actor.Id, quote.QuoteId, code.Trim(), quote.ZoneId, ct)
             ?? throw Conflict();
         if (snapshot.Account.ActorId != actor.Id) throw AppFault.Forbidden();
         CouponFactsGuard.RequireConsistentCounts(snapshot.Account);
@@ -103,7 +105,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         var decision = CouponPolicy.Evaluate(p, code,
             new CouponContext(actor.Id, quote.QuoteId, quote.RiderId, quote.ExpiresAt,
                 quote.GrossFareMinor, a.CompletedTrips, a.TotalRedemptions, a.ActorRedemptions,
-                snapshot.QuoteAlreadyRedeemed), now, rounding);
+                snapshot.QuoteAlreadyRedeemed, snapshot.TripCityId), now, rounding);
         if (!decision.Eligible || decision.DiscountMinor is not long amount) throw Conflict();
         return amount;
     }
@@ -113,7 +115,7 @@ public sealed class CouponBookingService(ICouponBookingRepository repository, Ti
         ArgumentNullException.ThrowIfNull(quote);
         if (actor.Role != "rider" || actor.Id == Guid.Empty || quote.RiderId != actor.Id)
             throw AppFault.Forbidden();
-        if (quote.QuoteId == Guid.Empty || quote.GrossFareMinor < 0 || quote.Currency != "YER" ||
+        if (quote.QuoteId == Guid.Empty || quote.ZoneId == Guid.Empty || quote.GrossFareMinor < 0 || quote.Currency != "YER" ||
             string.IsNullOrWhiteSpace(code) || code.Trim().Length > 128)
             throw AppFault.Invalid("بيانات عرض السعر أو القسيمة غير صحيحة");
     }

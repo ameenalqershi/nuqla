@@ -4,9 +4,11 @@ using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Fleet;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Pricing;
 using Nuqla.Domain.Trips;
+using Nuqla.Infrastructure.Authorization;
 using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Persistence;
 using Nuqla.Infrastructure.Pricing;
@@ -20,7 +22,7 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
 {
     public sealed record CompletionReceipt(Guid TripId, long Version, DateTimeOffset CompletedAt,
         long DistanceMeters, int DurationSeconds, long FinalFareMinor, long FinalCommissionMinor,
-        Guid EvidenceId, Guid PolicyId);
+        Guid? EvidenceId, Guid? PolicyId, TripFareBasis FareBasis);
 
     public async Task<CompletionReceipt> CompleteAsync(AuthenticatedActor actor, Guid tripId,
         long expectedVersion, CancellationToken ct)
@@ -71,7 +73,9 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
         var duty = (await duties.ReadAsync(actor.Id,ct)).Snapshot;
         if (duty.State != DutyState.Busy || duty.AssignedTrip != tripId || duty.VehicleId is not { } vehicle)
             throw new AppFault(409,"state_conflict","إسناد الرحلة غير صالح");
-        var evidence = await authority.ReadApprovedMeteredAsync(actor,tripId,expectedVersion,vehicle,ct);
+        // At the destination, a trustworthy meter prices the trip; an invalidated one
+        // gives way to the booked estimate rather than trapping the trip.
+        var evidence = await authority.ReadCompletionAsync(actor,tripId,expectedVersion,vehicle,ct);
         if (evidence is null)
             throw new AppFault(409,"state_conflict","قياسات الرحلة أو سياسة الأجرة غير متاحة");
         var tariff = await db.Set<FareTariff>().AsNoTracking().SingleOrDefaultAsync(t =>
@@ -79,7 +83,11 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
             ?? throw new AppFault(409,"state_conflict","تعرفة الرحلة غير متاحة");
         var now = clock.GetUtcNow();
         CheckSession(login,now);
-        try { trip.MarkCompleted(expectedVersion,actor.Id,evidence,tariff,now); }
+        try
+        {
+            if (evidence.Metered is { } metered) trip.MarkCompleted(expectedVersion,actor.Id,metered,tariff,now);
+            else trip.MarkCompletedAtEstimate(expectedVersion,actor.Id,evidence,now);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or OverflowException)
         { throw new AppFault(409,"state_conflict","بيانات إكمال الرحلة غير صالحة"); }
         // Same transaction and fleet lock; revoked/missing approval leaves
@@ -90,10 +98,49 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
         return Receipt(trip);
     }
 
+    /// <summary>Control staff way out for a stuck in-progress trip: completes at exactly the
+    /// booked estimate only when the authority finds the trip stuck (meter invalidated or the
+    /// captain silent longer than the policy allows). Releases the captain's duty exactly as
+    /// the captain's own completion does and writes an audit entry. Cash collection stays
+    /// with the captain. Caller holds the trip lock and owns idempotency and the transaction;
+    /// the staff member's city grant is checked here, after the business locks.</summary>
+    internal async Task<CompletionReceipt> StageStaffCompleteAsync(AuthenticatedActor actor,Guid tripId,
+        long expectedVersion,string reasonCode,CancellationToken ct)
+    {
+        if(actor.Role!="control"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
+        if(tripId==Guid.Empty||expectedVersion<1||presenceLimit<=TimeSpan.Zero)throw AppFault.Invalid("بيانات إكمال الرحلة غير صحيحة");
+        await new TripDispatchParticipant(db,clock).RequireTripLockAsync(tripId,ct);
+        await new PricingRepository(db).AcquireTariffLockAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({FleetTransaction.LockKey}, 0))", ct);
+        await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,StaffPermission,"trip",tripId,ct);
+        var trip=await db.Set<TripLifecycle>().SingleOrDefaultAsync(t=>t.Id==tripId,ct)??throw AppFault.Missing();
+        if(trip.Version!=expectedVersion)throw AppFault.Version();
+        if(trip.Status!=TripLifecycleStatus.InProgress||trip.CaptainId is not {} captain)
+            throw new AppFault(409,"invalid_trip_transition","الرحلة ليست قيد التنفيذ");
+        var duties=new EfFleetDutyStore(db);
+        await duties.RequireDispatchTransactionAsync(ct);
+        var duty=(await duties.ReadAsync(captain,ct)).Snapshot;
+        if(duty.State!=DutyState.Busy||duty.AssignedTrip!=tripId)
+            throw new AppFault(409,"state_conflict","إسناد الرحلة غير صالح");
+        var evidence=await authority.ReadStuckAsync(tripId,expectedVersion,captain,ct)
+            ?? throw new AppFault(409,"state_conflict","عدّاد الرحلة يعمل وموقع الكابتن حديث؛ لا يُنهي الموظف الرحلة إلا إذا تعطّل العدّاد أو انقطع موقع الكابتن");
+        var now=clock.GetUtcNow();
+        try{trip.MarkCompletedAtEstimate(expectedVersion,null,evidence,now);}
+        catch(Exception ex) when(ex is InvalidOperationException or ArgumentException or OverflowException)
+        {throw new AppFault(409,"state_conflict","بيانات إكمال الرحلة غير صالحة");}
+        var fleet=new FleetDispatchService(new EfFleetCatalogStore(db),duties,eligibility,clock);
+        await fleet.StageCompletionAsync(captain,tripId,duty.Version,presenceLimit,ct);
+        db.Add(new AuditEntry(actor.Id,"trip.complete_at_estimate","trip",tripId,"inProgress",
+            reasonCode+":"+trip.FinalFareMinor!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),now));
+        return Receipt(trip);
+    }
+    internal const string StaffPermission="trp-01.transitionTrip";
+
     private static CompletionReceipt Receipt(TripLifecycle trip) =>
         new(trip.Id,trip.Version,trip.CompletedAt!.Value,trip.ActualDistanceMeters!.Value,
             trip.ActualDurationSeconds!.Value,trip.FinalFareMinor!.Value,trip.FinalCommissionMinor!.Value,
-            trip.CompletionEvidenceId!.Value,trip.CompletionPolicyId!.Value);
+            trip.CompletionEvidenceId,trip.CompletionPolicyId,trip.FareBasis!.Value);
 
     private static void CheckSession(LoginSession login,DateTimeOffset now)
     {

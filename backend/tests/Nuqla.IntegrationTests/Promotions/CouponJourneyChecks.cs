@@ -35,19 +35,25 @@ internal static class CouponJourneyChecks
         settings["CashFinance:WeeklyGoal:RewardMinor"] = "500000";
     }
 
-    public static async Task OfferAsync(IServiceProvider services, HttpClient client, Guid operatorId, string rider, FareQuote quote,
+    public static async Task OfferAsync(IServiceProvider services, HttpClient client, string rider, FareQuote quote,
         DateTimeOffset now, Func<(string Code, Money Discount), Task<HttpResponseMessage>> book)
     {
         string staff;
+        Guid city;
         await using (var scope = services.CreateAsyncScope())
         {
+            // The offer is written by a staff member of the city of the journey's only service zone.
             var db = scope.ServiceProvider.GetRequiredService<NuqlaDbContext>();
-            var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == operatorId);
-            account.SetPermissions([.. account.Permissions, "eng-01.listPromotions", "eng-01.createPromotion", "eng-01.updatePromotion"]);
+            city = Assert.Single((await new Nuqla.Infrastructure.Geography.ZoneRepository(db).ListAsync(null, null, 10, default))
+                .Select(z => z.CityId).Distinct());
+            var id = Guid.NewGuid();
+            await Coverage.PromotionCityData.AssignAsync(db, id, city);
+            var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id);
+            account.SetPermissions(["eng-01.listPromotions", "eng-01.createPromotion", "eng-01.updatePromotion"]);
             staff = scope.ServiceProvider.GetRequiredService<Nuqla.Application.Identity.SessionService>().Create(account).AccessToken;
             await db.SaveChangesAsync();
         }
-        var input = new PromotionInput(Code, "خصم أول رحلة", now.AddMinutes(-1), now.AddDays(30), true, "percentage", "firstTrip", DiscountBasisPoints: 2000);
+        var input = new PromotionInput(Code, "خصم أول رحلة", now.AddMinutes(-1), now.AddDays(30), true, "percentage", "firstTrip", city, DiscountBasisPoints: 2000);
         using (var rejected = await Send(client, HttpMethod.Post, "/api/v1/promotions", rider, input, Guid.NewGuid().ToString("N")))
             Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
         var key = Guid.NewGuid().ToString("N");

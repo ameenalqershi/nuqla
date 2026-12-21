@@ -14,3 +14,10 @@ public interface ICouponQuoteFactsSource
 {
     Task<CouponQuoteFacts?> ReadOwnedAsync(Guid riderId, Guid quoteId, CancellationToken ct);
 }
+
+/// <summary>Authoritative geography: the city of one service zone, or null when the zone is unknown.
+/// A coupon is accepted only for a trip whose pickup zone lies in the offer's city.</summary>
+public interface IServiceZoneCitySource
+{
+    Task<Guid?> CityOfAsync(Guid zoneId, CancellationToken ct);
+}

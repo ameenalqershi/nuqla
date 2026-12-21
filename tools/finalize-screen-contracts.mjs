@@ -33,14 +33,13 @@ export function finalizeScreenContracts({dto,schemas,paths,ops,add,schema}) {
  // Approval requests capture a typed, immutable command; no business mutation on preview.
  A('ID-02','control','get','/approvals/{id}','getApproval',null,'Approval');
  A('FIN-01','control','post','/settlements/{id}/approval-requests','requestSettlementApproval','SettlementDecision','Approval',iv);
- A('PAY-02','control','post','/refunds/approval-requests','requestRefundApproval','RefundRequest','Approval',idem);
- A('ID-02','control','post','/captains/{id}/approval-requests','requestCaptainAccountApproval','AccountAction','Approval',iv);
- A('ID-02','control','post','/riders/{id}/approval-requests','requestRiderAccountApproval','AccountAction','Approval',iv);
- A('FIN-01','control','post','/reconciliations/{id}/approval-requests','requestReconciliationApproval','Decision','Approval',iv);
  request('decideApproval','ApprovalConfirmation');
- for(const id of ['requestSettlementApproval','requestRefundApproval','requestCaptainAccountApproval','requestRiderAccountApproval','requestReconciliationApproval'])rules(id,['Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation.']);
+ rules('requestSettlementApproval',['Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation.']);
  rules('decideApproval',['Require matching digest, current resource version, distinct authorized approver, unexpired proposal; execute only the exact approved command once; audit decision.']);
- for(const id of ['decideSettlement','createRefund','changeCaptainAccount','changeRiderAccount','decideReconciliation'])rules(id,['Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only.']);
+ rules('decideSettlement',['Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only.']);
+ rules('createRefund',['Records a request only. Money moves after decideRefund by a different staff member.']);
+ // Owner policy, 2026-12-20: one authorized member of staff is enough for these, and every change is audited.
+ for(const id of ['changeCaptainAccount','changeRiderAccount','decideReconciliation'])rules(id,['One staff member with the permission decides; no second approval. The change and its audit entry are written in one transaction, once per idempotency key.']);
  set('NoticePreview','id','uuid');set('NoticePreview','expiresAt','time');
  dto('NoticeConfirmation','previewId:uuid');request('sendNotification','NoticeConfirmation');
  rules('sendNotification',['Confirm exact immutable preview and audience; reject expired preview or changed scope; one publication per idempotency key.']);

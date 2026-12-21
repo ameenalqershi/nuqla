@@ -59,7 +59,7 @@ public sealed class FinanceReconciliationService(NuqlaDbContext db)
                     JOIN payments.operations p ON p."Id"=e."PaymentId"
                     JOIN trips.trips t ON t."Id"=e."TripId"
                     WHERE p."Kind"<>'Fare' OR p."Status"<>'Succeeded' OR p."TripId"<>t."Id"
-                    OR p."RiderId"<>t."RiderId" OR p."AmountMinor"<>e."GrossMinor"
+                    OR p."RiderId"<>t."RiderId" OR p."AmountMinor"<>e."GrossMinor"-LEAST(t."DiscountMinor",e."GrossMinor")
                     OR t."Status"<>'Completed' OR t."CaptainId" IS DISTINCT FROM e."CaptainId"
                     OR t."FinalFareMinor" IS DISTINCT FROM e."GrossMinor"
                     OR t."FinalCommissionMinor" IS DISTINCT FROM e."CommissionMinor"

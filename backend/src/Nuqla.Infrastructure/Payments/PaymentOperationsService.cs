@@ -145,7 +145,7 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
     {
         RiderPaymentService.Require(actor, "control", "fin-01.listReconciliations");
         var after = PaymentCursor.Read(cursor, limit);
-        var rows = db.Set<ProviderRecord>().AsNoTracking();
+        var rows = Records(actor, "fin-01.listReconciliations").AsNoTracking();
         // Differences first, then what nobody approved yet, then newest.
         var ordered = await rows.Select(r => new { Row = r, Rank = r.InternalMinor != r.ProviderMinor ? 0 : r.ApprovedAt == null ? 1 : 2 })
             .OrderBy(x => x.Rank).ThenByDescending(x => x.Row.RecordedAt).ThenByDescending(x => x.Row.OperationId)
@@ -159,7 +159,7 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
     public async Task<Reconciliation> RecordAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "control", "fin-01.getReconciliation");
-        return Map(await db.Set<ProviderRecord>().AsNoTracking().SingleOrDefaultAsync(r => r.OperationId == id, ct) ?? throw AppFault.Missing());
+        return Map(await Records(actor, "fin-01.getReconciliation").AsNoTracking().SingleOrDefaultAsync(r => r.OperationId == id, ct) ?? throw AppFault.Missing());
     }
 
     public async Task<Reconciliation> ApproveRecordAsync(AuthenticatedActor actor, Guid id, Decision decision, long version, string key, CancellationToken ct)
@@ -168,7 +168,8 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
         if (!decision.Approves([])) throw AppFault.Invalid("القرار غير صالح");
         await commands.ExecuteAsync(actor.Id, "decideReconciliation", key, new { id, version, decision }, PaymentService.LockKey, async () =>
         {
-            var record = await db.Set<ProviderRecord>().SingleOrDefaultAsync(r => r.OperationId == id, ct) ?? throw AppFault.Missing();
+            if (!await Records(actor, "fin-01.decideReconciliation").AnyAsync(r => r.OperationId == id, ct)) throw AppFault.Missing();
+            var record = await db.Set<ProviderRecord>().SingleAsync(r => r.OperationId == id, ct);
             if (record.Version != version) throw AppFault.Version();
             var now = clock.GetUtcNow();
             try { record.Approve(actor.Id, now); }
@@ -177,6 +178,21 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
             return true;
         }, ct);
         return Map(await db.Set<ProviderRecord>().AsNoTracking().SingleAsync(r => r.OperationId == id, ct));
+    }
+
+    /// <summary>The provider's records of money this member of staff may see: a top-up follows its rider, a fare,
+    /// tip or refund its trip, and a withdrawal its captain, as in the lists of payments and withdrawals.
+    /// For reading only: the scope makes the whole query untracked.</summary>
+    private IQueryable<ProviderRecord> Records(AuthenticatedActor actor, string permission)
+    {
+        var now = clock.GetUtcNow();
+        var riders = StaffScope.Resources(db, actor.Id, permission, "rider", now);
+        var trips = StaffScope.Resources(db, actor.Id, permission, "trip", now);
+        var captains = StaffScope.Resources(db, actor.Id, permission, "captain", now);
+        return db.Set<ProviderRecord>().Where(r =>
+            db.Set<TopUp>().Any(t => t.Id == r.OperationId && riders.Contains(t.RiderId)) ||
+            db.Set<PaymentOperation>().Any(p => p.Id == r.OperationId && trips.Contains(p.TripId)) ||
+            db.Set<PayoutRequest>().Any(p => p.Id == r.OperationId && captains.Contains(p.CaptainId)));
     }
 
     private GatewayProvider Known(Guid id) => gateway.Providers.FirstOrDefault(p => p.Id == id) ?? throw AppFault.Missing();

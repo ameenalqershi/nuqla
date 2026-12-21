@@ -13,8 +13,9 @@ using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Finance;
 
-/// <summary>Actual captain-owned cash reporting, not a withdrawal balance.
-/// Consistent fleet/payment/finance fences; only attested completed cash.
+/// <summary>Actual captain earnings reporting, not a withdrawal balance.
+/// Consistent fleet/payment/finance fences; only attested completed cash and
+/// electronic fares whose capture recorded an earning.
 /// An unobserved duty interval is not silently reported as zero minutes.</summary>
 public sealed class CashEarningsService(NuqlaDbContext db,TimeProvider clock,CashEarningsPolicy policy)
 {
@@ -82,11 +83,23 @@ public sealed class CashEarningsService(NuqlaDbContext db,TimeProvider clock,Cas
                     AND t."PaymentMethodId"={InitialCashPolicy.MethodId}
                     AND t."CashConfirmedAt">={cursor} AND t."CashConfirmedAt"<{next}
                 """).SingleAsync(ct);
-            if(cash.Invalid!=0)throw new AppFault(409,"state_conflict","سجل التحصيل النقدي يحتاج مطابقة");
-            gross+=cash.Gross;commission+=cash.Commission;trips=checked(trips+cash.Trips);
+            // An electronic fare counts from its capture, when its earning was recorded.
+            var paid=await db.Database.SqlQuery<DayTotals>($"""
+                SELECT COALESCE(SUM(e."GrossMinor"),0)::numeric AS "Gross",
+                    COALESCE(SUM(e."CommissionMinor"),0)::numeric AS "Commission",
+                    COUNT(*) AS "Trips",
+                    COUNT(*) FILTER (WHERE t."Id" IS NULL OR t."CaptainId" IS DISTINCT FROM e."CaptainId"
+                        OR t."FinalFareMinor" IS DISTINCT FROM e."GrossMinor"
+                        OR t."FinalCommissionMinor" IS DISTINCT FROM e."CommissionMinor"
+                        OR t."CashConfirmedAt" IS NOT NULL) AS "Invalid"
+                FROM finance.earnings e LEFT JOIN trips.trips t ON t."Id"=e."TripId"
+                WHERE e."CaptainId"={actor.Id} AND e."RecordedAt">={cursor} AND e."RecordedAt"<{next}
+                """).SingleAsync(ct);
+            if(cash.Invalid!=0||paid.Invalid!=0)throw new AppFault(409,"state_conflict","سجل التحصيل النقدي يحتاج مطابقة");
+            gross+=cash.Gross+paid.Gross;commission+=cash.Commission+paid.Commission;trips=checked(trips+cash.Trips+paid.Trips);
             seconds+=observed.ObservedOnlineSeconds;
             daily.Add(new(local.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
-                new(checked((long)(cash.Gross-cash.Commission)),"YER"),checked((int)cash.Trips),
+                new(checked((long)(cash.Gross+paid.Gross-cash.Commission-paid.Commission)),"YER"),checked((int)(cash.Trips+paid.Trips)),
                 checked((int)decimal.Floor(observed.ObservedOnlineSeconds/60))));
             cursor=next;
         }

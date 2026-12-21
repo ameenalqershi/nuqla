@@ -25,11 +25,19 @@ public sealed class OutsideWorld : IAsyncDisposable
     private WebApplication? web;
 
     public string Address { get; private set; } = "";
+    /// <summary>The places the map company knows. The demo data gives it more of them.</summary>
+    public IReadOnlyList<(string Id, string Name, string Address, double Lat, double Lng)> Known { get; init; } = Wire.Known;
+    /// <summary>Where uploaded files are kept; without it they live as long as this program.</summary>
+    public string? Folder { get; init; }
+    public string? Message(string phone) => messages.TryGetValue(phone, out var text) ? text : null;
     public int ScannerPort => ((IPEndPoint)scanner.LocalEndpoint).Port;
+    /// <summary>Moves the server's clock forward and runs the jobs that would run by then. Set by the live host.</summary>
+    public Func<TimeSpan, CancellationToken, Task<(int Settlements, int Risks)>>? Advance { get; set; }
 
-    public static async Task<OutsideWorld> StartAsync()
+    public static Task<OutsideWorld> StartAsync() => StartAsync(new());
+
+    public static async Task<OutsideWorld> StartAsync(OutsideWorld world)
     {
-        var world = new OutsideWorld();
         world.scanner.Start();
         _ = world.ScanAsync();
         var builder = WebApplication.CreateEmptyBuilder(new());
@@ -40,6 +48,17 @@ public sealed class OutsideWorld : IAsyncDisposable
         // What the phone reads: its own messages.
         app.MapGet("/sms/{phone}", (string phone) => world.messages.TryGetValue(phone, out var text)
             ? Results.Text(text) : Results.NotFound());
+        // Time the tests cannot wait for: this week ends, and its settlements are prepared.
+        app.MapPost("/clock/{seconds:long}", async (long seconds, CancellationToken ct) =>
+        {
+            if (world.Advance is not { } advance) return Results.NotFound();
+            try
+            {
+                var (settlements, risks) = await advance(TimeSpan.FromSeconds(seconds), ct);
+                return Results.Json(new { settlements, risks });
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { return Results.Text(e.ToString(), statusCode: 500); }
+        });
         // What the phone sends to and reads from private storage with a signed address.
         app.Map("/storage/{**key}", async (string key, HttpContext c) =>
         {
@@ -72,15 +91,23 @@ public sealed class OutsideWorld : IAsyncDisposable
             case "PUT":
                 if (checksum is { Length: > 0 } && checksum != Convert.ToBase64String(SHA256.HashData(body))) return (HttpStatusCode.BadRequest, [], "");
                 files[path] = (body, type);
+                if (Folder is not null) File.WriteAllBytes(Kept(path), [.. System.Text.Encoding.UTF8.GetBytes(type + "\n"), .. body]);
                 return (HttpStatusCode.OK, [], "");
             case "GET":
-                return files.TryGetValue(path, out var file) ? (HttpStatusCode.OK, file.Bytes, file.Type) : (HttpStatusCode.NotFound, [], "");
+                if (files.TryGetValue(path, out var file)) return (HttpStatusCode.OK, file.Bytes, file.Type);
+                if (Folder is null || !File.Exists(Kept(path))) return (HttpStatusCode.NotFound, [], "");
+                var kept = File.ReadAllBytes(Kept(path));
+                var line = Array.IndexOf(kept, (byte)'\n');
+                return (HttpStatusCode.OK, kept[(line + 1)..], System.Text.Encoding.UTF8.GetString(kept, 0, line));
             case "DELETE":
                 files.TryRemove(path, out _);
+                if (Folder is not null) File.Delete(Kept(path));
                 return (HttpStatusCode.NoContent, [], "");
             default: return (HttpStatusCode.MethodNotAllowed, [], "");
         }
     }
+
+    private string Kept(string path) => Path.Combine(Folder!, Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path))));
 
     /// <summary>clamd's INSTREAM protocol. The EICAR test text is the one known virus.</summary>
     private async Task ScanAsync()
@@ -133,8 +160,8 @@ public sealed class OutsideWorld : IAsyncDisposable
                     if (type.Length > 0) reply.Content.Headers.ContentType = new(type);
                     return reply;
                 case "routes.googleapis.com": return Json(Route(JsonDocument.Parse(body).RootElement));
-                case "places.googleapis.com": return Json(Places(JsonDocument.Parse(body).RootElement.GetProperty("textQuery").GetString()!));
-                case "maps.googleapis.com": return Json(Geocode(HttpUtility.ParseQueryString(url.Query)["latlng"]!));
+                case "places.googleapis.com": return Json(Places(world.Known, JsonDocument.Parse(body).RootElement.GetProperty("textQuery").GetString()!));
+                case "maps.googleapis.com": return Json(Geocode(world.Known, HttpUtility.ParseQueryString(url.Query)["latlng"]!));
                 default: throw new HttpRequestException($"The live tests know no company at {url.Host}.");
             }
         }
@@ -168,16 +195,16 @@ public sealed class OutsideWorld : IAsyncDisposable
             };
         }
 
-        private static readonly (string Id, string Name, string Address, double Lat, double Lng)[] Known =
+        internal static readonly (string Id, string Name, string Address, double Lat, double Lng)[] Known =
         [
             ("live-tahrir", "ميدان التحرير", "ميدان التحرير، صنعاء", 15.3540, 44.2060),
             ("live-bab-yemen", "باب اليمن", "باب اليمن، صنعاء القديمة", 15.3475, 44.2140),
             ("live-outside", "مدينة عدن", "كريتر، عدن", 12.7855, 45.0187),
         ];
 
-        private static object Places(string query) => new
+        private static object Places(IReadOnlyList<(string Id, string Name, string Address, double Lat, double Lng)> known, string query) => new
         {
-            places = Known.Where(p => p.Name.Contains(query) || p.Address.Contains(query)).Select(p => new
+            places = known.Where(p => p.Name.Contains(query) || p.Address.Contains(query)).Select(p => new
             {
                 id = p.Id, displayName = new { text = p.Name }, formattedAddress = p.Address,
                 location = new { latitude = p.Lat, longitude = p.Lng },
@@ -185,15 +212,17 @@ public sealed class OutsideWorld : IAsyncDisposable
             }),
         };
 
-        private static object Geocode(string at)
+        private static object Geocode(IReadOnlyList<(string Id, string Name, string Address, double Lat, double Lng)> known, string at)
         {
             var point = at.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            var address = ReferenceEquals(known, Known) ? "شارع الزبيري، صنعاء"
+                : known.MinBy(p => Math.Pow(p.Lat - point[0], 2) + Math.Pow(p.Lng - point[1], 2)).Address;
             return new
             {
                 status = "OK",
                 results = new[] { new
                 {
-                    place_id = "live-point-" + at, formatted_address = "شارع الزبيري، صنعاء",
+                    place_id = "live-point-" + at, formatted_address = address,
                     geometry = new { location = new { lat = point[0], lng = point[1] } },
                     address_components = new[] { new { short_name = "YE", types = new[] { "country" } } },
                 } },

@@ -5,23 +5,28 @@ import 'package:nuqla_core/nuqla_core.dart';
 import '../../device_location/google_trip_map.dart';
 import '../../shared/list_filter.dart';
 import '../../shared/list_handoff.dart';
+import '../../shared/change_confirmation.dart';
 import '../../shared/money_text.dart';
 import '../../shared/yemen_time.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
+import '../staff_completion_controller.dart';
 import '../trip_history_controller.dart';
 import '../trip_text.dart';
 import 'operator_cancellation.dart';
 
 /// All trips on the original control 3, one of them on 4 and 40, and its
-/// events on 69.
+/// events on 69. On 40 the original «متابعة الإجراء» confirms a quoted
+/// cancellation, or for a running trip offers staff completion at the
+/// booked estimate, which the server allows only for a stuck trip.
 final class ControlTripScreens extends ScreenFeature {
   ControlTripScreens(
     this.shell,
     this.handoff,
     this.trips, {
     this.cancellation,
+    this.completion,
     required this.mayReassign,
     this.safety = false,
   });
@@ -32,6 +37,7 @@ final class ControlTripScreens extends ScreenFeature {
   /// Null while trips are not read here; then nothing is shown or opened.
   final TripHistoryController? trips;
   final OperatorCancellation? cancellation;
+  final StaffCompletionController? completion;
   final bool Function(Trip?) mayReassign;
   final bool safety;
 
@@ -62,6 +68,8 @@ final class ControlTripScreens extends ScreenFeature {
     'noShow' => 'بلاغ عدم حضور',
     _ => 'حالة غير متاحة',
   };
+  static const _completeLabel = 'إنهاء بالأجرة المقدّرة';
+  String get _completeText => completion?.busy == true ? 'جارٍ التحقق' : _completeLabel;
 
   @override
   Widget? value(String key, Text original) => key.startsWith('control-trip-') ? slotText(original, _text(key)) : null;
@@ -78,6 +86,7 @@ final class ControlTripScreens extends ScreenFeature {
       case 'control-trip-cancel-state':
         return cancellation?.stateText(t) ?? 'الإجراء غير متاح';
       case 'control-trip-proceed':
+        if (completion?.eligible(t) == true) return _completeText;
         return cancellation?.proceedText(t) ?? 'متابعة الإجراء';
       case 'control-trip-reassign-state':
         return mayReassign(t) ? 'للطلبات المؤهلة' : 'الإجراء غير متاح';
@@ -91,7 +100,9 @@ final class ControlTripScreens extends ScreenFeature {
       'control-trip-rider' => t.rider.displayName,
       'control-trip-captain' => t.captain?.displayName ?? 'لم يُسند كابتن',
       'control-trip-fare' =>
-        t.finalFare == null ? 'تقديري • ${moneyText(t.quote.amount)}' : 'نهائي • ${moneyText(t.finalFare!)}',
+        t.finalFare == null
+            ? 'تقديري • ${moneyText(t.quote.amount)}'
+            : '${t.fareBasis == 'estimated' ? 'نهائي بالتقدير' : 'نهائي'} • ${moneyText(t.finalFare!)}',
       'control-trip-timeline-summary' => t.timeline.isEmpty ? 'لا توجد أحداث' : _event(t.timeline.last),
       _ => '—',
     };
@@ -107,8 +118,12 @@ final class ControlTripScreens extends ScreenFeature {
     return x?.canList == true ? 'لا توجد رحلات' : 'الرحلات غير متاحة';
   }
 
-  String _event(TripStatusEvent event) =>
-      event.eventKind == 'assignment_released' ? 'تحرير الإسناد السابق' : _eventStatus(event.status);
+  String _event(TripStatusEvent event) => switch (event.eventKind) {
+    'assignment_released' => 'تحرير الإسناد السابق',
+    'meter_gap_bridged' => 'تجاوز انقطاع الموقع',
+    'estimated_fare' => 'إنهاء بالأجرة المقدّرة',
+    _ => _eventStatus(event.status),
+  };
 
   String _eventText(String key) {
     final index = (int.tryParse(key.split('-').last) ?? -1) + _eventOffset;
@@ -165,6 +180,7 @@ final class ControlTripScreens extends ScreenFeature {
     if (a.id == _proceed && quoted) {
       return x!.canConfirm(trip) ? ScreenAction(a.id, cancellation!.proceedText(trip), a.rect, a.target) : null;
     }
+    if (a.id == _proceed && completion?.eligible(trip) == true) return ScreenAction(a.id, _completeText, a.rect, a.target);
     return a.target == 69 || a.id == 'control-40-fig-19:2222' && safety ? a : null;
   }
 
@@ -208,10 +224,29 @@ final class ControlTripScreens extends ScreenFeature {
       await cancellation?.choose(c, trip);
     } else if (screen == 40 && action.id == _proceed && cancellation?.controller.quoteFor(trip) != null) {
       await cancellation!.confirm(c, trip);
+    } else if (screen == 40 && action.id == _proceed && completion?.eligible(trip) == true) {
+      await _complete(c, trip);
     } else if (t == 69 || screen == 4 && t == 40 || screen == 40 && t == 5 && mayReassign(trip)) {
       await _openSection(c, t);
     }
     return true;
+  }
+
+  /// After an explicit confirmation, asks the server to complete this exact
+  /// revision at the booked estimate; its refusal is shown as sent.
+  Future<void> _complete(BuildContext c, Trip trip) async {
+    final x = completion!;
+    if (!x.canComplete(trip) || !shell.here(c)) return;
+    final answer = await confirmChange(c, _completeLabel, [
+      'الرحلة ${trip.referenceNumber}',
+      'الأجرة المقدّرة عند الحجز ${moneyText(trip.quote.amount)}',
+      'تُقبل فقط إذا تعطّل عدّاد الرحلة أو انقطع موقع الكابتن، ويبقى تحصيل النقد على الكابتن.',
+    ], [('complete', 'إنهاء الرحلة')]);
+    if (answer != 'complete' || !shell.here(c) || trips?.selected?.version != trip.version) return;
+    final done = await x.complete(trip);
+    if (!shell.here(c)) return;
+    shell.notice(c, done ? 'أُنهيت الرحلة بالأجرة المقدّرة' : x.error ?? 'تعذر إنهاء الرحلة');
+    await trips?.refreshSelected();
   }
 
   Future<void> _open(BuildContext c, Trip row) async {

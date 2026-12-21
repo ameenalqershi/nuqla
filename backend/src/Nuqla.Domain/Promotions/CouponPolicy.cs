@@ -17,11 +17,11 @@ public sealed class PromotionTerms
 {
     public PromotionTerms(Guid id, string code, string title, DateTimeOffset validFrom,
         DateTimeOffset validTo, bool enabled, DiscountKind kind, PromotionEligibility eligibility,
-        int? basisPoints, long? fixedMinor, long? maximumMinor, int? totalQuota, int? perActorQuota)
+        int? basisPoints, long? fixedMinor, long? maximumMinor, int? totalQuota, int? perActorQuota, Guid cityId)
     {
         validFrom = PromotionTimestamp.Persisted(validFrom);
         validTo = PromotionTimestamp.Persisted(validTo);
-        if (id == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(title) ||
+        if (id == Guid.Empty || cityId == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(title) ||
             code.Trim().Length > 128 || title.Trim().Length > 200 ||
             validTo <= validFrom || !Enum.IsDefined(kind) || !Enum.IsDefined(eligibility) ||
             maximumMinor is <= 0 || totalQuota is <= 0 || perActorQuota is <= 0 ||
@@ -31,7 +31,7 @@ public sealed class PromotionTerms
         Id = id; Code = code.Trim(); Title = title.Trim(); ValidFrom = validFrom.ToUniversalTime();
         ValidTo = validTo.ToUniversalTime(); Enabled = enabled; Kind = kind; Eligibility = eligibility;
         BasisPoints = basisPoints; FixedMinor = fixedMinor; MaximumMinor = maximumMinor;
-        TotalQuota = totalQuota; PerActorQuota = perActorQuota;
+        TotalQuota = totalQuota; PerActorQuota = perActorQuota; CityId = cityId;
     }
 
     public Guid Id { get; }
@@ -47,15 +47,18 @@ public sealed class PromotionTerms
     public long? MaximumMinor { get; }
     public int? TotalQuota { get; }
     public int? PerActorQuota { get; }
+    /// <summary>The one city whose trips may use the offer: the trip's pickup zone must lie in it.</summary>
+    public Guid CityId { get; }
 }
 
 /// <summary>Trusted account snapshot, not a redemption reservation.</summary>
 public sealed record CouponAccountFacts(Guid ActorId, int CompletedTrips, int TotalRedemptions, int ActorRedemptions);
 
-/// <summary>Trusted server snapshot. Quota counts must be rechecked atomically when redeeming.</summary>
+/// <summary>Trusted server snapshot. Quota counts must be rechecked atomically when redeeming.
+/// TripCityId is the city of the quoted trip's pickup zone; null when that zone is unknown.</summary>
 public sealed record CouponContext(Guid ActorId, Guid QuoteId, Guid QuoteOwnerId,
     DateTimeOffset QuoteExpiresAt, long FareMinor, int CompletedTrips, int TotalRedemptions,
-    int ActorRedemptions, bool AlreadyRedeemedForQuote);
+    int ActorRedemptions, bool AlreadyRedeemedForQuote, Guid? TripCityId);
 
 public sealed record CouponDecision(bool Eligible, long? DiscountMinor, string? ReasonCode);
 
@@ -95,6 +98,8 @@ public static class CouponPolicy
         var eligibility = EvaluateEligibility(terms, code, new CouponAccountFacts(context.ActorId,
             context.CompletedTrips, context.TotalRedemptions, context.ActorRedemptions), now);
         if (!eligibility.Eligible) return eligibility;
+        // An offer of one city never discounts a trip that starts in another one.
+        if (context.TripCityId != terms.CityId) return Denied("coupon_ineligible");
         if (context.AlreadyRedeemedForQuote) return Denied("coupon_already_redeemed");
 
         // Int128 avoids overflowing even when the fare is long.MaxValue.

@@ -41,6 +41,7 @@ public sealed class PricingPromotionPreviewTests
         var now = new DateTimeOffset(2026, 12, 13, 4, 0, 0, TimeSpan.Zero);
         var clock = new TestClock { Now = now };
         var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "rider", []);
+        var city = Guid.NewGuid();
         var tariff = new FareTariff(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1,
             100, 200, 60, 0, 30, 15000, 1250, now, true);
         var evidence = new FareRouteEvidence(tariff.ZoneId, 1, 10000, tariff.ZoneId, 1, 10000, 1,
@@ -60,10 +61,11 @@ public sealed class PricingPromotionPreviewTests
             await promoDb.Database.ExecuteSqlRawAsync(promoDb.Database.GenerateCreateScript());
             promoDb.Add(new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "TEST", "Test",
                 now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
-                PromotionEligibility.All, 1000, null, null, 1, null)));
+                PromotionEligibility.All, 1000, null, null, 1, null, city)));
             await promoDb.SaveChangesAsync();
             var adapter = new CouponQuoteFactsAdapter(new CouponFareFactsReader(new PricingRepository(priceDb), clock));
-            var service = new CouponCheckService(new PromotionRepository(promoDb, new TripFacts(), adapter),
+            var service = new CouponCheckService(new PromotionRepository(promoDb, new TripFacts(), adapter,
+                Coverage.PromotionCityData.Zones((tariff.ZoneId, city))),
                 clock, DiscountRounding.NearestTiesUp);
             var request = new CouponCheck("TEST", quote.Id);
             var preview = await service.CheckAsync(actor, request, default);

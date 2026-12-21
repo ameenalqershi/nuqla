@@ -193,7 +193,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -247,7 +246,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -321,7 +319,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -578,8 +575,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -614,8 +610,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -652,8 +647,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -693,8 +687,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1076,8 +1069,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1240,8 +1232,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1631,8 +1622,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -1991,7 +1981,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -2020,7 +2009,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -2169,8 +2157,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2206,8 +2193,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2242,8 +2228,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2436,9 +2421,7 @@
       "getSecurityPolicy",
       "updateSecurityPolicy",
       "activateStaff",
-      "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval"
+      "getApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2712,8 +2695,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -2750,15 +2732,13 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "createRefund",
       "decideRefund",
-      "getTrip",
-      "requestRefundApproval"
+      "getTrip"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -2784,9 +2764,7 @@
       "getSecurityPolicy",
       "updateSecurityPolicy",
       "activateStaff",
-      "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval"
+      "getApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3256,8 +3234,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3297,8 +3274,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3397,7 +3373,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge",
@@ -3411,12 +3386,9 @@
     "integrationStatus": "planned",
     "screenOperationIds": [
       "getRider",
-      "suspendRider",
       "changeCaptainAccount",
       "changeRiderAccount",
-      "getCaptainById",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval"
+      "getCaptainById"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3513,7 +3485,6 @@
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
       "updatePaymentProvider",
-      "requestRefundApproval",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -3561,15 +3532,13 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
       "listReconciliations",
       "getReconciliation",
-      "decideReconciliation",
-      "requestReconciliationApproval"
+      "decideReconciliation"
     ],
     "screenBindingType": "proposed-api"
   },
@@ -3595,9 +3564,7 @@
       "getSecurityPolicy",
       "updateSecurityPolicy",
       "activateStaff",
-      "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval"
+      "getApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3674,7 +3641,6 @@
       "getExpenseSummary",
       "getFinancialDashboard",
       "requestSettlementApproval",
-      "requestReconciliationApproval",
       "getDashboard",
       "queryReport",
       "createExport",
@@ -3744,8 +3710,6 @@
       "updateSecurityPolicy",
       "activateStaff",
       "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -3818,8 +3782,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3853,8 +3816,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -3889,8 +3851,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4149,8 +4110,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4191,8 +4151,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4233,8 +4192,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4340,8 +4298,6 @@
       "updateSecurityPolicy",
       "activateStaff",
       "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -4487,8 +4443,6 @@
       "updateSecurityPolicy",
       "activateStaff",
       "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -4528,8 +4482,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -4555,7 +4508,6 @@
       "requestDeletion",
       "listRiders",
       "getRider",
-      "suspendRider",
       "requestPhoneChange",
       "confirmPhoneChange",
       "requestDeletionChallenge"
@@ -5089,8 +5041,6 @@
       "updateSecurityPolicy",
       "activateStaff",
       "getApproval",
-      "requestCaptainAccountApproval",
-      "requestRiderAccountApproval",
       "listSettings",
       "updateSetting",
       "listAudit",
@@ -5138,8 +5088,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -5329,8 +5278,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -5392,8 +5340,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -5564,8 +5511,7 @@
       "deleteExpense",
       "getExpenseSummary",
       "getFinancialDashboard",
-      "requestSettlementApproval",
-      "requestReconciliationApproval"
+      "requestSettlementApproval"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [
@@ -5672,7 +5618,6 @@
       "getExpenseSummary",
       "getFinancialDashboard",
       "requestSettlementApproval",
-      "requestReconciliationApproval",
       "getDashboard",
       "queryReport",
       "createExport",
@@ -5721,8 +5666,7 @@
       "listAvailablePaymentProviders",
       "getPaymentReceipt",
       "getPaymentOperationsSummary",
-      "updatePaymentProvider",
-      "requestRefundApproval"
+      "updatePaymentProvider"
     ],
     "integrationStatus": "planned",
     "screenOperationIds": [

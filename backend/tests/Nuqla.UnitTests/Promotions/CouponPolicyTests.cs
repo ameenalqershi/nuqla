@@ -6,12 +6,13 @@ public class CouponPolicyTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
     private static readonly Guid Actor = Guid.NewGuid();
-    private static CouponContext Context => new(Actor, Guid.NewGuid(), Actor, Now.AddMinutes(1), 1001, 0, 0, 0, false);
+    private static readonly Guid City = Guid.NewGuid();
+    private static CouponContext Context => new(Actor, Guid.NewGuid(), Actor, Now.AddMinutes(1), 1001, 0, 0, 0, false, City);
     private static PromotionTerms Terms(bool enabled = true, PromotionEligibility eligibility = PromotionEligibility.All,
         int? quota = null, int? actorQuota = null, long? max = null, int bp = 5000,
         DateTimeOffset? start = null, DateTimeOffset? end = null) =>
         new(Guid.NewGuid(), "CODE", "Offer", start ?? Now.AddDays(-1), end ?? Now.AddDays(1),
-            enabled, DiscountKind.Percentage, eligibility, bp, null, max, quota, actorQuota);
+            enabled, DiscountKind.Percentage, eligibility, bp, null, max, quota, actorQuota, City);
 
     private static CouponDecision Check(PromotionTerms terms, CouponContext? context = null,
         string code = "CODE", DiscountRounding rounding = DiscountRounding.Down) =>
@@ -29,7 +30,7 @@ public class CouponPolicyTests
     {
         Assert.Equal(50L, Check(Terms(max: 50)).DiscountMinor);
         var fixedTerms = new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Now.AddDays(-1), Now.AddDays(1),
-            true, DiscountKind.Fixed, PromotionEligibility.All, null, 5000, null, null, null);
+            true, DiscountKind.Fixed, PromotionEligibility.All, null, 5000, null, null, null, City);
         Assert.Equal(1001L, Check(fixedTerms).DiscountMinor);
         Assert.Equal(0L, Check(fixedTerms, Context with { FareMinor = 0 }).DiscountMinor);
     }
@@ -65,6 +66,24 @@ public class CouponPolicyTests
         Assert.False(Check(Terms(actorQuota: 1), Context with { TotalRedemptions = 2, ActorRedemptions = 1 }).Eligible);
         Assert.True(Check(Terms(quota: 2, actorQuota: 2), Context with { TotalRedemptions = 1, ActorRedemptions = 1 }).Eligible);
     }
+
+    [Fact]
+    public void AnOfferOfOneCityNeverDiscountsATripThatStartsInAnother()
+    {
+        var other = Check(Terms(), Context with { TripCityId = Guid.NewGuid() });
+        Assert.False(other.Eligible);
+        Assert.Null(other.DiscountMinor);
+        Assert.Equal("coupon_ineligible", other.ReasonCode);
+        var unknown = Check(Terms(), Context with { TripCityId = null });
+        Assert.False(unknown.Eligible);
+        Assert.Equal("coupon_ineligible", unknown.ReasonCode);
+        Assert.Equal(500L, Check(Terms(), Context with { TripCityId = City }).DiscountMinor);
+    }
+
+    [Fact]
+    public void EveryOfferNeedsACity() =>
+        Assert.Throws<ArgumentException>(() => new PromotionTerms(Guid.NewGuid(), "CODE", "Offer", Now, Now.AddDays(1),
+            true, DiscountKind.Percentage, PromotionEligibility.All, 5000, null, null, null, null, Guid.Empty));
 
     [Fact]
     public void ReplayAndIncorrectCodeDoNotGrantDiscount()

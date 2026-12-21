@@ -94,10 +94,8 @@ void main() {
     await tester.seeScreen(captain, 6);
     await tester.seeScreen(rider, 36);
 
-    captain.gps.drive(Gps.babYemen);
-    await tester.until(() => captain.gps.arrived, 'the drive', within: const Duration(seconds: 90));
-    // One more position from the destination itself.
-    await tester.pump(const Duration(seconds: 6));
+    // The drive, and one more position from the destination itself.
+    await tester.drives(captain, Gps.babYemen);
     await tester.touch(captain, 'captain-06-fig-19:2138');
     await tester.seeScreen(captain, 7);
     await tester.see(captain, captain.text('680 ر.ي'));
@@ -263,6 +261,8 @@ void main() {
     await tester.tap(find.text('OK').evaluate().isEmpty ? find.byType(TextButton).last : find.text('OK'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.touch(control, 'control-32-fig-32:2882');
+    // The offer goes to the one city the server lists for this desk, and the confirmation names it.
+    await tester.see(control, control.text('يسري في صنعاء فقط'));
     await tester.touch(control, 'change-publish');
     await tester.seeScreen(control, 18);
     await tester.see(control, control.text('FRIDAY'));
@@ -311,8 +311,8 @@ void main() {
   testWidgets('a suspended captain can no longer work', (tester) async {
     await reopen(tester, c: 21, o: 6);
     await tester.touch(control, 'control-06-fig-32:2820');
-    await tester.see(control, control.text(captainName));
-    await tester.touch(control, 'control-67-fig-32:2938');
+    // Other files leave their own captains on the same server.
+    await tester.touchOn(control, control.text(captainName));
     await tester.seeScreen(control, 7);
     await tester.touch(control, 'control-07-fig-19:2248');
     await tester.seeScreen(control, 39);

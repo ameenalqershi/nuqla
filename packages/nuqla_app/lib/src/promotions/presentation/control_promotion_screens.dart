@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -115,7 +116,7 @@ final class ControlPromotionScreens extends ScreenFeature {
       shell.notice(c, 'ليست لديك صلاحية تعديل العروض');
       return true;
     }
-    final ended = !p.validTo.isAfter(DateTime.now().toUtc());
+    final ended = !p.validTo.isAfter(appClock.now().toUtc());
     final answer = await chooseFrom(c, '${p.code} • ${promotionOffer(p)}', [
       ('edit', ended ? 'تعديل العرض وتمديده' : 'تعديل العرض'),
       if (!ended) ('toggle', p.enabled ? 'إيقاف العرض' : 'تفعيل العرض'),
@@ -136,7 +137,12 @@ final class ControlPromotionScreens extends ScreenFeature {
       [('toggle', p.enabled ? 'إيقاف' : 'تفعيل')],
     );
     if (sure == null || !c.mounted || !shell.here(c)) return true;
-    final done = await desk.save(_input(p, enabled: !p.enabled), editing: p);
+    final input = _input(p, enabled: !p.enabled);
+    if (input == null) {
+      shell.notice(c, 'لا توجد مدينة يمكنك نشر العروض فيها');
+      return true;
+    }
+    final done = await desk.save(input, editing: p);
     if (c.mounted && shell.here(c))
       shell.notice(
         c,
@@ -149,16 +155,22 @@ final class ControlPromotionScreens extends ScreenFeature {
     return true;
   }
 
-  PromotionInput _input(Promotion p, {required bool enabled}) => PromotionInput(
-    code: p.code,
-    title: p.title,
-    discountKind: p.discountKind,
-    eligibility: p.eligibility,
-    discountBasisPoints: p.discountBasisPoints,
-    discountAmount: p.discountAmount,
-    maximumDiscount: p.maximumDiscount,
-    validFrom: p.validFrom,
-    validTo: p.validTo,
-    enabled: enabled,
-  );
+  /// Null when the offer's city is unknown.
+  PromotionInput? _input(Promotion p, {required bool enabled}) => switch (p.cityId ?? desk.newOfferCity) {
+    null => null,
+    final city => PromotionInput(
+      code: p.code,
+      title: p.title,
+      discountKind: p.discountKind,
+      eligibility: p.eligibility,
+      discountBasisPoints: p.discountBasisPoints,
+      discountAmount: p.discountAmount,
+      maximumDiscount: p.maximumDiscount,
+      validFrom: p.validFrom,
+      validTo: p.validTo,
+      enabled: enabled,
+      // Switching an offer on or off keeps it in its city.
+      cityId: city,
+    ),
+  };
 }

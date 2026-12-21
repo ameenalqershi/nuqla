@@ -168,9 +168,36 @@ public sealed class TripLifecycleTests
         Assert.NotEqual(quote.AmountMinorUnits,trip.FinalFareMinor);
         Assert.Equal(quote.AmountMinorUnits,trip.QuotedFareMinor);
         Assert.Equal(evidence.EvidenceId,trip.CompletionEvidenceId);
+        Assert.Equal(TripFareBasis.Metered,trip.FareBasis);
         Assert.Throws<InvalidOperationException>(()=>trip.MarkCompleted(5,Captain,evidence,tariff,end));
     }
 
+
+    [Fact]
+    public void Completion_at_the_estimate_bills_exactly_the_booked_quote_and_the_real_elapsed_time()
+    {
+        var quote = Quote();
+        var trip = TripLifecycle.CreateSearching(TripId,Rider,Payment,quote);
+        trip.Assign(1,Captain,Offer,Now.AddSeconds(2));
+        trip.MarkArrived(2,Captain,Now.AddSeconds(3));
+        var estimate = TripCompletionEvidence.AtEstimate(Guid.NewGuid(),275);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompletedAtEstimate(3,Captain,estimate,Now.AddSeconds(4)));
+        trip.MarkStarted(3,Captain,Now.AddSeconds(4));
+        var end = Now.AddSeconds(94);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompletedAtEstimate(4,Guid.NewGuid(),estimate,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompletedAtEstimate(3,Captain,estimate,end));
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompletedAtEstimate(4,Captain,TripCompletionEvidence.FromMeter(
+            new MeteredCompletionEvidence(TripId,4,Guid.NewGuid(),Guid.NewGuid(),2500,60,false,end)),end));
+        Assert.Throws<ArgumentException>(()=>TripCompletionEvidence.AtEstimate(Guid.Empty,1));
+        // Staff completion passes no captain.
+        trip.MarkCompletedAtEstimate(4,null,estimate,end);
+        Assert.Equal((TripLifecycleStatus.Completed,5L,(TripFareBasis?)TripFareBasis.Estimated),(trip.Status,trip.Version,trip.FareBasis));
+        Assert.Equal((quote.AmountMinorUnits,quote.CommissionMinorUnits),(trip.FinalFareMinor!.Value,trip.FinalCommissionMinor!.Value));
+        Assert.Equal((275L,90),(trip.ActualDistanceMeters!.Value,trip.ActualDurationSeconds!.Value));
+        Assert.Null(trip.CompletionEvidenceId);Assert.Null(trip.FinalPeakApplies);
+        Assert.Equal(estimate.PolicyId,trip.CompletionPolicyId);
+        Assert.Throws<InvalidOperationException>(()=>trip.MarkCompletedAtEstimate(5,null,estimate,end));
+    }
 
     [Fact]
     public void Rating_requires_completed_trip_and_actual_counterparty()

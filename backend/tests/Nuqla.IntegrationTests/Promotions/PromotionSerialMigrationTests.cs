@@ -106,11 +106,15 @@ public sealed class PromotionSerialMigrationTests
             var other = await Seed(app, "rider");
             var control = await Seed(app, "control", "eng-01.listPromotions", "eng-01.createPromotion", "eng-01.updatePromotion");
             var restricted = await Seed(app, "control");
+            // The writer works in the offer's city.
+            var city = Guid.NewGuid();
+            await using (var scope = app.Services.CreateAsyncScope())
+                await Coverage.PromotionCityData.AssignAsync(scope.ServiceProvider.GetRequiredService<NuqlaDbContext>(), control.ActorId, city);
             using var client = app.GetTestClient();
             const string path = "/api/v1/promotions";
             const string key = "serial-catalog-replay-01";
             var now = DateTimeOffset.UtcNow;
-            var input = new PromotionInput("SERIAL", "Offer", now.AddDays(-1), now.AddDays(1), true, "percentage", "all", 5000);
+            var input = new PromotionInput("SERIAL", "Offer", now.AddDays(-1), now.AddDays(1), true, "percentage", "all", city, 5000);
             using var anonymous = await Send(client, HttpMethod.Get, path, null);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
             using var forbidden = await Send(client, HttpMethod.Post, path, restricted.AccessToken, input, key);
@@ -187,7 +191,7 @@ public sealed class PromotionSerialMigrationTests
             var ordinary = Quote();
             var campaign = new VersionedPromotion(new PromotionTerms(Guid.NewGuid(), "SERIALFK", "Test",
                 now.AddMinutes(-1), now.AddMinutes(10), true, DiscountKind.Percentage,
-                PromotionEligibility.All, 1000, null, null, 3, null));
+                PromotionEligibility.All, 1000, null, null, 3, null, Guid.NewGuid()));
             var binding = new QuotedCoupon(campaign.Id, 1, "SERIALFK", quote.Id, rider,
                 quote.AmountMinorUnits, 49, quote.ExpiresAt);
             // The offer is written as the older server wrote it, before personal offers existed.

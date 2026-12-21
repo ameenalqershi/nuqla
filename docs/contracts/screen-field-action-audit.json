@@ -20,8 +20,8 @@
     },
     "implementedBusinessOperations": 0,
     "implementedHealthOperations": 1,
-    "operationCount": 197,
-    "uniquePaths": 175
+    "operationCount": 193,
+    "uniquePaths": 171
   },
   "fieldChecks": [
     {
@@ -21622,8 +21622,7 @@
       "screenOperationIds": [
         "createRefund",
         "decideRefund",
-        "getTrip",
-        "requestRefundApproval"
+        "getTrip"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -21632,7 +21631,8 @@
           "label": "مراجعة الاسترداد",
           "target": "control-48",
           "operations": [
-            "requestRefundApproval"
+            "createRefund",
+            "decideRefund"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -22224,12 +22224,9 @@
       "title": "مراجعة تعليق حساب",
       "screenOperationIds": [
         "getRider",
-        "suspendRider",
         "changeCaptainAccount",
         "changeRiderAccount",
-        "getCaptainById",
-        "requestCaptainAccountApproval",
-        "requestRiderAccountApproval"
+        "getCaptainById"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -22246,8 +22243,8 @@
           "label": "مراجعة الإجراء",
           "target": "control-48",
           "operations": [
-            "requestCaptainAccountApproval",
-            "requestRiderAccountApproval"
+            "changeCaptainAccount",
+            "changeRiderAccount"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"
@@ -22910,8 +22907,7 @@
       "screenOperationIds": [
         "listReconciliations",
         "getReconciliation",
-        "decideReconciliation",
-        "requestReconciliationApproval"
+        "decideReconciliation"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -22928,7 +22924,7 @@
           "label": "اعتماد المطابقة",
           "target": "control-48",
           "operations": [
-            "requestReconciliationApproval"
+            "decideReconciliation"
           ],
           "status": "command-contract-mapped",
           "backendIntegration": "not-verified"

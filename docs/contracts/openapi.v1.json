@@ -2528,173 +2528,6 @@
         }
       }
     },
-    "/api/v1/riders/{id}/suspend": {
-      "post": {
-        "operationId": "suspendRider",
-        "tags": [
-          "CUS-01"
-        ],
-        "summary": "suspend Rider",
-        "x-roles": [
-          "control"
-        ],
-        "x-work-item": "CUS-01",
-        "x-implementation-status": "planned",
-        "x-control-permission": "cus-01.suspendRider",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "validation_failed"
-            ]
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "authentication_required",
-              "invalid_or_expired_token"
-            ]
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "forbidden",
-              "resource_scope_denied"
-            ]
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "not_found"
-            ]
-          },
-          "409": {
-            "description": "State conflict or idempotency mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "state_conflict",
-              "idempotency_conflict"
-            ]
-          },
-          "412": {
-            "description": "Version mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "version_conflict"
-            ]
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "rate_limited"
-            ]
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Reason"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/me/places": {
       "get": {
         "operationId": "listPlaces",
@@ -8410,7 +8243,11 @@
               }
             }
           }
-        }
+        },
+        "x-domain-invariants": [
+          "complete by the assigned captain requires a fresh fix at the destination. A trustworthy GPS meter sets the fare (fareBasis metered); a GPS gap at a plausible speed is bridged with the straight line and shown as the timeline event meter_gap_bridged. If the meter was invalidated (implausible jump, poor accuracy, sample cap, duration limit or broken sequence) the trip completes at exactly the quoted and booked fare and commission (fareBasis estimated, completed event estimated_fare), never a client price.",
+          "complete by control staff (trp-01.transitionTrip, the trip's city) requires reasonCode meter_unavailable and is allowed only for an inProgress trip that is stuck: its meter is invalidated, or the captain's latest accepted fix is older than the metering policy's staff completion delay; otherwise 409 state_conflict. It completes at the booked estimate, releases the captain's duty, leaves cash collection to the captain and writes an audit entry. Idempotency-Key and If-Match as for every action."
+        ]
       }
     },
     "/api/v1/trips/{id}/rating": {
@@ -11050,7 +10887,7 @@
           }
         },
         "x-domain-invariants": [
-          "Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only."
+          "Records a request only. Money moves after decideRefund by a different staff member."
         ]
       },
       "get": {
@@ -18066,7 +17903,7 @@
           }
         },
         "x-domain-invariants": [
-          "Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only."
+          "One staff member with the permission decides; no second approval. The change and its audit entry are written in one transaction, once per idempotency key."
         ]
       }
     },
@@ -19825,7 +19662,7 @@
           }
         },
         "x-domain-invariants": [
-          "Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only."
+          "One staff member with the permission decides; no second approval. The change and its audit entry are written in one transaction, once per idempotency key."
         ]
       }
     },
@@ -19995,7 +19832,7 @@
           }
         },
         "x-domain-invariants": [
-          "Direct mutation must reject approval-required operations without an approved immutable proposal. Approval execution is server-side only."
+          "One staff member with the permission decides; no second approval. The change and its audit entry are written in one transaction, once per idempotency key."
         ]
       }
     },
@@ -28949,667 +28786,6 @@
           "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation."
         ]
       }
-    },
-    "/api/v1/refunds/approval-requests": {
-      "post": {
-        "operationId": "requestRefundApproval",
-        "tags": [
-          "PAY-02"
-        ],
-        "summary": "request Refund Approval",
-        "x-roles": [
-          "control"
-        ],
-        "x-work-item": "PAY-02",
-        "x-implementation-status": "planned",
-        "x-control-permission": "pay-02.requestRefundApproval",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Approval"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "validation_failed"
-            ]
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "authentication_required",
-              "invalid_or_expired_token"
-            ]
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "forbidden",
-              "resource_scope_denied"
-            ]
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "not_found"
-            ]
-          },
-          "409": {
-            "description": "State conflict or idempotency mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "state_conflict",
-              "idempotency_conflict"
-            ]
-          },
-          "412": {
-            "description": "Version mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "version_conflict"
-            ]
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "rate_limited"
-            ]
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefundRequest"
-              }
-            }
-          }
-        },
-        "x-domain-invariants": [
-          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation."
-        ]
-      }
-    },
-    "/api/v1/captains/{id}/approval-requests": {
-      "post": {
-        "operationId": "requestCaptainAccountApproval",
-        "tags": [
-          "ID-02"
-        ],
-        "summary": "request Captain Account Approval",
-        "x-roles": [
-          "control"
-        ],
-        "x-work-item": "ID-02",
-        "x-implementation-status": "planned",
-        "x-control-permission": "id-02.requestCaptainAccountApproval",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Approval"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "validation_failed"
-            ]
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "authentication_required",
-              "invalid_or_expired_token"
-            ]
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "forbidden",
-              "resource_scope_denied"
-            ]
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "not_found"
-            ]
-          },
-          "409": {
-            "description": "State conflict or idempotency mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "state_conflict",
-              "idempotency_conflict"
-            ]
-          },
-          "412": {
-            "description": "Version mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "version_conflict"
-            ]
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "rate_limited"
-            ]
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AccountAction"
-              }
-            }
-          }
-        },
-        "x-domain-invariants": [
-          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation."
-        ]
-      }
-    },
-    "/api/v1/riders/{id}/approval-requests": {
-      "post": {
-        "operationId": "requestRiderAccountApproval",
-        "tags": [
-          "ID-02"
-        ],
-        "summary": "request Rider Account Approval",
-        "x-roles": [
-          "control"
-        ],
-        "x-work-item": "ID-02",
-        "x-implementation-status": "planned",
-        "x-control-permission": "id-02.requestRiderAccountApproval",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Approval"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "validation_failed"
-            ]
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "authentication_required",
-              "invalid_or_expired_token"
-            ]
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "forbidden",
-              "resource_scope_denied"
-            ]
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "not_found"
-            ]
-          },
-          "409": {
-            "description": "State conflict or idempotency mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "state_conflict",
-              "idempotency_conflict"
-            ]
-          },
-          "412": {
-            "description": "Version mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "version_conflict"
-            ]
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "rate_limited"
-            ]
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AccountAction"
-              }
-            }
-          }
-        },
-        "x-domain-invariants": [
-          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation."
-        ]
-      }
-    },
-    "/api/v1/reconciliations/{id}/approval-requests": {
-      "post": {
-        "operationId": "requestReconciliationApproval",
-        "tags": [
-          "FIN-01"
-        ],
-        "summary": "request Reconciliation Approval",
-        "x-roles": [
-          "control"
-        ],
-        "x-work-item": "FIN-01",
-        "x-implementation-status": "planned",
-        "x-control-permission": "fin-01.requestReconciliationApproval",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Approval"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "validation_failed"
-            ]
-          },
-          "401": {
-            "description": "Authentication required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "authentication_required",
-              "invalid_or_expired_token"
-            ]
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "forbidden",
-              "resource_scope_denied"
-            ]
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "not_found"
-            ]
-          },
-          "409": {
-            "description": "State conflict or idempotency mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "state_conflict",
-              "idempotency_conflict"
-            ]
-          },
-          "412": {
-            "description": "Version mismatch",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "version_conflict"
-            ]
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "x-error-codes": [
-              "rate_limited"
-            ]
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Decision"
-              }
-            }
-          }
-        },
-        "x-domain-invariants": [
-          "Create approval proposal only, bind exact command digest/resource version/requester, never apply the business mutation."
-        ]
-      }
     }
   },
   "components": {
@@ -31040,6 +30216,13 @@
           },
           "discount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "fareBasis": {
+            "type": "string",
+            "enum": [
+              "metered",
+              "estimated"
+            ]
           }
         },
         "required": [
@@ -32172,6 +31355,10 @@
               "all",
               "firstTrip"
             ]
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -32181,7 +31368,8 @@
           "validTo",
           "enabled",
           "discountKind",
-          "eligibility"
+          "eligibility",
+          "cityId"
         ]
       },
       "Promotion": {
@@ -32236,6 +31424,10 @@
               "all",
               "firstTrip"
             ]
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -34019,6 +33211,13 @@
           },
           "nextCursor": {
             "type": "string"
+          },
+          "cityIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [

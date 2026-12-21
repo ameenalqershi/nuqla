@@ -1243,7 +1243,8 @@
       "discount": {
         "minorUnits": 123456789,
         "currency": "YER"
-      }
+      },
+      "fareBasis": "metered"
     }
   },
   {
@@ -2157,7 +2158,8 @@
       "validTo": "2026-12-13T01:00:00.000Z",
       "enabled": true,
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -2179,7 +2181,8 @@
         "currency": "YER"
       },
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -2218,7 +2221,8 @@
         "currency": "YER"
       },
       "discountKind": "percentage",
-      "eligibility": "all"
+      "eligibility": "all",
+      "cityId": "12345678-1234-4234-8234-123456789abc"
     }
   },
   {
@@ -4213,7 +4217,8 @@
           "discount": {
             "minorUnits": 123456789,
             "currency": "YER"
-          }
+          },
+          "fareBasis": "metered"
         }
       ],
       "nextCursor": "اختبار NUQLA"
@@ -4671,10 +4676,14 @@
             "currency": "YER"
           },
           "discountKind": "percentage",
-          "eligibility": "all"
+          "eligibility": "all",
+          "cityId": "12345678-1234-4234-8234-123456789abc"
         }
       ],
-      "nextCursor": "اختبار NUQLA"
+      "nextCursor": "اختبار NUQLA",
+      "cityIds": [
+        "12345678-1234-4234-8234-123456789abc"
+      ]
     }
   },
   {

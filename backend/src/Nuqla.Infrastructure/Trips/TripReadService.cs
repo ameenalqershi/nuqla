@@ -69,7 +69,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         var assignment=await db.Set<TripAssignmentPresentation>().AsNoTracking().SingleOrDefaultAsync(p=>p.TripId==id&&p.OfferId==trip.OfferId,ct);
         var releases=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>r.TripId==id)
             .OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
-        var result=(await PaidAsync([Project(trip,quote,snapshot,people,assignment,releases)],ct))[0];
+        var meter=await db.Set<TripMeter>().AsNoTracking().SingleOrDefaultAsync(m=>m.TripId==id,ct);
+        var result=(await PaidAsync([Project(trip,quote,snapshot,people,assignment,releases,meter)],ct))[0];
         CheckSession(session);
         return result;
     }
@@ -151,6 +152,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         var pageIds=rows.Take(limit).Select(r=>r.trip.Id).ToArray();
         var releaseRows=await db.Set<TripAssignmentRelease>().AsNoTracking().Where(r=>pageIds.Contains(r.TripId))
             .OrderBy(r=>r.ReleasedVersion).ToListAsync(ct);
+        var meters=await db.Set<TripMeter>().AsNoTracking().Where(m=>pageIds.Contains(m.TripId)).ToDictionaryAsync(m=>m.TripId,ct);
         var items=new List<Trip>();
         foreach(var row in rows.Take(limit))
         {
@@ -158,7 +160,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
             if(row.quote is null||row.quote.RiderId!=row.trip.RiderId||row.quote.ConsumedBookingId!=row.trip.Id)
                 throw Incomplete();
             var people=new[]{row.rider,row.captain}.OfType<UserAccount>().ToArray();
-            items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment,releaseRows.Where(r=>r.TripId==row.trip.Id&&r.ReleasedVersion<=row.trip.Version).ToArray()));
+            items.Add(Project(row.trip,row.quote,row.presentation,people,row.assignment,releaseRows.Where(r=>r.TripId==row.trip.Id&&r.ReleasedVersion<=row.trip.Version).ToArray(),
+                meters.GetValueOrDefault(row.trip.Id)));
         }
         items=await PaidAsync(items,ct);
         CheckSession(session);
@@ -263,7 +266,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
     }
 
     internal static Trip Project(TripLifecycle trip,StoredQuote? quote,FareQuotePresentation? snapshot,
-        IReadOnlyList<UserAccount> people,TripAssignmentPresentation? assignment=null,IReadOnlyList<TripAssignmentRelease>? releases=null)
+        IReadOnlyList<UserAccount> people,TripAssignmentPresentation? assignment=null,IReadOnlyList<TripAssignmentRelease>? releases=null,
+        TripMeter? meter=null)
     {
         if(quote is null || snapshot is null || quote.RouteEvidence is not {} route ||
             trip.PaymentMethodId!=InitialCashPolicy.MethodId || quote.CategoryId!=trip.CategoryId ||
@@ -301,7 +305,11 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         if(trip.Status==TripLifecycleStatus.Arriving)timeline.Add(new("arriving",trip.UpdatedAt));
         if(trip.ArrivedAt is {} arrived)timeline.Add(new("arrived",arrived));
         if(trip.StartedAt is {} started)timeline.Add(new("inProgress",started));
-        if(trip.CompletedAt is {} completed)timeline.Add(new("completed",completed));
+        // The meter crossed a GPS gap by billing the straight line between two fixes.
+        if(meter is {BridgedGaps:>0,LastGapBridgedAt:{} bridged}&&meter.TripId==trip.Id)
+            timeline.Add(new("inProgress",bridged,"meter_gap_bridged"));
+        if(trip.CompletedAt is {} completed)
+            timeline.Add(new("completed",completed,trip.FareBasis==TripFareBasis.Estimated?"estimated_fare":null));
         if(trip.CancelledAt is {} cancelled)timeline.Add(new("cancelled",cancelled));
         if(trip.Status==TripLifecycleStatus.NoShow)timeline.Add(new("noShow",trip.UpdatedAt));
         var status=trip.Status switch
@@ -330,7 +338,8 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
             FinalFare:trip.FinalFareMinor is {} fare?new Money(fare,"YER"):null,
             ActualDistanceMeters:trip.ActualDistanceMeters,ActualDurationSeconds:trip.ActualDurationSeconds,
             ArrivedAt:trip.ArrivedAt,StartedAt:trip.StartedAt,CancellationReasonCode:trip.Status==TripLifecycleStatus.NoShow?"rider_no_show_reported":trip.CancellationReasonCode,
-            Discount:trip.AppliedDiscountMinor>0?new Money(trip.AppliedDiscountMinor,"YER"):null);
+            Discount:trip.AppliedDiscountMinor>0?new Money(trip.AppliedDiscountMinor,"YER"):null,
+            FareBasis:trip.FareBasis switch{TripFareBasis.Metered=>"metered",TripFareBasis.Estimated=>"estimated",_=>null});
     }
     private void CheckSession(LoginSession s)
     {

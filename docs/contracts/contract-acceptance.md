@@ -9,7 +9,8 @@ Owner scope clarified: match the three existing Flutter designs to a complete tr
 - Real endpoint implementation, integration with providers, actual authorization enforcement, runtime UI binding, migrations, and end-to-end production tests belong to their existing implementation cards, not CON-01. See acceptance-gaps.md for implementation handoff.
 
 ## Contract-level decisions
-- Financial and account review screens create immutable approval proposals; only final approval applies the exact captured action, guarded by digest, expiry and version. Authorization and dual approval policy remain a server implementation requirement.
+- Settlements, prices, vehicle categories and zones change through an immutable proposal that a different member of staff approves, guarded by digest, expiry and version. A refund is also decided by someone other than its requester.
+- Owner policy of 2026-12-20: suspending or reactivating a rider or captain, and approving a financial reconciliation, need one authorized member of staff and no second approval. Each is written to the audit log in the same transaction.
 - Notification confirmation consumes a preview identifier; an expired preview must be regenerated.
 - Payment top-up and transfer confirmation consumes an actor-bound quote. A single rating can request a rider tip; standalone tip cannot duplicate it.
 - Attachment/document flow: request signed upload, upload raw bytes to storage, complete, poll until ready, then reference verified upload/attachment ID. Storage credentials and payment callback protocols are provider-specific implementation details, not invented here.

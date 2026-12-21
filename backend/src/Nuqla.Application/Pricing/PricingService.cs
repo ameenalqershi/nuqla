@@ -28,7 +28,7 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
             if (!Guid.TryParseExact(cursor, "N", out var id)) throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
             after = id;
         }
-        var rules = await repository.ListLatestAsync(after, limit + 1, ct);
+        var rules = await repository.ListLatestAsync(actor.Id, "prc-01.listPricing", clock.GetUtcNow(), after, limit + 1, ct);
         return new(rules.Take(limit).Select(Map).ToArray(), rules.Count > limit ? rules[limit - 1].Id.ToString("N") : null);
     }
 

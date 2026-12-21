@@ -208,7 +208,7 @@ public sealed class ServiceSettingsAndRiskHttpTests
             // Every other working value: shown as deployed, then used by the next request.
             var page1 = await Ok<SettingPage>(Send(owner, HttpMethod.Get, "settings?limit=100"));
             Assert.All(page1.Items, s => Assert.Equal(s.Value, ServiceSettings.Normalize(s.Key, s.Value)));
-            Assert.All(new[] { "captain.levels", "trip.arrival_meters", "trip.no_show_seconds", "trip.start_code_seconds", "trip.quote_seconds", "trip.reassignments", "payment.limits", "risk.pair_trips", "service.cities" },
+            Assert.All(new[] { "captain.levels", "trip.arrival_meters", "trip.no_show_seconds", "trip.start_code_seconds", "trip.quote_seconds", "trip.reassignments", "payment.limits", "risk.pair_trips", "service.cities", "invitation.reward" },
                 key => Assert.Contains(page1.Items, s => s.Key == key));
             await using (var scope = app.Services.CreateAsyncScope()) Assert.Equal(1, scope.ServiceProvider.GetRequiredService<VerifiedTripArrivalPolicy>().Version);
             async Task Alone(string key, string value) => Assert.Null((await Ok<Setting>(Put(owner, key, value, 1))).PendingValue);
@@ -219,7 +219,7 @@ public sealed class ServiceSettingsAndRiskHttpTests
             }
             await Alone("trip.arrival_meters", "150"); await Alone("trip.no_show_seconds", "600"); await Alone("trip.start_code_seconds", "300"); await Alone("trip.quote_seconds", "120");
             await Alone("trip.reassignments", "3"); await Alone("captain.levels", "40:430:100:450:150:470");
-            await Together("payment.limits", "20000:900000"); await Together("risk.failed_top_ups", "4");
+            await Together("payment.limits", "20000:900000"); await Together("risk.failed_top_ups", "4"); await Together("invitation.reward", "50000");
             await using (var scope = app.Services.CreateAsyncScope())
             {
                 T Now<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
@@ -278,6 +278,9 @@ public sealed class ServiceSettingsAndRiskHttpTests
             // The decision stays inside the city, happens once, and blocks nobody.
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "fraud-reviews"));
             await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            var opened = await Ok<FraudReview>(Send(local, HttpMethod.Get, "fraud-reviews/" + large.Id));
+            Assert.Equal((large.Id, large.AlertType, large.AccountId, large.Amount, "pending", 1L), (opened.Id, opened.AlertType, opened.AccountId, opened.Amount, opened.Status, opened.Version));
             await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"fraud-reviews/{large.Id}/decision", new Decision("approve"), 1));
             await Refused(HttpStatusCode.BadRequest, Send(local, HttpMethod.Post, $"fraud-reviews/{large.Id}/decision", new Decision("reject"), 1));
             var again = Guid.NewGuid().ToString("N");
@@ -289,8 +292,8 @@ public sealed class ServiceSettingsAndRiskHttpTests
             {
                 Assert.Equal("active", (await db.Set<UserAccount>().SingleAsync(a => a.Id == captain.Id)).Status);
                 Assert.Equal(2, await db.Set<AuditEntry>().CountAsync(a => a.Action == "risk.decide"));
-                Assert.Equal(25, await db.Set<AuditEntry>().CountAsync(a => a.Action.StartsWith("setting.")));
-                Assert.Equal(17, await db.Set<SettingRevision>().CountAsync());
+                Assert.Equal(27, await db.Set<AuditEntry>().CountAsync(a => a.Action.StartsWith("setting.")));
+                Assert.Equal(18, await db.Set<SettingRevision>().CountAsync());
             }
         }
         finally { await using var db = Context(); await db.Database.GetService<IRelationalDatabaseCreator>().DeleteAsync(); }

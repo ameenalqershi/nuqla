@@ -134,14 +134,14 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
             route.DistanceMeters <= 0 || route.DurationSeconds <= 0)
             throw Conflict("المسار غير صالح أو سياسة المنطقة غير معتمدة");
 
+        var point = new GeoCoordinate(route.Pickup.Point.Latitude, route.Pickup.Point.Longitude);
         // A bounded scan intentionally makes no claim about unscanned candidates.
         // Isolated in-memory qualification callers may use the direct port;
         // registered production composition always supplies scoped discovery.
         var page = discovery is null
             ? await fleet.FindCandidatesAsync(categoryId, passengers, null, scanLimit, presenceLimit, ct)
-            : await discovery.ReadAsync(categoryId, passengers, scanLimit, presenceLimit, ct);
+            : await discovery.ReadAsync(categoryId, passengers, point, scanLimit, presenceLimit, ct);
         var estimates = new List<PickupEstimate>();
-        var point = new GeoCoordinate(route.Pickup.Point.Latitude, route.Pickup.Point.Longitude);
         foreach (var candidate in page.Candidates)
         {
             var estimate = await pickupEstimates.GetPickupEstimateAsync(candidate.CaptainId, point, ct);

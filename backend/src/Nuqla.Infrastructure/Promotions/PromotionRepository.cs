@@ -3,21 +3,24 @@ using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Promotions;
 using Nuqla.Domain.Promotions;
+using Nuqla.Infrastructure.Geography;
 
 namespace Nuqla.Infrastructure.Promotions;
 
 /// <summary>Use the same scoped DbContext as pricing, booking, IUnitOfWork and trip facts.
 /// The explicit configuration must be activated by the shared integration owner.</summary>
 public sealed class PromotionRepository(DbContext db, IRiderCouponTripFactsSource trips,
-    ICouponQuoteFactsSource quotes) : PromotionCatalogRepository(db), ICouponBookingRepository, ICouponCheckReader
+    ICouponQuoteFactsSource quotes, IServiceZoneCitySource? zones = null) : PromotionCatalogRepository(db), ICouponBookingRepository, ICouponCheckReader
 {
+    private readonly IServiceZoneCitySource zones = zones ?? new ServiceZoneCitySource(db);
+
     private IQueryable<CouponRedemption> Redemptions => Context.Set<CouponRedemption>().AsNoTracking();
 
     public async Task<CouponBookingSnapshot?> LockAndReadAsync(Guid riderId, Guid quoteId, string code,
-        CancellationToken ct)
+        Guid pickupZoneId, CancellationToken ct)
     {
         await LockAsync(ct);
-        return await ReadFactsAsync(riderId, quoteId, code, ct);
+        return await ReadFactsAsync(riderId, quoteId, code, pickupZoneId, ct);
     }
 
     public async Task StageRedemptionAsync(CouponRedemption redemption, CancellationToken ct)
@@ -38,14 +41,14 @@ public sealed class PromotionRepository(DbContext db, IRiderCouponTripFactsSourc
         var quote = quoteId is Guid id ? await quotes.ReadOwnedAsync(riderId, id, ct) : null;
         await using var tx = await Context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockAsync(ct);
-        var facts = await ReadFactsAsync(riderId, quoteId, code, ct);
+        var facts = await ReadFactsAsync(riderId, quoteId, code, quote?.ZoneId, ct);
         await tx.CommitAsync(ct);
         if (facts is null) return null;
         if (quote is not null && facts.QuoteAlreadyRedeemed) quote = quote with { AlreadyRedeemed = true };
-        return new CouponCheckSnapshot(facts.Promotion.Terms, facts.Account, quote, facts.FirstTripAlreadyClaimed);
+        return new CouponCheckSnapshot(facts.Promotion.Terms, facts.Account, quote, facts.FirstTripAlreadyClaimed, facts.TripCityId);
     }
 
-    private async Task<CouponBookingSnapshot?> ReadFactsAsync(Guid riderId, Guid? quoteId, string code, CancellationToken ct)
+    private async Task<CouponBookingSnapshot?> ReadFactsAsync(Guid riderId, Guid? quoteId, string code, Guid? pickupZoneId, CancellationToken ct)
     {
         var promotion = await Catalog.SingleOrDefaultAsync(x => x.Code == code && (x.OwnerId == null || x.OwnerId == riderId), ct);
         if (promotion is null) return null;
@@ -62,11 +65,21 @@ public sealed class PromotionRepository(DbContext db, IRiderCouponTripFactsSourc
             pending.Any(x => x.RiderId == riderId && x.ClaimsFirstTrip);
         var redeemed = quoteId is Guid id && (await Redemptions.AnyAsync(x => x.QuoteId == id, ct) ||
             pending.Any(x => x.QuoteId == id));
+        // The trip's city is the city of its pickup zone.
+        var city = pickupZoneId is Guid zone ? await zones.CityOfAsync(zone, ct) : null;
         return new CouponBookingSnapshot(promotion, new CouponAccountFacts(riderId, trip.CompletedTrips, total, owned),
-            redeemed, claimed);
+            redeemed, claimed, city);
     }
 
     private CouponRedemption[] Pending() => Context.ChangeTracker.Entries<CouponRedemption>()
         .Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToArray();
 
+}
+
+/// <summary>Service zone to city from the shared geography storage; unknown without it.</summary>
+public sealed class ServiceZoneCitySource(DbContext db) : IServiceZoneCitySource
+{
+    public async Task<Guid?> CityOfAsync(Guid zoneId, CancellationToken ct) =>
+        db.Model.FindEntityType(typeof(ServiceZoneRow)) is null ? null :
+            await db.Set<ServiceZoneRow>().AsNoTracking().Where(z => z.Id == zoneId).Select(z => (Guid?)z.CityId).SingleOrDefaultAsync(ct);
 }

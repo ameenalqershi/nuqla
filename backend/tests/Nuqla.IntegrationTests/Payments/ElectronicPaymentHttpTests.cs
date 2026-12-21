@@ -312,6 +312,10 @@ public sealed class ElectronicPaymentHttpTests
             await Refused(HttpStatusCode.BadRequest, Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967123456789"), 1));
             var corrected = await Ok<PayoutMethod>(Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234568"), 1));
             Assert.Equal((account.Id, 2L, true), (corrected.Id, corrected.Version, corrected.MaskedAccount.EndsWith("568")));
+            // The captain reads the account back masked; nobody else reads it.
+            Assert.Equal(corrected, Assert.Single((await Get<PayoutMethodPage>(captain, "payout-methods")).Items));
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, "payout-methods"));
+            await Refused(HttpStatusCode.Forbidden, Send(first, HttpMethod.Get, "payout-methods"));
             var w4 = await Post<Withdrawal>(captain, "withdrawals", new WithdrawalRequest(Yer(100), account.Id));
             await Refused(HttpStatusCode.Conflict, Send(captain, HttpMethod.Put, $"payout-methods/{account.Id}", new PayoutMethodInput(jawali, "+967771234569"), 2));
             await Post<Withdrawal>(first, $"withdrawals/{w4.Id}/decision", new Decision("reject", "needs_review"), 1);
@@ -356,6 +360,12 @@ public sealed class ElectronicPaymentHttpTests
             Assert.Equal(("sandbox", true, 1L), (state.Mode, state.Enabled, state.Version));
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Put, $"payment-providers/{jawali}", new PaymentProviderUpdate(true, "production"), 1));
             Assert.Equal("unavailable", (await Ok<PaymentProviderStatus>(Send(first, HttpMethod.Put, $"payment-providers/{jawali}", new PaymentProviderUpdate(false, "sandbox"), 1))).Status);
+            var companies = (await Get<PaymentProviderStatusPage>(first, "payment-providers")).Items;
+            Assert.Equal(7, companies.Count); Assert.Equal((jawali, "unavailable"), companies.Where(p => !p.Enabled).Select(p => (p.Id, p.Status)).Single());
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "payment-providers"));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, $"payment-providers/{jawali}"));
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, $"payment-providers/{jawali}"));
+            await Refused(HttpStatusCode.Forbidden, Send(rider, HttpMethod.Get, "payment-providers"));
             await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "wallet/top-up-quotes", new TopUpQuoteRequest(Yer(5000), jawali)));
             var summary = await Get<PaymentOperationsSummary>(first, "payments/summary");
             Assert.Equal(Yer(6000), summary.Providers[0].Amount); Assert.Equal(("نقداً", Yer(1000)), (summary.Providers[^1].ProviderName, summary.Providers[^1].Amount));
@@ -363,8 +373,22 @@ public sealed class ElectronicPaymentHttpTests
             var records = new List<Reconciliation>(); string? cursor = null;
             do { var page = await Get<ReconciliationPage>(first, "reconciliations?limit=2" + (cursor is null ? "" : "&cursor=" + cursor)); records.AddRange(page.Items); cursor = page.NextCursor; } while (cursor is not null);
             Assert.Equal(4, records.Count); Assert.Equal(4, records.Select(r => r.Id).Distinct().Count()); Assert.All(records, r => Assert.Equal("matched", r.Status));
+            var record = $"reconciliations/{records[0].Id}";
+            Assert.Equal(records[0], await Get<Reconciliation>(first, record));
+            await Refused(HttpStatusCode.NotFound, Send(first, HttpMethod.Get, $"reconciliations/{Guid.NewGuid()}"));
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, record));
+            // Another city's finance staff neither see these records nor approve them.
+            Assert.Empty((await Get<ReconciliationPage>(far, "reconciliations")).Items);
+            foreach (var r in records)
+            {
+                await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Get, $"reconciliations/{r.Id}"));
+                await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"reconciliations/{r.Id}/decision", new Decision("approve"), 1));
+            }
+            await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Post, record + "/decision", new Decision("approve"), 1));
             Assert.Equal("approved", (await Post<Reconciliation>(first, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 1)).Status);
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Post, $"reconciliations/{records[0].Id}/decision", new Decision("approve"), 2));
+            // One authorized person is enough, and the audit log names them once.
+            await using (var db = Context()) Assert.Equal(first.Id, (await db.Set<AuditEntry>().SingleAsync(a => a.Action == "reconciliation.approve" && a.ResourceId == records[0].Id)).ActorId);
 
             // An invitation is named once, before the first trip. The inviter earns a personal offer after it, while an amount is set.
             var invited = Person("rider", "مدعو"); var late = Person("rider", "مدعو آخر");

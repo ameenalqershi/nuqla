@@ -6,7 +6,7 @@ namespace Nuqla.Application.Pricing;
 /// Do not use this snapshot to reserve a discount or authorize booking.
 /// No pricing write lock is acquired; booking revalidates separately under its caller transaction.</summary>
 public sealed record CouponFareFacts(Guid QuoteId, Guid RiderId, long GrossFareMinor,
-    string Currency, DateTimeOffset ExpiresAt);
+    string Currency, DateTimeOffset ExpiresAt, Guid ZoneId);
 
 public sealed class CouponFareFactsReader(IPricingRepository repository, TimeProvider clock)
 {
@@ -24,6 +24,6 @@ public sealed class CouponFareFactsReader(IPricingRepository repository, TimePro
         if (tariff is null || !quote.CanBook(riderId, quote.PickupId, quote.DestinationId,
             quote.ZoneId, quote.CategoryId, 1, quote.Seats, tariff, now))
             return null;
-        return new(quote.Id, quote.RiderId, quote.AmountMinorUnits, FareTariff.Currency, quote.ExpiresAt);
+        return new(quote.Id, quote.RiderId, quote.AmountMinorUnits, FareTariff.Currency, quote.ExpiresAt, quote.ZoneId);
     }
 }

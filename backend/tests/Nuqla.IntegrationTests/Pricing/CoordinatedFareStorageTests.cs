@@ -401,6 +401,11 @@ public sealed class CoordinatedFareStorageTests
                 Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
             using (var wrongRole = await Post(optionsPath, request, captainToken))
                 Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
+            // The single quote no app asks for yet answers only a rider too.
+            using (var anonymous = await Post(quotePath, request, null))
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+            using (var wrongRole = await Post(quotePath, request, captainToken))
+                Assert.Equal(HttpStatusCode.Forbidden, wrongRole.StatusCode);
             Assert.Equal(0, io.RouteCalls);
             var wire = WireValidator.FromEmbeddedContract();
             async Task<FareOptions> Issue(FareRequest payload)
@@ -482,7 +487,7 @@ public sealed class CoordinatedFareStorageTests
             var booking=new BookingRequest(quote.Id,InitialCashPolicy.MethodId,io.Pickup,io.Destination);
             if(coupon)
             {
-                await Promotions.CouponJourneyChecks.OfferAsync(app.Services,client,operatorAccount.Id,token,quote,now,
+                await Promotions.CouponJourneyChecks.OfferAsync(app.Services,client,token,quote,now,
                     changed=>Book(booking with{CouponCode=changed.Code,CouponDiscount=changed.Discount},Guid.NewGuid().ToString("N"),token));
                 booking=booking with{CouponCode=Promotions.CouponJourneyChecks.Code,CouponDiscount=new(98,"YER")};
             }
@@ -554,14 +559,22 @@ public sealed class CoordinatedFareStorageTests
                     clock,scope.ServiceProvider.GetRequiredService<DispatchSweepService>());
                 return await cycle.RunStepAsync(cursor,default);
             }
-            // The stored rules apply: a captain outside the search radius gets no offer.
+            // The stored rules apply: a captain outside the search radius gets no offer, and no price promises that car.
+            async Task<int> Near()
+            {
+                await using var scope=app.Services.CreateAsyncScope();
+                return (await scope.ServiceProvider.GetRequiredService<IFareCandidateDiscovery>().ReadAsync((await verify.Set<TripLifecycle>().AsNoTracking().SingleAsync()).CategoryId,1,
+                    new(io.Pickup.Point.Latitude,io.Pickup.Point.Longitude),100,TimeSpan.FromMinutes(5),default)).Candidates.Count;
+            }
             await using(var db=Context())
             {
                 db.Add(new DispatchRuleSet(DispatchRuleValues.Initial(59,2),clock.GetUtcNow(),2));
                 await db.SaveChangesAsync();
                 await db.Database.ExecuteSqlRawAsync("UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"+0.06");
                 Assert.Equal(0,(await Sweep(trip.Id)).Issued);
+                Assert.Equal(0,await Near());
                 await db.Database.ExecuteSqlRawAsync("UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"-0.06");
+                Assert.Equal(1,await Near());
             }
             // A captain on the way home gets only trips that bring them closer, and nobody else learns the place.
             async Task<HttpResponseMessage> GoHome(GeoPoint place,DateTimeOffset until,bool enabled,long version,string? bearer=null)

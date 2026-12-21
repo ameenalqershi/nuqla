@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -195,7 +196,7 @@ final class JoiningScreens extends ScreenFeature {
 
   Future<void> _saveVehicle(BuildContext c) async {
     final x = joining, values = [for (final f in _vehicleFields) shell.text(f)], year = int.tryParse(values[3]);
-    if (values.any((v) => v.isEmpty) || year == null || year < 1980 || year > DateTime.now().year + 1) {
+    if (values.any((v) => v.isEmpty) || year == null || year < 1980 || year > appClock.now().year + 1) {
       shell.notice(c, 'أكمل الماركة والموديل ورقم اللوحة وسنة صنع صحيحة');
       return;
     }

@@ -1,3 +1,4 @@
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -114,7 +115,7 @@ final class PromotionEditorScreens extends ScreenFeature {
   }
 
   Future<void> _chooseEnd(BuildContext c) async {
-    final now = yemenTime(DateTime.now()), today = DateTime(now.year, now.month, now.day);
+    final now = yemenTime(appClock.now()), today = DateTime(now.year, now.month, now.day);
     final set = _end == null ? null : yemenTime(_end!.subtract(const Duration(microseconds: 1)));
     final shown = set == null ? today : DateTime(set.year, set.month, set.day);
     final day = await showDatePicker(
@@ -143,7 +144,7 @@ final class PromotionEditorScreens extends ScreenFeature {
               : 'اكتب مبلغ الخصم بالريال'
         : _percentage && limitText.isNotEmpty && (limit == null || limit < 1)
         ? 'اكتب الحد الأقصى بالريال أو اتركه فارغًا'
-        : _end == null || !_end!.isAfter(DateTime.now().toUtc())
+        : _end == null || !_end!.isAfter(appClock.now().toUtc())
         ? 'اختر آخر يوم للعرض'
         : null;
     if (wrong != null) {
@@ -151,6 +152,18 @@ final class PromotionEditorScreens extends ScreenFeature {
       return;
     }
     final editing = _editing, basis = _percentage ? amount : null;
+    // A changed offer stays in its city. A new one goes to the staff member's own city;
+    // the owner, who may publish in several cities, chooses one.
+    final places = desk.cities;
+    if (editing?.cityId == null && places.isEmpty) {
+      shell.notice(c, 'لا توجد مدينة يمكنك نشر العروض فيها');
+      return;
+    }
+    final city = editing?.cityId ??
+        (places.length == 1
+            ? places.single
+            : await chooseFrom(c, 'المدينة التي يسري فيها العرض', [for (final id in places) (id, desk.cityName(id))]));
+    if (city == null || !c.mounted || !shell.here(c)) return;
     final fixed = _percentage ? null : Money(minorUnits: amount!, currency: 'YER');
     final most = _percentage && limitText.isNotEmpty ? Money(minorUnits: limit!, currency: 'YER') : null;
     final title = promotionDiscount(basis, fixed, _kind.$2);
@@ -162,9 +175,10 @@ final class PromotionEditorScreens extends ScreenFeature {
       discountBasisPoints: basis,
       discountAmount: fixed,
       maximumDiscount: most,
-      validFrom: editing?.validFrom ?? DateTime.now().toUtc(),
+      validFrom: editing?.validFrom ?? appClock.now().toUtc(),
       validTo: _end!,
       enabled: editing?.enabled ?? true,
+      cityId: city,
     );
     final sure = await confirmChange(
       c,
@@ -173,6 +187,7 @@ final class PromotionEditorScreens extends ScreenFeature {
         title,
         if (_percentage) most == null ? 'دون حد أقصى للخصم' : 'الحد الأقصى للخصم ${promotionMoney(most)}',
         'آخر يوم ${promotionLastDay(_end!)}',
+        'يسري في ${desk.cityName(city)} فقط',
         'تتحمل نقلة الخصم، ويحصل الكابتن على صافي الأجرة كاملًا.',
       ],
       [('publish', editing == null ? 'نشر' : 'حفظ')],

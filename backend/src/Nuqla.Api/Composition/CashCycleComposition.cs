@@ -152,7 +152,8 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
         var meter=new MeteredTripPolicy(Required<Guid>(c,"MeterPolicyId"),Required<long>(c,"MeterPolicyVersion"),
             Required<int>(c,"MeterMaximumGapSeconds"),Required<double>(c,"MeterMaximumAccuracyMeters"),
             Required<double>(c,"MeterMaximumSpeedMetersPerSecond"),Required<int>(c,"MeterMaximumDurationSeconds"),
-            Required<int>(c,"MeterMaximumSamples"),Required<double>(c,"MeterEndpointRadiusMeters"),peak);
+            Required<int>(c,"MeterMaximumSamples"),Required<double>(c,"MeterEndpointRadiusMeters"),peak,
+            c.GetValue<int?>("MeterStaffCompletionAfterSeconds")??300);
         meter.Validate();
         if(meter.MaximumAccuracyMeters>accuracy||TimeSpan.FromSeconds(meter.MaximumGapSeconds)>presence)
             throw new InvalidOperationException("Metering must stay inside location/presence limits.");

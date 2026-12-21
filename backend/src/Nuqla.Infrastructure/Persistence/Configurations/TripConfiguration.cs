@@ -122,7 +122,7 @@ public static class TripConfiguration
                     AND "PaymentMethodId" = '8434293b-ae71-4edc-b9fa-1b9348ae078e'::uuid)
                 """);
             t.HasCheckConstraint("ck_trip_completion", """
-                ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL
+                ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL AND "FareBasis" = 'Metered'
                  AND "CompletionEvidenceId" IS NOT NULL AND "CompletionPolicyId" IS NOT NULL
                  AND "ActualDistanceMeters" IS NOT NULL AND "ActualDistanceMeters" > 0
                  AND "ActualDurationSeconds" IS NOT NULL AND "ActualDurationSeconds" > 0
@@ -131,7 +131,15 @@ public static class TripConfiguration
                  AND "FinalFareMinor" IS NOT NULL AND "FinalFareMinor" >= 0
                  AND "FinalCommissionMinor" IS NOT NULL
                  AND "FinalCommissionMinor" BETWEEN 0 AND "FinalFareMinor")
-                OR ("Status" <> 'Completed' AND "CompletedAt" IS NULL
+                OR ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL AND "FareBasis" = 'Estimated'
+                 AND "CompletionEvidenceId" IS NULL
+                 AND "ActualDistanceMeters" IS NOT NULL AND "ActualDistanceMeters" >= 0
+                 AND "ActualDurationSeconds" IS NOT NULL AND "ActualDurationSeconds" >= 0
+                 AND "ActualDurationSeconds" <= EXTRACT(EPOCH FROM ("CompletedAt" - "StartedAt"))
+                 AND "FinalPeakApplies" IS NULL
+                 AND "FinalFareMinor" IS NOT NULL AND "FinalFareMinor" = "QuotedFareMinor"
+                 AND "FinalCommissionMinor" IS NOT NULL AND "FinalCommissionMinor" = "QuotedCommissionMinor")
+                OR ("Status" <> 'Completed' AND "CompletedAt" IS NULL AND "FareBasis" IS NULL
                  AND "CompletionEvidenceId" IS NULL AND "CompletionPolicyId" IS NULL
                  AND "ActualDistanceMeters" IS NULL AND "ActualDurationSeconds" IS NULL
                  AND "FinalPeakApplies" IS NULL AND "FinalFareMinor" IS NULL AND "FinalCommissionMinor" IS NULL)
@@ -155,6 +163,7 @@ public static class TripConfiguration
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Version).IsConcurrencyToken();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.FareBasis).HasConversion<string>().HasMaxLength(16);
         b.Ignore(x => x.Currency);
         b.Ignore(x => x.CanCancelBeforeStart);
         b.Ignore(x => x.AppliedDiscountMinor);

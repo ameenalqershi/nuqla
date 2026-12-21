@@ -24,7 +24,6 @@ public sealed class TripMeterTests
     }
 
     [Theory]
-    [InlineData("gap")]
     [InlineData("accuracy")]
     [InlineData("jump")]
     [InlineData("missing")]
@@ -34,7 +33,6 @@ public sealed class TripMeterTests
         var (trip,anchor,meter)=Prepare();
         var candidate=new LocationObservation(new GeoCoordinate(15.3501,44.2001),anchor.RecordedAt.AddSeconds(10),5,11);
         LocationObservation? previous=anchor;
-        if(fault=="gap")candidate=new(candidate.Point,anchor.RecordedAt.AddSeconds(31),5,11);
         if(fault=="accuracy")candidate=new(candidate.Point,candidate.RecordedAt,100,11);
         if(fault=="jump")candidate=new(new GeoCoordinate(16,45),candidate.RecordedAt,5,11);
         if(fault=="missing")previous=null;
@@ -57,5 +55,30 @@ public sealed class TripMeterTests
         Assert.Equal(meter.EvidenceId,evidence.EvidenceId);
         Assert.Throws<InvalidOperationException>(()=>meter.Seal(trip,next,false,next.RecordedAt));
         Assert.Throws<InvalidOperationException>(()=>meter.Invalidate());
+    }
+
+    /// <summary>A gap over the policy maximum at a plausible straight-line speed is bridged: the
+    /// conservative straight line is billed, the gap is counted and the meter can still be sealed.</summary>
+    [Fact]
+    public void A_gap_at_a_plausible_speed_is_bridged_with_the_straight_line_and_counted()
+    {
+        var (trip,anchor,meter)=Prepare();
+        var next=new LocationObservation(new GeoCoordinate(15.352,44.2),anchor.RecordedAt.AddSeconds(45),5,11);
+        meter.Observe(anchor,next,30,10,50,3600,1000);
+        var expected=(long)Math.Floor(Math.Max(0,anchor.Point.DistanceMetersTo(next.Point)-10)*1000);
+        Assert.False(meter.Invalidated);
+        Assert.Equal((expected,2,1,(DateTimeOffset?)next.RecordedAt),(meter.DistanceMillimeters,meter.Samples,meter.BridgedGaps,meter.LastGapBridgedAt));
+        var evidence=meter.Seal(trip,next,false,next.RecordedAt);
+        Assert.Equal((expected/1000,45),(evidence.DistanceMeters,evidence.DurationSeconds));
+    }
+
+    /// <summary>A long gap whose straight line would need an implausible speed is still a jump.</summary>
+    [Fact]
+    public void A_gap_at_an_implausible_speed_invalidates_the_meter()
+    {
+        var (_,anchor,meter)=Prepare();
+        var far=new LocationObservation(new GeoCoordinate(15.4,44.2),anchor.RecordedAt.AddSeconds(60),5,11);
+        meter.Observe(anchor,far,30,10,50,3600,1000);
+        Assert.True(meter.Invalidated);Assert.Equal((0L,0,1),(meter.DistanceMillimeters,meter.BridgedGaps,meter.Samples));
     }
 }
