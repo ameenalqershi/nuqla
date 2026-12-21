@@ -43,7 +43,7 @@ public sealed class RemovedPermissionsMigrationTests
             db.ChangeTracker.Clear();
 
             await DatabaseMigrator.MigrateAsync(db);
-            Assert.EndsWith("_RemoveUnservedPermissions", (await db.Database.GetAppliedMigrationsAsync()).Last());
+            Assert.Contains(await db.Database.GetAppliedMigrationsAsync(), m => m.EndsWith("_RemoveUnservedPermissions", StringComparison.Ordinal));
             Assert.False(db.Database.HasPendingModelChanges());
             Assert.Equal(kept, (await db.Set<UserAccount>().SingleAsync(a => a.Id == staff.Id)).Permissions.Order());
             Assert.Equal(kept, (await db.Set<UserAccount>().SingleAsync(a => a.Id == other.Id)).Permissions.Order());

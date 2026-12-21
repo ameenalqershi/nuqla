@@ -229,7 +229,8 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
             t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress, ct))
             throw Conflict(captain ? "لديك رحلة جارية. أنهها قبل حذف الحساب" : "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
         var wallet = await new Wallets.WalletBook(db, clock).BalanceAsync(actor.Id, ct);
-        if (wallet.Available + wallet.Held > 0) throw Conflict(captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب");
+        // Each bucket is checked on its own: their sum can exceed a long and wrap below zero.
+        if (wallet.Available != 0 || wallet.Held != 0) throw Conflict(captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب");
         if (!captain) return;
         // An electronically paid trip owes nothing: its commission was taken before the captain was credited.
         var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed && !db.Set<PaymentOperation>()
