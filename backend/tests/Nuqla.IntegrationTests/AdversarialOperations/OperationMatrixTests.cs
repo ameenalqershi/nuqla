@@ -57,7 +57,8 @@ public sealed class OperationMatrixTests
     {
         await using var host = await OperationHost.StartAsync(); var e = new Evidence();
         Assert.Equal(OperationSpec.All.Count, OperationSpec.All.Select(x => x.Id).Distinct().Count());
-        Assert.True(OperationSpec.All.Count >= 193, "Unexpected shrinking API inventory.");
+        // 193 until #113 removed five operations no screen used and no server served, by the owner's decision.
+        Assert.True(OperationSpec.All.Count >= 188, "Unexpected shrinking API inventory.");
         foreach (var op in OperationSpec.All)
         {
             bool found = Served(host, op);
