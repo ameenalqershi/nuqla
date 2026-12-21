@@ -641,11 +641,14 @@
         "docs/contracts/openapi.v1.json",
         "docs/contracts/screen-field-action-audit.json",
         "docs/contracts/screen-traceability.json",
+        "docs/quality/api-coverage.json",
+        "docs/quality/screen-scenario-audit.ar.md",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart",
         "tools/audit-screen-contracts.mjs",
         "tools/bind-screens.mjs",
         "tools/finalize-screen-contracts.mjs",
+        "tools/verify-api-coverage.mjs",
         "tools/verify-contracts.mjs"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
