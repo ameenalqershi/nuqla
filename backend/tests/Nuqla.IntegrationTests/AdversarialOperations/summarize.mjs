@@ -27,19 +27,21 @@ if (mode==='matrix') {
     const records=rows.filter(r=>r.operation===o.id);
     const anomalies=new Map();
     for(const r of records)for(const err of r.errors){
-      const signature=r.status+' '+err;
+      const signature=(r.fixtureAuthDenial?'fixture-auth ':'')+r.status+' '+err;
       anomalies.set(signature,(anomalies.get(signature)??0)+1);
     }
     return {operation:o.id,area:o.area,observations:records.length,successes:records.filter(r=>r.success).length,
       nonconformingSuccesses:records.filter(r=>r.success&&r.errors.length).length,
-      nonconformingClientErrors:records.filter(r=>r.status>=400&&r.status<500&&r.errors.length).length,
+      nonconformingClientErrors:records.filter(r=>r.status>=400&&r.status<500&&!r.fixtureAuthDenial&&r.errors.length).length,
+      fixtureAuthAnomalies:records.filter(r=>r.fixtureAuthDenial&&r.errors.length).length,
       anomalies:Object.fromEntries(anomalies)};
   });
   const missing=groups.filter(o=>o.successes===0).map(o=>o.operation);
   const bad=groups.filter(o=>o.nonconformingSuccesses||o.nonconformingClientErrors);
   result={mode,totalObservations:rows.length,operations:ops.length,operationsWithSuccess:ops.length-missing.length,missing,
     nonconformingSuccessResponses:rows.filter(r=>r.success&&r.errors.length).length,
-    nonconformingClientErrorResponses:rows.filter(r=>r.status>=400&&r.status<500&&r.errors.length).length,
+    nonconformingClientErrorResponses:rows.filter(r=>r.status>=400&&r.status<500&&!r.fixtureAuthDenial&&r.errors.length).length,
+    fixtureAuthAnomalies:rows.filter(r=>r.fixtureAuthDenial&&r.errors.length).length,
     operationsWithAnomalies:bad.length,operationsDetail:groups};
   fail=Boolean(bad.length||missing.length);
 }

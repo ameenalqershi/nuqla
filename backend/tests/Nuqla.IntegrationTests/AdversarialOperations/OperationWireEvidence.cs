@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -43,7 +44,11 @@ public sealed class OperationWireEvidence : IHostingStartup
                     var endpoint = context.GetEndpoint() ?? context.Features.Get<IExceptionHandlerFeature>()?.Endpoint;
                     if (endpoint is RouteEndpoint route && route.RoutePattern.RawText is { } raw &&
                         Operations.TryGetValue(context.Request.Method + " " + OperationSpec.Normalize(raw), out var op))
-                        Record(file, op, context.Response.StatusCode, context.Response.ContentType, buffer.ToArray());
+                    {
+                        var auth = context.RequestServices.GetService<IAuthenticationSchemeProvider>();
+                        var scheme = auth == null ? null : (await auth.GetDefaultAuthenticateSchemeAsync())?.Name;
+                        Record(file, op, context.Response.StatusCode, context.Response.ContentType, buffer.ToArray(), scheme);
+                    }
                 }
                 finally { context.Response.Body = original; }
             });
@@ -75,7 +80,7 @@ public sealed class OperationWireEvidence : IHostingStartup
         public override void SetLength(long value) => throw new NotSupportedException();
     }
 
-    private static void Record(string file, OperationSpec op, int status, string? media, byte[] body)
+    private static void Record(string file, OperationSpec op, int status, string? media, byte[] body, string? scheme)
     {
         var errors = new List<string>(); string? expected = null;
         var success = status is >= 200 and < 300;
@@ -107,7 +112,12 @@ public sealed class OperationWireEvidence : IHostingStartup
             catch (JsonException) { errors.Add("invalid or missing JSON"); }
             catch (InvalidOperationException) { errors.Add("response schema could not be evaluated"); }
         }
-        var line = JsonSerializer.Serialize(new { operation = op.Id, area = op.Area, status, success, schema = expected, errors });
+        // ReportingHttpTests explicitly uses the "test" authentication handler, which lacks
+        // the real Problem-producing challenge/forbid handlers. Preserve its raw evidence,
+        // but never label a 401/403 from that fake handler a confirmed production response defect.
+        bool fixtureAuthDenial = scheme == "test" && status is 401 or 403;
+        var line = JsonSerializer.Serialize(new { operation = op.Id, area = op.Area, status, success, schema = expected,
+            authScheme = scheme, fixtureAuthDenial, errors });
         lock (Gate) File.AppendAllText(file, line + "\n");
     }
 }
