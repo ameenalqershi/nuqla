@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -40,6 +41,7 @@ namespace Nuqla.IntegrationTests.Payments;
 /// approvals a contracted provider would use.</summary>
 public sealed class ElectronicPaymentHttpTests
 {
+    private const string NoKey = "(none)";
     private static Money Yer(long rials) => new(rials * 100, "YER");
 
     [Theory]
@@ -156,10 +158,16 @@ public sealed class ElectronicPaymentHttpTests
             {
                 using var request = new HttpRequestMessage(method, "/api/v1/" + path);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens[who.Id]);
-                if (method != HttpMethod.Get) request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
+                if (method != HttpMethod.Get && key != NoKey) request.Headers.TryAddWithoutValidation("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
                 if (version is { } v) request.Headers.TryAddWithoutValidation("If-Match", $"\"{v}\"");
                 if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
                 return await client.SendAsync(request);
+            }
+            async Task Problem(HttpStatusCode status, string code, Task<HttpResponseMessage> pending)
+            {
+                using var response = await pending; var text = await response.Content.ReadAsStringAsync();
+                Assert.True(status == response.StatusCode, $"{(int)response.StatusCode} {text}");
+                Assert.Equal(code, JsonDocument.Parse(text).RootElement.GetProperty("code").GetString());
             }
             async Task<T> Ok<T>(Task<HttpResponseMessage> pending)
             {
@@ -347,7 +355,31 @@ public sealed class ElectronicPaymentHttpTests
             await Refused(HttpStatusCode.NotFound, Send(friend, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("captain")));
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider")));
             await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider")));
-            Assert.Equal("tel:" + rider.Phone, (await Post<ContactSession>(first, $"trips/{running}/contact", new ContactTarget("rider"))).ContactUri);
+            // Each request carries a valid key, and a repeat answers the first one without opening the number again.
+            foreach (var bad in new[] { NoKey, "", "   ", "short-key", "a key with spaces in it", new string('k', 129) })
+                await Problem(HttpStatusCode.BadRequest, "validation_failed", Send(first, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider"), key: bad));
+            var call = Guid.NewGuid().ToString("N");
+            var opened = await Post<ContactSession>(first, $"trips/{running}/contact", new ContactTarget("rider"), key: call);
+            Assert.Equal("tel:" + rider.Phone, opened.ContactUri);
+            Assert.Equal(clock.Now.AddMinutes(5), opened.ExpiresAt, TimeSpan.FromMilliseconds(1));
+            var again = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Post<ContactSession>(first, $"trips/{running}/contact", new ContactTarget("rider"), key: call)));
+            Assert.All(again, a => Assert.Equal(opened, a));
+            await Problem(HttpStatusCode.Conflict, "idempotency_conflict", Send(first, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("captain"), key: call));
+            // A key is the sender's own: the same key from someone else opens nothing of the first one's.
+            await Refused(HttpStatusCode.NotFound, Send(far, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("rider"), key: call));
+            var riderCall = Guid.NewGuid().ToString("N");
+            Assert.Equal("tel:" + captain.Phone, (await Post<ContactSession>(rider, $"trips/{running}/contact", new ContactTarget("captain"), key: riderCall)).ContactUri);
+            await using (var db = Context())
+            {
+                Assert.Equal(1, await db.Set<AuditEntry>().CountAsync(a => a.ActorId == first.Id && a.Action == "trip.contact"));
+                var kept = await db.IdempotencyRecords.Where(r => r.OperationId == "createTripContact").Select(r => r.ResponseJson).ToListAsync();
+                Assert.Equal(4, kept.Count);
+                Assert.All(kept, json => { Assert.DoesNotContain(rider.Phone, json); Assert.DoesNotContain(captain.Phone, json); });
+            }
+            // Once the contact expires, its key no longer opens it; a new request does.
+            clock.Now = clock.Now.AddMinutes(6); await SignIn();
+            await Problem(HttpStatusCode.Conflict, "state_conflict", Send(rider, HttpMethod.Post, $"trips/{running}/contact", new ContactTarget("captain"), key: riderCall));
+            Assert.True((await Post<ContactSession>(rider, $"trips/{running}/contact", new ContactTarget("captain"))).ExpiresAt > clock.Now);
             await using (var db = Context())
             {
                 Assert.Equal(["rider.wallet", "trip.contact"], await db.Set<AuditEntry>().Where(a => a.ActorId == first.Id && (a.Action == "rider.wallet" || a.Action == "trip.contact")).Select(a => a.Action).OrderBy(a => a).ToArrayAsync());

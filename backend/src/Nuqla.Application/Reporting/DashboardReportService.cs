@@ -15,9 +15,7 @@ public interface IDashboardReportSource
 {
     Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor, CancellationToken ct);
     Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor, Guid? cityId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct);
-    Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct);
     Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct);
-    Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor, long after, int take, CancellationToken ct);
     Task<bool> IsCurrentAsync(AuthenticatedActor actor, string operation, Guid? cityId, CancellationToken ct);
     // Revalidate the exact immutable evidence from this read, including all module
     // revisions, the current session, operation and complete resource scope.
@@ -47,7 +45,7 @@ public sealed record ForecastFacts(Guid CityId, DateTimeOffset ObservedAt,
     IReadOnlyList<ForecastZoneFacts> Zones, IReadOnlyList<DailyEarnings> HistoricalDaily,
     DateTimeOffset PeakFrom, DateTimeOffset PeakTo, ReportCompositeFence Fence);
 
-public sealed class DashboardReportService(IDashboardReportSource source, IReportScope scope,
+public sealed class DashboardReportService(IDashboardReportSource source,
     TimeProvider clock, ForecastPolicy? forecastPolicy = null, IServiceSettings? settings = null)
 {
     public async Task<OperationsDashboard> DashboardAsync(AuthenticatedActor actor, CancellationToken ct)
@@ -93,22 +91,6 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
             f.SatisfactionRating, f.Daily, f.PeakFrom, f.PeakTo);
     }
 
-    public async Task<ReportSummary> SummaryAsync(AuthenticatedActor actor, ReportRequest request, CancellationToken ct)
-    {
-        const string op = "getReportSummary";
-        Require(actor, op);
-        ReportSelection selection;
-        try { selection = new(request.Kind, request.From, request.To, request.ZoneId,
-            request.CityId, request.CategoryId, request.PaymentMethodId, request.Status); }
-        catch (ArgumentException) { throw AppFault.Invalid("مرشحات التقرير غير صحيحة"); }
-        if (!await scope.AllowsAsync(actor, op, selection, ct)) throw AppFault.Forbidden();
-        var f = await source.SummaryAsync(actor, selection, ct) ?? throw Unavailable();
-        if (f.Kind != selection.Kind || f.From != selection.From || f.To != selection.To) throw Unavailable();
-        ValidateMetrics(f.Metrics); ValidateMetrics(f.Series);
-        if (!await scope.AllowsAsync(actor, op, selection, ct)) throw AppFault.Forbidden();
-        return f;
-    }
-
     public async Task<DemandForecast> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct)
     {
         const string op = "getDemandForecast";
@@ -149,40 +131,6 @@ public sealed class DashboardReportService(IDashboardReportSource source, IRepor
             clock.GetUtcNow() - f.ObservedAt > policy.MaxSnapshotAge ||
             f.PeakFrom < clock.GetUtcNow()) throw Unavailable();
         return new(f.CityId, current, (int)recommendation, now, forecasts, f.HistoricalDaily, f.PeakFrom, f.PeakTo);
-    }
-
-    public async Task<LiveEventPage> EventsAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
-    {
-        const string op = "listEvents";
-        Require(actor, op);
-        if (limit is < 1 or > 100) throw AppFault.Invalid("حجم الصفحة غير صحيح");
-        await Current(actor, op, null, ct);
-        // Cursor is a navigation boundary, not an access token. Source must reauthorize
-        // every event before applying sequence-based pagination.
-        var binding = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{actor.Id:N}:{actor.SessionId:N}:{op}")));
-        long after = 0;
-        if (cursor is not null)
-        {
-            if (cursor.Length > 84) throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
-            var parts = cursor.Split('.');
-            if (parts.Length != 2 || parts[1] != binding ||
-                !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out after) || after <= 0)
-                throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
-        }
-        var page = await source.EventsAsync(actor, after, limit + 1, ct) ?? throw Unavailable();
-        if (page.Count > limit + 1) throw Unavailable();
-        var last = after;
-        var ids = new HashSet<Guid>();
-        foreach (var row in page)
-        {
-            if (row.Sequence <= last || row.EventId == Guid.Empty || !ids.Add(row.EventId) ||
-                row.ResourceId == Guid.Empty || row.Version < 1 || string.IsNullOrWhiteSpace(row.Type) ||
-                row.OccurredAt > clock.GetUtcNow()) throw Unavailable();
-            last = row.Sequence;
-        }
-        await Current(actor, op, null, ct);
-        var items = page.Take(limit).ToArray();
-        return new(items, page.Count > limit ? items[^1].Sequence.ToString(CultureInfo.InvariantCulture) + "." + binding : null);
     }
 
     private static string Demand(decimal trips, int available, ForecastPolicy p)

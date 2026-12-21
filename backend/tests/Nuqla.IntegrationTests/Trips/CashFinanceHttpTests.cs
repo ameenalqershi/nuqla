@@ -36,6 +36,7 @@ namespace Nuqla.IntegrationTests.Trips;
 /// settlement that one member of staff proposes, another approves, and that is then paid.</summary>
 public sealed class CashFinanceHttpTests
 {
+    private const string NoKey = "(none)";
     private static Money Minor(long value) => new(value, "YER");
 
     [PostgresFact]
@@ -134,7 +135,7 @@ public sealed class CashFinanceHttpTests
             {
                 using var request = new HttpRequestMessage(method, "/api/v1/" + path);
                 if (who is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens[who.Id]);
-                if (method != HttpMethod.Get) request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
+                if (method != HttpMethod.Get && key != NoKey) request.Headers.TryAddWithoutValidation("Idempotency-Key", key ?? Guid.NewGuid().ToString("N"));
                 if (version is { } v) request.Headers.TryAddWithoutValidation("If-Match", $"\"{v}\"");
                 if (body is not null) request.Content = JsonContent.Create(body, body.GetType());
                 return await client.SendAsync(request);
@@ -291,8 +292,29 @@ public sealed class CashFinanceHttpTests
             // The captain's payment is recorded once, under the name of whoever recorded it.
             await Refused(403, Send(captain, HttpMethod.Post, one + "/decision", pay, 2));
             await Refused(403, Send(far, HttpMethod.Post, one + "/decision", pay, 2));
-            for (var i = 0; i < 2; i++) Assert.Equal("paid", (await Post<Settlement>(first, one + "/decision", pay, 2)).Status);
+            // Without a valid key nothing is recorded.
+            foreach (var bad in new[] { NoKey, "", "   ", "short-key", "a key with spaces in it", new string('k', 129) })
+                await Refused(400, Send(first, HttpMethod.Post, one + "/decision", pay, 2, bad), "validation_failed");
+            Assert.Equal("approved", (await Get<Settlement>(captain, one)).Status);
+            Assert.Equal(0, await Audited("settlement.collect", draft.Id, first.Id));
+            // The same request sent at once, as a phone repeats it when the network drops: one payment, one answer.
+            var payKey = Guid.NewGuid().ToString("N");
+            var paid = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Post<Settlement>(first, one + "/decision", pay, 2, payKey)));
+            Assert.All(paid, p => Assert.Equal(paid[0], p));
+            Assert.Equal(("paid", 3L), (paid[0].Status, paid[0].Version));
+            Assert.Equal(paid[0], await Post<Settlement>(first, one + "/decision", pay, 2, payKey));
+            await Refused(409, Send(first, HttpMethod.Post, one + "/decision", pay with { ExternalReference = "TRX-90018" }, 2, payKey), "idempotency_conflict");
+            await Refused(409, Send(first, HttpMethod.Post, one + "/decision", pay with { CollectionMethod = "office" }, 2, payKey), "idempotency_conflict");
+            // Someone who may not record it learns nothing from the key.
+            await Refused(403, Send(far, HttpMethod.Post, one + "/decision", pay, 2, payKey));
+            // A new key for the same payment, pressed again later, records nothing more.
+            Assert.Equal("paid", (await Post<Settlement>(first, one + "/decision", pay, 2)).Status);
             Assert.Equal(1, await Audited("settlement.collect", draft.Id, first.Id));
+            await using (var db = Context())
+            {
+                Assert.Single(await db.Set<CashRemittance>().Where(r => r.SettlementId == draft.Id).ToListAsync());
+                Assert.Single(await db.IdempotencyRecords.Where(r => r.OperationId == "decideSettlement").ToListAsync());
+            }
             Assert.Equal(("paid", "TRX-90017"), (await Get<Settlement>(captain, one)) is var settled ? (settled.Status, settled.ExternalReference) : default);
 
             // The dashboard shows the city's own money, and the other city none of it.

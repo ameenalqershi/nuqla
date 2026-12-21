@@ -47,7 +47,6 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  params('listRiders',[['cityId','uuid'],['status','str'],['query','str']]);
  params('listTickets',[['status','str']]);
  params('listCaptains',[['cityId','uuid'],['availability','str'],['status','str'],['categoryId','uuid'],['documentStatus','str'],['query','str']]);
- params('listVehicles',[['cityId','uuid'],['categoryId','uuid'],['documentStatus','str']]);
  A('CUS-02','rider|captain|control','get','/cities','listCities',null,'City',pg);
  A('CUS-01','rider|captain','post','/me/phone-change/challenge','requestPhoneChange','PhoneChangeRequest','OtpChallenge',idem);
  A('CUS-01','rider|captain','post','/me/phone-change/confirm','confirmPhoneChange','PhoneChangeConfirmation','Profile',iv);
@@ -164,7 +163,6 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('StaffRoleInput','name:str permissions:str[]');
  define('SecurityPolicy','staffMfaRequired:bool sessionMinutes:int maxLoginAttempts:int financialApprovalRequired:bool version:long');
  define('SecurityPolicyInput','staffMfaRequired:bool sessionMinutes:int maxLoginAttempts:int financialApprovalRequired:bool');
- define('ReportSummary','kind:str metrics:Metric[] series:Metric[] from:time to:time');
  define('DemandForecast','cityId:uuid zones:ZoneDemand[] peakFrom?:time peakTo?:time recommendedCaptainCount:int generatedAt:time');
  define('ServiceStatus','serviceName:str status:enum:healthy|degraded|unavailable');
  define('AuditDetail','event:AuditEvent actorDisplayName:str previousValue?:str newValue?:str');
@@ -191,7 +189,6 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('ID-02','control','put','/staff/roles/{id}','updateStaffRole','StaffRoleInput','StaffRole',ver);
  A('ID-02','control','get','/security/policy','getSecurityPolicy',null,'SecurityPolicy');
  A('ID-02','control','put','/security/policy','updateSecurityPolicy','SecurityPolicyInput','SecurityPolicy',iv);
- A('ADM-01','control','post','/reports/summary','getReportSummary','ReportRequest','ReportSummary');
  A('ADM-01','control','get','/demand-forecast','getDemandForecast',null,'DemandForecast',{filter:[['cityId','uuid']]});
  A('ADM-02','control','get','/audit/{id}','getAuditDetail',null,'AuditDetail');
  A('ADM-02','control','get','/trips/{id}/events','getTripEvents',null,'TripStatusEvent',pg);
@@ -215,7 +212,6 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  define('CaptainAdminSummary','captain:Captain acceptanceBasisPoints?:int payable?:Money nationalNumber?:str');
  define('ReportFilter','from:time to:time cityId?:uuid categoryId?:uuid paymentMethodId?:uuid status?:str');
  define('ContactTarget','party:enum:rider|captain');
- define('MapContext','cityId:uuid cityName:str streetName?:str districtName?:str point:GeoPoint');
  define('SupportContact','phone?:str uri?:url');
  define('PaymentProviderUpdate','enabled:bool mode:enum:sandbox|production');
  define('PricingRuleInput','baseFare:Money perKm:Money perMinute:Money minimumFare:Money waitingPerMinute:Money peakMultiplierBasisPoints:int commissionBasisPoints:int effectiveFrom:time enabled:bool');
@@ -289,7 +285,6 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  A('SAF-01','control','get','/incidents/summary','getSafetySummary',null,'SafetySummary');
  A('ENG-02','control','get','/tickets/summary','getSupportSummary',null,'SupportSummary');
  A('PAY-02','control','get','/payments/summary','getPaymentOperationsSummary',null,'PaymentOperationsSummary');
- A('MAP-01','rider|captain|control','post','/locations/context','getMapContext','GeoPoint','MapContext');
  A('ENG-02','rider|captain','get','/support/contact','getSupportContact',null,'SupportContact');
  A('PAY-02','control','put','/payment-providers/{id}','updatePaymentProvider','PaymentProviderUpdate','PaymentProviderStatus',iv);
  op('createTripContact')['x-domain-invariants']=['Rider may only contact assigned captain; captain may only contact trip rider; control requires scoped permission.'];

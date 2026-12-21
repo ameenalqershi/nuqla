@@ -200,9 +200,6 @@ public sealed class FleetCatalogHttpTests
             builder.Configuration["ConnectionStrings:Nuqla"] = cs;
             builder.AddNuqla();
             builder.Services.AddFleetCatalog();
-            var vehicleScope = new ScopedFleetVehicleReaderTests.ScopeSource();
-            builder.Services.AddSingleton<IFleetVehicleReadAuthority>(vehicleScope);
-            builder.Services.AddScopedFleetVehicleReader();
             var decisionAuthority = new HttpDecisionAuthority();
             builder.Services.AddSingleton<IFleetVehicleDecisionAuthority>(decisionAuthority);
             builder.Services.AddSingleton<IFleetApprovalAuthority>(decisionAuthority);
@@ -215,7 +212,6 @@ public sealed class FleetCatalogHttpTests
             app.UseRateLimiter(); app.UseAuthorization();
             app.MapFleetCategoryCatalog();
             app.MapOwnFleetVehicle();
-            app.MapScopedFleetVehicleReader();
             app.MapFleetVehicleReview();
             app.MapScopedFleetCategoryAdministration();
             await app.StartAsync();
@@ -224,7 +220,7 @@ public sealed class FleetCatalogHttpTests
             var rider = await Seed(app, "rider");
             var control = await Seed(app, "control", "cap-02.listCategories");
             var restricted = await Seed(app, "control");
-            var fleetReader = await Seed(app, "control", "cap-02.listVehicles");
+            var fleetReader = await Seed(app, "control", "cap-02.listCategories");
             var reviewer = await Seed(app, "control", "cap-02.reviewVehicle");
             var categoryAdmin = await Seed(app, "control", "cap-02.updateCategory");
             using var client = app.GetTestClient();
@@ -270,24 +266,6 @@ public sealed class FleetCatalogHttpTests
             var updated = await Read<Vehicle>(updatedResponse);
             Assert.Equal(registered.Id, updated.Id);
             Assert.Equal(3L, updated.Version);
-            var city = Guid.NewGuid();
-            var facts = new FleetVehicleScope(updated.Id, captain.ActorId, city, enabled.Id,
-                "pending", updated.Version, updated.Version, 1);
-            vehicleScope.Page = [facts];
-            vehicleScope.Current = facts;
-            var path = $"/api/v1/vehicles?cityId={city}&categoryId={enabled.Id}&documentStatus=pending&limit=1";
-            using var staffDenied = await Send(client, HttpMethod.Get, path, restricted.AccessToken);
-            Assert.Equal(HttpStatusCode.Forbidden, staffDenied.StatusCode);
-            using var riderDenied = await Send(client, HttpMethod.Get, path, rider.AccessToken);
-            Assert.Equal(HttpStatusCode.Forbidden, riderDenied.StatusCode);
-            using var staffAllowed = await Send(client, HttpMethod.Get, path, fleetReader.AccessToken);
-            var staffPage = await Read<VehiclePage>(staffAllowed);
-            Assert.Equal(updated.Id, Assert.Single(staffPage.Items).Id);
-            Assert.Equal(new FleetVehicleFilter(city, enabled.Id, "pending"), vehicleScope.Filter);
-            Assert.Null(staffPage.NextCursor);
-            vehicleScope.Current = null;
-            using var revoked = await Send(client, HttpMethod.Get, path, fleetReader.AccessToken);
-            Assert.Equal(HttpStatusCode.Conflict, revoked.StatusCode);
             var reviewPath = $"/api/v1/vehicles/{updated.Id}/decision";
             var key = Guid.NewGuid().ToString("N");
             var decision = new Decision("approve", "verified");

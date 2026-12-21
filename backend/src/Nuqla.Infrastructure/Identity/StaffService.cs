@@ -16,7 +16,7 @@ namespace Nuqla.Infrastructure.Identity;
 public sealed record ControlPermissionCatalog(IReadOnlyList<string> All)
 {
     /// <summary>What any signed-in staff member needs, whatever their role.</summary>
-    public static readonly string[] Basics=["id-01.logout","eng-02.listNotifications","eng-02.readNotification","cus-02.listCities","map-01.getMapContext"];
+    public static readonly string[] Basics=["id-01.logout","eng-02.listNotifications","eng-02.readNotification","cus-02.listCities"];
 }
 
 /// <summary>Staff accounts, roles and their city. Nobody can change their own access,

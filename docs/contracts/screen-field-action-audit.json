@@ -15,8 +15,8 @@
     "semanticTextCounts": {
       "system-or-decorative": 642,
       "static-copy-reviewed": 657,
-      "contract-field-mapped": 1073,
-      "local-state-reviewed": 48
+      "contract-field-mapped": 1071,
+      "local-state-reviewed": 50
     },
     "implementedBusinessOperations": 0,
     "implementedHealthOperations": 1,
@@ -2680,8 +2680,7 @@
         "getProfile",
         "listCategories",
         "listPlaces",
-        "quoteFareOptions",
-        "getMapContext"
+        "quoteFareOptions"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -2739,7 +2738,7 @@
           "nodeId": "9:124",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -2748,7 +2747,7 @@
           "nodeId": "9:125",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -2807,8 +2806,7 @@
       "title": "البحث عن الوجهة",
       "screenOperationIds": [
         "searchLocations",
-        "listPlaces",
-        "getMapContext"
+        "listPlaces"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -2913,7 +2911,7 @@
           "nodeId": "9:17",
           "textHash": "1bce62b774f1d836b9d116d6ca906e45b035f4b38f598448f0d8dd9c3d4cf3e5",
           "fields": [
-            "MapContext.cityName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -2976,7 +2974,7 @@
           "nodeId": "9:17",
           "textHash": "1bce62b774f1d836b9d116d6ca906e45b035f4b38f598448f0d8dd9c3d4cf3e5",
           "fields": [
-            "MapContext.cityName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -2991,7 +2989,7 @@
           "nodeId": "9:17",
           "textHash": "1bce62b774f1d836b9d116d6ca906e45b035f4b38f598448f0d8dd9c3d4cf3e5",
           "fields": [
-            "MapContext.cityName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3005,7 +3003,6 @@
       "screenOperationIds": [
         "quoteFareOptions",
         "bookTrip",
-        "getMapContext",
         "listPaymentMethods"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -3050,7 +3047,7 @@
           "nodeId": "9:306",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3059,7 +3056,7 @@
           "nodeId": "9:307",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3191,7 +3188,6 @@
       "screenOperationIds": [
         "quoteFareOptions",
         "bookTrip",
-        "getMapContext",
         "listPaymentMethods"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -3236,7 +3232,7 @@
           "nodeId": "9:393",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3245,7 +3241,7 @@
           "nodeId": "9:394",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3377,7 +3373,6 @@
       "screenOperationIds": [
         "quoteFareOptions",
         "bookTrip",
-        "getMapContext",
         "listPaymentMethods"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -3422,7 +3417,7 @@
           "nodeId": "9:480",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3431,7 +3426,7 @@
           "nodeId": "9:481",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3921,8 +3916,7 @@
       "screenOperationIds": [
         "getTrip",
         "getTripLocation",
-        "getReceipt",
-        "getMapContext"
+        "getReceipt"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -3980,8 +3974,7 @@
           "nodeId": "9:675",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName",
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -3990,8 +3983,7 @@
           "nodeId": "9:676",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.streetName",
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -5081,7 +5073,6 @@
       "title": "تحديد الموقع",
       "screenOperationIds": [
         "reverseGeocode",
-        "getMapContext",
         "savePlace"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -5103,7 +5094,7 @@
           "nodeId": "9:912",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -5112,7 +5103,7 @@
           "nodeId": "9:913",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -6320,9 +6311,7 @@
       "screen": "rider-30",
       "figmaId": "9:1334",
       "title": "تنبيه الموقع",
-      "screenOperationIds": [
-        "getMapContext"
-      ],
+      "screenOperationIds": [],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
         {
@@ -6338,20 +6327,14 @@
         {
           "nodeId": "9:1347",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
-          "fields": [
-            "MapContext.streetName"
-          ],
-          "status": "contract-field-mapped",
-          "binding": "proposed-not-runtime-verified"
+          "status": "local-state-reviewed",
+          "reason": "location-permission-state"
         },
         {
           "nodeId": "9:1348",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
-          "fields": [
-            "MapContext.districtName"
-          ],
-          "status": "contract-field-mapped",
-          "binding": "proposed-not-runtime-verified"
+          "status": "local-state-reviewed",
+          "reason": "location-permission-state"
         },
         {
           "nodeId": "9:1360",
@@ -9725,7 +9708,6 @@
         "setAvailability",
         "listOffers",
         "getLastShift",
-        "getMapContext",
         "getEarnings"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -9786,7 +9768,7 @@
           "nodeId": "9:1378",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -9795,7 +9777,7 @@
           "nodeId": "9:1379",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -9886,8 +9868,7 @@
       "screenOperationIds": [
         "listOffers",
         "acceptOffer",
-        "rejectOffer",
-        "getMapContext"
+        "rejectOffer"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -9923,7 +9904,7 @@
           "nodeId": "9:1491",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -9932,7 +9913,7 @@
           "nodeId": "9:1492",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10047,7 +10028,6 @@
         "updateLocation",
         "transitionTrip",
         "createTripContact",
-        "getMapContext",
         "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -10068,7 +10048,7 @@
           "nodeId": "9:1537",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10077,7 +10057,7 @@
           "nodeId": "9:1538",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10157,7 +10137,6 @@
         "getTrip",
         "transitionTrip",
         "createTripContact",
-        "getMapContext",
         "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -10184,7 +10163,7 @@
           "nodeId": "9:1575",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10193,7 +10172,7 @@
           "nodeId": "9:1576",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10356,7 +10335,6 @@
         "updateLocation",
         "transitionTrip",
         "createTripContact",
-        "getMapContext",
         "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -10377,7 +10355,7 @@
           "nodeId": "9:1626",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10386,7 +10364,7 @@
           "nodeId": "9:1627",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -10983,8 +10961,7 @@
       "screenOperationIds": [
         "listOffers",
         "updateLocation",
-        "getDemandMap",
-        "getMapContext"
+        "getDemandMap"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -11002,7 +10979,7 @@
           "nodeId": "9:1789",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -11011,7 +10988,7 @@
           "nodeId": "9:1790",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -16274,8 +16251,7 @@
       "figmaId": "9:2427",
       "title": "لوحة العمليات",
       "screenOperationIds": [
-        "getDashboard",
-        "listEvents"
+        "getDashboard"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -16589,10 +16565,8 @@
       "figmaId": "9:2483",
       "title": "الخريطة المباشرة",
       "screenOperationIds": [
-        "listCaptainLocations",
         "listTrips",
-        "getFleetSnapshot",
-        "getMapContext"
+        "getFleetSnapshot"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
       "actions": [
@@ -16610,7 +16584,7 @@
           "nodeId": "9:2496",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -16619,7 +16593,7 @@
           "nodeId": "9:2497",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -16908,7 +16882,6 @@
       "title": "تفاصيل الرحلة",
       "screenOperationIds": [
         "getTrip",
-        "getMapContext",
         "getTripRoute"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -16962,7 +16935,7 @@
           "nodeId": "9:2663",
           "textHash": "c8de162d19db8a00acf8b83f163da411b9486c10ffaea60461aba669f3e42f18",
           "fields": [
-            "MapContext.streetName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -16971,7 +16944,7 @@
           "nodeId": "9:2664",
           "textHash": "a38f49811466e26cf6a4b31332ceb8816cafc91a458cfd426eb67d359ccd31c7",
           "fields": [
-            "MapContext.districtName"
+            "Address.formattedAddress"
           ],
           "status": "contract-field-mapped",
           "binding": "proposed-not-runtime-verified"
@@ -17983,7 +17956,6 @@
       "figmaId": "9:2977",
       "title": "إدارة المركبات",
       "screenOperationIds": [
-        "listVehicles",
         "reviewVehicle",
         "listCategories",
         "getVehicleFleetSummary"
@@ -19565,8 +19537,7 @@
       "title": "التقارير",
       "screenOperationIds": [
         "queryReport",
-        "createExport",
-        "getReportSummary"
+        "createExport"
       ],
       "reviewNote": "Report navigation and export selection",
       "actions": [
@@ -20429,7 +20400,6 @@
       "screenOperationIds": [
         "getDashboard",
         "queryReport",
-        "getReportSummary",
         "getAnalyticsSummary"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -20661,7 +20631,6 @@
       "screenOperationIds": [
         "listPayments",
         "listSettlements",
-        "getReportSummary",
         "getFinancialDashboard"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -23289,7 +23258,6 @@
       "title": "تقرير الرحلات التفصيلي",
       "screenOperationIds": [
         "queryReport",
-        "getReportSummary",
         "getTripReport"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -23495,7 +23463,6 @@
       "title": "تقرير الإيرادات التفصيلي",
       "screenOperationIds": [
         "queryReport",
-        "getReportSummary",
         "getRevenueReport"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -26033,7 +26000,6 @@
       "figmaId": "23:2990",
       "title": "قائمة الكباتن النشطين",
       "screenOperationIds": [
-        "listCaptainLocations",
         "listCaptains"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -26361,7 +26327,6 @@
       "figmaId": "23:3053",
       "title": "قائمة الأحداث",
       "screenOperationIds": [
-        "listEvents",
         "getTripEvents",
         "getTrip"
       ],
@@ -26673,7 +26638,6 @@
       "title": "تقرير الكباتن",
       "screenOperationIds": [
         "queryReport",
-        "getReportSummary",
         "getCaptainReport"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -26846,7 +26810,6 @@
       "title": "تقرير العملاء",
       "screenOperationIds": [
         "queryReport",
-        "getReportSummary",
         "getRiderReport"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",
@@ -27019,7 +26982,6 @@
       "title": "تقرير المدفوعات",
       "screenOperationIds": [
         "queryReport",
-        "getReportSummary",
         "getPaymentReport"
       ],
       "reviewNote": "Semantic text and sample-value review; actual field binding and state transitions pending.",

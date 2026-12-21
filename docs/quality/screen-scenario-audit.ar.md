@@ -103,16 +103,17 @@
 
 
 ## 4. عمليات منفذة لا يستخدمها أي تطبيق
-`listApprovals` `getApproval` `listVehicles` `quoteFare` `listCaptainLocations` `getFraudReview` `getReconciliation` `getPaymentProvider` `getTripEvents`
+`listApprovals` `getApproval` `quoteFare` `getFraudReview` `getReconciliation` `getPaymentProvider` `getTripEvents`
 
 لكل منها اختبار صلاحيات عبر HTTP، أو لا مسار لها في الخادم المنشور:
 - `listApprovals` و`getApproval`: القارئ والكابتن يُرفضان (`CashFinanceHttpTests`).
 - `quoteFare`: المجهول 401 والكابتن 403 (`CoordinatedFareStorageTests`).
 - `getPaymentProvider`: القارئ والراكب 403 (`ElectronicPaymentHttpTests`). ولا مسار لها حين يكون الدفع مطفأً.
 - `getFraudReview` و`getReconciliation` و`getTripEvents`: كانت لها اختبارات صلاحيات ونطاق مدينة.
-- `listVehicles` و`listCaptainLocations`: لا مسار لهما في الخادم المنشور (404).
 
-يبقى قرار المالك: إزالتها من العقد أو ربطها بشاشة. لا تُحسب منها `health` (للمراقبة) و`resolveSharedTrip` (تستخدمها صفحة المشاركة على الويب).
+أُزيلت من العقد في 2026-12-21، بقرار المالك، خمس عمليات لم تستخدمها أي شاشة ولم يخدمها الخادم (404): `getMapContext` و`listCaptainLocations` و`listVehicles` و`getReportSummary` و`listEvents`. لكل شاشة كانت مرتبطة بها بديل يعمل: الشارع والحي من عنوان الرحلة أو العرض أو البحث، والخريطة المباشرة من `getFleetSnapshot`، والمركبات من `getVehicleFleetSummary` و`getCaptainById`، والتقارير من التقارير المفصلة. وتُزال صلاحياتها من الحسابات والأدوار بترحيل قاعدة البيانات.
+
+يبقى قرار المالك في الباقي: إزالتها من العقد أو ربطها بشاشة. لا تُحسب منها `health` (للمراقبة) و`resolveSharedTrip` (تستخدمها صفحة المشاركة على الويب).
 
 ## 5. أولوية الإغلاق
 أُغلق كل ما في القائمة السابقة، ومنه سيناريوهات المناطق وقواعد التوزيع في الديمو (`DemoCoverage.cs`). الباقي:
@@ -128,14 +129,14 @@
 | الشاشة | العنوان | العمليات في العقد | سيناريوهات الديمو |
 |---|---|---|---|
 | rider-01 | مرحباً بك | requestOtp | — |
-| rider-02 | الرئيسية | getProfile, listCategories, listPlaces, quoteFareOptions, getMapContext | أماكن محفوظة |
-| rider-03 | البحث عن الوجهة | searchLocations, listPlaces, getMapContext | أماكن محفوظة |
-| rider-04 | اختيار الرحلة — اقتصادي | quoteFareOptions, bookTrip, getMapContext, listPaymentMethods | قبلها الكابتن، مكتملة |
-| rider-05 | اختيار الرحلة — تاكسي | quoteFareOptions, bookTrip, getMapContext, listPaymentMethods | قبلها الكابتن، مكتملة |
-| rider-06 | اختيار الرحلة — عائلي | quoteFareOptions, bookTrip, getMapContext, listPaymentMethods | قبلها الكابتن، مكتملة |
+| rider-02 | الرئيسية | getProfile, listCategories, listPlaces, quoteFareOptions | أماكن محفوظة |
+| rider-03 | البحث عن الوجهة | searchLocations, listPlaces | أماكن محفوظة |
+| rider-04 | اختيار الرحلة — اقتصادي | quoteFareOptions, bookTrip, listPaymentMethods | قبلها الكابتن، مكتملة |
+| rider-05 | اختيار الرحلة — تاكسي | quoteFareOptions, bookTrip, listPaymentMethods | قبلها الكابتن، مكتملة |
+| rider-06 | اختيار الرحلة — عائلي | quoteFareOptions, bookTrip, listPaymentMethods | قبلها الكابتن، مكتملة |
 | rider-07 | المحفظة والدفع | getWallet, listLedgerEntries, listPaymentMethods, getPreferences | قيد شحن، قيد تحويل، قيد دفع، قيد أرباح، حجز لسحب، فك حجز، صرف، استرداد |
 | rider-08 | حسابي | getProfile | — |
-| rider-09 | تفاصيل الرحلة | getTrip, getTripLocation, getReceipt, getMapContext | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، عداد المسافة، أجرة إلكترونية |
+| rider-09 | تفاصيل الرحلة | getTrip, getTripLocation, getReceipt | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، عداد المسافة، أجرة إلكترونية |
 | rider-10 | الإعدادات | getPreferences, updatePreferences, logout | — |
 | rider-11 | تسجيل الدخول | requestOtp | — |
 | rider-12 | رمز التحقق | verifyOtp | — |
@@ -146,7 +147,7 @@
 | rider-17 | شحن الرصيد | getWallet, listPaymentMethods, createTopUp, quoteTopUp | قيد شحن، قيد تحويل، قيد دفع، قيد أرباح، حجز لسحب، فك حجز، صرف، استرداد، شحن ناجح، شحن فاشل، شحن ينتظر المزود |
 | rider-18 | مراجعة الشحن | createTopUp, getPayment, quoteTopUp | شحن ناجح، شحن فاشل، شحن ينتظر المزود، أجرة إلكترونية، إكرامية، رد مبلغ |
 | rider-19 | إدخال كوبون | checkCoupon | قسائم، قسائم مستخدمة، مكافأة دعوة مصروفة |
-| rider-20 | تحديد الموقع | reverseGeocode, getMapContext, savePlace | أماكن محفوظة |
+| rider-20 | تحديد الموقع | reverseGeocode, savePlace | أماكن محفوظة |
 | rider-21 | الأماكن المحفوظة | listPlaces, deletePlace, updatePlace | أماكن محفوظة |
 | rider-22 | طريقة الدفع | listPaymentMethods, getWallet | قيد شحن، قيد تحويل، قيد دفع، قيد أرباح، حجز لسحب، فك حجز، صرف، استرداد |
 | rider-23 | بوابة الدفع | createPayment, getPayment, listAvailablePaymentProviders, createTopUp | أجرة إلكترونية، شحن ناجح، شحن فاشل، شحن ينتظر المزود، إكرامية، رد مبلغ، مزود موقوف |
@@ -156,17 +157,17 @@
 | rider-27 | العروض والقسائم | listPromotions, checkCoupon | قسائم، قسائم مستخدمة، مكافأة دعوة مصروفة |
 | rider-28 | دعوة الأصدقاء | getReferral | دعوات أصدقاء، مكافأة دعوة مصروفة |
 | rider-29 | نتائج البحث | searchLocations | — |
-| rider-30 | تنبيه الموقع | getMapContext | — |
-| captain-01 | الرئيسية — متاح | getCaptain, setAvailability, listOffers, getLastShift, getMapContext, getEarnings | نشط، موقوف، متصل الآن، مشغول الآن، غير متصل، استراحة، قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره، كابتن بلغ هدف الأسبوع |
-| captain-02 | طلب جديد | listOffers, acceptOffer, rejectOffer, getMapContext | قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره |
-| captain-03 | التوجه للراكب | getTrip, updateLocation, transitionTrip, createTripContact, getMapContext, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، متصل الآن، مشغول الآن، ألغاها الراكب، ألغاها الكابتن |
-| captain-04 | انتظار الراكب | getTrip, transitionTrip, createTripContact, getMapContext, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن |
+| rider-30 | تنبيه الموقع | — | — |
+| captain-01 | الرئيسية — متاح | getCaptain, setAvailability, listOffers, getLastShift, getEarnings | نشط، موقوف، متصل الآن، مشغول الآن، غير متصل، استراحة، قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره، كابتن بلغ هدف الأسبوع |
+| captain-02 | طلب جديد | listOffers, acceptOffer, rejectOffer | قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره |
+| captain-03 | التوجه للراكب | getTrip, updateLocation, transitionTrip, createTripContact, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، متصل الآن، مشغول الآن، ألغاها الراكب، ألغاها الكابتن |
+| captain-04 | انتظار الراكب | getTrip, transitionTrip, createTripContact, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن |
 | captain-05 | رمز بدء الرحلة | transitionTrip | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن |
-| captain-06 | الرحلة جارية | getTrip, updateLocation, transitionTrip, createTripContact, getMapContext, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، متصل الآن، مشغول الآن، ألغاها الراكب، ألغاها الكابتن |
+| captain-06 | الرحلة جارية | getTrip, updateLocation, transitionTrip, createTripContact, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، متصل الآن، مشغول الآن، ألغاها الراكب، ألغاها الكابتن |
 | captain-07 | إنهاء الرحلة | transitionTrip, getReceipt, confirmCashReceipt, getTripFinancialSummary | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن، عداد المسافة، أجرة إلكترونية، اكتملت ولم يُؤكد نقدها |
 | captain-08 | الأرباح | getEarnings, getCaptainPerformance | كابتن بلغ هدف الأسبوع، تقييم من الراكب، تقييم سيئ |
 | captain-09 | المحفظة | getWallet, listLedgerEntries | قيد شحن، قيد تحويل، قيد دفع، قيد أرباح، حجز لسحب، فك حجز، صرف، استرداد |
-| captain-10 | خريطة الطلب | listOffers, updateLocation, getDemandMap, getMapContext | قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره، متصل الآن، مشغول الآن |
+| captain-10 | خريطة الطلب | listOffers, updateLocation, getDemandMap | قبلها الكابتن، رفضها، انتهى وقتها، سبقه إليها غيره، متصل الآن، مشغول الآن |
 | captain-11 | الأداء | getCaptainPerformance | تقييم من الراكب، تقييم سيئ |
 | captain-12 | رحلاتي | listTrips | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | captain-13 | الحوافز والمكافآت | listIncentives | كابتن بلغ هدف الأسبوع |
@@ -186,17 +187,17 @@
 | captain-27 | إبلاغ عن مشكلة | createIncident, createAttachmentUpload, completeAttachmentUpload, getAttachmentUploadState | بلاغ مفتوح، بلاغ قيد التحقيق، بلاغ محلول، استغاثة، حادث، أخرى، مرفقات |
 | captain-28 | تقييم الراكب | rateTrip | تقييم من الراكب، تقييم من الكابتن، تقييم سيئ |
 | captain-29 | العودة للمنزل | setAvailability, setHomewardMode | متصل الآن، مشغول الآن، غير متصل، استراحة |
-| control-01 | لوحة العمليات | getDashboard, listEvents | مكتملة، ملغاة، عمولة محصلة، سجل التدقيق |
-| control-02 | الخريطة المباشرة | listCaptainLocations, listTrips, getFleetSnapshot, getMapContext | متصل الآن، مشغول الآن، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، غير متصل، استراحة |
+| control-01 | لوحة العمليات | getDashboard | مكتملة، ملغاة، عمولة محصلة، سجل التدقيق |
+| control-02 | الخريطة المباشرة | listTrips, getFleetSnapshot | متصل الآن، مشغول الآن، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، غير متصل، استراحة |
 | control-03 | قائمة الرحلات | listTrips, listCities, listCategories | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
-| control-04 | تفاصيل الرحلة | getTrip, getMapContext, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
+| control-04 | تفاصيل الرحلة | getTrip, getTripRoute | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-05 | إعادة تعيين الكابتن | transitionTrip, listDispatchCandidates, reassignTrip, getTrip | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده، ألغاها الراكب، ألغاها الكابتن، نُقلت إلى كابتن آخر |
 | control-06 | إدارة الكباتن | listCaptains, getFleetManagementSummary | نشط، موقوف، متصل الآن |
 | control-07 | تفاصيل الكابتن | getCaptainById, listCaptainDocuments | نشط، موقوف، متصل الآن، وثيقة معتمدة، وثيقة مرفوضة، وثيقة تنتظر، وثيقة تنتهي خلال أسبوعين |
 | control-08 | مراجعة التوثيق | reviewDocument, reviewCaptain, listCaptainDocuments, getAttachmentAccess | وثيقة معتمدة، وثيقة مرفوضة، وثيقة تنتظر، وثيقة تنتهي خلال أسبوعين |
 | control-09 | إدارة العملاء | listRiders, listCities | نشط، موقوف، إيقاف حتى موعد |
 | control-10 | تفاصيل العميل | getRider, changeRiderAccount | نشط، موقوف، إيقاف حتى موعد |
-| control-11 | إدارة المركبات | listVehicles, reviewVehicle, listCategories, getVehicleFleetSummary | مركبة معتمدة، مركبة تنتظر، مركبة مرفوضة |
+| control-11 | إدارة المركبات | reviewVehicle, listCategories, getVehicleFleetSummary | مركبة معتمدة، مركبة تنتظر، مركبة مرفوضة |
 | control-12 | مناطق الخدمة | listZones, listCities | منطقة خدمة لكل مدينة، منطقة جديدة تنتظر شخصًا ثانيًا |
 | control-13 | قواعد التسعير | listPricing, listCategories | تعديلات الأسعار |
 | control-14 | محرك توزيع الطلبات | listDispatchRules | قواعد توزيع عدّلها المالك |
@@ -207,13 +208,13 @@
 | control-19 | مركز الدعم | listTickets, getSupportSummary | تذكرة مفتوحة، قيد المعالجة، مغلقة |
 | control-20 | مركز الأمان | listIncidents, getSafetySummary | بلاغ مفتوح، بلاغ قيد التحقيق، بلاغ محلول، استغاثة، حادث، أخرى |
 | control-21 | تفاصيل بلاغ أمني | getIncident, resolveIncident, assignIncident, createTripContact | بلاغ مفتوح، بلاغ قيد التحقيق، بلاغ محلول، استغاثة، حادث، أخرى |
-| control-22 | التقارير | queryReport, createExport, getReportSummary | مكتملة، ملغاة، عمولة محصلة، تقرير جاهز |
+| control-22 | التقارير | queryReport, createExport | مكتملة، ملغاة، عمولة محصلة، تقرير جاهز |
 | control-23 | الموظفون والصلاحيات | listStaff, listStaffRoles | موظفون |
 | control-24 | سجل التدقيق | listAudit | سجل التدقيق |
 | control-25 | إعدادات النظام | listSettings, updateSetting | تعديلات الإعدادات |
 | control-26 | المزيد | محلية | — |
-| control-27 | التحليلات | getDashboard, queryReport, getReportSummary, getAnalyticsSummary | مكتملة، ملغاة، عمولة محصلة |
-| control-28 | الإدارة المالية | listPayments, listSettlements, getReportSummary, getFinancialDashboard | شحن ناجح، شحن فاشل، شحن ينتظر المزود، أجرة إلكترونية، إكرامية، رد مبلغ، كشوف أسبوعية، معتمدة، مرفوضة، تنتظر الشخص الثاني، عمولة محصلة، مكتملة، ملغاة |
+| control-27 | التحليلات | getDashboard, queryReport, getAnalyticsSummary | مكتملة، ملغاة، عمولة محصلة |
+| control-28 | الإدارة المالية | listPayments, listSettlements, getFinancialDashboard | شحن ناجح، شحن فاشل، شحن ينتظر المزود، أجرة إلكترونية، إكرامية، رد مبلغ، كشوف أسبوعية، معتمدة، مرفوضة، تنتظر الشخص الثاني، عمولة محصلة، مكتملة، ملغاة |
 | control-29 | توقع الطلب | getDashboard, getDemandForecast, getAnalyticsSummary | مكتملة، ملغاة، عمولة محصلة |
 | control-30 | تعديل التسعير | updatePricing, listPricing | تعديلات الأسعار |
 | control-31 | تعديل التوزيع | updateDispatch, listDispatchRules | قواعد توزيع عدّلها المالك |
@@ -247,8 +248,8 @@
 | control-42 | مراجعة عملية مشبوهة | getFraudReview, decideFraudReview, listFraudReviews | محاولات شحن فاشلة، دفع مكرر، تحويل سريع، سحب غير معتاد، محفظة سحب مشتركة، رحلات متكررة لشخصين، تنتظر، سليمة، مؤكدة |
 | control-43 | تفاصيل المطابقة المالية | listReconciliations, getReconciliation, decideReconciliation | مطابقة معتمدة، مطابقة تنتظر |
 | control-44 | الصلاحيات الدقيقة | listStaff, updateStaff, listStaffRoles, updateStaffRole | موظفون |
-| control-45 | تقرير الرحلات التفصيلي | queryReport, getReportSummary, getTripReport | مكتملة، ملغاة، عمولة محصلة |
-| control-46 | تقرير الإيرادات التفصيلي | queryReport, getReportSummary, getRevenueReport | مكتملة، ملغاة، عمولة محصلة |
+| control-45 | تقرير الرحلات التفصيلي | queryReport, getTripReport | مكتملة، ملغاة، عمولة محصلة |
+| control-46 | تقرير الإيرادات التفصيلي | queryReport, getRevenueReport | مكتملة، ملغاة، عمولة محصلة |
 | control-47 | حالة النظام | systemStatus | — |
 | control-48 | اعتماد إجراء حساس | listApprovals, decideApproval, getApproval | تنتظر الشخص الثاني، طلب ينتظر شخصًا ثانيًا |
 | rider-42 | لا توجد سيارات | quoteFareOptions, getTrip | مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
@@ -305,13 +306,13 @@
 | captain-50 | تقييمات الركاب | listReceivedRatings | تقييم من الراكب، تقييم سيئ |
 | captain-51 | طلبات السحب | listWithdrawals, getWithdrawal | سحب منفذ، سحب ينتظر، سحب مرفوض، سحب فشل لدى المزود |
 | captain-52 | أسباب رفض الطلب | rejectOffer | رفضها |
-| control-67 | قائمة الكباتن النشطين | listCaptainLocations, listCaptains | متصل الآن، مشغول الآن، نشط، موقوف |
+| control-67 | قائمة الكباتن النشطين | listCaptains | متصل الآن، مشغول الآن، نشط، موقوف |
 | control-68 | طلبات تسجيل الكباتن | listCaptains, reviewCaptain, listCaptainDocuments | نشط، موقوف، متصل الآن، وثيقة معتمدة، وثيقة تنتظر، وثيقة مرفوضة، وثيقة تنتهي خلال أسبوعين |
-| control-69 | قائمة الأحداث | listEvents, getTripEvents, getTrip | سجل التدقيق، نُقلت إلى كابتن آخر، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
+| control-69 | قائمة الأحداث | getTripEvents, getTrip | سجل التدقيق، نُقلت إلى كابتن آخر، مكتملة، ملغاة، لم يحضر الراكب، جارية الآن، في الطريق إلى الراكب أو عنده |
 | control-70 | مستحقات الكابتن | listSettlements, getSettlement | كشوف أسبوعية، معتمدة، مرفوضة، تنتظر الشخص الثاني، عمولة محصلة |
-| control-71 | تقرير الكباتن | queryReport, getReportSummary, getCaptainReport | مكتملة، ملغاة، عمولة محصلة |
-| control-72 | تقرير العملاء | queryReport, getReportSummary, getRiderReport | مكتملة، ملغاة، عمولة محصلة |
-| control-73 | تقرير المدفوعات | queryReport, getReportSummary, getPaymentReport | مكتملة، ملغاة، عمولة محصلة |
+| control-71 | تقرير الكباتن | queryReport, getCaptainReport | مكتملة، ملغاة، عمولة محصلة |
+| control-72 | تقرير العملاء | queryReport, getRiderReport | مكتملة، ملغاة، عمولة محصلة |
+| control-73 | تقرير المدفوعات | queryReport, getPaymentReport | مكتملة، ملغاة، عمولة محصلة |
 | control-74 | مراجعة مزود الدفع | listPaymentProviders, getPaymentProvider, updatePaymentProvider | مزود موقوف |
 | control-75 | مراجعة سجل التدقيق | listAudit, getAuditDetail | سجل التدقيق |
 | captain-53 | مركز الكابتن | getCaptain, getEarnings | نشط، موقوف، متصل الآن، كابتن بلغ هدف الأسبوع |

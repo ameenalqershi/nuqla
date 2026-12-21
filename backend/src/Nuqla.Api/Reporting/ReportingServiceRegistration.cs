@@ -144,7 +144,7 @@ public static class ReportingServiceRegistration
     public static IServiceCollection AddReportingDashboardReads(this IServiceCollection services, ForecastPolicy? policy = null)
     {
         if (policy is not null && !policy.IsValid) throw new ArgumentException("Invalid reporting forecast policy.", nameof(policy));
-        Require(services, typeof(TimeProvider), typeof(IReportScope), typeof(IDashboardReportSource));
+        Require(services, typeof(TimeProvider), typeof(IDashboardReportSource));
         Absent(services, typeof(ForecastPolicy), typeof(DashboardReportService));
         if (policy is not null) services.AddSingleton(policy);
         services.AddScoped<DashboardReportService>();

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../data/report_artifact_transport.dart';
 import 'report_answers.dart';
-import 'report_events.dart';
 import 'report_file.dart';
 import 'report_overview.dart';
 import 'report_scope.dart';
@@ -39,19 +38,15 @@ final class ReportingController extends ChangeNotifier {
   final DateTime Function() _now;
   late final ReportScope _scope;
   late final _overview = ReportOverview(api, _scope, _latest);
-  late final _events = ReportEvents(api, _scope, _latest);
   late final _file = ReportFile(api, _scope, artifactTransport, newKey: _newKey, now: _now);
   ReportRequest? _selection;
   List<ReportRow> _rows = const [];
   String? _cursor;
   final Set<String> _seenCursors = {};
-  ReportSummary? _summary;
   Object? _detail;
   bool queryBusy = false;
   bool loaded = false;
   String? queryError;
-  bool summaryBusy = false;
-  String? summaryError;
   bool detailBusy = false;
   String? detailError;
 
@@ -73,13 +68,6 @@ final class ReportingController extends ChangeNotifier {
       _overview.loadAnalytics(cityId: cityId, from: from, to: to);
   Future<void> loadForecast({String? cityId}) => _overview.loadForecast(cityId: cityId);
 
-  List<LiveEvent> get events => _events.items;
-  bool get eventsHasMore => _events.hasMore;
-  bool get eventsLoaded => _events.loaded;
-  bool get eventsBusy => _events.busy;
-  String? get eventsError => _events.error;
-  Future<void> loadEvents() => _events.load();
-  Future<void> nextEventsPage() => _events.next();
 
   String? get exportStatus => _file.status;
   String? get exportId => _file.id;
@@ -99,7 +87,6 @@ final class ReportingController extends ChangeNotifier {
   List<ReportRow> get rows => _rows;
   bool get hasMore => _cursor != null;
   bool get empty => loaded && !queryBusy && queryError == null && _rows.isEmpty;
-  ReportSummary? get summary => _summary;
   TripReportSummary? get tripSummary => _detailOf();
   RevenueReportSummary? get revenueSummary => _detailOf();
   CaptainReportSummary? get captainSummary => _detailOf();
@@ -138,7 +125,6 @@ final class ReportingController extends ChangeNotifier {
     _clearQuery();
     _clearSummaries();
     _overview.clear();
-    _events.clear();
     _file.clear();
   }
 
@@ -152,11 +138,8 @@ final class ReportingController extends ChangeNotifier {
   }
 
   void _clearSummaries() {
-    _summary = null;
     _detail = null;
-    summaryBusy = false;
     detailBusy = false;
-    summaryError = null;
     detailError = null;
   }
 
@@ -192,7 +175,6 @@ final class ReportingController extends ChangeNotifier {
     if (_scope.disposed) return;
     ++_scope.generation;
     queryBusy = false;
-    summaryBusy = false;
     detailBusy = false;
     _overview.stopWaiting();
     _file.clear();
@@ -231,30 +213,6 @@ final class ReportingController extends ChangeNotifier {
       queryError = ReportScope.message(e);
     } finally {
       if (_scope.current(generation)) queryBusy = false;
-      if (!_scope.disposed) notifyListeners();
-    }
-  }
-
-  /// General summary preserves every ReportRequest filter, including zone.
-  Future<void> loadSummary() async {
-    final selection = _selection;
-    if (selection == null || !_scope.allows('getReportSummary') || summaryBusy) return;
-    final generation = _scope.generation;
-    _summary = null;
-    summaryBusy = true;
-    summaryError = null;
-    notifyListeners();
-    if (!_scope.current(generation)) return;
-    try {
-      final result = await api.getReportSummary(body: selection);
-      if (!_scope.current(generation)) return;
-      _summary = checkedSummary(result, selection);
-    } catch (e) {
-      if (!_scope.current(generation)) return;
-      if (ReportScope.denied(e)) _resetState();
-      summaryError = ReportScope.message(e);
-    } finally {
-      if (_scope.current(generation)) summaryBusy = false;
       if (!_scope.disposed) notifyListeners();
     }
   }

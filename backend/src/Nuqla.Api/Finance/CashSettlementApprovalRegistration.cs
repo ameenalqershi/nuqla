@@ -56,7 +56,8 @@ public static class CashSettlementApprovalRegistration
             CashSettlementDraftService service,CancellationToken ct)=>
         {
             c.Response.Headers.CacheControl="no-store";
-            var settlement=await service.CollectAsync(Actor(c),id,c.Version(),RequestContracts.Decode<SettlementDecision>(body),ct);
+            var settlement=await service.CollectAsync(Actor(c),id,c.Version(),c.Request.Headers["Idempotency-Key"].ToString(),
+                RequestContracts.Decode<SettlementDecision>(body),ct);
             c.Response.Headers.ETag=$"\"{settlement.Version}\"";
             return Results.Ok(settlement);
         }).ForOperation("decideSettlement");
