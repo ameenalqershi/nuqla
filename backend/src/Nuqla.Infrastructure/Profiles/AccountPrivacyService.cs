@@ -57,7 +57,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
 
     public async Task<Profile> ConfirmPhoneAsync(AuthenticatedActor actor, PhoneChangeConfirmation request, long version, string key, CancellationToken ct)
     {
-        var phone = await CheckAsync(actor, AccountChallenge.PhoneChange, request.ChallengeId, request.Code, ct);
+        var phone = await CheckAsync(actor, AccountChallenge.PhoneChange, request.ChallengeId, request.Code, "confirmPhoneChange", key, ct);
         // The lock used by sign-in stops a new account from taking the number in between.
         return await commands.ExecuteAsync(actor.Id, "confirmPhoneChange", key, new { request.ChallengeId, version }, "otp-phone:" + phone, async () =>
         {
@@ -80,7 +80,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         if (request.ReasonCode is { } reason && !Reasons.Contains(reason, StringComparer.Ordinal) || notes is { Length: > 1000 })
             throw AppFault.Invalid("سبب الحذف غير صالح");
-        await CheckAsync(actor, AccountChallenge.Deletion, request.ChallengeId, request.Code, ct);
+        await CheckAsync(actor, AccountChallenge.Deletion, request.ChallengeId, request.Code, "requestDeletion", key, ct);
         return await commands.ExecuteAsync(actor.Id, "requestDeletion", key, new { request.ChallengeId, request.ReasonCode, notes },
             // The lock that gives this person a new trip.
             actor.Role == "captain" ? FleetTransaction.LockKey : TripBookingTransaction.LockKey(actor.Id), async () =>
@@ -185,13 +185,20 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         return new OtpChallenge(id, challenge.ExpiresAt, now.AddSeconds(60));
     }
 
-    /// <summary>Checks the code in its own transaction, so wrong guesses are counted even though the request fails.</summary>
-    private async Task<string> CheckAsync(AuthenticatedActor actor, string purpose, Guid id, string code, CancellationToken ct)
+    /// <summary>Checks the code in its own transaction, so wrong guesses are counted even though the request fails.
+    /// A used code passes only for the exact request that used it, sent again with the same key, whose stored
+    /// answer the idempotent command then returns; it can never be guessed at or used for anything else.</summary>
+    private async Task<string> CheckAsync(AuthenticatedActor actor, string purpose, Guid id, string code, string operation, string key,
+        CancellationToken ct)
     {
         if (actor.Role is not ("rider" or "captain")) throw AppFault.Forbidden();
         await using var tx = await work.BeginAsync("account-challenge:" + id, ct);
         var challenge = await db.Set<AccountChallenge>().SingleOrDefaultAsync(c => c.Id == id && c.ActorId == actor.Id && c.Purpose == purpose, ct);
-        if (challenge is null || !challenge.CanVerify(clock.GetUtcNow())) throw Invalid();
+        var now = clock.GetUtcNow();
+        if (challenge is null) throw Invalid();
+        if (!challenge.CanVerify(now) && !(challenge.CanAnswerAgain(now) &&
+            await db.IdempotencyRecords.AsNoTracking().AnyAsync(r => r.ActorId == actor.Id && r.OperationId == operation && r.Key == key, ct)))
+            throw Invalid();
         if (secrets.CheckCode(id, code, challenge.CodeHash)) return challenge.Phone;
         challenge.Attempt();
         await tx.CommitAsync(ct);

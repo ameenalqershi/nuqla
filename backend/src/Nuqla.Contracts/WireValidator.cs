@@ -30,6 +30,36 @@ public sealed class WireValidator
         Visit(schema, value, "$", errors);
         return errors;
     }
+    /// <summary>JSON Schema patterns follow ECMA-262, where <c>$</c> is the end of the text. In .NET it
+    /// also matches before a final line break, so "+967...\n" passed a phone pattern.</summary>
+    internal static string Ecma(string pattern)
+    {
+        var result = new System.Text.StringBuilder(pattern.Length + 4);
+        var inClass = false;
+        for (var i = 0; i < pattern.Length; i++)
+        {
+            var c = pattern[i];
+            if (c == '\\' && i + 1 < pattern.Length) { result.Append(pattern, i, 2); i++; continue; }
+            if (c == '[') inClass = true; else if (c == ']') inClass = false;
+            result.Append(c == '$' && !inClass ? "\\z" : c.ToString());
+        }
+        return result.ToString();
+    }
+
+    /// <summary>PostgreSQL text cannot hold U+0000, and UTF-8 cannot hold half of a surrogate pair.
+    /// Such text is refused here, as invalid input, before any service sees it.</summary>
+    public static bool Storable(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c == '\0') return false;
+            if (char.IsHighSurrogate(c)) { if (i + 1 >= text.Length || !char.IsLowSurrogate(text[++i])) return false; }
+            else if (char.IsLowSurrogate(c)) return false;
+        }
+        return true;
+    }
+
     private void Visit(JsonElement schema, JsonElement value, string path, List<string> errors)
     {
         void Fail(string code) => errors.Add(path + ": " + code);
@@ -71,8 +101,9 @@ public sealed class WireValidator
         else if (type == "string")
         {
             string text = value.GetString()!;
+            if (!Storable(text)) Fail("text");
             if (schema.TryGetProperty("enum", out var choices) && !choices.EnumerateArray().Any(x => x.GetString() == text)) Fail("enum");
-            if (schema.TryGetProperty("pattern", out var pattern) && !Regex.IsMatch(text, pattern.GetString()!, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) Fail("pattern");
+            if (schema.TryGetProperty("pattern", out var pattern) && !Regex.IsMatch(text, Ecma(pattern.GetString()!), RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) Fail("pattern");
             if (schema.TryGetProperty("minLength", out var min) && text.Length < min.GetInt32()) Fail("minLength");
             if (schema.TryGetProperty("maxLength", out var max) && text.Length > max.GetInt32()) Fail("maxLength");
             if (schema.TryGetProperty("format", out var format))
@@ -80,7 +111,7 @@ public sealed class WireValidator
                 switch (format.GetString())
                 {
                     case "uuid": if (!Guid.TryParseExact(text, "D", out _)) Fail("uuid"); break;
-                    case "date-time": if (!value.TryGetDateTimeOffset(out _) || !Regex.IsMatch(text, @"(?:Z|[+-]\d{2}:\d{2})$")) Fail("date-time"); break;
+                    case "date-time": if (!value.TryGetDateTimeOffset(out _) || !Regex.IsMatch(text, @"(?:Z|[+-]\d{2}:\d{2})\z")) Fail("date-time"); break;
                     case "uri": if (!Uri.TryCreate(text, UriKind.Absolute, out _)) Fail("uri"); break;
                 }
             }

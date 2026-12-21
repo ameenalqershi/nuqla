@@ -16,7 +16,7 @@ public sealed class Incident
         if (category is not (Sos or Accident or RouteDeviation or Other) || (reporterId is null) != (category == RouteDeviation) ||
             reporterId == Guid.Empty || tripId == Guid.Empty || (category == RouteDeviation && tripId is null) ||
             (reporterId is null) != (reporterRole is null) || reporterRole is not (null or "rider" or "captain") ||
-            (latitude is null) != (longitude is null) || latitude is < -90 or > 90 || longitude is < -180 or > 180)
+            (latitude is null) != (longitude is null) || !Place(latitude, longitude))
             throw new ArgumentException("Invalid incident.");
         Id = Guid.NewGuid();
         Category = category;
@@ -49,6 +49,7 @@ public sealed class Incident
     public void Repeat(double? latitude, double? longitude, DateTimeOffset now)
     {
         if (Status == IncidentStatus.Resolved) throw new InvalidOperationException("Incident is closed.");
+        if ((latitude is null) != (longitude is null) || !Place(latitude, longitude)) throw new ArgumentException("Invalid incident place.");
         if (latitude is not null && longitude is not null) { Latitude = latitude; Longitude = longitude; }
         Touch(now);
     }
@@ -61,13 +62,20 @@ public sealed class Incident
         Touch(now);
     }
 
+    /// <summary>Everything is checked before anything changes, so a refused decision leaves the report as it was.</summary>
     public void Decide(Guid staffId, bool resolve, string reason, string? notes, DateTimeOffset now)
     {
+        var checkedReason = Text(reason, 64);
+        var checkedNotes = notes is null ? null : Text(notes, 2000);
         Assign(staffId, now);
-        DecisionReason = Text(reason, 64);
-        DecisionNotes = notes is null ? null : Text(notes, 2000);
+        DecisionReason = checkedReason;
+        DecisionNotes = checkedNotes;
         if (resolve) Status = IncidentStatus.Resolved;
     }
+
+    private static bool Place(double? latitude, double? longitude) =>
+        latitude is null && longitude is null ||
+        latitude is { } lat && longitude is { } lon && double.IsFinite(lat) && double.IsFinite(lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180;
 
     private void Touch(DateTimeOffset now) { UpdatedAt = now > UpdatedAt ? now : UpdatedAt; Version++; }
 
