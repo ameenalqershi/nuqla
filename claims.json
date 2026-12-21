@@ -497,6 +497,7 @@
         "backend/src/Nuqla.Infrastructure/Finance",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/CaptainExpenseConfiguration.cs",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FinanceConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/IdempotencyKeys.cs",
         "backend/tests/Nuqla.IntegrationTests/Finance",
         "backend/tests/Nuqla.UnitTests/Finance",
         "backend/tests/Nuqla.UnitTests/Finance/CashSettlementRulesTests.cs",
