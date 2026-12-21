@@ -752,57 +752,6 @@ public sealed class FleetDutyPersistenceTests
     }
 
     [PostgresFact]
-    public async Task ScopedVehicleReadUsesCurrentCommittedRegistration()
-    {
-        var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");
-        Assert.False(string.IsNullOrWhiteSpace(raw));
-        var cs = new NpgsqlConnectionStringBuilder(raw);
-        Assert.EndsWith("_test", cs.Database ?? "", StringComparison.Ordinal);
-        var connection = cs.ConnectionString;
-        var ct = CancellationToken.None;
-        var category = new FleetCategory(Guid.NewGuid(), "Economy", 4, true, null);
-        var vehicle = new RegisteredVehicle(Guid.NewGuid(), Guid.NewGuid(), category,
-            "Make", "Model", "Plate", "White", 4, 2020);
-        var scope = new FleetVehicleScope(vehicle.Id, vehicle.CaptainId, Guid.NewGuid(), category.Id,
-            "pending", 1, 1, 1);
-        var authority = new ScopedFleetVehicleReaderTests.ScopeSource { Page = [scope], Current = scope };
-        var actor = new AuthenticatedActor(Guid.NewGuid(), Guid.NewGuid(), "control", ["cap-02.listVehicles"]);
-        var filter = new FleetVehicleFilter(scope.CityId, category.Id, "pending");
-        await using var db = Open(connection);
-        await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
-        db.AddRange(category, vehicle);
-        await db.SaveChangesAsync(ct);
-        try
-        {
-            var service = new ScopedFleetVehicleReader(new EfFleetCatalogStore(db), authority);
-            Assert.Equal(vehicle.Id, Assert.Single((await service.ListAsync(actor, filter, null, 25, ct)).Items).Id);
-            await using (var writer = Open(connection))
-            {
-                var current = await new EfFleetCatalogStore(writer).VehicleByIdAsync(vehicle.Id, ct);
-                Assert.NotNull(current);
-                current.Update(1, category, "Make", "Model", "Updated", "White", 4, 2020);
-                await writer.SaveChangesAsync(ct);
-            }
-            Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() =>
-                service.ListAsync(actor, filter, null, 25, ct))).Status);
-            var revised = scope with { VehicleVersion = 2, DetailsVersion = 2 };
-            authority.Page = [revised];
-            authority.Current = revised;
-            var result = Assert.Single((await service.ListAsync(actor, filter, null, 25, ct)).Items);
-            Assert.Equal("Updated", result.Plate);
-            Assert.Equal(2L, result.Version);
-        }
-        finally
-        {
-            await using var cleanup = new NpgsqlConnection(connection);
-            await cleanup.OpenAsync(ct);
-            using var builder = new NpgsqlCommandBuilder();
-            await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS " + builder.QuoteIdentifier(Schema) + " CASCADE", cleanup);
-            await command.ExecuteNonQueryAsync(ct);
-        }
-    }
-
-    [PostgresFact]
     public async Task CaptainCanClearHomewardAfterEligibilityRevocation()
     {
         var raw = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");

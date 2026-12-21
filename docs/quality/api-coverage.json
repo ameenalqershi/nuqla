@@ -1,10 +1,10 @@
 {
  "note": "Written by tools/verify-api-coverage.mjs from a full run of the backend integration tests. Do not edit by hand.",
  "summary": {
-  "operations": 193,
-  "complete": 193,
-  "needed": 705,
-  "met": 705
+  "operations": 188,
+  "complete": 188,
+  "needed": 691,
+  "met": 691
  },
  "operations": {
   "acceptOffer": [
@@ -389,13 +389,6 @@
    "forbidden",
    "missing"
   ],
-  "getMapContext": [
-   "success",
-   "unauthenticated",
-   "forbidden",
-   "invalid",
-   "missing"
-  ],
   "getPayment": [
    "success",
    "unauthenticated",
@@ -454,10 +447,6 @@
    "unauthenticated",
    "forbidden",
    "missing"
-  ],
-  "getReportSummary": [
-   "success",
-   "forbidden"
   ],
   "getRevenueReport": [
    "success",
@@ -601,13 +590,6 @@
    "forbidden",
    "invalid"
   ],
-  "listCaptainLocations": [
-   "success",
-   "unauthenticated",
-   "forbidden",
-   "invalid",
-   "conflict"
-  ],
   "listCaptains": [
    "success",
    "unauthenticated",
@@ -640,11 +622,6 @@
    "success",
    "unauthenticated",
    "forbidden"
-  ],
-  "listEvents": [
-   "success",
-   "forbidden",
-   "invalid"
   ],
   "listExpenses": [
    "success",
@@ -778,12 +755,6 @@
    "unauthenticated",
    "forbidden",
    "invalid"
-  ],
-  "listVehicles": [
-   "success",
-   "unauthenticated",
-   "forbidden",
-   "conflict"
   ],
   "listWithdrawals": [
    "success",

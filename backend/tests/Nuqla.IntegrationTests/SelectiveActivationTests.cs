@@ -73,7 +73,6 @@ public sealed class SelectiveActivationTests
             Assert.Null(sp.GetService<ISupportPushProvider>());
             Assert.Null(sp.GetService<IPrivateAttachmentStorage>());
             Assert.Null(sp.GetService<INoticeAudienceAuthority>());
-            Assert.Null(sp.GetService<ScopedFleetVehicleReader>());
             Assert.Null(sp.GetService<ScopedFleetCategoryCommand>());
             Assert.Null(sp.GetService<FleetVehicleReviewCommand>());
             Assert.Null(sp.GetService<ReportQueryService>());
