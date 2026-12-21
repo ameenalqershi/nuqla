@@ -85,16 +85,6 @@
       "claimedAt": "2026-12-14T21:35:47.424Z"
     },
     {
-      "issue": 7,
-      "agent": "cus02-agent3-20261215-0027",
-      "paths": [
-        "backend/src/Nuqla.Domain/Places/SavedLocation.cs",
-        "backend/tests/Nuqla.IntegrationTests/PlacesRuntimeTests.cs",
-        "backend/tests/Nuqla.UnitTests/Places/SavedLocationTests.cs"
-      ],
-      "claimedAt": "2026-12-14T21:30:08.873Z"
-    },
-    {
       "issue": 8,
       "agent": "nuqla-claude-captain-review-20261216",
       "paths": [
