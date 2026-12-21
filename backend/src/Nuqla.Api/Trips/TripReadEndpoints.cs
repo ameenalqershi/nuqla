@@ -61,7 +61,8 @@ public static class TripReadEndpoints
         app.MapPost("/api/v1/trips/{id:guid}/contact",async(Guid id,HttpContext c,System.Text.Json.JsonElement body,TripContactService service,CancellationToken ct)=>
         {
             c.Response.Headers.CacheControl="no-store";
-            return Results.Ok(await service.OpenAsync(Actor(c),id,RequestContracts.Decode<ContactTarget>(body),ct));
+            return Results.Ok(await service.OpenAsync(Actor(c),id,c.Request.Headers["Idempotency-Key"].ToString(),
+                RequestContracts.Decode<ContactTarget>(body),ct));
         }).ForOperation("createTripContact");
     }
 }

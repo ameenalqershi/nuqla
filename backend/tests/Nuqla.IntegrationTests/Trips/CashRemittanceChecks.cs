@@ -28,10 +28,13 @@ internal static class CashRemittanceChecks
         const string permission="fin-01.decideSettlement";
         var service=new CashSettlementDraftService(check,clock,policy);
         var paid=new SettlementDecision("approve",CollectionMethod:"transfer",ExternalReference:"TRX-90017");
-        async Task Refused(int status,AuthenticatedActor actor,long version,SettlementDecision request)
+        static string Key()=>Guid.NewGuid().ToString("N");
+        async Task<AppFault> Refused(int status,AuthenticatedActor actor,long version,SettlementDecision request,string? key="new")
         {
-            Assert.Equal(status,(await Assert.ThrowsAsync<AppFault>(()=>service.CollectAsync(actor,approved.Id,version,request,default))).Status);
+            var fault=await Assert.ThrowsAsync<AppFault>(()=>service.CollectAsync(actor,approved.Id,version,key=="new"?Key():key,request,default));
+            Assert.Equal(status,fault.Status);
             check.ChangeTracker.Clear();
+            return fault;
         }
 
         // Neither the captain nor staff without the permission and this settlement may record it.
@@ -47,7 +50,7 @@ internal static class CashRemittanceChecks
         await Refused(400,actor,2,paid with{Decision="reject"});
         await Refused(400,actor,2,paid with{CollectionMethod=null});
         await Refused(400,actor,2,paid with{ExternalReference="  1 "});
-        Assert.InRange((await Assert.ThrowsAsync<AppFault>(()=>service.CollectAsync(actor,approved.Id,1,paid,default))).Status,409,412);
+        Assert.InRange((await Assert.ThrowsAsync<AppFault>(()=>service.CollectAsync(actor,approved.Id,1,Key(),paid,default))).Status,409,412);
         Assert.Empty(await check.Set<CashRemittance>().AsNoTracking().ToListAsync());
 
         Assert.Equal(approved,Assert.Single((await service.ListAsync(captain,null,5,"unpaid",null,default)).Items));
@@ -81,13 +84,20 @@ internal static class CashRemittanceChecks
         await Hand(issuer);
         Assert.Contains("عمولات",(await Assert.ThrowsAsync<AppFault>(Leave)).Message);
 
-        // Two people pressing at once record one payment.
-        async Task<Settlement> Collect()
+        // A request without a valid key changes nothing.
+        foreach(var bad in new string?[]{null,"","   ","short-key","with a space inside it","\u0627\u0644\u0645\u0641\u062a\u0627\u062d-\u0627\u0644\u0639\u0631\u0628\u064a-\u0637\u0648\u064a\u0644",new string('k',129)})
+            Assert.Equal("validation_failed",(await Refused(400,actor,2,paid,bad)).Code);
+        Assert.Empty(await check.Set<CashRemittance>().AsNoTracking().ToListAsync());
+        Assert.Empty(await check.IdempotencyRecords.AsNoTracking().Where(r=>r.OperationId=="decideSettlement").ToListAsync());
+
+        // The same request sent twice at once, as a phone does when the network drops, records one payment.
+        var once=Key();
+        async Task<Settlement> Collect(string key)
         {
             await using var db=open();
-            return await new CashSettlementDraftService(db,clock,policy).CollectAsync(actor,approved.Id,2,paid,default);
+            return await new CashSettlementDraftService(db,clock,policy).CollectAsync(actor,approved.Id,2,key,paid,default);
         }
-        var both=await Task.WhenAll(Collect(),Collect());
+        var both=await Task.WhenAll(Collect(once),Collect(once));
         Assert.Equal(both[0],both[1]);
         Assert.Equal("paid",both[0].Status);Assert.Equal(3,both[0].Version);
         Assert.Equal("transfer",both[0].CollectionMethod);Assert.Equal("TRX-90017",both[0].ExternalReference);
@@ -96,6 +106,15 @@ internal static class CashRemittanceChecks
         Assert.Equal(approved.Commission.MinorUnits,row.AmountMinor);Assert.Equal(staff.Id,row.RecordedBy);
         Assert.Equal(1,await check.Set<AuditEntry>().CountAsync(a=>a.Action=="settlement.collect"&&a.ResourceId==approved.Id));
         await Refused(409,actor,2,paid with{ExternalReference="TRX-OTHER"});
+        // The key of a payment answers that payment again, never other data, and records nothing more.
+        Assert.Equal("idempotency_conflict",(await Refused(409,actor,2,paid with{ExternalReference="TRX-OTHER"},once)).Code);
+        Assert.Equal("idempotency_conflict",(await Refused(409,actor,2,paid with{CollectionMethod="office"},once)).Code);
+        Assert.Equal(both[0],await Collect(once));
+        // Another member of staff cannot use it to read the payment.
+        await Refused(403,staff,2,paid,once);
+        Assert.Single(await check.Set<CashRemittance>().AsNoTracking().ToListAsync());
+        Assert.Equal(1,await check.Set<AuditEntry>().CountAsync(a=>a.Action=="settlement.collect"&&a.ResourceId==approved.Id));
+        Assert.Single(await check.IdempotencyRecords.AsNoTracking().Where(r=>r.OperationId=="decideSettlement").ToListAsync());
 
         Assert.NotEqual(Guid.Empty,(await Leave()).ChallengeId);
         await Hand(captain.Id);
