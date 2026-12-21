@@ -703,17 +703,6 @@
         "tools/test-agent-claims.mjs"
       ],
       "claimedAt": "2026-12-14T22:16:44.587Z"
-    },
-    {
-      "issue": 112,
-      "agent": "codex-adversarial-state-20261221",
-      "paths": [
-        ".github/workflows/adversarial-state.yml",
-        "backend/tests/Nuqla.IntegrationTests/AdversarialState",
-        "backend/tests/Nuqla.UnitTests/AdversarialState",
-        "docs/quality/adversarial-state-20261221.md"
-      ],
-      "claimedAt": "2026-12-21T19:53:40.444Z"
     }
   ]
 }
