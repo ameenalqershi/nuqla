@@ -181,10 +181,13 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
 
     /// <summary>Records that the captain paid the commission of an approved settlement. The
     /// same entry sent twice is answered once; a different one is refused.</summary>
-    public async Task<Settlement> CollectAsync(AuthenticatedActor actor,Guid id,long version,SettlementDecision request,CancellationToken ct)
+    /// <summary>Records that the captain paid an approved settlement. The same key sent again returns
+    /// the first answer and records nothing more; the same key with other data is refused.</summary>
+    public async Task<Settlement> CollectAsync(AuthenticatedActor actor,Guid id,long version,string? key,SettlementDecision request,CancellationToken ct)
     {
-        const string permission="fin-01.decideSettlement";
+        const string permission="fin-01.decideSettlement",operation="decideSettlement";
         if(actor.Role!="control"||actor.Id==Guid.Empty||actor.SessionId==Guid.Empty)throw AppFault.Forbidden();
+        key=IdempotencyKeys.Require(key);
         var reference=request.ExternalReference?.Trim();
         if(id==Guid.Empty||request.Decision!="approve"||request.ReasonCode is not null||request.PayoutMethodId is not null||
             request.CollectionMethod is not ("transfer" or "wallet" or "office")||!CashRemittance.IsReference(reference))
@@ -194,6 +197,11 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         await FinanceLock(ct);
         var session=await ScopedCashFinanceRead.SessionAsync(db,clock,actor,permission,ct);
         await new PostgresResourceAuthorization(db,clock).RequireAsync(actor,permission,"settlement",id,ct);
+        var hash=IdempotencyKeys.Hash(new{id,version,request.Decision,request.CollectionMethod,ExternalReference=reference});
+        var saved=await db.IdempotencyRecords.AsNoTracking().SingleOrDefaultAsync(r=>r.ActorId==actor.Id&&r.OperationId==operation&&r.Key==key,ct);
+        if(saved is not null)
+            return saved.RequestHash==hash?System.Text.Json.JsonSerializer.Deserialize<Settlement>(saved.ResponseJson,ContractJson.CreateOptions())!
+                :throw IdempotencyKeys.Reused();
         var draft=await db.Set<CashSettlementDraft>().AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id,ct)??throw AppFault.Missing();
         var before=await ProjectAsync(draft,ct);
         if(before.Status=="paid")
@@ -211,6 +219,9 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         await new SettlementNotice(db).PaidAsync(draft,now,ct);
         await db.SaveChangesAsync(ct);
         var result=await ProjectAsync(draft,ct);
+        db.IdempotencyRecords.Add(new IdempotencyRecord(actor.Id,operation,key,hash,200,
+            System.Text.Json.JsonSerializer.Serialize(result,ContractJson.CreateOptions()),now,now.AddDays(30)));
+        await db.SaveChangesAsync(ct);
         ScopedCashFinanceRead.Check(clock,session);
         await tx.CommitAsync(ct);
         return result;
