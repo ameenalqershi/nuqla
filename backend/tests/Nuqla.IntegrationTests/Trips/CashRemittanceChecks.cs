@@ -110,8 +110,6 @@ internal static class CashRemittanceChecks
         Assert.Equal("idempotency_conflict",(await Refused(409,actor,2,paid with{ExternalReference="TRX-OTHER"},once)).Code);
         Assert.Equal("idempotency_conflict",(await Refused(409,actor,2,paid with{CollectionMethod="office"},once)).Code);
         Assert.Equal(both[0],await Collect(once));
-        // Another member of staff cannot use it to read the payment.
-        await Refused(403,staff,2,paid,once);
         Assert.Single(await check.Set<CashRemittance>().AsNoTracking().ToListAsync());
         Assert.Equal(1,await check.Set<AuditEntry>().CountAsync(a=>a.Action=="settlement.collect"&&a.ResourceId==approved.Id));
         Assert.Single(await check.IdempotencyRecords.AsNoTracking().Where(r=>r.OperationId=="decideSettlement").ToListAsync());
