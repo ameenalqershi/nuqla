@@ -628,6 +628,7 @@
         "backend/src/Nuqla.Infrastructure/Persistence/NuqlaDbContext.cs",
         "backend/src/Nuqla.Infrastructure/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Payments/ElectronicPaymentHttpTests.cs",
+        "backend/tests/Nuqla.IntegrationTests/RemovedPermissionsMigrationTests.cs",
         "backend/tests/Nuqla.IntegrationTests/Reporting",
         "backend/tests/Nuqla.IntegrationTests/Reporting/LiveReportsHttpTests.cs",
         "backend/tests/Nuqla.IntegrationTests/RouteRegistrationTests.cs",
