@@ -38,8 +38,6 @@ public static class ReportingEndpoints
                 "getCaptainReport" => typeof(OperationalReportService),
                 "getRiderReport" => typeof(OperationalReportService),
                 "getDashboard" => typeof(DashboardReportService),
-                "listEvents" => typeof(DashboardReportService),
-                "getReportSummary" => typeof(DashboardReportService),
                 "getDemandForecast" => typeof(DashboardReportService),
                 "getAnalyticsSummary" => typeof(DashboardReportService),
                 "createExport" => typeof(ReportExportService),
@@ -69,7 +67,7 @@ public static class ReportingEndpoints
     public static void MapOperationalReports(this IEndpointRouteBuilder app) =>
         app.MapReportingOperations("getRevenueReport", "getPaymentReport", "getCaptainReport", "getRiderReport");
     public static void MapReportingDashboard(this IEndpointRouteBuilder app) =>
-        app.MapReportingOperations("getDashboard", "listEvents", "getReportSummary", "getDemandForecast", "getAnalyticsSummary");
+        app.MapReportingOperations("getDashboard", "getDemandForecast", "getAnalyticsSummary");
     public static void MapReportingExports(this IEndpointRouteBuilder app) =>
         app.MapReportingOperations("createExport", "getExport");
 
@@ -116,17 +114,6 @@ public static class ReportingEndpoints
             case "getDashboard":
                 app.MapGet("/api/v1/dashboard", async (HttpContext c, DashboardReportService service, CancellationToken ct) =>
                     Results.Ok(await service.DashboardAsync(Actor(c), ct))).ForOperation("getDashboard").WithMetadata(new ReportingOperation(operation));
-                break;
-            case "listEvents":
-                app.MapGet("/api/v1/events", async (HttpContext c, DashboardReportService service,
-                    string? cursor, int? limit, CancellationToken ct) =>
-                    Results.Ok(await service.EventsAsync(Actor(c), cursor, limit ?? 25, ct))).ForOperation("listEvents").WithMetadata(new ReportingOperation(operation));
-                break;
-            case "getReportSummary":
-                app.MapPost("/api/v1/reports/summary", async (JsonElement body, HttpContext c,
-                    DashboardReportService service, CancellationToken ct) =>
-                    Results.Ok(await service.SummaryAsync(Actor(c), RequestContracts.Decode<ReportRequest>(body), ct)))
-                    .ForOperation("getReportSummary").WithMetadata(new ReportingOperation(operation));
                 break;
             case "getDemandForecast":
                 app.MapGet("/api/v1/demand-forecast", async (HttpContext c, DashboardReportService service,

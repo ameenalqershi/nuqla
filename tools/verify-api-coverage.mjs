@@ -37,9 +37,6 @@ const exempt = {
     'reviewDocument', 'reviewVehicle', 'updateCategory', 'updatePricing'].map(id => [id, hiddenIds])),
 };
 exempt.missing.revokeShare = 'stopping a share answers 204 whatever the trip: a captain who left the trip may still stop a link they made';
-const unserved = 'not served: only MapReportingDashboard maps it, and the deployed API does not call it';
-exempt.unauthenticated = { getReportSummary: unserved, listEvents: unserved };
-exempt.invalid = { getReportSummary: unserved };
 
 const operations = new Map();
 for (const [path, methods] of Object.entries(spec.paths)) {

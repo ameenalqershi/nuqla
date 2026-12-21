@@ -139,9 +139,7 @@ public sealed class ReportingCompositionTests
         public Task<OperationalReportSnapshot<RiderFacts>?> RidersAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor,CancellationToken ct)=>throw new NotSupportedException();
         public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
         public Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor,Guid? cityId,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct)=>throw new NotSupportedException();
         public Task<bool> IsCurrentAsync(AuthenticatedActor actor,string operation,Guid? cityId,CancellationToken ct)=>throw new NotSupportedException();
         public Task<bool> IsOperationalSnapshotCurrentAsync(AuthenticatedActor actor,OperationalReportFence fence,CancellationToken ct)=>throw new NotSupportedException();
         public Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor,ReportCompositeFence fence,CancellationToken ct)=>throw new NotSupportedException();

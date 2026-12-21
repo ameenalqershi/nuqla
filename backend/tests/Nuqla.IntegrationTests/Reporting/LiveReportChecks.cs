@@ -45,7 +45,7 @@ internal static class LiveReportChecks
         var identity = new ReportIdentityAuthority(read, clock);
         var source = new LiveReportSource(read, clock, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, identity);
         var scope = new ReportSessionScope(identity, source);
-        var boards = new DashboardReportService(source, scope, clock, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
+        var boards = new DashboardReportService(source, clock, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
         var operational = new OperationalReportService(source, scope);
         var filter = new ReportFilter(booked.AddHours(-1), now.AddSeconds(1));
 
@@ -93,7 +93,7 @@ internal static class LiveReportChecks
             await ahead.Set<LoginSession>().Where(s => s.Id == session.Id).ExecuteUpdateAsync(x => x.SetProperty(s => s.AccessExpiresAt, now.AddDays(8)));
             var who = new ReportIdentityAuthority(ahead, later);
             var future = new LiveReportSource(ahead, later, new(TimeZoneInfo.FindSystemTimeZoneById("Asia/Aden"), TimeSpan.FromMinutes(1)), places, who);
-            var forecasts = new DashboardReportService(future, new ReportSessionScope(who, future), later, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
+            var forecasts = new DashboardReportService(future, later, new(4, 2, 5000, 10000, TimeSpan.FromMinutes(1)));
             var forecast = await forecasts.ForecastAsync(actor, null, default);
             var hour = new DateTimeOffset(booked.UtcTicks - booked.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero);
             var busiest = forecast.ForecastZones.Single(z => z.Demand == "high");

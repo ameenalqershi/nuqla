@@ -75,7 +75,7 @@ public sealed class FleetReportingCompositionTests
         {
             var map=new FleetReportingAggregateService(Authority,Time,TimeSpan.FromSeconds(30),100);
             Source=new Source(map,Authority,Time);
-            Service=new(Source,new UnusedScope(),Time,new ForecastPolicy(2,2,5000,15000,TimeSpan.FromMinutes(2)));
+            Service=new(Source,Time,new ForecastPolicy(2,2,5000,15000,TimeSpan.FromMinutes(2)));
         }
     }
 
@@ -156,13 +156,6 @@ public sealed class FleetReportingCompositionTests
             return true;
         }
         public Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor,Guid? cityId,DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<ReportSummary?> SummaryAsync(AuthenticatedActor actor,ReportSelection selection,CancellationToken ct)=>throw new NotSupportedException();
-        public Task<IReadOnlyList<LiveEvent>?> EventsAsync(AuthenticatedActor actor,long after,int take,CancellationToken ct)=>throw new NotSupportedException();
     }
 
-    private sealed class UnusedScope:IReportScope
-    {
-        public Task<bool> AllowsAsync(AuthenticatedActor actor,string operation,ReportSelection selection,CancellationToken ct)=>
-            throw new NotSupportedException();
-    }
 }
