@@ -33,9 +33,9 @@ public sealed class RemovedPermissionsMigrationTests
             await db.GetService<IMigrator>().MigrateAsync(previous);
             var now = new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero);
             string[] kept = ["adm-01.getDashboard", "cus-02.listCities", "map-01.getFleetSnapshot"];
-            var staff = new UserAccount(Guid.NewGuid(), "admin:removed-permissions", "control", now);
+            var staff = new UserAccount(Guid.NewGuid(), "admin:rm-perm", "control", now);
             staff.SetPermissions([.. kept, .. RemoveUnservedPermissions.Removed]);
-            var other = new UserAccount(Guid.NewGuid(), "admin:untouched", "control", now);
+            var other = new UserAccount(Guid.NewGuid(), "admin:kept-perm", "control", now);
             other.SetPermissions(kept);
             var role = new StaffRoleRecord(Guid.NewGuid(), 1, "مشرف", "إدارة", false, [.. kept, "adm-01.getReportSummary", "map-01.getMapContext"]);
             db.AddRange(staff, other, role);
