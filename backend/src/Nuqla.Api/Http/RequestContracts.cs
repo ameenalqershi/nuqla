@@ -22,6 +22,21 @@ public static class RequestContracts
             throw new AppFault(400, "validation_failed", "يلزم إرسال إصدار البيانات في If-Match");
         return version;
     }
+    public const string KeyMessage = "يلزم مفتاح طلب صالح لمنع تكرار العملية";
+
+    /// <summary>The headers an operation's contract requires: If-Match as <see cref="Version"/> reads it, and one
+    /// Idempotency-Key of 16 to 128 visible ASCII characters, as the idempotent command stores it.</summary>
+    public static void RequireHeaders(HttpContext context, IReadOnlyCollection<string> headers)
+    {
+        if (headers.Contains("If-Match")) context.Version();
+        if (headers.Contains("Idempotency-Key"))
+        {
+            var values = context.Request.Headers["Idempotency-Key"];
+            if (values.Count != 1 || values[0] is not { } key || key.Length is < 16 or > 128 || key.Any(c => c is < '!' or > '~'))
+                throw new AppFault(400, "validation_failed", KeyMessage);
+        }
+    }
+
     public static IResult Versioned(this HttpContext context, Profile profile)
     { context.Response.Headers.ETag = "\"" + profile.Version + "\""; return Results.Ok(profile); }
 }
