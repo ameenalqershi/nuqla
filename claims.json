@@ -649,8 +649,10 @@
         "tools/audit-screen-contracts.mjs",
         "tools/bind-screens.mjs",
         "tools/finalize-screen-contracts.mjs",
+        "tools/review-screen-values.mjs",
         "tools/verify-api-coverage.mjs",
-        "tools/verify-contracts.mjs"
+        "tools/verify-contracts.mjs",
+        "tools/verify-live-screens.mjs"
       ],
       "claimedAt": "2026-12-13T04:39:54.411Z"
     },
