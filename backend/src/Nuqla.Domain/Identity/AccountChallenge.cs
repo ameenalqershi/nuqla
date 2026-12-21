@@ -22,7 +22,11 @@ public sealed class AccountChallenge
     public DateTimeOffset ExpiresAt { get; private set; }
     public int Attempts { get; private set; }
     public bool Consumed { get; private set; }
-    public bool CanVerify(DateTimeOffset now) => Attempts < 5 && now < ExpiresAt;
+    public bool CanVerify(DateTimeOffset now) => !Consumed && Live(now);
+    /// <summary>A used code still answers the exact request that used it, repeated with the same
+    /// idempotency key, so a lost response can be read again. It never starts anything new.</summary>
+    public bool CanAnswerAgain(DateTimeOffset now) => Consumed && Live(now);
+    private bool Live(DateTimeOffset now) => Attempts < 5 && CreatedAt <= now && now < ExpiresAt;
     public void Attempt() => Attempts++;
     public void Consume() => Consumed = true;
 }

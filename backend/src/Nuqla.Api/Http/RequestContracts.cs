@@ -12,8 +12,13 @@ public static class RequestContracts
     public static Guid ActorId(this HttpContext context) => Guid.Parse(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     public static long Version(this HttpContext context)
     {
-        var value = context.Request.Headers.IfMatch.ToString().Trim('"');
-        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version < 1)
+        // One value: the version alone, or as one strong entity tag ("7"). Anything else is refused,
+        // so a damaged header can never be read as some version.
+        var values = context.Request.Headers.IfMatch;
+        var value = values.Count == 1 ? values[0]!.Trim(' ', '\t') : "";
+        if (value.Length >= 2 && value[0] == '"' && value[^1] == '"') value = value[1..^1];
+        if (value.Length is 0 or > 19 || !value.All(char.IsAsciiDigit) ||
+            !long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version < 1)
             throw new AppFault(400, "validation_failed", "يلزم إرسال إصدار البيانات في If-Match");
         return version;
     }

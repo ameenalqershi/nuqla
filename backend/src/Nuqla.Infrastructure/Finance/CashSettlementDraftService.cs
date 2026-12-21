@@ -54,9 +54,20 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             await db.Set<CaptainEarning>().AnyAsync(e=>ids.Contains(e.TripId),ct))
             throw Conflict();
         var target=await settings.GoalAsync(goal,week,from,ct);
-        var draft=new CashSettlementDraft(captain,policy.Id,policy.Version,from,to,Persisted(clock.GetUtcNow()),
-            rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count,
-            rows.Sum(t=>t.AppliedDiscountMinor),target?.Earned(from,to,rows.Count)??0);
+        CashSettlementDraft draft;
+        // Sums are checked and the draft refuses an amount that does not fit; neither may wrap into a debt the other way.
+        try
+        {
+            draft=new CashSettlementDraft(captain,policy.Id,policy.Version,from,to,Persisted(clock.GetUtcNow()),
+                rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count,
+                rows.Sum(t=>t.AppliedDiscountMinor),target?.Earned(from,to,rows.Count)??0);
+            // What the company owes is shown and paid as the amount's negation, which long.MinValue does not have.
+            if(draft.DueMinor==long.MinValue)throw new OverflowException();
+        }
+        catch(Exception e) when (e is OverflowException or ArgumentException)
+        {
+            throw new AppFault(409,"state_conflict","مبالغ فترة التسوية خارج النطاق المسموح؛ راجعها مع الإدارة المالية");
+        }
         db.Add(draft);
         foreach(var trip in rows)
             db.Add(new CashSettlementLine(draft,trip.Id,captain,trip.FinalFareMinor!.Value,

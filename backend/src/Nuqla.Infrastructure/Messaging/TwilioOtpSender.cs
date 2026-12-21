@@ -12,8 +12,8 @@ public sealed record TwilioOptions(string AccountSid, string AuthToken, string S
 {
     public void Validate()
     {
-        if (!Regex.IsMatch(AccountSid, "^AC[0-9a-fA-F]{32}$") || AuthToken.Length is < 16 or > 128 ||
-            !Regex.IsMatch(Sender, @"^(\+[1-9][0-9]{7,14}|MG[0-9a-fA-F]{32}|(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11})$"))
+        if (!Regex.IsMatch(AccountSid, @"\AAC[0-9a-fA-F]{32}\z") || AuthToken.Length is < 16 or > 128 ||
+            !Regex.IsMatch(Sender, @"\A(\+[1-9][0-9]{7,14}|MG[0-9a-fA-F]{32}|(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11})\z"))
             throw new InvalidOperationException("Complete Twilio SMS configuration required (Sms:Twilio).");
     }
     public override string ToString() => "Twilio";
