@@ -78,8 +78,11 @@ public sealed class SerialSchemaMigrationTests
                 category.Id, 1, 1000, 60, false, tariff, Now, TimeSpan.FromMinutes(5));
             var ticket = new SupportTicket(rider.Id, TicketRequesterRole.Rider, "Preserved ticket", "general", "prior", Now);
             var export = new ReportExport(reviewer.Id, new("trips", Now.AddDays(-1), Now), "csv");
-            db.AddRange(captain, rider, reviewer, session, category, vehicle, tariff, quote, ticket, export);
+            db.AddRange(captain, rider, reviewer, session, category, vehicle, tariff, quote, ticket);
             await db.SaveChangesAsync();
+            // The export row is written in the historical shape: ready_at came later (#117).
+            var selection = System.Text.Json.JsonSerializer.Serialize(export.Selection);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO reporting.exports (id, owner_id, format, status, selection) VALUES ({export.Id}, {reviewer.Id}, 'csv', 'Queued', {selection}::jsonb)");
 
             // Capture every existing application table, including empty tables,
             // by a deterministic JSON representation. Migration history and
@@ -158,6 +161,7 @@ public sealed class SerialSchemaMigrationTests
             db.ChangeTracker.Clear();
             Assert.Empty(await db.Set<DocumentReview>().ToListAsync());
             Assert.Empty(await db.Set<ReviewDecisionRecord>().ToListAsync());
+            Assert.Null((await db.Set<ReportExport>().AsNoTracking().SingleAsync(x => x.Id == export.Id)).ReadyAt);
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         }
         finally
@@ -503,7 +507,9 @@ public sealed class SerialSchemaMigrationTests
         {
             if (historicalTripShape && schema == "trips" && (name == "start_challenges" || name == "cancellation_quotes" || name == "trip_meters" || name == "assignment_presentation" || name == "participant_ratings" || name == "assignment_releases")) continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
-            var row = historicalTripShape && schema == "trips" && name == "trips"
+            // ready_at was added after every historical baseline (#117); a queued export keeps it null, asserted apart.
+            var row = schema == "reporting" && name == "exports" ? "(to_jsonb(t) - 'ready_at')" :
+                historicalTripShape && schema == "trips" && name == "trips"
                 ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor','FareBasis','DiscountMinor','CashConfirmedAt','CashConfirmationKeyHash','CashConfirmationRequestVersion','CancellationQuoteId','CancellationReasonCode','CancelledAt','NoShowPolicyId','NoShowPolicyVersion','NoShowWaitSeconds','NoShowRadiusMeters','NoShowObservedAt','NoShowSequence','NoShowLatitude','NoShowLongitude','NoShowAccuracyMeters'])" : "to_jsonb(t)";
             await using var cmd = new NpgsqlCommand(
                 $"SELECT COALESCE(jsonb_agg({row} ORDER BY {row}::text), '[]'::jsonb)::text FROM {table} t",conn);
