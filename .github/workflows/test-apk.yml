@@ -63,7 +63,7 @@ jobs:
           # Release lint needs more class memory than the default build daemon has (Metaspace).
           sed -i '/^org.gradle.jvmargs=/d' android/gradle.properties
           echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError' >> android/gradle.properties
-          flutter build apk --release --target-platform android-arm64 --dart-define-from-file="$RUNNER_TEMP/defines.json"
+          flutter build apk --release --target-platform android-arm,android-arm64 --dart-define-from-file="$RUNNER_TEMP/defines.json"
           mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/nuqla-${{ matrix.app }}.apk"
       - uses: actions/upload-artifact@v4
         with:
