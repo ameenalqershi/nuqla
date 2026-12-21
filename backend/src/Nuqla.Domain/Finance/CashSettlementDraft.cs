@@ -20,8 +20,9 @@ public sealed class CashSettlementDraft
     public long DiscountMinor {get;private set;}
     /// <summary>The weekly goal reward, earned when the week's trips reached the goal.</summary>
     public long BonusMinor {get;private set;}
-    /// <summary>What the captain owes the company; negative when the company owes the captain.</summary>
-    public long DueMinor=>CommissionMinor-DiscountMinor-BonusMinor;
+    /// <summary>What the captain owes the company; negative when the company owes the captain.
+    /// The constructor proves it fits, so it is never computed with a wrapped sign.</summary>
+    public long DueMinor=>checked(CommissionMinor-DiscountMinor-BonusMinor);
     public int TripCount {get;private set;}
 
     public CashSettlementDraft(Guid captain,Guid policy,long policyVersion,DateTimeOffset from,DateTimeOffset to,
@@ -30,6 +31,10 @@ public sealed class CashSettlementDraft
         if(captain==Guid.Empty||policy==Guid.Empty||policyVersion<1||from>=to||to>now||
             to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||discount<0||discount>gross||bonus<0||count is <1 or >10000)
             throw new ArgumentException("Explicit closed cash settlement period and valid totals required.");
+        // Neither side may owe more than a long can hold; a wrapped amount would reverse who pays whom.
+        var due=(System.Numerics.BigInteger)commission-discount-bonus;
+        if(due<long.MinValue||due>long.MaxValue)
+            throw new ArgumentException("The settlement amount is out of range.");
         Id=Guid.NewGuid();CaptainId=captain;PolicyId=policy;PolicyVersion=policyVersion;
         PeriodFrom=from;PeriodTo=to;CreatedAt=now;GrossMinor=gross;CommissionMinor=commission;
         NetMinor=gross-commission;DiscountMinor=discount;BonusMinor=bonus;TripCount=count;

@@ -43,12 +43,12 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         }
         if (await db.Set<TopUp>().SingleOrDefaultAsync(t => t.Id == id, ct) is { } topUp)
         {
-            topUp.Finish(failure, now);
+            topUp.Finish(failure, now < topUp.UpdatedAt ? topUp.UpdatedAt : now);
             if (failure is null) await wallet.PostAsync(WalletPostingKind.Funding, id, topUp.RiderId, topUp.AmountMinor, ct);
         }
         else if (await db.Set<PayoutRequest>().SingleOrDefaultAsync(p => p.Id == id, ct) is { } payout)
         {
-            payout.Finish(failure, now);
+            payout.Finish(failure, now < payout.UpdatedAt ? payout.UpdatedAt : now);
             await wallet.PostAsync(failure is null ? WalletPostingKind.Payout : WalletPostingKind.Release, id, payout.CaptainId, payout.AmountMinor, ct);
             await (failure is null
                 ? NotifyAsync(payout.CaptainId, "حُولت أرباحك", "اكتمل طلب السحب. افتح طلبات السحب للتفاصيل.", "Withdrawal paid", "Your withdrawal was completed. Open withdrawals for details.", ct)
@@ -73,7 +73,7 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         if (operation.Kind == PaymentKind.Refund)
         {
             var request = await db.Set<RefundRequest>().SingleAsync(r => r.Id == operation.ReferenceId, ct);
-            request.Finish(succeeded, now);
+            request.Finish(succeeded, now < request.UpdatedAt ? request.UpdatedAt : now);
             if (succeeded && operation.ProviderId == WalletProvider)
                 await wallet.PostAsync(WalletPostingKind.Refund, operation.Id, operation.RiderId, operation.AmountMinor, ct);
             if (succeeded) await NotifyAsync(operation.RiderId, "اكتمل الاسترداد", "أُعيد إليك مبلغ من رحلة سابقة. افتح المحفظة للتفاصيل.", "Refund completed", "An amount from a past trip was returned to you. Open your wallet for details.", ct);
