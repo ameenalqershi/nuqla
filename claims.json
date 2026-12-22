@@ -758,7 +758,8 @@
       "issue": 128,
       "agent": "nuqla-claude-manual-20261222",
       "paths": [
-        "docs/quality/manual-screen-testing.ar.md"
+        "docs/quality/manual-screen-testing.ar.md",
+        "packages/nuqla_live_tests/test/support/journeys.dart"
       ],
       "claimedAt": "2026-12-22T11:13:05.198Z"
     }
