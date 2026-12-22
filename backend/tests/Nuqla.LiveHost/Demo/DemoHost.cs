@@ -215,6 +215,15 @@ internal static class DemoHost
                 services.Configure<LoggerFilterOptions>(log => { log.Rules.Clear(); log.MinLevel = clock is null ? LogLevel.Warning : LogLevel.Error; });
                 services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside)));
                 if (clock is not null) services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                // The owner's test server only: one known sign-in code (see DemoFixedCode).
+                if (clock is null && Environment.GetEnvironmentVariable("NUQLA_DEMO_FIXED_CODE") is { } fixedCode)
+                {
+                    if (!DemoFixedCode.Valid(fixedCode)) throw new InvalidOperationException("NUQLA_DEMO_FIXED_CODE must be six digits.");
+                    var secrets = services.Single(d => d.ServiceType == typeof(ISecretService));
+                    services.Remove(secrets);
+                    services.AddScoped(secrets.ImplementationType!);
+                    services.AddScoped<ISecretService>(s => new DemoFixedCode((ISecretService)s.GetRequiredService(secrets.ImplementationType!), fixedCode));
+                }
                 // The limits count real minutes and real addresses. A month of people arrives here in minutes from one program.
                 services.RemoveAll<Microsoft.Extensions.Options.IConfigureOptions<RateLimiterOptions>>();
                 services.Configure<RateLimiterOptions>(limits =>
