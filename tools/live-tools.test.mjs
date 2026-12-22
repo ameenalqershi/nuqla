@@ -51,10 +51,10 @@ test('a named file must exist', () => {
   assert.deepEqual(plan('--files', `${all[1]},test/${all[0]}`), [all[1], all[0]]);
 });
 
-function gather(planned, { passed = planned, records = planned, env = {} } = {}) {
+function gather(planned, { passed = planned, records = planned, env = {}, writer = f => f } = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-gather-'));
   for (const f of passed) fs.writeFileSync(path.join(folder, `${f}.passed`), '');
-  for (const f of records) fs.writeFileSync(path.join(folder, `${f}.jsonl`), JSON.stringify({ file: f, test: 't', event: 'see', screen: 'rider-01' }) + '\n');
+  for (const f of records) fs.writeFileSync(path.join(folder, `${f}.jsonl`), JSON.stringify({ file: writer(f), test: 't', event: 'see', screen: 'rider-01' }) + '\n');
   const out = path.join(folder, 'all.jsonl');
   const full = JSON.stringify(planned) === JSON.stringify(all);
   const r = node(['tools/live-gather.mjs', folder, out], { PLAN: 'success', FILES: planned.length ? 'success' : 'skipped', DEMO: full ? 'success' : 'skipped',
@@ -67,7 +67,10 @@ test('a full run passes only when every file passed and left its record, and joi
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.lines.length, all.length);
   assert.notEqual(gather(all, { passed: all.slice(1) }).status, 0, 'a file without its pass');
-  assert.notEqual(gather(all, { records: all.slice(1) }).status, 0, 'a file without its record');
+  const quiet = gather(all, { records: all.slice(1) });
+  assert.equal(quiet.status, 0, 'a file that reached no screen records nothing; the screen ratchet judges what it proved');
+  assert.equal(quiet.lines.length, all.length - 1);
+  assert.notEqual(gather(all, { writer: f => (f === all[0] ? all[1] : f) }).status, 0, 'a record that names another file');
   assert.notEqual(gather(all, { env: { FILES: 'failure' } }).status, 0, 'a failed runner');
   assert.notEqual(gather(all, { env: { FILES: 'cancelled' } }).status, 0, 'a cancelled runner');
   assert.notEqual(gather(all, { env: { DEMO: 'failure' } }).status, 0, 'a failed demo');

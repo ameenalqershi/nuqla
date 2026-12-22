@@ -1,8 +1,8 @@
 // The one result of the live tests in CI (.github/workflows/ci.yml, job "live"). See docs/quality/live-tests.ar.md.
 //
 // Usage: node tools/live-gather.mjs FOLDER OUT.jsonl
-// FOLDER holds what each live runner left: FILE.passed when its file passed, FILE.jsonl with what it
-// proved on each screen. From the environment: PLAN, FILES and DEMO (the results of the jobs
+// FOLDER holds what each live runner left: FILE.passed when its file passed, and FILE.jsonl with what it
+// proved on each screen, if it reached one. From the environment: PLAN, FILES and DEMO (the results of the jobs
 // live-plan, live-file and live-demo), PLANNED (the files as JSON), FULL, EVENT and DRAFT.
 // It fails unless every planned file passed; a run of only some files is accepted only for work in
 // progress (a draft pull request or a manual run). On success OUT is every runner's record, in one file.
@@ -31,10 +31,12 @@ if (!full && !['success', 'skipped'].includes(env.DEMO)) fail(`the demo build en
 const lines = [];
 for (const file of planned) {
   if (!fs.existsSync(path.join(folder ?? '', `${file}.passed`))) { fail(`${file}: no word that it passed`); continue; }
+  // A file that reaches no screen through the live helpers (screen_finish_test.dart draws screens
+  // itself) records nothing. What a file proved before and stops proving is caught by
+  // tools/verify-live-screens.mjs on the joined record, as with one runner.
   const record = path.join(folder, `${file}.jsonl`);
-  if (!fs.existsSync(record)) { fail(`${file}: passed without a record of what it proved`); continue; }
-  const text = fs.readFileSync(record, 'utf8').trim();
-  if (!text) { fail(`${file}: an empty record`); continue; }
+  const text = fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim() : '';
+  if (!text) { console.log(`· ${file}: recorded no screen`); continue; }
   for (const line of text.split('\n')) {
     if (JSON.parse(line).file !== file) fail(`${file}: its record names another file`);
     lines.push(line);
