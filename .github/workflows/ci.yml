@@ -170,8 +170,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_live_file_test;Username=nuqla_test;Password=ephemeral_ci_only
-      NUQLA_LIVE_LOG: ${{ runner.temp }}/live/${{ matrix.file }}.api.log
-      NUQLA_LIVE_COVERAGE: ${{ runner.temp }}/live/${{ matrix.file }}.jsonl
+      NUQLA_LIVE_LOG: /tmp/nuqla-live/${{ matrix.file }}.api.log
+      NUQLA_LIVE_COVERAGE: /tmp/nuqla-live/${{ matrix.file }}.jsonl
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -195,11 +195,11 @@ jobs:
         with:
           path: backend/tests/Nuqla.LiveHost/bin/Release/net10.0
           key: ${{ steps.host.outputs.cache-primary-key }}
-      - run: mkdir -p "$RUNNER_TEMP/live"
+      - run: mkdir -p /tmp/nuqla-live
       - run: tools/live-tests.sh "test/${{ matrix.file }}"
         env:
           NUQLA_LIVE_PREBUILT: '1'
-      - run: touch "$RUNNER_TEMP/live/${{ matrix.file }}.passed"
+      - run: touch "/tmp/nuqla-live/${{ matrix.file }}.passed"
       - name: What the API said
         if: failure()
         run: tail -n 200 "$NUQLA_LIVE_LOG" || true
@@ -207,7 +207,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: live-${{ matrix.file }}
-          path: ${{ runner.temp }}/live
+          path: /tmp/nuqla-live
           retention-days: 7
   live-demo:
     # Two days of the demo: every step of its people must still be accepted. See docs/DEMO.ar.md.
