@@ -366,6 +366,43 @@ class _ScreenViewState extends State<_ScreenView> {
     );
   }
 
+  /// The scale a live screen had while no keyboard was open.
+  double? _restScale;
+
+  /// A live screen keeps the scale it had before the keyboard opened and scrolls above it instead,
+  /// so a field keeps its size, its place and its focus, and Flutter brings it into view. Preview
+  /// keeps the design fitted exactly as drawn.
+  Widget _fitted(BuildContext context, Alignment alignment, Widget design) {
+    if (widget.runtime == null)
+      return Align(alignment: alignment, child: design);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return LayoutBuilder(
+      builder: (_, area) {
+        final scale = keyboard > 0
+            ? (_restScale ??
+                  min(area.maxWidth / 390, (area.maxHeight + keyboard) / 844))
+            : (_restScale = min(area.maxWidth / 390, area.maxHeight / 844));
+        return SingleChildScrollView(
+          key: const ValueKey('screen-scroll'),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: area.maxWidth,
+              minHeight: area.maxHeight,
+            ),
+            child: Align(
+              alignment: alignment,
+              child: SizedBox(
+                width: 390 * scale,
+                height: 844 * scale,
+                child: design,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Rect _shown(ScreenAction action) => widget.runtime == null
       ? action.rect
       : placed(widget.role, screen.number, action.rect);
@@ -381,9 +418,10 @@ class _ScreenViewState extends State<_ScreenView> {
     backgroundColor: const Color(0xFFF4F8FA),
     body: SafeArea(
       top: top,
-      child: Align(
-        alignment: alignment,
-        child: FittedBox(
+      child: _fitted(
+        context,
+        alignment,
+        FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
             width: 390,
