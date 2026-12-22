@@ -142,6 +142,10 @@ internal static class DemoHost
         settings["ConnectionStrings__Nuqla"] = connection; settings["AllowedHosts"] = "*";
         settings["MalwareScanner__Port"] = outside.ScannerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var (key, value) in settings) Environment.SetEnvironmentVariable(key, value);
+        // A served demo follows the code: a newer build brings its schema changes to the data already there.
+        var schema = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(schema, connection);
+        await using (var db = new NuqlaDbContext(schema.Options)) await DatabaseMigrator.MigrateAsync(db);
         await using var api = new Api(outside, null);
         if (everywhere) api.UseKestrel(k => k.ListenAnyIP(port)); else api.UseKestrel(port);
         api.StartServer();
