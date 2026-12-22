@@ -1,0 +1,34 @@
+name: PostgreSQL for tests
+description: >-
+  Starts PostgreSQL 17 on 127.0.0.1:5432. A service container can name one registry only, and a
+  registry that limits GitHub's shared addresses then fails the job. This tries three.
+inputs:
+  database:
+    description: The database to create
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DATABASE: ${{ inputs.database }}
+      run: |
+        image=
+        for attempt in 1 2 3; do
+          for source in public.ecr.aws/docker/library mirror.gcr.io/library docker.io/library; do
+            if timeout 120 docker pull --quiet "$source/postgres:17"; then image="$source/postgres:17"; break 2; fi
+            echo "::notice::$source did not serve postgres:17 (attempt $attempt)"
+          done
+          sleep $((attempt * 10))
+        done
+        if [ -z "$image" ]; then echo "::error::No registry served postgres:17"; exit 1; fi
+        docker run --detach --name nuqla-postgres --publish 5432:5432 \
+          --env POSTGRES_USER=nuqla_test --env POSTGRES_PASSWORD=ephemeral_ci_only --env POSTGRES_DB="$DATABASE" "$image"
+        # Over TCP: while the image creates the database, its server answers on the socket only.
+        for _ in $(seq 60); do
+          if docker exec nuqla-postgres pg_isready --quiet -h 127.0.0.1 -U nuqla_test -d "$DATABASE"; then exit 0; fi
+          sleep 1
+        done
+        docker logs nuqla-postgres
+        echo "::error::PostgreSQL did not start"
+        exit 1
