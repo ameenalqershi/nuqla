@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../../shared/copy_text.dart';
 import '../../shared/money_text.dart';
 import '../../shell/screen_shell.dart';
 import '../settlement_text.dart';
@@ -63,9 +63,9 @@ Future<void> showSettlementChannels(ScreenShell shell, BuildContext c, Settlemen
                           tooltip: 'نسخ الرقم',
                           icon: const Icon(Icons.copy),
                           onPressed: () async {
-                            await Clipboard.setData(ClipboardData(text: x.account!));
+                            final copied = await copyText(x.account!);
                             if (sheet.mounted) Navigator.pop(sheet);
-                            if (c.mounted) shell.notice(c, 'نُسخ الرقم');
+                            if (c.mounted) shell.notice(c, copied ? 'نُسخ الرقم' : 'تعذر نسخ الرقم');
                           },
                         ),
                 ),

@@ -384,7 +384,8 @@ void main() {
       expect(await captain.app.accept(), isTrue, reason: captain.app.error);
       expect(captain.app.trip, isNull);
       expect(captain.app.offer, isNull);
-      expect(captain.app.error, isNotNull);
+      // Captain 38 says what became of the offer, so no error is left behind.
+      expect(captain.app.error, isNull);
       expect(captain.app.unresolved, isFalse);
       expect(captain.commands.values, isEmpty);
       expect(server.captain, rivalId);

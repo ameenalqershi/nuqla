@@ -1269,8 +1269,8 @@ class CaptainScreen10 extends StatelessWidget {
                         child: SizedBox(
                           width: 171.60,
                           height: 13,
-                          child: Text(
-                            "شارع الأربعين",
+                          child: DesignText(
+                            "demand-map", "شارع الأربعين",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -1292,8 +1292,8 @@ class CaptainScreen10 extends StatelessWidget {
                         child: SizedBox(
                           width: 130,
                           height: 15,
-                          child: Text(
-                            "مديرية السبعين",
+                          child: DesignText(
+                            "demand-map", "مديرية السبعين",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

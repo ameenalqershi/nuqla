@@ -87,8 +87,11 @@ void main(){
     await tapKey(tester,'control-23-fig-19:2354');
     await ready(tester,find.byKey(const ValueKey('screen-35')));
     await tapKey(tester,'control-35-fig-32:2884');
-    expect(find.text('أكمل الاسم والبريد والدور والمدينة'),findsOneWidget);expect(writes,isEmpty);
+    expect(find.text('اكتب اسم الموظف بحرفين على الأقل'),findsOneWidget);expect(writes,isEmpty);
     await tester.enterText(find.byKey(const ValueKey('design-field-control-staff-name')),'هدى علي');
+    await tester.enterText(find.byKey(const ValueKey('design-field-control-staff-email')),'huda@host');
+    await tapKey(tester,'control-35-fig-32:2884');
+    expect(find.text('أدخل بريدًا صحيحًا مثل name@example.com'),findsOneWidget);expect(writes,isEmpty);
     await tester.enterText(find.byKey(const ValueKey('design-field-control-staff-email')),'Huda@example.test');
     for(final (key,choice) in [('control-35-role','مشرف عدن'),('control-35-city','تعز')]){
       await tapKey(tester,key);await tester.pumpAndSettle();
@@ -107,6 +110,11 @@ void main(){
     await tester.pumpAndSettle();await tester.tap(find.text('تم'));
     await ready(tester,find.byKey(const ValueKey('screen-49')));
     expect(find.text(code),findsNothing);
+    // The confirmation is about this change, and its button leads back to the staff.
+    await tester.pumpAndSettle();
+    expect(find.text('عرض الإعدادات'),findsNothing);
+    await tester.tap(find.text('متابعة'),warnIfMissed:false);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-23')),findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

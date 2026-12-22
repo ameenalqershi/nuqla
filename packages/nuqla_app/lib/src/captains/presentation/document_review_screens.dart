@@ -70,6 +70,12 @@ final class DocumentReviewScreens extends ScreenFeature {
     if (captains != null && screen == 57) shell.field('control-document-instructions').clear();
   }
 
+  /// A decision was just recorded on the screen above, so its document no longer waits.
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 8) captains?.refreshDocuments().ignore();
+  }
+
   @override
   Set<int>? get pressScreens => const {8, 57};
 
@@ -84,7 +90,15 @@ final class DocumentReviewScreens extends ScreenFeature {
       await _approve(c, r);
     } else if (t == 57) {
       if (r.target != null) return false;
-      shell.notice(c, r.canDecide ? 'افتح ملف الوثيقة المراد رفضها أولًا' : 'رفض الوثائق خارج صلاحياتك');
+      final waiting = captains!.documents.any((d) => d.status == 'pending');
+      shell.notice(
+        c,
+        !r.canDecide
+            ? 'رفض الوثائق خارج صلاحياتك'
+            : waiting
+            ? 'افتح ملف الوثيقة المراد رفضها أولًا'
+            : 'لا توجد وثيقة بانتظار القرار',
+      );
     } else {
       final rows = captains!.documents, index = int.tryParse(action.id.split('-').last) ?? -1;
       if (index >= 0 && index < rows.length && action.label == _name(rows[index])) await _open(c, r, rows[index]);

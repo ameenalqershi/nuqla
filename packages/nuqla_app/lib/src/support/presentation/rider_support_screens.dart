@@ -42,6 +42,9 @@ final class RiderSupportScreens extends SupportScreens {
   }
 
   @override
+  bool hasBelow(int screen) => screen == 59 && desk.hasBelow(rowCount);
+
+  @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 59) return false;
     if (velocity.abs() >= 100) await desk.move(rowCount, velocity < 0);

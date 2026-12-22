@@ -73,6 +73,7 @@ final class TripReassignmentController extends ChangeNotifier {
     if(!canChoose)return;
     _back.clear();await _page(null);
   }
+  bool get hasNext=>!busy&&_next!=null;
   Future<void> next()async{
     if(!canChoose||_next==null)return;
     final previous=_cursor;await _page(_next,push:true,previous:previous);

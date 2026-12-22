@@ -82,7 +82,7 @@ void main(){
     addTearDown(()=>forecastCaptains=3);
     await open(tester,home:27,operations:[...reads,'getDemandForecast']);
     await tapKey(tester,'control-27-fig-32:2844');await ready(tester,screen(29));
-    await ready(tester,find.text('تحتاج الذروة إلى 3 كابتن'));
+    await ready(tester,find.text('تحتاج الذروة إلى 3 كباتن'));
     expect(find.text('طلب مرتفع • 18:00'),findsOneWidget);expect(find.text('طلب منخفض • 18:00'),findsOneWidget);
     expect(tester.getCenter(find.text('حدة')).dy,lessThan(tester.getCenter(find.text('الأصبحي')).dy));
     expect(find.text('السبعين'),findsNothing);expect(find.text('توجيه 25 كابتن'),findsNothing);

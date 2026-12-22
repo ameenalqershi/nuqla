@@ -51,11 +51,15 @@ final class SupportDesk extends ChangeNotifier {
     offset=0;closedList=closed;requester=of;
     await reader.load(status:closed?'closed':null,requesterId:of?.profile.id);
     error=reader.error;
+    await countClosed();
+  }
+  Future<void> countClosed()async{
     if(isControl&&may('getSupportSummary'))await _run((api,current)async{
       final summary=await api.getSupportSummary();
       if(current())closedThisWeek=summary.closedThisWeek;
     });
   }
+  bool hasBelow(int size)=>offset+size<reader.items.length||reader.hasMore;
   Future<void> move(int size,bool forward)async{
     if(busy)return;
     if(!forward){offset=(offset-size).clamp(0,reader.items.length);notifyListeners();return;}
@@ -142,8 +146,9 @@ final class SupportDesk extends ChangeNotifier {
   Future<bool> save(String message)async{
     final t=ticket;
     if(busy||t==null)return false;
-    final open=editStatus=='open';
-    await commands.update(t,TicketUpdate(status:editStatus!,assignedStaffId:open?null:staffId,message:message.isEmpty?null:message));
+    // A closed ticket keeps whoever had it, even nobody: closing hands it to no one.
+    final staff=switch(editStatus){'open'=>null,'closed'=>t.assignedStaffId,_=>staffId};
+    await commands.update(t,TicketUpdate(status:editStatus!,assignedStaffId:staff,message:message.isEmpty?null:message));
     error=commands.error;
     final done=commands.changed!=null;
     // Never resend a versioned change: read what the server holds now.

@@ -27,7 +27,7 @@ final class PaymentResultScreens extends ScreenFeature {
     if (screen == 45) {
       desk.watch(interval, () {
         if (c.mounted && shell.here(c)) journey.finish(c);
-      });
+      }, reading: shell.background);
     }
     if (screen == 60) _load(c);
   }

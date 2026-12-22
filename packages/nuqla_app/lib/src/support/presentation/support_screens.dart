@@ -78,7 +78,11 @@ abstract class SupportScreens extends ScreenFeature {
         'closed' => 'إغلاق التذكرة',
         _ => '—',
       },
-      'support-edit-staff' => x.editStatus == 'open' ? 'بلا مسؤول' : x.staffName ?? '—',
+      'support-edit-staff' => switch (x.editStatus) {
+        'open' => 'بلا مسؤول',
+        'closed' => x.ticket?.assignedStaffName ?? 'بلا مسؤول',
+        _ => x.staffName ?? '—',
+      },
       _ => '—',
     };
   }
@@ -185,7 +189,10 @@ abstract class SupportScreens extends ScreenFeature {
   /// Sends a new ticket and opens [next] when the server has it.
   Future<void> submit(BuildContext c, int next, {bool open = false}) async {
     final message = shell.text('support-message');
-    if (message.isEmpty || desk.category == null) return shell.notice(c, 'اختر الموضوع واكتب التفاصيل');
+    if (desk.category == null) {
+      return shell.notice(c, message.isEmpty ? 'اختر الموضوع واكتب التفاصيل' : 'اختر الموضوع أولًا');
+    }
+    if (message.isEmpty) return shell.notice(c, 'اكتب تفاصيل المشكلة');
     final created = await desk.submit(message);
     if (!shell.here(c)) return;
     if (created == null) return failed(c, 'تعذر إرسال الطلب');

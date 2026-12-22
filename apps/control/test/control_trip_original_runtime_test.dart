@@ -98,6 +98,25 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('the three choices drawn above the trips ask for all, running and waiting ones',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final asked=<String?>[];
+    final deps=AppDependencies(role:'control',enableControlTripRead:true,
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession(permissions),
+      transport:MockClient((r)async{asked.add(r.url.queryParameters['status']);return jsonResponse(TripPage(items:[actualTrip()]).toJson());}));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:3,dependencies:deps));
+    await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
+    for(final chip in ['running','waiting','all']){
+      await tapKey(tester,'control-03-$chip');
+      await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
+    }
+    expect(asked,[null,'inProgress','searching',null]);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('control without list permission makes no trip request or sample rows',
       (tester)async{
     await tester.binding.setSurfaceSize(const Size(390,844));

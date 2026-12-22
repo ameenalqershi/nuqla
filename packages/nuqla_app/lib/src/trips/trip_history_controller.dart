@@ -70,6 +70,7 @@ final class TripHistoryController extends ChangeNotifier {
     reset();filter=next??ListFilter();_since=filter.since(appClock.now());
     await _page(null);
   }
+  bool get hasNext=>!busy&&_next!=null;
   Future<void> next()async{
     if(!live||busy||_next==null)return;
     final previous=_cursor,target=_next;

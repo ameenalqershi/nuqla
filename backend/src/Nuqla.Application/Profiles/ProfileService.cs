@@ -2,7 +2,6 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
-using System.Net.Mail;
 using System.Text.RegularExpressions;
 namespace Nuqla.Application.Profiles;
 
@@ -11,13 +10,13 @@ public sealed class ProfileService(IIdentityRepository repository, IUnitOfWork w
     public async Task<Profile> GetAsync(Guid actor, CancellationToken ct) => Map(await Account(actor, ct));
     public async Task<Profile> UpdateAsync(Guid actor, UpdateProfile request, long version, CancellationToken ct)
     {
-        var name = request.FullName?.Trim();
-        if (name is null || name.Length is < 2 or > 100 || name.Any(char.IsControl)) throw AppFault.Invalid("الاسم يجب أن يكون بين حرفين و100 حرف");
-        if (request.Email is { Length: > 0 } email && (!MailAddress.TryCreate(email, out var parsed) || email.Length > 254 || !string.Equals(parsed.Address, email, StringComparison.Ordinal))) throw AppFault.Invalid("البريد الإلكتروني غير صحيح");
+        var name = PersonDetails.Name(request.FullName);
+        if (request.Email is { Length: > 0 } email) PersonDetails.Email(email);
         if (request.EmergencyPhone is { Length: > 0 } phone && !Regex.IsMatch(phone, @"\A\+967[0-9]{9}\z")) throw AppFault.Invalid("رقم الطوارئ غير صحيح");
         await using var tx = await work.BeginAsync("account:" + actor, ct);
         var account = await Account(actor, ct);
         if (account.Version != version) throw AppFault.Version();
+        if (request.EmergencyPhone == account.Phone) throw AppFault.Invalid("رقم الطوارئ لشخص آخر غيرك");
         account.UpdateProfile(name, Empty(request.Email), Empty(request.EmergencyPhone));
         await tx.CommitAsync(ct);
         return Map(account);

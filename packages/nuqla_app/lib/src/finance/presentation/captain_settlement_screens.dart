@@ -109,6 +109,9 @@ final class CaptainSettlementScreens extends ScreenFeature {
 
   /// Two settlements at a time, newest first.
   @override
+  bool hasBelow(int screen) => screen == 14 && _offset + 2 < desk.rows.length;
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 14) return false;
     if (velocity.abs() < 100) return true;

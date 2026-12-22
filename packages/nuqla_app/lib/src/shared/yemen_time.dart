@@ -31,25 +31,17 @@ String yemenDate(DateTime instant) => dateText(yemenTime(instant));
 String dateText(DateTime date) =>
     '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
 
+/// The day and month of an instant in Yemen, with the year when it is not this one.
+String yemenDay(DateTime instant, {DateTime? now}) {
+  final t = yemenTime(instant), year = yemenTime(now ?? appClock.now()).year;
+  return '${t.day} ${yemenMonths[t.month - 1]}${t.year == year ? '' : ' ${t.year}'}';
+}
+
 /// Times are shown in Yemen time, which has no daylight saving.
 String auditTime(DateTime value, {DateTime? now}) {
-  const months = [
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
-  ];
   final t = value.toUtc().add(const Duration(hours: 3)),
       today = (now ?? appClock.now()).toUtc().add(const Duration(hours: 3));
   final time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   if (t.year == today.year && t.month == today.month && t.day == today.day) return time;
-  return '${t.day} ${months[t.month - 1]}${t.year == today.year ? '' : ' ${t.year}'} • $time';
+  return '${t.day} ${yemenMonths[t.month - 1]}${t.year == today.year ? '' : ' ${t.year}'} • $time';
 }

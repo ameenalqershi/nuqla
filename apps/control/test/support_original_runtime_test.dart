@@ -40,7 +40,7 @@ void main(){
     final deps=AppDependencies(role:'control',enableSupport:true,baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session,
       transport:MockClient((r)async{
         final path=r.url.path.replaceFirst('/api/v1','');
-        if(path=='/tickets/summary')return jsonResponse(const SupportSummary(closedThisWeek:6).toJson());
+        if(path=='/tickets/summary')return jsonResponse(SupportSummary(closedThisWeek:6+sent.length).toJson());
         if(path=='/tickets'){
           lists.add(r.url.query);
           return jsonResponse(TicketPage(items:r.url.queryParameters['status']=='closed'?[ticket(5,status:'closed')]:[first,ticket(2),ticket(3),ticket(4)]).toJson());
@@ -48,6 +48,8 @@ void main(){
         if(r.method=='PUT'){
           sent.add(r);
           final u=TicketUpdate.fromJson(jsonDecode(r.body) as Map<String,dynamic>);
+          // The server refuses to hand a ticket to someone while it closes.
+          expect(u.status=='closed'&&u.assignedStaffId!=first.assignedStaffId,isFalse);
           first=ticket(1,status:u.status,priority:'urgent',version:2,staff:u.assignedStaffId,messages:[...first.messages,
             TicketMessage(id:id(9),senderId:session.actorId,body:u.message!,createdAt:DateTime.utc(2026,12,1))]);
         }
@@ -75,15 +77,18 @@ void main(){
     await tapKey(tester,'support-status');
     await until(tester,find.text('إغلاق التذكرة'));
     await tester.tap(find.text('إغلاق التذكرة'));await tester.pumpAndSettle();
+    await until(tester,find.text('بلا مسؤول'));
     await tapKey(tester,'control-64-fig-32:2932');
     expect(sent,isEmpty);
     await write(tester,'تم الحل');
     await tapKey(tester,'control-64-fig-32:2932');
     await until(tester,screen(41));
     await until(tester,find.text('مغلقة'));
-    expect(find.text('تم الحل'),findsOneWidget);expect(find.text('هدى'),findsOneWidget);
+    expect(find.text('تم الحل'),findsOneWidget);expect(find.text('لم تُسند بعد'),findsOneWidget);
     expect(sent.single.headers['if-match'],'"1"');
-    expect(jsonDecode(sent.single.body),{'status':'closed','assignedStaffId':session.actorId,'message':'تم الحل'});
+    expect(jsonDecode(sent.single.body),{'status':'closed','message':'تم الحل'});
+    Navigator.of(tester.element(screen(41))).pop();
+    await until(tester,find.text('أغلقت 7 هذا الأسبوع'));
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -27,6 +27,8 @@ final class CaptainDispatchController extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
   bool busy = false;
+  /// The last read of the running trip failed, so what is shown may be old.
+  bool stale = false;
   String? error;
   TripOffer? _offer;
   Trip? _trip;
@@ -289,8 +291,8 @@ final class CaptainDispatchController extends ChangeNotifier {
       if (result.id != old.id || result.version < old.version || result.quote.id != old.quote.id) {
         throw const FormatException('Invalid trip revision');
       }
-      return () { _trip = result; _assignmentUnconfirmed=false; };
-    });
+      return () { _trip = result; _assignmentUnconfirmed=false; stale=false; };
+    }, onFailure: (_) => stale = true);
   }
 
   // Only a server-projected terminal state can release the captain for a

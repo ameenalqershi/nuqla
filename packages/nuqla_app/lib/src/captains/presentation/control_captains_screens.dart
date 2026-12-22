@@ -83,6 +83,7 @@ final class ControlCaptainsScreens extends ScreenFeature {
       if (text != null) return text;
     }
     if (key == 'control-captains-menu-unavailable-0' && account != null && x?.canList == true) return 'ضمن صلاحياتك';
+    if (key == 'control-captains-menu-unavailable-2' && x?.canList == true) return 'بالمدينة والحالة والفئة والتوثيق';
     if (key.startsWith('control-captains-menu-')) {
       return key.contains('unavailable') || x?.canList != true ? 'غير متاح' : 'ضمن صلاحياتك';
     }
@@ -186,11 +187,32 @@ final class ControlCaptainsScreens extends ScreenFeature {
     }
   }
 
+  /// A captain decided or suspended on the screens above may have left this list.
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 67 || screen == 68) unawaited(_refresh(context));
+  }
+
+  Future<void> _refresh(BuildContext c) async {
+    final x = captains;
+    if (x == null) return;
+    // Someone who goes back quickly leaves the documents still loading.
+    await shell.whenIdle(x, () => x.busy);
+    if (c.mounted && shell.here(c)) await x.refresh();
+  }
+
   Future<void> _read(BuildContext c, Future<void> Function() read) async {
     await read();
     final error = captains?.error;
     if (error != null && shell.here(c)) shell.notice(c, error);
   }
+
+  @override
+  bool hasBelow(int screen) => switch (screen) {
+    8 => captains?.hasMoreDocuments == true,
+    67 || 68 => captains?.hasNext == true,
+    _ => false,
+  };
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

@@ -1,5 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import '../../shared/copy_text.dart';
 import '../../shared/change_confirmation.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shared/phone_number.dart';
@@ -62,11 +62,13 @@ final class TripSafety {
       _ => null,
     };
     if (target != null && await openLink!(target)) return;
-    await Clipboard.setData(ClipboardData(text: link.url));
+    final copied = await copyText(link.url);
     if (shell.here(c))
       shell.notice(
         c,
-        target == null ? 'نُسخ الرابط. يعمل حتى نهاية الرحلة' : 'تعذر فتح التطبيق، فنسخنا الرابط لتلصقه بنفسك',
+        !copied
+            ? 'تعذر نسخ الرابط. اختر واتساب أو رسالة نصية'
+            : target == null ? 'نُسخ الرابط. يعمل حتى نهاية الرحلة' : 'تعذر فتح التطبيق، فنسخنا الرابط لتلصقه بنفسك',
       );
   }
 

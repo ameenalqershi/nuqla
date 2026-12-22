@@ -379,7 +379,7 @@ void main() {
 
     // Without a name nothing is registered.
     await tester.touch(joiner, 'captain-23-fig-19:2190');
-    await tester.seeRefused(joiner, 'اكتب اسمك الكامل واختر المدينة');
+    await tester.seeRefused(joiner, 'اكتب اسمك الكامل كما في الهوية');
     expect(joiner.seen.where((e) => e.method == 'POST' && e.path.endsWith('/captains')), isEmpty);
     await tester.write(joiner, 'captain-join-name', 'كابتن ناقص');
     await tester.touch(joiner, 'captain-23-fig-19:2190');
@@ -400,7 +400,7 @@ void main() {
 
     // A vehicle without make, model, plate and year is not saved.
     await tester.touch(joiner, 'captain-25-fig-32:2716');
-    await tester.seeRefused(joiner, 'أكمل الماركة والموديل ورقم اللوحة وسنة صنع صحيحة');
+    await tester.seeRefused(joiner, 'اكتب بيانات المركبة أولًا');
     expect(joiner.seen.where((e) => e.method == 'PUT' && e.path.contains('vehicle')), isEmpty);
     await tester.pumpWidget(const SizedBox());
     joiner.dispose();

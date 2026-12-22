@@ -23,7 +23,7 @@ final class LiveFigures {
         timer.cancel();
         return;
       }
-      if (shell.here(c)) unawaited(load());
+      if (shell.here(c)) unawaited(shell.background(load()));
     });
   }
 

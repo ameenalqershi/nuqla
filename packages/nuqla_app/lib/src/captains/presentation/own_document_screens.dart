@@ -110,6 +110,9 @@ final class OwnDocumentScreens extends ScreenFeature {
   }
 
   @override
+  bool hasBelow(int screen) => screen == 16 && _offset + 4 < documents.kinds.length;
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 16) return false;
     if (velocity <= -100 && _offset + 4 < documents.kinds.length) _offset += 4;

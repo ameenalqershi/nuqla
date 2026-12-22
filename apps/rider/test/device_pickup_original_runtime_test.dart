@@ -115,7 +115,7 @@ void main(){
     await tapKey(tester,'rider-20-fig-19:2038');
     expect(reverse,2);expect(fares,0);
     expect(find.text('عنوان انطلاق فعلي'),findsOneWidget);
-    expect(find.text('15.340100, 44.210100'),findsOneWidget);
+    expect(find.text('عنوان انطلاق فعلي، صنعاء'),findsOneWidget);
     expect(find.text('تأكيد الموقع'),findsOneWidget);
     await tapKey(tester,'rider-20-fig-19:2038');
     expect(fares,1);expect(find.byKey(const ValueKey('screen-4')),findsOneWidget);

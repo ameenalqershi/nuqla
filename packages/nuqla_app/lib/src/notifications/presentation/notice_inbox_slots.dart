@@ -1,5 +1,6 @@
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/yemen_time.dart';
 import '../application/notice_inbox_controller.dart';
 
 /// Nonvisual adapter for the three original rows of R58 and C19.
@@ -75,7 +76,7 @@ final class NoticeInboxSlots {
       return switch (field) {
         'title' => notice.title,
         'body' => notice.body,
-        'time' => _utcTime(notice.createdAt),
+        'time' => auditTime(notice.createdAt),
         'unread' => notice.readAt == null ? '•' : '',
         _ => '',
       };
@@ -86,12 +87,5 @@ final class NoticeInboxSlots {
     if (controller.busy) return 'جارٍ التحميل';
     if (controller.empty) return 'لا توجد إشعارات';
     return '';
-  }
-
-  String _utcTime(DateTime time) {
-    final value = time.toUtc();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${value.year}-${two(value.month)}-${two(value.day)} '
-        '${two(value.hour)}:${two(value.minute)} UTC';
   }
 }

@@ -367,7 +367,7 @@ void main() {
     await tester.seeScreen(rider, 38);
     // No reason, no cancellation.
     await tester.touch(rider, 'rider-38-fig-32:2562');
-    await tester.seeRefused(rider, 'اختر السبب وانتظر عرض رسوم صالح');
+    await tester.seeRefused(rider, 'اختر سبب الإلغاء أولًا');
     expect(rider.seen.where((e) => e.path.endsWith('/actions')), isEmpty);
     await tester.touch(rider, 'design-field-cancellation-reason');
     await tester.touchOn(rider, rider.text('انتظار طويل'));
@@ -522,7 +522,7 @@ void main() {
     // The topic is chosen by the button, but nothing is written yet: nothing is sent.
     final before = rider.seen.length;
     await tester.touch(rider, 'rider-54-fig-32:2598');
-    await tester.seeRefused(rider, 'اختر الموضوع واكتب التفاصيل');
+    await tester.seeRefused(rider, 'اكتب تفاصيل المشكلة');
     expect(rider.seen.skip(before).where((e) => e.method == 'POST' && e.path.contains('ticket')), isEmpty);
     expect(rider.screen(59).evaluate(), isEmpty);
 

@@ -33,9 +33,6 @@ final class SwitchedOffSlots extends ScreenFeature {
     'performance-unavailable',
   ];
 
-  /// Facts the service does not provide at all.
-  static const _unknown = ['unavailable', 'current-location', 'recent-'];
-
   @override
   Widget? value(String key, Text original) {
     if (key.startsWith('system-dot-')) {
@@ -58,7 +55,10 @@ final class SwitchedOffSlots extends ScreenFeature {
     if (key == 'captain-join-submit' || key.startsWith('captain-document-title-')) return sample;
     // Recent searches are not kept yet: the first row says so, and the rest stay empty.
     if (key.startsWith('recent-')) return key == 'recent-0' ? 'لا عمليات بحث سابقة' : '';
-    if (_unknown.any(key.startsWith)) return '—';
+    if (key == 'current-location') return 'اختر نقطة انطلاقك على الخريطة';
+    // Street names drawn on the picture of a map are not facts.
+    if (key == 'home-map') return '';
+    if (key == 'unavailable') return '—';
     return _services.any(key.startsWith) ? 'غير متاح' : null;
   }
 }

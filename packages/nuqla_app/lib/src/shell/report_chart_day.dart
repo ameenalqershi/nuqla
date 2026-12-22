@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../shared/arabic_count.dart';
 
 /// One day of the original chart: its letter, and above it the measured bar in the
 /// exact place, width, colour and radius of the sample bar, which it covers.
@@ -17,7 +18,7 @@ class ReportChartDay extends StatelessWidget {
     final day = index < week.length ? week[index] : null;
     final most = week.fold(0, (m, d) => d.$2 > m ? d.$2 : m);
     return Semantics(
-      label: day == null ? null : '${day.$1.day}/${day.$1.month}: ${describe?.call(day.$2) ?? '${day.$2} رحلة'}',
+      label: day == null ? null : '${day.$1.day}/${day.$1.month}: ${describe?.call(day.$2) ?? countedText(day.$2, 'رحلة')}',
       child: Stack(
         clipBehavior: Clip.none,
         children: [

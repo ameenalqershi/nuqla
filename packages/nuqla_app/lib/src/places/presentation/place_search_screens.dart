@@ -25,6 +25,11 @@ final class PlaceSearchScreens extends ScreenFeature {
   int _offset = 0;
   VoidCallback? _submit;
 
+  /// The last two places chosen since the app opened. They are never stored.
+  final _recent = <Address>[];
+  static const _recentRows = {'rider-03-local-6-4-20-538': 0, 'rider-03-local-7-4-20-614': 1};
+  Address? _recentAt(int row) => row < _recent.length ? _recent[row] : null;
+
   Address? _result(int row) => _offset + row < locations.items.length ? locations.items[_offset + row] : null;
 
   @override
@@ -44,21 +49,40 @@ final class PlaceSearchScreens extends ScreenFeature {
         onSearch: () => _submit?.call(),
       );
     }
+    if (key.startsWith('recent-')) {
+      final place = _recentAt(int.parse(key.split('-').last)), address = key.startsWith('recent-address-');
+      if (place == null) return address || _recent.isNotEmpty || !key.endsWith('0') ? slotText(original, '') : null;
+      return slotText(original, address ? place.formattedAddress : place.label);
+    }
     final title = key.startsWith('result-title-');
     if (!title && !key.startsWith('result-address-')) return null;
     final place = _result(int.parse(key.split('-').last));
-    return slotText(original, (title ? place?.label : place?.formattedAddress) ?? '—');
+    return slotText(original, (title ? place?.label : place?.formattedAddress) ?? '');
   }
 
   /// The real editable Figma text slot receives keyboard input.
   @override
-  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => screen.number != 3
-      ? shown
-      : [
-          for (final a in shown)
-            if (a.target != 29) a,
-          const ScreenAction('design-search-submit', 'بحث', Rect.fromLTWH(324, 110, 46, 57), 29),
-        ];
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => switch (screen.number) {
+    3 => [
+      for (final a in shown)
+        if (_recentRows[a.id] case final row?)
+          ?_named(a, _recentAt(row))
+        else if (a.target != 29)
+          a,
+      const ScreenAction('design-search-submit', 'بحث', Rect.fromLTWH(324, 110, 46, 57), 29),
+    ],
+    29 => [
+      for (final a in shown)
+        if (a.target == 4) ?_named(a, _result(_resultRow(a))) else a,
+    ],
+    _ => shown,
+  };
+
+  /// A row is pressed, and read aloud, only as the place it shows.
+  static ScreenAction? _named(ScreenAction a, Address? place) =>
+      place == null ? null : ScreenAction(a.id, place.label, a.rect, a.target, visible: a.visible);
+
+  static int _resultRow(ScreenAction a) => ((a.rect.top - 115) / 76).round();
 
   @override
   void enter(BuildContext context, int screen) {
@@ -74,9 +98,14 @@ final class PlaceSearchScreens extends ScreenFeature {
       await _search(c);
       return true;
     }
-    if (screen != 29 || action.target != 4) return null;
-    final selected = _result(((action.rect.top - 115) / 76).round());
+    final recent = screen == 3 ? _recentRows[action.id] : null;
+    if (recent == null && (screen != 29 || action.target != 4)) return null;
+    final selected = recent != null ? _recentAt(recent) : _result(_resultRow(action));
     if (selected == null) return true;
+    _recent
+      ..removeWhere((x) => x.id == selected.id)
+      ..insert(0, selected);
+    if (_recent.length > 2) _recent.removeLast();
     if (draft.active) {
       // Use provider-selected coordinates, never the static Figma map.
       draft.address = selected;
@@ -89,6 +118,10 @@ final class PlaceSearchScreens extends ScreenFeature {
     }
     return true;
   }
+
+  @override
+  bool hasBelow(int screen) => 
+      screen == 29 && (_offset + 3 < locations.items.length || locations.nextCursor != null);
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

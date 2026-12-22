@@ -173,6 +173,11 @@ final class ControlPricingScreens extends ScreenFeature {
     }
   }
 
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 13) enter(context, screen);
+  }
+
   static const _rows = {'control-13-fig-19:2272': 0, 'control-13-fig-19:2274': 1, 'control-13-fig-19:2276': 2};
 
   @override

@@ -1,10 +1,13 @@
+/// The same text with Arabic and Persian digits written as 0 to 9.
+String latinDigits(String text) => text.replaceAllMapped(
+  RegExp('[\u0660-\u0669\u06F0-\u06F9]'),
+  (m) => '${m[0]!.codeUnitAt(0) & 0xF}',
+);
+
 /// A typed number with up to [places] decimals as an integer, or null.
 /// Arabic digits are accepted and nothing is rounded.
 int? scaledNumber(String text, int places) {
-  final plain = text
-      .trim()
-      .replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}')
-      .replaceAll('٫', '.');
+  final plain = latinDigits(text.trim()).replaceAll('٫', '.');
   final match = RegExp('^([0-9]{1,9})(?:\\.([0-9]{1,$places}))?\$').firstMatch(plain);
   return match == null ? null : int.parse(match[1]! + (match[2] ?? '').padRight(places, '0'));
 }

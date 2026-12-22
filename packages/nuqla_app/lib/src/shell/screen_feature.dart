@@ -26,6 +26,9 @@ abstract class ScreenFeature {
 
   void enter(BuildContext context, int screen) {}
 
+  /// The screen is in front again because the one above it closed.
+  void resume(BuildContext context, int screen) {}
+
   /// The screens whose presses this feature may own. Null asks it every time.
   Set<int>? get pressScreens => null;
 
@@ -33,6 +36,9 @@ abstract class ScreenFeature {
   FutureOr<bool?> activate(BuildContext context, int screen, ScreenAction action) => null;
 
   bool longPress(BuildContext context, int screen, ScreenAction action) => false;
+
+  /// True when moving up on the screen would bring rows that do not fit on it.
+  bool hasBelow(int screen) => false;
 
   /// True when this feature owns vertical movement on the screen.
   FutureOr<bool> swipe(BuildContext context, int screen, double velocity) => false;

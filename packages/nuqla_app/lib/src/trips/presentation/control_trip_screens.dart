@@ -51,6 +51,12 @@ final class ControlTripScreens extends ScreenFeature {
     'control-03-fig-19:2214': 3,
     'control-03-fig-19:2216': 4,
   };
+  /// The three drawn choices above the list, and the state each one shows.
+  static const _chips = {
+    'control-03-all': ('كل الرحلات', 20.0, null),
+    'control-03-running': ('الرحلات الجارية', 137.0, 'inProgress'),
+    'control-03-waiting': ('الرحلات المعلقة', 254.0, 'searching'),
+  };
   Trip? _rowAt(int index) {
     final rows = trips?.rows ?? const <Trip>[];
     return index >= 0 && index < rows.length ? rows[index] : null;
@@ -72,7 +78,9 @@ final class ControlTripScreens extends ScreenFeature {
   String get _completeText => completion?.busy == true ? 'جارٍ التحقق' : _completeLabel;
 
   @override
-  Widget? value(String key, Text original) => key.startsWith('control-trip-') ? slotText(original, _text(key)) : null;
+  Widget? value(String key, Text original) => key.startsWith('control-trip-chip-')
+      ? original
+      : key.startsWith('control-trip-') ? slotText(original, _text(key)) : null;
 
   String _text(String key) {
     final t = trips?.selected;
@@ -156,6 +164,9 @@ final class ControlTripScreens extends ScreenFeature {
             a
           else if (_rowAt(_rows[a.id] ?? -1) case final trip? when x!.canDetail && !x.busy)
             ScreenAction(a.id, _title(trip), a.rect, 4, visible: a.visible),
+        if (x?.canList == true)
+          for (final MapEntry(:key, value: (label, left, _)) in _chips.entries)
+            ScreenAction(key, label, Rect.fromLTWH(left, 120, 105, 32), 3),
       ];
     }
     if (selected == null || number == 62 || number == 69)
@@ -190,6 +201,13 @@ final class ControlTripScreens extends ScreenFeature {
   }
 
   @override
+  bool hasBelow(int screen) => switch (screen) {
+    3 => trips?.hasNext == true,
+    69 => _eventOffset + 5 < (trips?.selected?.timeline.length ?? 0),
+    _ => false,
+  };
+
+  @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 3 && screen != 69) return false;
     final x = trips;
@@ -216,6 +234,11 @@ final class ControlTripScreens extends ScreenFeature {
     if (t == null) return false;
     final trip = trips?.selected;
     if (screen == 3) {
+      if (_chips[action.id] case (_, _, final state)) {
+        final x = trips!;
+        if (!x.busy) await x.load(x.filter.copy()..status = state);
+        return true;
+      }
       final row = _rowAt(_rows[action.id] ?? -1);
       if (row != null && action.label == _title(row)) await _open(c, row);
     } else if (trip == null || screen != 4 && screen != 40) {

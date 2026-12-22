@@ -38,6 +38,13 @@ final class IncidentScreens extends ScreenFeature {
     return key.startsWith('safety-') ? slotText(original, _text(key)) : null;
   }
 
+  static String _active(int n) => switch (n) {
+    1 => 'بلاغ نشط واحد',
+    2 => 'بلاغان نشطان',
+    _ when n % 100 >= 3 && n % 100 <= 10 => '$n بلاغات نشطة',
+    _ => '$n بلاغًا نشطًا',
+  };
+
   String _text(String key) {
     final incident = desk.incident, summary = desk.summary, waiting = desk.busy ? 'جارٍ التحميل' : 'غير متاح';
     String value(String? Function(Incident) read) => incident == null ? waiting : read(incident) ?? '—';
@@ -47,7 +54,7 @@ final class IncidentScreens extends ScreenFeature {
             ? waiting
             : summary.activeSos == 0
             ? 'لا توجد بلاغات نشطة'
-            : '${summary.activeSos} بلاغ نشط',
+            : _active(summary.activeSos),
       'safety-count-route' =>
         summary == null
             ? waiting

@@ -62,6 +62,9 @@ final class RiderComposition extends AppComposition {
   @override
   bool opens(int? target) => target == null || _targets.contains(target);
 
+  /// Prices a trip to a place; it is ready once every feature is built.
+  late final Future<void> Function(BuildContext, Address) _priceTo;
+
   @override
   List<ScreenFeature> compose() {
     final d = dependencies, client = d.sessionApi;
@@ -119,6 +122,7 @@ final class RiderComposition extends AppComposition {
       viewed,
       reasons: d.riderFareQualification?.cancellationReasons ?? const {},
     );
+    final rebook = d.riderFareQualification == null ? null : (BuildContext c, Address place) => _priceTo(c, place);
     final trips = RiderTripScreens(
       shell,
       journey,
@@ -128,6 +132,7 @@ final class RiderComposition extends AppComposition {
       tracking: tracking,
       contactText: safety == null ? null : () => safety.contactText,
       safety: safety != null,
+      rebook: rebook,
     );
 
     return [
@@ -140,7 +145,14 @@ final class RiderComposition extends AppComposition {
       WalletScreens(shell, wallet),
       InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
       ratings,
-      TripHistoryScreens(shell, viewed, ratings: ratings, paysOnline: d.enablePayments, reports: support != null),
+      TripHistoryScreens(
+        shell,
+        viewed,
+        ratings: ratings,
+        paysOnline: d.enablePayments,
+        reports: support != null,
+        rebook: rebook,
+      ),
       SignOutScreens(shell),
       ..._departure(journey, places, promotions, profiles),
       profiles,
@@ -212,6 +224,7 @@ final class RiderComposition extends AppComposition {
       ensureName: profiles.ensureName,
       choosePickup: (BuildContext c, Address? destination) => pickup.begin(c, destination: destination),
     );
+    _priceTo = fares.load;
     pickup = PickupScreens(
       shell,
       device,
@@ -225,7 +238,7 @@ final class RiderComposition extends AppComposition {
     );
     return [
       pickup,
-      PlaceScreens(shell, places, draft),
+      PlaceScreens(shell, places, draft, onDestination: slots == null ? null : fares.load),
       PlaceSearchScreens(
         shell,
         locations,

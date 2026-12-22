@@ -54,7 +54,7 @@ class _TicketConversationState extends State<TicketConversation> {
             Row(children:[
               Expanded(child:TextField(key:const ValueKey('ticket-reply'),controller:_reply,minLines:1,maxLines:4,maxLength:2000,
                 decoration:const InputDecoration(hintText:'اكتب ردك',counterText:''))),
-              IconButton(key:const ValueKey('ticket-send'),onPressed:desk.busy?null:()=>_send(t),icon:const Icon(Icons.send)),
+              IconButton(key:const ValueKey('ticket-send'),onPressed:desk.busy?null:()=>_send(t),tooltip:'إرسال',icon:const Icon(Icons.send)),
             ]),
         ])))));
   });

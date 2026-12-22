@@ -108,7 +108,7 @@ void main() {
   testWidgets('waiting times, levels, limits and cities are changed from the app', (tester) async {
     await open(tester, 25);
     Map<String, dynamic> last() => jsonDecode(sent.last.body) as Map<String, dynamic>;
-    await menu(tester); await pick(tester, 'الرحلة والانتظار'); await ready(tester, find.textContaining('5 دقيقة')); await tester.pumpAndSettle(); // shot trip
+    await menu(tester); await pick(tester, 'الرحلة والانتظار'); await ready(tester, find.textContaining('5 دقائق')); await tester.pumpAndSettle(); // shot trip
     await pick(tester, 'لم يحضر'); await type(tester, '40'); await ready(tester, find.text('اكتب عددًا من 2 إلى 30')); expect(sent, isEmpty);
     await menu(tester); await pick(tester, 'الرحلة والانتظار'); await pick(tester, 'لم يحضر'); await type(tester, '٧'); await pick(tester, 'حفظ');
     expect(last(), {'value': '420'});

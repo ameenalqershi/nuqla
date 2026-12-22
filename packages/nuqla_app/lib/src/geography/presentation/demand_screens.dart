@@ -33,6 +33,7 @@ final class DemandScreens extends ScreenFeature {
       : null;
 
   String _text(String key) {
+    if (key == 'demand-map') return 'خريطة غير حية';
     final demand = desk.demand == null ? null : rankedZones(desk.demand!.zones);
     switch (key) {
       case 'demand-top':

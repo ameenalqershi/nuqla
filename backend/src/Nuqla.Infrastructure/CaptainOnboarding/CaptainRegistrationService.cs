@@ -68,8 +68,7 @@ public sealed class CaptainRegistrationService(NuqlaDbContext db,TimeProvider cl
     public async Task<Captain> RegisterAsync(AuthenticatedActor actor,CaptainRegistration request,string key,CancellationToken ct)
     {
         await RequireAsync(actor,ct);
-        var name=request.FullName?.Trim();
-        if(name is null||name.Length is <2 or >100||name.Any(char.IsControl))throw AppFault.Invalid("الاسم يجب أن يكون بين حرفين و100 حرف");
+        var name=PersonDetails.Name(request.FullName);
         if(!policy.Cities.Any(c=>c.Enabled&&c.Id==request.CityId))throw AppFault.Invalid("اختر مدينة متاحة");
         await commands.ExecuteAsync(actor.Id,"registerCaptain",key,request,FleetTransaction.LockKey,async()=>
         {

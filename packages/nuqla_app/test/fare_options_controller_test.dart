@@ -219,8 +219,8 @@ void main() {
     expect(slots.priceText(4), '—');
     await c.load(request);
     expect(slots.firstAvailableScreen, 4);
-    expect(slots.priceText(4), 'YER 4.90');
-    expect(slots.priceText(5), 'YER 1234.56');
+    expect(slots.priceText(4), '4.90 ر.ي');
+    expect(slots.priceText(5), '1,234.56 ر.ي');
     expect(slots.etaText(5), '2 – 3 دقائق • 6 ركاب');
     expect(slots.priceText(6), '—');
     expect(slots.selectScreen(6), isFalse);

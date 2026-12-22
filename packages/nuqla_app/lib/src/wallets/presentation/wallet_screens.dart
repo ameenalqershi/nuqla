@@ -89,6 +89,12 @@ final class WalletScreens extends ScreenFeature {
     }
   }
 
+  /// Another screen may have read or changed the money meanwhile.
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == _balance || screen == _history || _rider && screen == 52) enter(context, screen);
+  }
+
   @override
   bool? activate(BuildContext c, int screen, ScreenAction action) {
     if (screen == _balance) {
@@ -103,9 +109,6 @@ final class WalletScreens extends ScreenFeature {
     }
     if (screen == _history) {
       if (action.target != null) return true;
-      // Returning to the existing balance screen must refresh, not display
-      // a history snapshot as a balance.
-      unawaited(wallet.loadWallet());
       return false;
     }
     return _rider && screen == 31 && action.id == 'rider-31-fig-19:1992' ||
@@ -113,6 +116,9 @@ final class WalletScreens extends ScreenFeature {
         ? false
         : null;
   }
+
+  @override
+  bool hasBelow(int screen) => screen == _history && wallet.hasNext;
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

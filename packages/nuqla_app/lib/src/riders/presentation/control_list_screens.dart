@@ -119,8 +119,8 @@ final class ControlListScreens extends ScreenFeature {
       'control-filter-category' => draft.category?.name ?? 'الكل',
       'control-filter-trip-status' => tripStates[draft.status] ?? 'الكل',
       'control-filter-period' => tripPeriods[draft.days] ?? 'كل الفترات',
-      // Every trip is paid in cash until electronic payment exists.
-      'control-filter-payment' => 'نقدًا',
+      // The list holds every trip, however it was paid; the screen draws no choice here.
+      'control-filter-payment' => 'الكل',
       'control-filter-title' => _forRiders ? 'بحث وتصفية العملاء' : 'بحث وتصفية الكباتن',
       'control-filter-people-status' => (_forRiders ? riderStates : captainStates)[draft.status] ?? 'الكل',
       'control-filter-label-2' => _forRiders ? 'الاسم أو الهاتف أو الرقم' : 'الفئة',
@@ -186,6 +186,9 @@ final class ControlListScreens extends ScreenFeature {
     await x.load();
     if (x.error != null && shell.here(c)) shell.notice(c, x.error!);
   }
+
+  @override
+  bool hasBelow(int screen) => screen == 9 && riders?.hasNext == true;
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

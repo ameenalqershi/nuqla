@@ -130,9 +130,11 @@ public sealed class CoordinatedFareContextResolver(IFareGeography geography,
             route.DestinationZoneId, route.DestinationZoneVersion, route.DestinationZoneMultiplierBasisPoints,
             category.Version, route.Pickup.Point.Latitude, route.Pickup.Point.Longitude,
             route.Destination.Point.Latitude, route.Destination.Point.Longitude, route.CalculatedAt);
-        if (!evidence.HasSupportedZonePolicy || !evidence.IsFresh(clock.GetUtcNow(), maximumRouteAge) ||
+        if (!evidence.HasSupportedZonePolicy)
+            throw Conflict("لا تتوفر رحلات بين هاتين النقطتين. اختر وجهة داخل منطقة الخدمة نفسها");
+        if (!evidence.IsFresh(clock.GetUtcNow(), maximumRouteAge) ||
             route.DistanceMeters <= 0 || route.DurationSeconds <= 0)
-            throw Conflict("المسار غير صالح أو سياسة المنطقة غير معتمدة");
+            throw Conflict("تعذر قياس المسار إلى الوجهة. اختر نقطة أخرى أو أعد المحاولة");
 
         var point = new GeoCoordinate(route.Pickup.Point.Latitude, route.Pickup.Point.Longitude);
         // A bounded scan intentionally makes no claim about unscanned candidates.

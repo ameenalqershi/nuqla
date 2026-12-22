@@ -165,7 +165,7 @@ void main(){
     slow.complete();
     await waitFor(tester,()=>find.byKey(const ValueKey('screen-21')).evaluate().isNotEmpty);
     expect(dutyReads,1);
-    expect(find.text('الحالة مؤكدة من الخادم'),findsOneWidget);
+    expect(find.text('لن تصلك طلبات حتى تبدأ العمل'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

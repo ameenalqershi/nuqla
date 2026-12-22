@@ -1270,7 +1270,7 @@ class RiderScreen02 extends StatelessWidget {
                           width: 171.60,
                           height: 13,
                           child: DesignText(
-                            "unavailable", "شارع الأربعين",
+                            "home-map", "شارع الأربعين",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -1293,7 +1293,7 @@ class RiderScreen02 extends StatelessWidget {
                           width: 130,
                           height: 15,
                           child: DesignText(
-                            "unavailable", "مديرية السبعين",
+                            "home-map", "مديرية السبعين",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

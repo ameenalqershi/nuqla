@@ -390,8 +390,11 @@ public sealed class ElectronicPaymentHttpTests
             // Providers, the day and matching.
             var state = await Get<PaymentProviderStatus>(first, $"payment-providers/{jawali}");
             Assert.Equal(("sandbox", true, 1L), (state.Mode, state.Enabled, state.Version));
+            async Task<string> Health() => (await Get<SystemStatus>(first, "system/status")).Services.Single(x => x.ServiceName == "payments").Status;
+            Assert.Equal("healthy", await Health());
             await Refused(HttpStatusCode.Conflict, Send(first, HttpMethod.Put, $"payment-providers/{jawali}", new PaymentProviderUpdate(true, "production"), 1));
             Assert.Equal("unavailable", (await Ok<PaymentProviderStatus>(Send(first, HttpMethod.Put, $"payment-providers/{jawali}", new PaymentProviderUpdate(false, "sandbox"), 1))).Status);
+            Assert.Equal("degraded", await Health());
             var companies = (await Get<PaymentProviderStatusPage>(first, "payment-providers")).Items;
             Assert.Equal(7, companies.Count); Assert.Equal((jawali, "unavailable"), companies.Where(p => !p.Enabled).Select(p => (p.Id, p.Status)).Single());
             await Refused(HttpStatusCode.Forbidden, Send(reader, HttpMethod.Get, "payment-providers"));
@@ -439,6 +442,8 @@ public sealed class ElectronicPaymentHttpTests
             }
             await Refused(HttpStatusCode.NotFound, Send(invited, HttpMethod.Post, "referral/redemptions", new ReferralRedemption("NOBODY")));
             await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
+            // Someone who has travelled is told the same about a code that is nobody's.
+            await Refused(HttpStatusCode.NotFound, Send(rider, HttpMethod.Post, "referral/redemptions", new ReferralRedemption("NOBODY")));
             await Refused(HttpStatusCode.Conflict, Send(friend, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
             await Refused(HttpStatusCode.Forbidden, Send(captain, HttpMethod.Post, "referral/redemptions", new ReferralRedemption(invite)));
             foreach (var who in new[] { invited, invited, late }) Assert.NotEqual(invite, (await Post<Referral>(who, "referral/redemptions", new ReferralRedemption(invite))).Code);

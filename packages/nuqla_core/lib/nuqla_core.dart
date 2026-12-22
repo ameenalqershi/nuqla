@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
+import 'src/button_names.dart';
 import 'src/screen_finish.dart';
 import 'src/screen_places.dart';
 
@@ -12,14 +14,27 @@ abstract class DesignRuntime extends ChangeNotifier {
       original;
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
+
+  /// The screen is in front again because the page above it closed.
+  void resume(BuildContext context, int screen) {}
+
+  /// Tells the open screens when a page above them closes.
+  final pages = RouteObserver<PageRoute<void>>();
   void longPress(BuildContext context, int screen, ScreenAction action) {}
   void swipe(BuildContext context, int screen, double velocity) {}
   List<ScreenAction> actions(ScreenSpec screen) => screen.actions;
 }
 
 class _DesignScope extends InheritedWidget {
-  const _DesignScope({required this.runtime, required super.child});
+  const _DesignScope({
+    required this.runtime,
+    required this.slots,
+    required super.child,
+  });
   final DesignRuntime runtime;
+
+  /// The slot that shows each sample text of this screen.
+  final Map<String, String> slots;
   static DesignRuntime? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_DesignScope>()?.runtime;
   @override
@@ -53,9 +68,33 @@ class DesignText extends StatelessWidget {
       textHeightBehavior: textHeightBehavior,
       style: style,
     );
-    final runtime = _DesignScope.of(context);
-    return runtime == null ? original : runtime.value(binding, original);
+    final scope = context.dependOnInheritedWidgetOfExactType<_DesignScope>();
+    if (scope == null) return original;
+    scope.slots[data] = binding;
+    return scope.runtime.value(binding, original);
   }
+}
+
+/// A short message over the screen. Touches pass through it, so it never keeps
+/// a person from the button it happens to cover.
+class NoticeBar extends SnackBar {
+  NoticeBar({required this.text, super.animation, super.key})
+    : super(content: Text(text));
+  final String text;
+
+  @override
+  SnackBar withAnimation(Animation<double> newAnimation, {Key? fallbackKey}) =>
+      NoticeBar(text: text, animation: newAnimation, key: key ?? fallbackKey);
+
+  @override
+  State<SnackBar> createState() => _NoticeBarState();
+}
+
+class _NoticeBarState extends State<SnackBar> {
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: SnackBar(content: widget.content, animation: widget.animation),
+  );
 }
 
 /// The exact original map artwork remains the preview child. A runtime
@@ -163,6 +202,10 @@ class NuqlaNavigationApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'NUQLA $role',
     debugShowCheckedModeBanner: false,
+    // The words Flutter adds itself: copy and paste, calendars, and what a screen reader says.
+    locale: const Locale('ar'),
+    supportedLocales: const [Locale('ar')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(
       fontFamily: 'Tajawal',
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00B59E)),
@@ -170,6 +213,8 @@ class NuqlaNavigationApp extends StatelessWidget {
       // What the design does not draw itself: messages, questions and choices, in its colours and corners.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        // Above the main button that most screens keep at the bottom.
+        insetPadding: const EdgeInsets.fromLTRB(16, 5, 16, 100),
         backgroundColor: const Color(0xFF0B1B3B),
         contentTextStyle: const TextStyle(
           fontFamily: 'Tajawal',
@@ -195,6 +240,7 @@ class NuqlaNavigationApp extends StatelessWidget {
     ),
     builder: (_, child) =>
         Directionality(textDirection: TextDirection.rtl, child: child!),
+    navigatorObservers: [?runtime?.pages],
     initialRoute: '/screen/${initialScreen ?? start}',
     onGenerateInitialRoutes: (name) => [_routeForName(name)],
     onGenerateRoute: _route,
@@ -253,7 +299,7 @@ class _ScreenView extends StatefulWidget {
   State<_ScreenView> createState() => _ScreenViewState();
 }
 
-class _ScreenViewState extends State<_ScreenView> {
+class _ScreenViewState extends State<_ScreenView> with RouteAware {
   ScreenSpec get screen => widget.screen;
   Map<int, ScreenSpec> get screens => widget.screens;
   int get start => widget.start;
@@ -265,6 +311,23 @@ class _ScreenViewState extends State<_ScreenView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.runtime?.enter(context, screen.number);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.of(context) case final PageRoute<void> page) {
+      widget.runtime?.pages.subscribe(this, page);
+    }
+  }
+
+  @override
+  void didPopNext() => widget.runtime?.resume(context, screen.number);
+
+  @override
+  void dispose() {
+    widget.runtime?.pages.unsubscribe(this);
+    super.dispose();
   }
 
   Future<void> _activate(BuildContext context, ScreenAction action) async {
@@ -280,7 +343,7 @@ class _ScreenViewState extends State<_ScreenView> {
     if (action.notice != null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(action.notice!)));
+      ).showSnackBar(NoticeBar(text: action.notice!));
       if (action.target == null) return;
     }
     _navigate(context, action.target);
@@ -403,6 +466,72 @@ class _ScreenViewState extends State<_ScreenView> {
     );
   }
 
+  /// The slots of this screen by their sample text; filled while it is built.
+  final _slots = <String, String>{};
+
+  /// What a screen reader calls a button. The design named some after a sample
+  /// value or as a preview; a live button is named after what it shows now.
+  String _label(ScreenAction action) {
+    final runtime = widget.runtime, sample = action.label;
+    if (runtime == null) return sample;
+    // A name given by a feature is already the live one.
+    if (!screen.actions.any((x) => x.id == action.id && x.label == sample)) {
+      return sample;
+    }
+    if (drawnButtonNames[action.id] case final drawn?) return drawn;
+    final slot = _slots[sample];
+    final shown = slot == null
+        ? null
+        : _textOf(runtime.value(slot, Text(sample)));
+    if (shown != null && shown.trim().isNotEmpty) return shown;
+    return sample.replaceFirst(RegExp(r'\s*(\(معاينة\)|— معاينة)$'), '');
+  }
+
+  static String? _textOf(Widget? shown) => switch (shown) {
+    Text(:final data) => data,
+    FittedBox(:final child) || Tooltip(:final child) => _textOf(child),
+    _ => null,
+  };
+
+  Widget _touch(BuildContext context, ScreenAction action) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      key: ValueKey(action.id),
+      // The touch spreads inside the corners of the drawn card or button.
+      borderRadius: BorderRadius.circular(
+        min(16, action.rect.shortestSide / 2),
+      ),
+      splashColor: const Color(0x2900B59E),
+      highlightColor: const Color(0x140B1B3B),
+      onTap: () => _activate(context, action),
+      onLongPress: widget.runtime == null
+          ? null
+          : () => widget.runtime!.longPress(context, screen.number, action),
+      child: action.visible
+          ? _ShownAction(
+              label: _label(action),
+              icon: widget.runtime == null
+                  ? null
+                  : placeOf(widget.role, screen.number, action.rect)?.icon,
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: _selected[action.selection] == action.id
+                    ? Border.all(color: const Color(0xFF00B59E), width: 2)
+                    : null,
+              ),
+              child: const SizedBox.expand(),
+            ),
+    ),
+  );
+
+  double _dragged = 0;
+
+  /// A slow drag and a screen reader's scroll both end without speed, so the
+  /// distance speaks for them.
+  double _swipeSpeed(double speed) => speed.abs() >= 100 || _dragged.abs() < 60 ? speed : 100 * _dragged.sign;
+
   Rect _shown(ScreenAction action) => widget.runtime == null
       ? action.rect
       : placed(widget.role, screen.number, action.rect);
@@ -427,12 +556,14 @@ class _ScreenViewState extends State<_ScreenView> {
             width: 390,
             height: 844,
             child: GestureDetector(
+              onVerticalDragStart: widget.runtime == null ? null : (_) => _dragged = 0,
+              onVerticalDragUpdate: widget.runtime == null ? null : (details) => _dragged += details.primaryDelta ?? 0,
               onVerticalDragEnd: widget.runtime == null
                   ? null
                   : (details) => widget.runtime!.swipe(
                       context,
                       screen.number,
-                      details.primaryVelocity ?? 0,
+                      _swipeSpeed(details.primaryVelocity ?? 0),
                     ),
               child: Stack(
                 children: [
@@ -441,6 +572,7 @@ class _ScreenViewState extends State<_ScreenView> {
                         ? IgnorePointer(child: screen.builder())
                         : _DesignScope(
                             runtime: widget.runtime!,
+                            slots: _slots,
                             child: ScreenFinish(
                               role: widget.role,
                               screen: screen.number,
@@ -452,53 +584,12 @@ class _ScreenViewState extends State<_ScreenView> {
                   for (final action in actions)
                     Positioned.fromRect(
                       rect: _shown(action),
-                      child: Semantics(
-                        button: true,
-                        label: action.label,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            key: ValueKey(action.id),
-                            // The touch spreads inside the corners of the drawn card or button.
-                            borderRadius: BorderRadius.circular(
-                              min(16, action.rect.shortestSide / 2),
-                            ),
-                            splashColor: const Color(0x2900B59E),
-                            highlightColor: const Color(0x140B1B3B),
-                            onTap: () => _activate(context, action),
-                            onLongPress: widget.runtime == null
-                                ? null
-                                : () => widget.runtime!.longPress(
-                                    context,
-                                    screen.number,
-                                    action,
-                                  ),
-                            child: action.visible
-                                ? _ShownAction(
-                                    label: action.label,
-                                    icon: widget.runtime == null
-                                        ? null
-                                        : placeOf(
-                                            widget.role,
-                                            screen.number,
-                                            action.rect,
-                                          )?.icon,
-                                  )
-                                : DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border:
-                                          _selected[action.selection] ==
-                                              action.id
-                                          ? Border.all(
-                                              color: const Color(0xFF00B59E),
-                                              width: 2,
-                                            )
-                                          : null,
-                                    ),
-                                    child: const SizedBox.expand(),
-                                  ),
-                          ),
+                      // The screen below is built first, so its slots are known here.
+                      child: Builder(
+                        builder: (_) => Semantics(
+                          button: true,
+                          label: _label(action),
+                          child: _touch(context, action),
                         ),
                       ),
                     ),
