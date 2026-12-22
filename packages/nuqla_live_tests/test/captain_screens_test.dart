@@ -72,12 +72,14 @@ void main() {
     await tester.touch(captain, 'captain-36-fig-32:2724');
     await tester.seeScreen(captain, 16);
     await answers(tester, captain, 'GET', '/captains/me/documents');
-    // Before approval the server does not let him start work.
+    // Before approval he cannot start work: the app reads his state from the server and says why.
     await reopen(tester, c: 21);
     await tester.settled([captain]);
+    await tester.see(captain, captain.text('الحساب قيد المراجعة'));
     await tester.touch(captain, 'captain-21-fig-19:2120');
-    await answers(tester, captain, 'PUT', '/captains/me/availability', ok: false);
+    await tester.seeRefused(captain, 'حسابك قيد المراجعة');
     await tester.settled([captain]);
+    expect(captain.seen.where((e) => e.method == 'PUT' && e.path.contains('/captains/me/availability')), isEmpty);
     expect(captain.open.last, 21);
     expect(captain.text('أنت متصل').evaluate(), isEmpty);
     await reopen(tester);

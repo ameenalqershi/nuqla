@@ -43,7 +43,7 @@ void main() {
     await tester.write(rider, 'epay-top-amount', amount);
     await tester.touch(rider, 'rider-17-fig-19:2024');
     await tester.seeScreen(rider, 18);
-    await tester.see(rider, rider.containing('$amount.00 ر.ي'));
+    await tester.see(rider, rider.containing('${amount.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')} ر.ي'));
     await tester.touch(rider, 'rider-18-fig-19:2026');
     await tester.seeScreen(rider, 23);
     await tester.touch(rider, 'rider-23-local-3-None-20-206');
@@ -179,8 +179,8 @@ void main() {
     await tester.see(control, control.text('معتمدة'));
 
     // A part of the fare goes back to the wallet: one asks, the other decides.
-    double? balance() => switch (RegExp(r'رصيد المحفظة \| ([0-9.]+) ر\.ي').firstMatch(rider.shown)) {
-      final m? => double.parse(m.group(1)!),
+    double? balance() => switch (RegExp(r'رصيد المحفظة \| ([0-9.,]+) ر\.ي').firstMatch(rider.shown)) {
+      final m? => double.parse(m.group(1)!.replaceAll(',', '')),
       _ => null,
     };
     await reopen(tester, o: 17, r: 7);
