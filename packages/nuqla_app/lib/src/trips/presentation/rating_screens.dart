@@ -59,6 +59,10 @@ final class RatingScreens extends ScreenFeature {
     };
   }
 
+  /// Wide enough for a finger; the touch areas cover the whole drawn card.
+  static const double _starWidth = 44, _starsRight = 352;
+  static const _starIds = ['rating-star-1', 'rating-star-2', 'rating-star-3', 'rating-star-4', 'rating-star-5'];
+
   Widget _stars(Text original) {
     final ratings = this.ratings;
     if (ratings == null || ratings.trip == null) return slotText(original, '☆☆☆☆☆');
@@ -67,19 +71,14 @@ final class RatingScreens extends ScreenFeature {
       textDirection: TextDirection.ltr,
       children: [
         for (var n = 1; n <= 5; n++)
-          Semantics(
-            button: true,
-            selected: ratings.score == n,
-            label: '$n من 5',
-            child: GestureDetector(
-              key: ValueKey('rating-star-$n'),
-              onTap: ratings.busy || ratings.locked ? null : () => ratings.choose(n),
-              child: Text(
-                n <= ratings.score ? '★' : '☆',
-                style: original.style,
-                textDirection: TextDirection.ltr,
-                textHeightBehavior: original.textHeightBehavior,
-              ),
+          SizedBox(
+            width: _starWidth,
+            child: Text(
+              n <= ratings.score ? '★' : '☆',
+              style: original.style?.copyWith(fontSize: 22),
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              textHeightBehavior: original.textHeightBehavior,
             ),
           ),
       ],
@@ -133,6 +132,14 @@ final class RatingScreens extends ScreenFeature {
       : [
           for (final a in shown)
             if (a.target == null ? !ratings!.busy : ratings!.canSubmit || _unstarred) a,
+          if (ratings!.trip != null)
+            for (final (i, id) in _starIds.indexed)
+              ScreenAction(
+                id,
+                ratings!.score == i + 1 ? '${i + 1} من 5، مختار' : '${i + 1} من 5',
+                Rect.fromLTWH(_starsRight - _starWidth * (5 - i), 126, _starWidth, 75),
+                _screen,
+              ),
         ];
 
   @override
@@ -148,6 +155,11 @@ final class RatingScreens extends ScreenFeature {
     if (ratings == null) return null;
     final t = action.target;
     if (screen == _screen) {
+      final star = _starIds.indexOf(action.id);
+      if (star >= 0) {
+        ratings!.choose(star + 1);
+        return true;
+      }
       t == null ? _leave(c) : await _submit(c);
       return true;
     }

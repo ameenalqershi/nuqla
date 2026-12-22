@@ -11,7 +11,7 @@ import '../captain_text.dart';
 
 /// The captain's own documents on the original captain 16, 34, 36 and 37.
 final class OwnDocumentScreens extends ScreenFeature {
-  OwnDocumentScreens(this.shell, this.documents, this.picker, {required this.refusals});
+  OwnDocumentScreens(this.shell, this.documents, this.picker, {required this.refusals, required this.joining});
 
   final ScreenShell shell;
   final CaptainDocumentsController documents;
@@ -20,6 +20,9 @@ final class OwnDocumentScreens extends ScreenFeature {
   /// What each reason of a refusal means.
   final Map<String, String> refusals;
   int _offset = 0;
+
+  /// True until the captain is approved; a later renewal is not a registration.
+  final bool Function() joining;
 
   static const _rows = {
     'captain-16-fig-19:2176': 0,
@@ -165,7 +168,10 @@ final class OwnDocumentScreens extends ScreenFeature {
       final done = await x.submit();
       if (!shell.here(c)) return;
       shell.notice(c, done ? 'أُرسلت الوثيقة للمراجعة' : x.error ?? 'تعذر إرسال الوثيقة');
-      if (done) shell.backTo(c, 16);
+      if (!done) return;
+      shell.backTo(c, 16);
+      // The last paper is in: the original 36 says that the review has begun.
+      if (joining() && x.allSent) shell.navigator?.pushNamed('/screen/36');
     }
   }
 }

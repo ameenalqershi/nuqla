@@ -43,6 +43,7 @@ import '../../trips/presentation/rider_journey.dart';
 import '../../trips/presentation/rider_trip_screens.dart';
 import '../../trips/presentation/trip_cancellation_screens.dart';
 import '../../trips/presentation/trip_history_screens.dart';
+import '../../shell/connection_screens.dart';
 import '../../trips/presentation/trip_poller.dart';
 import '../../trips/presentation/trip_tracking_screens.dart';
 import '../../trips/rider_cash_booking_controller.dart';
@@ -142,7 +143,7 @@ final class RiderComposition extends AppComposition {
       if (d.enableAccountPrivacy) PrivacyScreens(shell, shell.watch(AccountPrivacy(auth, client)), profiles, wallet),
       ?safety,
       ?support,
-      WalletScreens(shell, wallet),
+      WalletScreens(shell, wallet, payable: d.enablePayments),
       InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
       ratings,
       TripHistoryScreens(
@@ -171,6 +172,13 @@ final class RiderComposition extends AppComposition {
           paused: (screen) => journey.recovery.running || viewed.fromHistory && screen == 9,
           poll: trips.poll,
         ),
+      ConnectionScreens(
+        shell,
+        d.connection,
+        page: 46,
+        covers: const {32, 33, 34, 36},
+        ping: d.api.health,
+      ),
       const SwitchedOffSlots(),
     ];
   }
@@ -245,6 +253,7 @@ final class RiderComposition extends AppComposition {
         draft,
         onTyping: slots == null ? null : fares.clear,
         onDestination: slots == null ? null : fares.load,
+        onMap: device == null ? null : pickup.choose,
       ),
       fares,
     ];

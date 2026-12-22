@@ -83,7 +83,8 @@ void main() {
     rule = make(2, 3000, 3500, 8000);
     await tester.enterText(input('radius'), '4');
     await save(tester);
-    await ready(tester, find.textContaining('تغيرت البيانات'));
+    await ready(tester, screen(51));
+    await tapKey(tester, 'control-51-fig-32:2900'); await ready(tester, screen(31));
     expect(tester.widget<TextField>(input('radius')).controller!.text, '8');
     await tester.pumpWidget(const SizedBox()); await tester.pumpAndSettle();
     await open(tester, ['dsp-01.listDispatchRules']);

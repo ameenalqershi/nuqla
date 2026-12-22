@@ -175,7 +175,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         await LockAsync("account-code:" + phone, ct);
         var now = clock.GetUtcNow(); var since = now.AddHours(-1);
         var recent = await db.Set<AccountChallenge>().Where(c => (c.ActorId == account.Id || c.Phone == phone) && c.CreatedAt >= since).ToListAsync(ct);
-        if (recent.Count >= 5 || recent.Any(c => c.CreatedAt > now.AddSeconds(-60))) throw new AppFault(429, "rate_limited", "انتظر قبل طلب رمز آخر");
+        if (AppFault.CodeWait(recent.Select(c => c.CreatedAt), now) is { } wait) throw AppFault.TooMany("انتظر قبل طلب رمز آخر", wait);
         foreach (var old in recent.Where(c => c.ActorId == account.Id && c.Purpose == purpose)) old.Consume();
         var id = Guid.NewGuid(); var code = secrets.NewCode();
         var challenge = new AccountChallenge(id, account.Id, purpose, phone, secrets.HashCode(id, code), now);

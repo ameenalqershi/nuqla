@@ -209,6 +209,7 @@ final class PlaceScreens extends ScreenFeature {
   Future<void> _save(BuildContext c) async {
     if (places.busy) return;
     if (draft.address == null) {
+      shell.notice(c, 'اختر موقع المكان ليُحفظ');
       shell.go(c, 3);
       return;
     }

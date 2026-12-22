@@ -58,11 +58,11 @@ final class PaymentGatewayScreens extends ScreenFeature {
       return true;
     }
 
-    if (screen == 25) return desk.canGate ? _choose(c) : say('هذا الإجراء خارج صلاحياتك');
+    if (screen == 25) return desk.canGate ? _choose(c) : shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     if (desk.busy) return true;
     final g = desk.gate;
     if (g == null) return true;
-    if (!desk.may('pay-02.updatePaymentProvider')) return say('هذا الإجراء خارج صلاحياتك');
+    if (!desk.may('pay-02.updatePaymentProvider')) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     final answer = await confirmChange(
       c,
       g.enabled ? 'إيقاف ${g.name}' : 'تشغيل ${g.name}',

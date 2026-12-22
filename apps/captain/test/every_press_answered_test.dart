@@ -19,13 +19,11 @@ import 'package:nuqla_captain/navigation_registry.dart';
 /// app tells the user that the operation is not available yet. Each one must
 /// have a reason here; a new dead button, or one that starts working, fails.
 const unanswered = <String, String>{
-  'captain-22-fig-32:2774': 'No feature opens this error screen; the app reports the problem in a notice instead.',
   'captain-26-fig-32:2718': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-39-fig-32:2734': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-39-fig-32:2736': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-40-fig-32:2738': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-41-fig-32:2740': 'Electronic payments are off in the release settings until a real provider is chosen.',
-  'captain-42-fig-32:2744': 'No feature opens this error screen; the app reports the problem in a notice instead.',
   'captain-51-fig-32:2760': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-51-fig-32:2768': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'captain-51-fig-32:2770': 'Electronic payments are off in the release settings until a real provider is chosen.',

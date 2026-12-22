@@ -39,6 +39,10 @@ void main() {
     await tester.show([rider, captain, control]);
     riderPhone = await tester.riderSignsIn(rider);
     await tester.captainJoins(captain, name: captainName);
+    // The last paper opens the review page by itself; behind it, the four papers wait.
+    await tester.seeScreen(captain, 36);
+    await tester.touch(captain, 'captain-36-fig-32:2724');
+    await tester.seeScreen(captain, 16);
     expect(captain.containing('قيد المراجعة').evaluate(), hasLength(4));
     await tester.ownerSignsIn(control);
     await tester.ownerApproves(control, captainName);

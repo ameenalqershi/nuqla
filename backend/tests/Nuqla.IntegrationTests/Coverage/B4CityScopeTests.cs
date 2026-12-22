@@ -203,11 +203,11 @@ public sealed class B4CityScopeTests
         Assert.DoesNotContain(c.Captain1.ToString(),message.Payload,StringComparison.OrdinalIgnoreCase);
     }
 
-    private static (Guid City,int Reviews,int Trips) Dashboard(string json)
+    private static (Guid? City,int Reviews,int Trips) Dashboard(string json)
     {
         using var doc=JsonDocument.Parse(json);
         var root=doc.RootElement;
-        return (root.GetProperty("cityId").GetGuid(),root.GetProperty("pendingCaptainReviews").GetInt32(),
+        return (root.TryGetProperty("cityId",out var city)?city.GetGuid():null,root.GetProperty("pendingCaptainReviews").GetInt32(),
             root.GetProperty("daily").EnumerateArray().Sum(d=>d.GetProperty("trips").GetInt32()));
     }
 
@@ -219,9 +219,10 @@ public sealed class B4CityScopeTests
         await PendingDocuments(c);
         Assert.Equal((w.City,1,1),Dashboard(await c.Ok("ctl","GET","/api/v1/dashboard")));
         Assert.Equal((w.Elsewhere,1,1),Dashboard(await c.Ok("far","GET","/api/v1/dashboard")));
-        // LiveReportSource.DashboardAsync: "Staff of every city see the first open one: the original screen names one city."
-        var owner=Dashboard(await c.Ok("owner","GET","/api/v1/dashboard"));
-        Assert.Equal((1,1),(owner.Reviews,owner.Trips));
+        // Staff of every city see all of them together, and no single city is named.
+        var all=await c.Ok("owner","GET","/api/v1/dashboard");
+        Assert.Equal((null,2,2),Dashboard(all));
+        using(var doc=JsonDocument.Parse(all))Assert.Equal("كل المدن",doc.RootElement.GetProperty("cityName").GetString());
         var (s,body)=await w.Send("nocity","GET","/api/v1/dashboard");
         Assert.True(s is 403 or 404 or 503,$"nocity dashboard: {s} {body}");
         // Analytics of the other city are refused, not answered.

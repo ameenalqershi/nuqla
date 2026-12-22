@@ -14,7 +14,7 @@ public sealed class AdminLoginService(IIdentityRepository repository, ISecretSer
         var now = clock.GetUtcNow();
         if (credential is null)
         { secrets.CheckPassword(request.Password, secrets.HashPassword("unavailable-account")); throw Invalid(); }
-        if (credential.LockedUntil > now) throw new AppFault(429, "rate_limited", "حاول مجددًا لاحقًا");
+        if (credential.LockedUntil is { } until && until > now) throw AppFault.TooMany("حاول مجددًا لاحقًا", until - now);
         var policy = await repository.StaffSecurityAsync(ct);
         var step = secrets.VerifyTotp(credential.TotpSecret, request.OtpCode, now, credential.LastTotpStep);
         if (!secrets.CheckPassword(request.Password, credential.PasswordHash) || step is null)

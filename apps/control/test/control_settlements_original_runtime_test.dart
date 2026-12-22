@@ -115,6 +115,8 @@ void main() {
     await tapKey(tester, 'control-48-fig-32:2890'); await ready(tester, screen(55));
     expect(sent.single.url.path, '/api/v1/settlements/${settlementId(0)}/approval-requests');
     expect(jsonDecode(sent.single.body), {'decision': 'approve'});
+    // Asking is not approving, and the page says which of the two happened.
+    expect(find.text('أُرسل طلب الاعتماد'), findsNWidgets(2)); expect(find.text('تم اعتماد الإجراء'), findsNothing);
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
 
     // The person who asked cannot approve.
@@ -127,7 +129,7 @@ void main() {
     await ready(tester, find.text('مراجعة الاعتماد'));
     await tapKey(tester, 'control-33-fig-19:2400'); await pick(tester, 'اعتماد التسوية'); await ready(tester, screen(48));
     await tapKey(tester, 'control-48-fig-32:2890'); await ready(tester, screen(55));
-    expect(jsonDecode(sent.last.body)['decision'], 'approve');
+    expect(jsonDecode(sent.last.body)['decision'], 'approve'); expect(find.text('تم اعتماد التسوية'), findsNWidgets(2));
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
 
     await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
@@ -159,7 +161,7 @@ void main() {
     await openFirst(tester);
     await tapKey(tester, 'control-33-fig-19:2400'); await pick(tester, 'رفض الطلب'); await ready(tester, find.text('رفض طلب الاعتماد'));
     await tapKey(tester, 'control-48-fig-32:2890'); await ready(tester, screen(55));
-    expect(jsonDecode(sent.single.body)['decision'], 'reject');
+    expect(jsonDecode(sent.single.body)['decision'], 'reject'); expect(find.text('رُفض طلب الاعتماد'), findsNWidgets(2));
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
     await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('طلب الاعتماد'));

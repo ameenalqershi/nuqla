@@ -45,6 +45,9 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         {
             topUp.Finish(failure, now < topUp.UpdatedAt ? topUp.UpdatedAt : now);
             if (failure is null) await wallet.PostAsync(WalletPostingKind.Funding, id, topUp.RiderId, topUp.AmountMinor, ct);
+            await (failure is null
+                ? NotifyAsync(topUp.RiderId, "شُحنت محفظتك", "أُضيف المبلغ إلى رصيدك. افتح المحفظة للتفاصيل.", "Wallet charged", "The amount was added to your balance. Open the wallet for details.", ct)
+                : NotifyAsync(topUp.RiderId, "لم يكتمل الشحن", "لم يُضف شيء إلى رصيدك. افتح المحفظة وأعد المحاولة.", "Top-up not completed", "Nothing was added to your balance. Open the wallet to try again.", ct));
         }
         else if (await db.Set<PayoutRequest>().SingleOrDefaultAsync(p => p.Id == id, ct) is { } payout)
         {
@@ -79,8 +82,16 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
             if (succeeded) await NotifyAsync(operation.RiderId, "اكتمل الاسترداد", "أُعيد إليك مبلغ من رحلة سابقة. افتح المحفظة للتفاصيل.", "Refund completed", "An amount from a past trip was returned to you. Open your wallet for details.", ct);
             return;
         }
-        if (!succeeded) return;
         var trip = await db.Set<TripLifecycle>().AsNoTracking().SingleAsync(t => t.Id == operation.TripId, ct);
+        if (operation.Kind == PaymentKind.Fare)
+        {
+            if (!succeeded)
+                await NotifyAsync(operation.RiderId, "لم يكتمل دفع الرحلة", "افتح الرحلة لتعيد المحاولة، أو ادفع للكابتن نقدًا.", "Trip payment not completed", "Open the trip to try again, or pay the captain in cash.", ct);
+            await (succeeded
+                ? NotifyAsync(trip.CaptainId!.Value, "دفع الراكب إلكترونيًا", "وصلت أجرة الرحلة. لا تستلم من الراكب نقدًا.", "The rider paid electronically", "The fare has arrived. Do not take cash from the rider.", ct)
+                : NotifyAsync(trip.CaptainId!.Value, "لم يكتمل الدفع الإلكتروني", "لم تصل أجرة الرحلة. اطلبها من الراكب نقدًا.", "The electronic payment failed", "The fare did not arrive. Ask the rider for cash.", ct));
+        }
+        if (!succeeded) return;
         // The company bears any discount, so the captain's net never depends on it.
         var credit = operation.Kind == PaymentKind.Tip ? operation.AmountMinor : trip.FinalFareMinor!.Value - trip.FinalCommissionMinor!.Value;
         if (credit > 0) await wallet.PostAsync(WalletPostingKind.Earning, operation.Id, trip.CaptainId!.Value, credit, ct);
@@ -116,7 +127,14 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
             .Concat(db.Set<PaymentOperation>().AsNoTracking().Where(p => p.Status == PaymentStatus.Pending).Select(p => new { p.Id, At = p.UpdatedAt }))
             // A recorded mismatch needs a person, not another question.
             .Where(x => !db.Set<ProviderRecord>().Any(r => r.OperationId == x.Id)).OrderBy(x => x.At).Take(200).ToListAsync(ct);
-        foreach (var row in waiting) await AdvanceAsync(row.Id, ct);
+        // One operation the provider cannot handle must not hold back the ones after it. It is still reported.
+        Exception? failure = null;
+        foreach (var row in waiting)
+        {
+            try { await AdvanceAsync(row.Id, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { failure ??= e; }
+        }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         return waiting.Count;
     }
 

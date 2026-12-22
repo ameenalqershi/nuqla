@@ -16,7 +16,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
             _ => null
         };
         if (fault is null) return false;
-        await ApiProblems.WriteAsync(context, fault.Status, fault.Code, fault.Message);
+        await ApiProblems.WriteAsync(context, fault.Status, fault.Code, fault.Message, fault.RetryAfterSeconds);
         return true;
     }
 }

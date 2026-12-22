@@ -45227,66 +45227,8 @@
   },
   {
     "name": "OperationsDashboard",
-    "variant": "missing cityId",
-    "value": {
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
-    "variant": "null cityId",
-    "value": {
-      "cityId": null,
-      "cityName": "اختبار NUQLA",
-      "generatedAt": "2026-12-13T01:00:00.000Z",
-      "todayTrips": 2,
-      "todayRevenue": {
-        "minorUnits": 123456789,
-        "currency": "YER"
-      },
-      "availableCaptains": 2,
-      "pendingTrips": 2,
-      "openAlerts": 2,
-      "pendingCaptainReviews": 2,
-      "daily": [
-        {
-          "day": "اختبار NUQLA",
-          "amount": {
-            "minorUnits": 123456789,
-            "currency": "YER"
-          },
-          "trips": 2,
-          "onlineMinutes": 2
-        }
-      ]
-    }
-  },
-  {
-    "name": "OperationsDashboard",
     "variant": "missing cityName",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
       "todayRevenue": {
@@ -45314,7 +45256,6 @@
     "name": "OperationsDashboard",
     "variant": "null cityName",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": null,
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45343,7 +45284,6 @@
     "name": "OperationsDashboard",
     "variant": "missing generatedAt",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "todayTrips": 2,
       "todayRevenue": {
@@ -45371,7 +45311,6 @@
     "name": "OperationsDashboard",
     "variant": "null generatedAt",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": null,
       "todayTrips": 2,
@@ -45400,7 +45339,6 @@
     "name": "OperationsDashboard",
     "variant": "missing todayTrips",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayRevenue": {
@@ -45428,7 +45366,6 @@
     "name": "OperationsDashboard",
     "variant": "null todayTrips",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": null,
@@ -45457,7 +45394,6 @@
     "name": "OperationsDashboard",
     "variant": "missing todayRevenue",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45482,7 +45418,6 @@
     "name": "OperationsDashboard",
     "variant": "null todayRevenue",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45508,7 +45443,6 @@
     "name": "OperationsDashboard",
     "variant": "missing availableCaptains",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45536,7 +45470,6 @@
     "name": "OperationsDashboard",
     "variant": "null availableCaptains",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45565,7 +45498,6 @@
     "name": "OperationsDashboard",
     "variant": "missing pendingTrips",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45593,7 +45525,6 @@
     "name": "OperationsDashboard",
     "variant": "null pendingTrips",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45622,7 +45553,6 @@
     "name": "OperationsDashboard",
     "variant": "missing openAlerts",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45650,7 +45580,6 @@
     "name": "OperationsDashboard",
     "variant": "null openAlerts",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45679,7 +45608,6 @@
     "name": "OperationsDashboard",
     "variant": "missing pendingCaptainReviews",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45707,7 +45635,6 @@
     "name": "OperationsDashboard",
     "variant": "null pendingCaptainReviews",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45736,7 +45663,6 @@
     "name": "OperationsDashboard",
     "variant": "missing daily",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45754,7 +45680,6 @@
     "name": "OperationsDashboard",
     "variant": "null daily",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45773,7 +45698,6 @@
     "name": "OperationsDashboard",
     "variant": "unknown member",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45803,7 +45727,6 @@
     "name": "OperationsDashboard",
     "variant": "cityId wrong type",
     "value": {
-      "cityId": false,
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45825,14 +45748,14 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "cityId": false
     }
   },
   {
     "name": "OperationsDashboard",
     "variant": "cityId uuid",
     "value": {
-      "cityId": "not-a-uuid",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45854,14 +45777,14 @@
           "trips": 2,
           "onlineMinutes": 2
         }
-      ]
+      ],
+      "cityId": "not-a-uuid"
     }
   },
   {
     "name": "OperationsDashboard",
     "variant": "cityName wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": false,
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -45890,7 +45813,6 @@
     "name": "OperationsDashboard",
     "variant": "generatedAt wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": false,
       "todayTrips": 2,
@@ -45919,7 +45841,6 @@
     "name": "OperationsDashboard",
     "variant": "generatedAt date-time",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-02-30T00:00:00Z",
       "todayTrips": 2,
@@ -45948,7 +45869,6 @@
     "name": "OperationsDashboard",
     "variant": "todayTrips wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": "not-a-number",
@@ -45977,7 +45897,6 @@
     "name": "OperationsDashboard",
     "variant": "todayTrips below minimum",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": -1,
@@ -46006,7 +45925,6 @@
     "name": "OperationsDashboard",
     "variant": "todayTrips int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2147483648,
@@ -46035,7 +45953,6 @@
     "name": "OperationsDashboard",
     "variant": "tripChangeBasisPoints wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46065,7 +45982,6 @@
     "name": "OperationsDashboard",
     "variant": "tripChangeBasisPoints int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46095,7 +46011,6 @@
     "name": "OperationsDashboard",
     "variant": "todayRevenue wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46121,7 +46036,6 @@
     "name": "OperationsDashboard",
     "variant": "revenueChangeBasisPoints wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46151,7 +46065,6 @@
     "name": "OperationsDashboard",
     "variant": "revenueChangeBasisPoints int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46181,7 +46094,6 @@
     "name": "OperationsDashboard",
     "variant": "availableCaptains wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46210,7 +46122,6 @@
     "name": "OperationsDashboard",
     "variant": "availableCaptains below minimum",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46239,7 +46150,6 @@
     "name": "OperationsDashboard",
     "variant": "availableCaptains int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46268,7 +46178,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingTrips wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46297,7 +46206,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingTrips below minimum",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46326,7 +46234,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingTrips int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46355,7 +46262,6 @@
     "name": "OperationsDashboard",
     "variant": "openAlerts wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46384,7 +46290,6 @@
     "name": "OperationsDashboard",
     "variant": "openAlerts below minimum",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46413,7 +46318,6 @@
     "name": "OperationsDashboard",
     "variant": "openAlerts int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46442,7 +46346,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingCaptainReviews wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46471,7 +46374,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingCaptainReviews below minimum",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46500,7 +46402,6 @@
     "name": "OperationsDashboard",
     "variant": "pendingCaptainReviews int32",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,
@@ -46529,7 +46430,6 @@
     "name": "OperationsDashboard",
     "variant": "daily wrong type",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,

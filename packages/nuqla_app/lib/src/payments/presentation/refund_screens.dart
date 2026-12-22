@@ -159,7 +159,7 @@ final class RefundScreens extends ScreenFeature {
       return true;
     }
     if (desk.canMatch) return matching.choose(c, null);
-    shell.notice(c, 'هذا الإجراء خارج صلاحياتك');
+    shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     return true;
   }
 
@@ -173,7 +173,7 @@ final class RefundScreens extends ScreenFeature {
     if (r == null) {
       if (desk.payment == null) return true;
       if (desk.reason == null) return say('اختر سبب الاسترداد');
-      if (!desk.may('pay-02.createRefund')) return say('هذا الإجراء خارج صلاحياتك');
+      if (!desk.may('pay-02.createRefund')) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
       reviews.prepare((
         title: 'طلب استرداد',
         reference: isolated(desk.payment!.reference),
@@ -187,7 +187,7 @@ final class RefundScreens extends ScreenFeature {
     }
     if (r.status != 'pending') return say('${refundState(r.status)}. لا إجراء متبقٍ');
     if (r.requesterId == desk.me) return say('أنت من طلب هذا الاسترداد. يلزم قرار موظف آخر');
-    if (!desk.may('pay-02.decideRefund')) return say('هذا الإجراء خارج صلاحياتك');
+    if (!desk.may('pay-02.decideRefund')) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     final answer = await choosePaymentDecision(c, 'قرار الاسترداد', 'اعتماد الاسترداد', refundRejections);
     if (answer == null || !c.mounted || !shell.here(c)) return true;
     final no = answer.isEmpty ? null : answer;

@@ -98,9 +98,9 @@ void main() {
     outcome = 'failed';
     await tapKey(tester, 'control-36-fig-32:2886');
     await ready(tester, screen(52));
-    await tapKey(tester, 'control-52-fig-32:2902'); await ready(tester, screen(36));
+    // «إعادة المحاولة» asks for the file at once, without another press on 36.
     outcome = 'ready';
-    await tapKey(tester, 'control-36-fig-32:2886');
+    await tapKey(tester, 'control-52-fig-32:2902');
     await ready(tester, screen(53));
     // A failed file is asked for again as a new request, not replayed.
     final keys = [for (final r in sent) if (r.url.path == '/api/v1/reports/exports') r.headers['Idempotency-Key']];

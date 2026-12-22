@@ -52,7 +52,7 @@ final class ReconciliationScreens extends ScreenFeature {
     if (m == null) return true;
     if (m.status == 'approved') return say('اعتُمدت هذه المطابقة من قبل');
     if (m.status != 'matched') return say('المبلغان مختلفان. راجع مزود الدفع قبل الاعتماد');
-    if (!desk.may('fin-01.decideReconciliation')) return say('هذا الإجراء خارج صلاحياتك');
+    if (!desk.may('fin-01.decideReconciliation')) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     reviews.prepare((
       title: 'اعتماد مطابقة',
       reference: isolated(m.internalReference),

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:nuqla_captain/navigation_registry.dart';
 import 'device_location_original_runtime_test.dart' show FakeGps,policy;
 import 'trip_recovery_original_runtime_test.dart' show MemoryCashJournal,MemoryCommandJournal;
@@ -39,6 +40,11 @@ class DispatchFixture {
   bool assigned=false;
   bool collected=false,ratingsEnabled=false,callsEnabled=false;
   final ratingKeys=<String>[];
+  /// The rider pays electronically: cash is refused until that is decided.
+  bool electronic=false;
+  /// The phone has no network.
+  bool offline=false;
+  int lost=0;
   late final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       categoryId:categoryId,categoryName:'فئة فعلية',seats:4,
       amount:const Money(minorUnits:167500,currency:'YER'),
@@ -54,7 +60,8 @@ class DispatchFixture {
     captainId:actor,captain:const TripParty(id:actor,displayName:'كابتن فعلي'),
     vehicle:const TripVehicle(make:'Nissan',model:'Sunny',color:'White',
       plate:'REAL-23',categoryName:'فئة فعلية',seats:4),
-    paymentMethod:cashMethod,timeline:[TripStatusEvent(status:'searching',occurredAt:now)],
+    paymentMethod:electronic&&collected?const PaymentMethod(id:'8434293b-ae71-4edc-b9fa-1b9348ae078f',
+      kind:'wallet',label:'محفظة',enabled:true):cashMethod,timeline:[TripStatusEvent(status:'searching',occurredAt:now)],
     bookedAt:now,status:status,pickup:pickup,destination:address,quote:quote,
     paymentStatus:collected?'succeeded':'pending',version:version,updatedAt:now,
     pickupEtaSeconds:75,
@@ -77,7 +84,9 @@ class DispatchFixture {
     cashConfirmationJournal:gps==null?null:MemoryCashJournal(),captainCommandJournal:gps==null?null:MemoryCommandJournal(),
     baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
     transport:MockClient((r) async {
+      if(offline){lost++;throw http.ClientException('no network');}
       requests.add(r);
+      if(r.url.path=='/api/v1/health')return jsonResponse(const {'status':'healthy'});
       expect(r.headers['authorization'],'Bearer access-token-verified');
       switch(r.url.path) {
         case '/api/v1/captains/me':
@@ -126,7 +135,7 @@ class DispatchFixture {
               return jsonResponse((current=trip('inProgress',4)).toJson());
             case 'complete':
               expect(r.headers['if-match'],'"4"');
-              return jsonResponse(trip('completed',5).toJson());
+              return jsonResponse((current=trip('completed',5)).toJson());
           }
           throw StateError('Unexpected transition');
         case '/api/v1/trips/$tripId':
@@ -146,7 +155,9 @@ class DispatchFixture {
             score:2,createdAt:now,comment:'ملاحظة فعلية')]).toJson());
         case '/api/v1/trips/$tripId/cash-confirmation':
           expect(r.method,'POST');expect(r.headers['if-match'],'"5"');
-          cashCalls++;collected=true;
+          cashCalls++;
+          if(electronic)return problem('payment_pending','الراكب يدفع إلكترونيًا الآن',409);
+          collected=true;
           return jsonResponse(TripCashConfirmation(tripId:tripId,
             amount:const Money(minorUnits:167500,currency:'YER'),confirmedAt:now).toJson());
         default: throw StateError('Unexpected request: ${r.method} ${r.url.path}');
@@ -227,11 +238,21 @@ void main() {
     expect(f.wrongCode,isTrue);
     expect(tester.widget<TextField>(input).enabled,isTrue);
     expect(tester.widget<TextField>(input).controller!.text,isEmpty);
+    expect(find.text('رمز غير صحيح'),findsOneWidget);
+
+    // From the second wrong code the original 42 offers help, and leads back to the empty field.
+    await tester.enterText(input,'111111');
+    await tapKey(tester,'captain-05-fig-19:2136');
+    expect(find.byKey(const ValueKey('screen-42')),findsOneWidget);
+    expect(find.byType(SnackBar),findsNothing);
+    await tapKey(tester,'captain-42-fig-32:2744');
+    expect(find.byKey(const ValueKey('screen-5')),findsOneWidget);
+    expect(tester.widget<TextField>(input).controller!.text,isEmpty);
 
     await tester.enterText(input,'628194');
     await tapKey(tester,'captain-05-fig-19:2136');
     expect(find.byKey(const ValueKey('screen-6')),findsOneWidget);
-    expect(f.transitionKeys[1],isNot(f.transitionKeys[2]));
+    expect(f.transitionKeys.sublist(1).toSet(),hasLength(3));
     await tapKey(tester,'captain-06-fig-19:2138');
     expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
     expect(find.text('1,675 ر.ي'),findsOneWidget);
@@ -240,7 +261,7 @@ void main() {
     await tapKey(tester,'captain-07-fig-19:2140');
     expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
     expect(f.cashCalls,1);expect(f.collected,isTrue);
-    expect(f.actions,['arrive','start','start','complete']);
+    expect(f.actions,['arrive','start','start','start','complete']);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -364,6 +385,57 @@ void main() {
     expect(find.text('ملاحظة فعلية'),findsOneWidget);
     expect(find.text('رحلة ممتازة'),findsNothing);
     expect(find.text('قيادة جيدة'),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  Future<void> pause(WidgetTester tester,int seconds)async{
+    for(var i=0;i<seconds*2;i++) {
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:10)));
+      await tester.pump(const Duration(milliseconds:500));
+    }
+  }
+
+  testWidgets('cash refused during an electronic payment is not left open, and the paid trip opens the rating',(tester)async{
+    final f=DispatchFixture()..gps=(FakeGps()..permitted=true)..loseAccept=false..ratingsEnabled=true..electronic=true;
+    await f.start(tester);
+    for(var i=0;i<20&&find.byKey(const ValueKey('screen-2')).evaluate().isEmpty;i++) {await pause(tester,1);}
+    await tapKey(tester,'captain-02-fig-19:2128');
+    await tapKey(tester,'captain-03-fig-19:2132');
+    await tapKey(tester,'captain-04-fig-19:2134');
+    await tester.enterText(find.byKey(const ValueKey('design-field-trip-start-input')),'628194');
+    await tapKey(tester,'captain-05-fig-19:2136');
+    await tapKey(tester,'captain-06-fig-19:2138');
+    expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
+    await tapKey(tester,'captain-07-fig-19:2140');
+    expect(f.cashCalls,1);expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
+    // The refusal ends the cash command: the trip is read again without being sent twice.
+    f.collected=true;f.current=f.trip('completed',6);
+    for(var i=0;i<20&&find.byKey(const ValueKey('screen-28')).evaluate().isEmpty;i++) {await pause(tester,1);}
+    expect(find.byKey(const ValueKey('screen-28')),findsOneWidget);
+    expect(f.cashCalls,1);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an outage opens original 22 over the home screen, and it closes by itself',(tester)async{
+    final started=DateTime.now();
+    var ahead=Duration.zero;
+    appClock=Clock(()=>started.add(ahead));
+    addTearDown(()=>appClock=const Clock());
+    final gps=FakeGps()..permitted=true;
+    final f=DispatchFixture()..gps=gps..empty=true;
+    await f.start(tester);
+    bool shows(int screen)=>find.byKey(ValueKey('screen-$screen')).evaluate().isNotEmpty;
+    Future<void> until(bool Function() ready)async{
+      for(var i=0;i<60&&!ready();i++) {gps.ahead=ahead+=const Duration(seconds:1);await pause(tester,1);}
+      expect(ready(),isTrue);
+    }
+    f.offline=true;await until(()=>f.lost>=1);expect(shows(22),isFalse);
+    await until(()=>shows(22));
+    f.offline=false;await until(()=>!shows(22));
+    await tester.pump(const Duration(seconds:1));
+    expect(shows(1),isTrue);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

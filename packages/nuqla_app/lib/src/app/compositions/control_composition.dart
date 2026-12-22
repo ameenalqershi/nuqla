@@ -53,6 +53,8 @@ import '../../safety/presentation/safety_alert_banner.dart';
 import '../../safety/presentation/trip_contact.dart';
 import '../../safety/safety_desk.dart';
 import '../../shared/list_handoff.dart';
+import '../../shell/done_screens.dart';
+import '../../shell/refused_screens.dart';
 import '../../shell/saved_screens.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/switched_off_slots.dart';
@@ -91,6 +93,9 @@ final class ControlComposition extends AppComposition {
       ? shell.watch(RiderDirectory(auth, dependencies.sessionApi))
       : null;
   late final _support = dependencies.enableSupport ? shell.watch(dependencies.supportDesk()) : null;
+  late final _staff = dependencies.enableStaffAccess
+      ? shell.watch(StaffAccessController(auth, dependencies.sessionApi))
+      : null;
   late final _fleet = shell.watch(FleetSummaryController(auth, dependencies.sessionApi));
 
   /// Every service is opened by a feature here, so an unknown press goes back.
@@ -124,6 +129,8 @@ final class ControlComposition extends AppComposition {
       ..._journeys(),
       ..._services(),
       const SavedScreens(),
+      DoneScreens(shell, hasAudit: d.enableStaffAccess),
+      RefusedScreens(shell, showsRole: () => _staff?.canView == true),
       const SwitchedOffSlots(),
     ];
   }
@@ -250,14 +257,13 @@ final class ControlComposition extends AppComposition {
             ...d.documentKindLabels,
           },
         ),
-        StaffScreens(shell, shell.watch(StaffAccessController(auth, client))),
+        StaffScreens(shell, _staff!),
       ],
       AccountScreens(
         shell,
         _account,
         captains: _captains,
         onCustomerChanged: (id) => _riders?.open(id),
-        hasAudit: d.enableStaffAccess,
       ),
       ControlCaptainsScreens(
         shell,

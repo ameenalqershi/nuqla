@@ -148,7 +148,7 @@ void main() {
   testWidgets('staff without the permission see neither', (tester) async {
     await open(tester, 20, may: const ['trp-01.listTrips']);
     expect(find.text('خارج صلاحياتك'), findsOneWidget);
-    await tapKey(tester, 'control-20-fig-19:2330'); await ready(tester, find.text('هذا الإجراء خارج صلاحياتك'));
+    await tapKey(tester, 'control-20-fig-19:2330'); await ready(tester, find.textContaining('هذا الإجراء خارج صلاحياتك')); expect(screen(50), findsOneWidget);
     await close(tester);
   });
 }

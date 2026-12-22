@@ -45,6 +45,15 @@ final class PickupScreens extends ScreenFeature {
   final PickupMapBuilder? mapBuilder;
 
   Address? _destination;
+
+  /// Receives the point when 20 was opened to choose another place than the pickup.
+  Future<void> Function(BuildContext, Address)? _onChosen;
+
+  /// Opens 20 again as it was before 30 took its place.
+  late Future<void> Function(BuildContext) _again = _open;
+
+  /// The page 30 that sent the rider to the phone's settings.
+  BuildContext? _settingsFrom;
   Session? _session;
   GeoPoint? _anchor;
   int _mapEpoch = 0;
@@ -63,6 +72,10 @@ final class PickupScreens extends ScreenFeature {
       // During the first native permission dialog no map or anchor is visible
       // yet. Do not invalidate the pending authorization reply.
       if (!active && (_anchor != null || _moving)) _clearMap();
+      final settings = _settingsFrom;
+      if (!active || settings == null) return;
+      _settingsFrom = null;
+      if (settings.mounted && shell.here(settings)) unawaited(_again(settings));
     });
   }
 
@@ -74,13 +87,14 @@ final class PickupScreens extends ScreenFeature {
 
   void _forget() {
     _destination = null;
+    _onChosen = null;
     _session = null;
     _clearMap();
   }
 
   @override
   Widget? value(String key, Text original) {
-    if (!key.startsWith('pickup-')) return null;
+    if (!key.startsWith('pickup-') || device != null && key.startsWith('pickup-settings-')) return null;
     final text = slotText(original, _text(key)), candidate = device?.candidate;
     // The full address stays readable even when the original title slot is
     // shorter than the provider address.
@@ -109,9 +123,6 @@ final class PickupScreens extends ScreenFeature {
             : candidate == null
             ? 'إعادة المحاولة'
             : 'تأكيد الموقع',
-      'pickup-settings-title' => 'خدمات الموقع',
-      'pickup-settings-info' => 'تحقق من إذن الموقع الدقيق',
-      'pickup-settings-action' => 'تحديد الموقع',
       _ => '—',
     };
   }
@@ -162,7 +173,8 @@ final class PickupScreens extends ScreenFeature {
     final device = this.device;
     if (device == null || screen.number != 20 && screen.number != 30) return shown;
     if (screen.number == 20 && (device.busy || _moving)) return const [];
-    final label = screen.number == 30 ? 'تحديد الموقع' : _text('pickup-confirm');
+    if (screen.number == 30) return shown;
+    final label = _text('pickup-confirm');
     return [for (final a in shown) ScreenAction(a.id, label, a.rect, a.target, visible: a.visible)];
   }
 
@@ -182,8 +194,15 @@ final class PickupScreens extends ScreenFeature {
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final device = this.device, t = action.target;
     if (device == null) return null;
-    if (screen == 3 && t == 20 && !editingPlace() || screen == 2 && t == 30 || screen == 30 && t == 2) {
+    if (screen == 3 && t == 20 && !editingPlace() || screen == 2 && t == 30) {
       await begin(c);
+      return true;
+    }
+    if (screen == 30 && t == 2) {
+      _settingsFrom = c;
+      if (await device.openSettings()) return true;
+      _settingsFrom = null;
+      if (shell.here(c)) await _again(c);
       return true;
     }
     if (screen == 20) {
@@ -206,6 +225,11 @@ final class PickupScreens extends ScreenFeature {
     }
     final displayed = device.candidate;
     if (displayed == null) return _capture(c);
+    if (_onChosen case final onChosen?) {
+      device.clear();
+      _forget();
+      return onChosen(c, displayed);
+    }
     if (!device.confirm(displayed)) {
       shell.notice(c, 'تعذر تأكيد الموقع');
       return;
@@ -229,22 +253,41 @@ final class PickupScreens extends ScreenFeature {
         !identical(session, _session) ||
         _moving)
       return;
+    // Asking again would not help: the original 30 leads to the phone's settings.
+    if (device.needsSettings) {
+      final destination = _destination, onChosen = _onChosen;
+      _again = (c) => _open(c, destination: destination, onChosen: onChosen, replace: true);
+      shell.go(c, 30, replace: true);
+      return;
+    }
     // A real destination is an initial camera anchor only. It cannot become
     // pickup without a deliberate map selection and confirmation.
     if (showsMap) _anchor ??= device.candidate?.point ?? _destination?.point;
     shell.redraw();
   }
 
-  Future<void> begin(BuildContext c, {Address? destination}) async {
+  /// Opens the map to choose a place that the search did not find. Its point never becomes the pickup.
+  Future<void> choose(BuildContext c, Future<void> Function(BuildContext, Address) onChosen) =>
+      _open(c, onChosen: onChosen);
+
+  Future<void> begin(BuildContext c, {Address? destination}) => _open(c, destination: destination);
+
+  Future<void> _open(
+    BuildContext c, {
+    Address? destination,
+    Future<void> Function(BuildContext, Address)? onChosen,
+    bool replace = false,
+  }) async {
     final device = this.device, session = shell.auth.session;
     if (device == null || session == null || device.busy || !shell.here(c)) return;
-    if (!await mayStart(c)) return;
+    if (!editingPlace() && !await mayStart(c)) return;
     if (!shell.here(c) || !identical(shell.auth.session, session)) return;
     device.clear();
     onStart();
     _clearMap();
     _destination = destination;
+    _onChosen = onChosen;
     _session = session;
-    shell.go(c, 20);
+    shell.go(c, 20, replace: replace);
   }
 }

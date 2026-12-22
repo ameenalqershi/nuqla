@@ -17,11 +17,13 @@ final class FakeGps implements DeviceLocationSource {
   final origin=DateTime.now().toUtc().subtract(const Duration(seconds:2));
   double accuracy=5;
   bool stale=false;
+  /// How far a test has moved the app's clock.
+  Duration ahead=Duration.zero;
   Completer<LocationUpdate>? deferred;
   @override
   Future<bool> authorize() async {permissionCalls++;return permitted;}
   LocationUpdate observation() {
-    final time=stale?origin.subtract(const Duration(minutes:2)):origin.add(Duration(milliseconds:reads));
+    final time=stale?origin.subtract(const Duration(minutes:2)):origin.add(ahead+Duration(milliseconds:reads));
     final recorded=DateTime.fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch,isUtc:true);
     return LocationUpdate(point:const GeoPoint(latitude:15.34,longitude:44.21),recordedAt:recorded,
         accuracyMeters:accuracy,sequence:recorded.millisecondsSinceEpoch);

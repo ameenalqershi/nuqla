@@ -64,7 +64,7 @@ final class ServiceSettingsScreens extends ScreenFeature {
     ]);
     if (choice == null || gone()) return true;
     if (!desk.canEdit) {
-      shell.notice(c, 'تعديل الإعدادات خارج صلاحياتك');
+      shell.denied(c, 'تعديل الإعدادات خارج صلاحياتك');
       return true;
     }
     if (choice.pendingValue != null) return _pending(c, choice);

@@ -251,12 +251,33 @@ public sealed class ElectronicPaymentHttpTests
             await Ok<Preferences>(Send(rider, HttpMethod.Put, "me/preferences", new Preferences("ar", true, false, 0)));
             var direct = await Post<PaymentIntent>(rider, "payments", new PaymentRequest(trips[1].Id, jawali, Yer(1000)));
             Assert.Equal("pending", direct.Status); Assert.Equal("pending", (await Get<Trip>(rider, $"trips/{trips[1].Id}")).PaymentStatus);
-            await Refused(HttpStatusCode.Conflict, Send(captain, HttpMethod.Post, $"trips/{trips[1].Id}/cash-confirmation", version: 5));
+            // The captain is told why, so he neither takes cash nor keeps trying.
+            await Problem(HttpStatusCode.Conflict, "payment_pending", Send(captain, HttpMethod.Post, $"trips/{trips[1].Id}/cash-confirmation", version: 5));
             clock.Now = clock.Now.AddSeconds(4);
             Assert.Equal("succeeded", (await Get<PaymentIntent>(rider, $"payments/{direct.Id}")).Status);
             Assert.Equal((3400, 1900), (await Balance(rider), await Balance(captain)));
             await Post<PaymentIntent>(rider, "tips", new TipRequest(trips[1].Id, Yer(50)));
             Assert.Equal((3350, 1950), (await Balance(rider), await Balance(captain)));
+            async Task<string[]> Told(UserAccount who)
+            {
+                await using var db = Context();
+                return await db.Set<RecipientNotice>().Where(n => n.RecipientId == who.Id && n.Kind == "payment").Select(n => n.Title).ToArrayAsync();
+            }
+            Assert.Equal(2, (await Told(captain)).Count(t => t == "دفع الراكب إلكترونيًا"));
+            Assert.Equal((1, 2), ((await Told(rider)).Count(t => t == "شُحنت محفظتك"), (await Told(rider)).Count(t => t == "لم يكتمل الشحن")));
+
+            // An operation no provider knows is reported, and the refused fare after it is still finished and told to both.
+            var unknown = PaymentOperation.Reserve(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), trips[2].Id, rider.Id, PaymentKind.Tip, null, 5000, clock.Now.AddMinutes(-1));
+            var refusedFare = PaymentOperation.Reserve(Guid.NewGuid(), Guid.NewGuid(), jawali, trips[2].Id, rider.Id, PaymentKind.Fare, null, 101_300, clock.Now.AddSeconds(-30));
+            await using (var db = Context()) { db.AddRange(unknown, refusedFare); await db.SaveChangesAsync(); }
+            await Assert.ThrowsAsync<ArgumentException>(Work);
+            await using (var db = Context())
+            {
+                Assert.Equal(PaymentStatus.Failed, (await db.Set<PaymentOperation>().SingleAsync(p => p.Id == refusedFare.Id)).Status);
+                await db.Set<PaymentOperation>().Where(p => p.Id == unknown.Id).ExecuteDeleteAsync();
+            }
+            Assert.Contains("لم يكتمل دفع الرحلة", await Told(rider)); Assert.Contains("لم يكتمل الدفع الإلكتروني", await Told(captain));
+
             // Cash first closes the electronic way.
             await Ok<TripCashConfirmation>(Send(captain, HttpMethod.Post, $"trips/{trips[2].Id}/cash-confirmation", version: 5));
             await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "payments", new PaymentRequest(trips[2].Id, PaymentSettlement.WalletProvider, Yer(1000))));
@@ -404,7 +425,8 @@ public sealed class ElectronicPaymentHttpTests
             await Refused(HttpStatusCode.Conflict, Send(rider, HttpMethod.Post, "wallet/top-up-quotes", new TopUpQuoteRequest(Yer(5000), jawali)));
             var summary = await Get<PaymentOperationsSummary>(first, "payments/summary");
             Assert.Equal(Yer(6000), summary.Providers[0].Amount); Assert.Equal(("نقداً", Yer(1000)), (summary.Providers[^1].ProviderName, summary.Providers[^1].Amount));
-            Assert.Equal((2, 0), (summary.FailedCount, summary.RefundCount));
+            // Two top-ups and the refused fare.
+            Assert.Equal((3, 0), (summary.FailedCount, summary.RefundCount));
             var records = new List<Reconciliation>(); string? cursor = null;
             do { var page = await Get<ReconciliationPage>(first, "reconciliations?limit=2" + (cursor is null ? "" : "&cursor=" + cursor)); records.AddRange(page.Items); cursor = page.NextCursor; } while (cursor is not null);
             Assert.Equal(4, records.Count); Assert.Equal(4, records.Select(r => r.Id).Distinct().Count()); Assert.All(records, r => Assert.Equal("matched", r.Status));

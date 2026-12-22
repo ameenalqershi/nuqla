@@ -6,9 +6,9 @@ import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/error_message.dart';
-import 'captain_location_publisher.dart' show DeviceLocationSource;
+import 'captain_location_publisher.dart' show DeviceLocationSource, LocationSettingsSource;
 
-final class AndroidRiderLocationSource implements DeviceLocationSource {
+final class AndroidRiderLocationSource implements DeviceLocationSource, LocationSettingsSource {
   const AndroidRiderLocationSource();
   static const channel=MethodChannel('nuqla/rider/location');
   @override
@@ -25,6 +25,8 @@ final class AndroidRiderLocationSource implements DeviceLocationSource {
   }
   @override
   Future<void> cancel()async{await channel.invokeMethod<void>('cancel');}
+  @override
+  Future<bool> openSettings()async=>await channel.invokeMethod<bool>('openSettings')==true;
 }
 
 final class RiderPickupPolicy {
@@ -62,6 +64,14 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
   bool _disposed=false,_visible=false,_busy=false,_authorizing=false;
   int _generation=0;
   String? error;
+  /// The location is refused or switched off, and only the phone's settings change that.
+  bool _off=false;
+  bool get needsSettings=>_off&&source is LocationSettingsSource;
+  Future<bool> openSettings()async{
+    final source=this.source;
+    try{return source is LocationSettingsSource&&await (source as LocationSettingsSource).openSettings();}
+    catch(_){return false;}
+  }
   bool get busy=>_busy;
   bool get _live=>!_disposed&&!auth.busy&&!auth.restoring&&
     _session?.role=='rider'&&identical(_session,auth.session);
@@ -88,7 +98,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
       final allowed=await source.authorize();
       _authorizing=false;
       if(!_current(generation))return false;
-      if(!allowed){error='اسمح بالموقع الدقيق';return false;}
+      if(!allowed){_off=true;error='اسمح بالموقع الدقيق';return false;}
       if(!_visible){error='ارجع إلى التطبيق ثم أعد المحاولة';return false;}
       final fix=await source.read();
       if(!_current(generation)||!_visible)return false;
@@ -112,7 +122,11 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
       _expiry=Timer(deadline.difference(appClock.now().toUtc()),clear);
       return true;
     }catch(e){
-      if(_current(generation))error=e is ApiException?errorMessage(e):'تعذر تحديد الموقع؛ تحقق من GPS';
+      if(_current(generation)){
+        // Leaving the app also ends a reading; that is not a switched off GPS.
+        _off=_visible&&e is PlatformException&&const ['gps_unavailable','permission_denied'].contains(e.code);
+        error=e is ApiException?errorMessage(e):'تعذر تحديد الموقع؛ تحقق من GPS';
+      }
       return false;
     }finally{
       _authorizing=false;
@@ -156,7 +170,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
   void clear(){
     if(_disposed)return;
     ++_generation;_expiry?.cancel();_candidate=null;_confirmed=null;_deadline=null;
-    _busy=false;error=null;
+    _busy=false;error=null;_off=false;
     unawaited(source.cancel().catchError((Object _){}));
     notifyListeners();
   }

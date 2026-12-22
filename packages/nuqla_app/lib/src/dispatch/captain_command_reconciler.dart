@@ -38,6 +38,8 @@ final class CaptainCommandReconciler {
           receipt.amount.minorUnits != pending.minorUnits)
         throw const FormatException('Invalid cash replay');
     } on ApiException catch (e) {
+      // Nothing was confirmed: the electronic payment decides first.
+      if (e.problem?.code == 'payment_pending' && current()) await cashJournal!.clear(session.actorId);
       if (e.statusCode != 412 && !(e.statusCode == 409 && e.problem?.code == 'state_conflict')) rethrow;
     }
     if (!current()) throw StateError('Session changed');

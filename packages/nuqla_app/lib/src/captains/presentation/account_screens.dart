@@ -11,7 +11,7 @@ import '../control_captains_controller.dart';
 /// Suspending and restoring a captain or a customer on the original control 39
 /// and 48.
 final class AccountScreens extends ScreenFeature {
-  AccountScreens(this.shell, this.account, {this.captains, this.onCustomerChanged, this.hasAudit = false});
+  AccountScreens(this.shell, this.account, {this.captains, this.onCustomerChanged});
 
   final ScreenShell shell;
 
@@ -21,7 +21,6 @@ final class AccountScreens extends ScreenFeature {
 
   /// The customer's page shows the new state when staff return to it.
   final void Function(String id)? onCustomerChanged;
-  final bool hasAudit;
 
   @override
   Widget? value(String key, Text original) {
@@ -81,16 +80,12 @@ final class AccountScreens extends ScreenFeature {
         ];
 
   @override
-  Set<int>? get pressScreens => const {39, 48, 55};
+  Set<int>? get pressScreens => const {39, 48};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final x = account, t = action.target;
     if (x == null || t == null) return null;
-    if (screen == 55 && t == 24 && !hasAudit) {
-      shell.notice(c, 'سجل التدقيق غير متاح');
-      return true;
-    }
     return screen == 39 || screen == 48 ? _decide(c, x, screen, action) : null;
   }
 
@@ -118,7 +113,7 @@ final class AccountScreens extends ScreenFeature {
       x.review(shell.text('control-account-notes'));
       return false;
     }
-    final result = await x.submit();
+    final restored = x.restoring, result = await x.submit();
     if (!shell.here(c)) return true;
     if (!result) {
       shell.notice(c, x.error ?? 'تعذر تنفيذ الإجراء');
@@ -129,6 +124,7 @@ final class AccountScreens extends ScreenFeature {
     if (target.role == 'rider') onCustomerChanged?.call(target.id);
     final navigator = Navigator.of(c), origin = target.role == 'rider' ? 10 : 7;
     navigator.popUntil((r) => r.isFirst || r.settings.name == '/screen/$origin');
+    shell.done = (title: restored ? 'أُعيد تفعيل الحساب' : 'تم تعليق الحساب', note: null);
     unawaited(navigator.pushNamed('/screen/55'));
     return true;
   }

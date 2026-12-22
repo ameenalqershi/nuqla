@@ -47,7 +47,7 @@ final class WithdrawalScreens extends ScreenFeature {
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
     if (a.target == null || a.id != 'control-15-fig-19:2292') return null;
     if (desk.canWithdraw) return _choose(c);
-    shell.notice(c, 'هذا الإجراء خارج صلاحياتك');
+    shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     return true;
   }
 
@@ -80,7 +80,7 @@ final class WithdrawalScreens extends ScreenFeature {
       return true;
     }
     if (!desk.may('fin-01.decideWithdrawal')) {
-      shell.notice(c, 'هذا الإجراء خارج صلاحياتك');
+      shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
       return true;
     }
     final answer = await choosePaymentDecision(

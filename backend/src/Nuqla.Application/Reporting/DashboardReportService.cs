@@ -23,7 +23,8 @@ public interface IDashboardReportSource
     Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor, ReportCompositeFence fence, CancellationToken ct);
 }
 
-public sealed record DashboardFacts(Guid CityId, string CityName, DateTimeOffset ObservedAt,
+/// No CityId means every open city together.
+public sealed record DashboardFacts(Guid? CityId, string CityName, DateTimeOffset ObservedAt,
     int Trips, int PriorTrips, Money Revenue, Money PriorRevenue, int AvailableCaptains,
     int PendingTrips, int OpenAlerts, int PendingCaptainReviews, IReadOnlyList<DailyEarnings> Daily, ReportCompositeFence Fence);
 public sealed record AnalyticsFacts(Guid CityId, int Trips, int Completed, int Cancelled,
@@ -65,8 +66,8 @@ public sealed class DashboardReportService(IDashboardReportSource source,
         var revenueChange = Change(f.Revenue.MinorUnits, f.PriorRevenue.MinorUnits);
         await Current(actor, op, f.CityId, ct);
         if (!await source.IsSnapshotCurrentAsync(actor, fence, ct)) throw Unavailable();
-        return new(f.CityId, f.CityName, f.ObservedAt, f.Trips, f.Revenue,
-            f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews, f.Daily, tripsChange, revenueChange);
+        return new(f.CityName, f.ObservedAt, f.Trips, f.Revenue,
+            f.AvailableCaptains, f.PendingTrips, f.OpenAlerts, f.PendingCaptainReviews, f.Daily, f.CityId, tripsChange, revenueChange);
     }
 
     public async Task<AnalyticsSummary> AnalyticsAsync(AuthenticatedActor actor, Guid? cityId,

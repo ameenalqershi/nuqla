@@ -34049,7 +34049,6 @@
           }
         },
         "required": [
-          "cityId",
           "cityName",
           "generatedAt",
           "todayTrips",
