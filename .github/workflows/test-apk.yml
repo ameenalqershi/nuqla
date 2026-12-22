@@ -1,0 +1,170 @@
+name: Test builds
+# The owner's test server follows main: once "NUQLA CI" passes on main, this builds the three apps
+# and the test server, checks the apps install on Android, and sends them to Firebase App Tester.
+# The test server fetches its build from here by itself (tools/test-server/update.sh), so nothing
+# here can reach into it. The server's address, keys and testers come from repository secrets;
+# it never runs for pull requests.
+on:
+  workflow_run:
+    workflows: [NUQLA CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: test-builds
+  cancel-in-progress: true
+env:
+  SOURCE: ${{ github.event.workflow_run.head_sha || github.sha }}
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rider, captain, control]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+      - name: Settings for the test server
+        env:
+          APP: ${{ matrix.app }}
+          API_URL: ${{ secrets.NUQLA_TEST_API_URL }}
+          FIREBASE_RIDER: ${{ secrets.NUQLA_TEST_FIREBASE_RIDER }}
+          FIREBASE_CAPTAIN: ${{ secrets.NUQLA_TEST_FIREBASE_CAPTAIN }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          app = os.environ["APP"]
+          values = json.load(open(f"infra/apps/{app}.example.json", encoding="utf-8"))
+          values["NUQLA_API_URL"] = os.environ["API_URL"]
+          firebase = {"rider": os.environ["FIREBASE_RIDER"], "captain": os.environ["FIREBASE_CAPTAIN"]}.get(app)
+          if firebase:
+              values.update(json.loads(firebase))
+              values["NUQLA_PUSH"] = True
+          json.dump(values, open(os.path.join(os.environ["RUNNER_TEMP"], "defines.json"), "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+      - name: Test signing key
+        env:
+          KEYSTORE: ${{ secrets.NUQLA_TEST_KEYSTORE }}
+          PASSWORD: ${{ secrets.NUQLA_TEST_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/test-upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' "$RUNNER_TEMP/test-upload.jks" "$PASSWORD" "$PASSWORD" > apps/${{ matrix.app }}/android/key.properties
+      - name: Build
+        working-directory: apps/${{ matrix.app }}
+        env:
+          NUQLA_RIDER_MAPS_KEY: ${{ secrets.NUQLA_TEST_MAPS_KEY }}
+          NUQLA_CAPTAIN_MAPS_KEY: ${{ secrets.NUQLA_TEST_MAPS_KEY }}
+        run: |
+          flutter pub get
+          # Release lint needs more class memory than the default build daemon has (Metaspace).
+          sed -i '/^org.gradle.jvmargs=/d' android/gradle.properties
+          echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError' >> android/gradle.properties
+          # Each build numbers above the last, so App Tester installs it as an update.
+          flutter build apk --release --target-platform android-arm,android-arm64 \
+            --build-number=$((100 + ${{ github.run_number }})) --dart-define-from-file="$RUNNER_TEMP/defines.json"
+          mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/nuqla-${{ matrix.app }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuqla-${{ matrix.app }}
+          path: ${{ runner.temp }}/nuqla-${{ matrix.app }}.apk
+          retention-days: 14
+  server:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the test server
+        run: |
+          dotnet build backend/tests/Nuqla.LiveHost --configuration Release --verbosity quiet --nologo
+          out="$RUNNER_TEMP/nuqla-demo-server"
+          mkdir -p "$out"
+          cp -a backend/tests/Nuqla.LiveHost/bin/Release/net10.0/. "$out/"
+          cp tools/demo.sh "$out/demo.sh"
+          echo "$SOURCE" > "$out/DEPLOYED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuqla-demo-server
+          path: ${{ runner.temp }}/nuqla-demo-server
+          retention-days: 14
+  install:
+    # Android's own verdict on the built files: signature, manifest, and a real install on Android 14.
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'nuqla-{rider,captain,control}'
+          path: apks
+          merge-multiple: true
+      - name: Signature and manifest
+        run: |
+          ls apks
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          for f in apks/*.apk; do
+            echo "== $f"
+            "$tools/apksigner" verify --verbose "$f" | head -n 6
+            "$tools/aapt2" dump badging "$f" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            for f in apks/*.apk; do echo "== install $f"; adb install -r "$f" 2>&1 | tail -n 3 | tee -a "$RUNNER_TEMP/install.log"; done
+            test "$(grep -c '^Success' "$RUNNER_TEMP/install.log")" -eq 3
+  distribute:
+    # Only what Android installed reaches the testers' phones.
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'nuqla-{rider,captain,control}'
+          path: apks
+          merge-multiple: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Send to Firebase App Tester
+        env:
+          ACCOUNT: ${{ secrets.NUQLA_TEST_FIREBASE_DISTRIBUTION }}
+          TESTERS: ${{ secrets.NUQLA_TEST_TESTERS }}
+          APPS: ${{ secrets.NUQLA_TEST_FIREBASE_APP_IDS }}
+        run: |
+          printf '%s' "$ACCOUNT" > "$RUNNER_TEMP/account.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/account.json"
+          notes="نقلة — نسخة التجربة ${SOURCE:0:7}"
+          for app in rider captain control; do
+            id="$(printf '%s' "$APPS" | python3 -c "import json,sys;print(json.load(sys.stdin)['$app'])")"
+            npx --yes firebase-tools@latest appdistribution:distribute "apks/nuqla-$app.apk" \
+              --app "$id" --testers "$TESTERS" --release-notes "$notes"
+          done
+          rm -f "$RUNNER_TEMP/account.json"

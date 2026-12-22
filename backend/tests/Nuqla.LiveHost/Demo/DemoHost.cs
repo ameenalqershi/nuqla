@@ -26,7 +26,7 @@ internal sealed record DemoSize(int Days, int Captains, int Riders, int TripsPer
 /// name ends in _demo, and payments are the simulated provider, so no demo record can meet a real one.</summary>
 internal static class DemoHost
 {
-    private const string Usage = "Usage: Nuqla.LiveHost demo build|serve REPOSITORY FOLDER [--days N] [--captains N] [--riders N] [--trips N] [--port N]";
+    private const string Usage = "Usage: Nuqla.LiveHost demo build|serve REPOSITORY FOLDER [--days N] [--captains N] [--riders N] [--trips N] [--port N] [--public]";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -36,7 +36,7 @@ internal static class DemoHost
         var folder = Path.GetFullPath(args[2]);
         return args[0] == "build"
             ? await BuildAsync(Path.GetFullPath(args[1]), folder, connection, new(Number("days", 30), Number("captains", 60), Number("riders", 260), Number("trips", 90)))
-            : await ServeAsync(folder, connection, Number("port", 5080));
+            : await ServeAsync(folder, connection, Number("port", 5080), args.Contains("--public"));
     }
 
     private static string Database(string? value)
@@ -121,15 +121,34 @@ internal static class DemoHost
         return complete && engine.Faults.Keys.All(k => k.Contains("(then handled)")) ? 0 : 1;
     }
 
-    private static async Task<int> ServeAsync(string folder, string connection, int port)
+    private static async Task<int> ServeAsync(string folder, string connection, int port, bool everywhere)
     {
         var settings = JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(Path.Combine(folder, "settings.json")))!;
-        await using var outside = await OutsideWorld.StartAsync(new() { Known = DemoWorld.Known, Folder = Path.Combine(folder, "files") });
+        // The owner's own keys, kept outside the repository: search and roads from Google, notifications from Firebase.
+        // Geocoding follows only with NUQLA_DEMO_GEOCODING=true, as it needs billing on the key's project.
+        var real = new HashSet<string>();
+        if (Environment.GetEnvironmentVariable("NUQLA_DEMO_MAPS_KEY_FILE") is { Length: > 0 } mapsKey)
+        {
+            settings["Maps__GoogleApiKey"] = (await File.ReadAllTextAsync(mapsKey)).Trim();
+            real.UnionWith(["places.googleapis.com", "routes.googleapis.com"]);
+            if (Environment.GetEnvironmentVariable("NUQLA_DEMO_GEOCODING") == "true") real.Add("maps.googleapis.com");
+        }
+        if (Environment.GetEnvironmentVariable("NUQLA_DEMO_FIREBASE_FILE") is { Length: > 0 } firebase)
+        {
+            settings["Push__Enabled"] = "true"; settings["Push__FirebaseServiceAccountFile"] = firebase;
+            real.UnionWith(["oauth2.googleapis.com", "fcm.googleapis.com"]);
+        }
+        await using var outside = await OutsideWorld.StartAsync(new() { Known = DemoWorld.Known, Folder = Path.Combine(folder, "files"), Real = real });
         settings["ConnectionStrings__Nuqla"] = connection; settings["AllowedHosts"] = "*";
         settings["MalwareScanner__Port"] = outside.ScannerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var (key, value) in settings) Environment.SetEnvironmentVariable(key, value);
+        // A served demo follows the code: a newer build brings its schema changes to the data already there.
+        var schema = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(schema, connection);
+        await using (var db = new NuqlaDbContext(schema.Options)) await DatabaseMigrator.MigrateAsync(db);
         await using var api = new Api(outside, null);
-        api.UseKestrel(port); api.StartServer();
+        if (everywhere) api.UseKestrel(k => k.ListenAnyIP(port)); else api.UseKestrel(port);
+        api.StartServer();
         await using var data = NpgsqlDataSource.Create(connection);
         using var client = api.CreateDefaultClient();
         using var wire = new HttpClient(new OutsideWorld.Wire(outside));
@@ -196,6 +215,15 @@ internal static class DemoHost
                 services.Configure<LoggerFilterOptions>(log => { log.Rules.Clear(); log.MinLevel = clock is null ? LogLevel.Warning : LogLevel.Error; });
                 services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside)));
                 if (clock is not null) services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                // The owner's test server only: one known sign-in code (see DemoFixedCode).
+                if (clock is null && Environment.GetEnvironmentVariable("NUQLA_DEMO_FIXED_CODE") is { } fixedCode)
+                {
+                    if (!DemoFixedCode.Valid(fixedCode)) throw new InvalidOperationException("NUQLA_DEMO_FIXED_CODE must be six digits.");
+                    var secrets = services.Single(d => d.ServiceType == typeof(ISecretService));
+                    services.Remove(secrets);
+                    services.AddScoped(secrets.ImplementationType!);
+                    services.AddScoped<ISecretService>(s => new DemoFixedCode((ISecretService)s.GetRequiredService(secrets.ImplementationType!), fixedCode));
+                }
                 // The limits count real minutes and real addresses. A month of people arrives here in minutes from one program.
                 services.RemoveAll<Microsoft.Extensions.Options.IConfigureOptions<RateLimiterOptions>>();
                 services.Configure<RateLimiterOptions>(limits =>

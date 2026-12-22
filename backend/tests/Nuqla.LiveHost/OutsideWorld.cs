@@ -29,6 +29,10 @@ public sealed class OutsideWorld : IAsyncDisposable
     public IReadOnlyList<(string Id, string Name, string Address, double Lat, double Lng)> Known { get; init; } = Wire.Known;
     /// <summary>Where uploaded files are kept; without it they live as long as this program.</summary>
     public string? Folder { get; init; }
+    /// <summary>Hosts answered by the real companies instead of this world: a served demo given the owner's keys.
+    /// Never set by the tests.</summary>
+    public IReadOnlySet<string> Real { get; init; } = new HashSet<string>();
+    private static readonly HttpMessageInvoker Internet = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
     public string? Message(string phone) => messages.TryGetValue(phone, out var text) ? text : null;
     public int ScannerPort => ((IPEndPoint)scanner.LocalEndpoint).Port;
     /// <summary>Moves the server's clock forward and runs the jobs that would run by then. Set by the live host.</summary>
@@ -145,6 +149,7 @@ public sealed class OutsideWorld : IAsyncDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var url = request.RequestUri!;
+            if (world.Real.Contains(url.Host)) return await Internet.SendAsync(request, ct);
             var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(ct);
             switch (url.Host)
             {
