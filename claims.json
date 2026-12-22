@@ -675,6 +675,7 @@
         "tools/bind-screens.mjs",
         "tools/finalize-screen-contracts.mjs",
         "tools/review-screen-values.mjs",
+        "tools/test-server",
         "tools/verify-api-coverage.mjs",
         "tools/verify-contracts.mjs",
         "tools/verify-live-screens.mjs"
