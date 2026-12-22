@@ -8,6 +8,7 @@ import '../../shared/change_confirmation.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shared/money_text.dart';
 import '../../shell/screen_feature.dart';
+import '../../shell/screen_fields.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
 import '../application/control_pricing_controller.dart';
@@ -75,6 +76,7 @@ final class ControlPricingScreens extends ScreenFeature {
         key,
         original,
         length: 12,
+        next: key == 'control-pricing-detail-peak' ? null : keyAfter(key, _fields.keys),
         enabled: !edit.busy,
         keyboard: const TextInputType.numberWithOptions(decimal: true),
       );

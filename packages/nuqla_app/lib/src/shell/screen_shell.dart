@@ -85,6 +85,9 @@ final class ScreenShell {
     bool autofocus = false,
     ValueChanged<String>? onChanged,
     VoidCallback? onSearch,
+    String? next,
+    VoidCallback? onDone,
+    List<String>? autofill,
   }) => fields.input(
     key,
     original,
@@ -97,6 +100,9 @@ final class ScreenShell {
     autofocus: autofocus,
     onChanged: onChanged,
     onSearch: onSearch,
+    next: next,
+    onDone: onDone,
+    autofill: autofill,
   );
 
   /// The screen is in front and the same session is still usable.

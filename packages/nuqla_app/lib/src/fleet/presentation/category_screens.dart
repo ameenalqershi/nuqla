@@ -46,6 +46,11 @@ final class CategoryScreens extends ScreenFeature {
           ? 2
           : 2000,
       keyboard: seats ? TextInputType.number : null,
+      next: switch (key) {
+        'category-name' => 'category-seats',
+        'category-seats' => 'category-requirements',
+        _ => null,
+      },
       hint: key == 'category-requirements' ? 'دون متطلبات إضافية' : null,
     );
   }

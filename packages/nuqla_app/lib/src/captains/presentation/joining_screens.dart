@@ -69,6 +69,7 @@ final class JoiningScreens extends ScreenFeature {
         key,
         original,
         length: key == 'captain-vehicle-plate' ? 64 : 100,
+        next: _vehicleFields[_vehicleFields.indexOf(key) + 1],
         enabled: enabled,
         hint: switch (key) {
           'captain-vehicle-make' => 'مثل تويوتا',

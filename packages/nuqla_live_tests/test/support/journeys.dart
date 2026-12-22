@@ -39,7 +39,7 @@ extension Journeys on WidgetTester {
     await write(control, 'admin-secret', Live.server.adminPassword);
     await touch(control, 'control-38-fig-19:2412');
     await see(control, control.text('رمز تطبيق المصادقة'));
-    await write(control, 'admin-secret', await Live.server.adminCode());
+    await write(control, 'admin-code', await Live.server.adminCode());
     await touch(control, 'control-38-fig-19:2412');
     await seeScreen(control, 1);
   }
@@ -250,7 +250,7 @@ extension Journeys on WidgetTester {
     await write(colleague, 'admin-secret', password);
     await touch(colleague, 'control-38-fig-19:2412');
     await see(colleague, colleague.text('رمز تطبيق المصادقة'));
-    await write(colleague, 'admin-secret', Live.totpNow(secret));
+    await write(colleague, 'admin-code', Live.totpNow(secret));
     await touch(colleague, 'control-38-fig-19:2412');
     await seeScreen(colleague, 1);
     return (email: email, password: password, secret: secret);
@@ -263,7 +263,7 @@ extension Journeys on WidgetTester {
     await write(desk, 'admin-secret', staff.password);
     await touch(desk, 'control-38-fig-19:2412');
     await see(desk, desk.text('رمز تطبيق المصادقة'));
-    await write(desk, 'admin-secret', Live.totpNow(staff.secret));
+    await write(desk, 'admin-code', Live.totpNow(staff.secret));
     await touch(desk, 'control-38-fig-19:2412');
     await seeScreen(desk, 1);
   }

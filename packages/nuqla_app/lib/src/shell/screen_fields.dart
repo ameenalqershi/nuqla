@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../shared/numbers.dart';
+
+/// The field that follows [key] in a form whose fields are [keys] from top to bottom.
+String? keyAfter(String key, Iterable<String> keys) => keys.skipWhile((x) => x != key).skip(1).firstOrNull;
 
 /// The text a person types, kept by slot name while the app runs, and the
 /// native field drawn in the place and style of the original slot.
@@ -10,11 +14,31 @@ final class ScreenFields {
   final bool Function() _blocked;
   static final _latin = TextInputFormatter.withFunction((_, typed) => typed.copyWith(text: latinDigits(typed.text)));
   final _controllers = <String, TextEditingController>{};
+  final _nodes = <String, FocusNode>{};
+  final _revealed = <String>{};
 
   TextEditingController controller(String id) => _controllers.putIfAbsent(id, TextEditingController.new);
 
   /// Empties a field without creating it.
-  void forget(String id) => _controllers[id]?.clear();
+  void forget(String id) {
+    _controllers[id]?.clear();
+    _revealed.remove(id);
+  }
+
+  FocusNode node(String id) => _nodes.putIfAbsent(id, () => FocusNode(debugLabel: id));
+
+  /// Puts the cursor in a field once the screen shows it as it is now.
+  void focus(String id) {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final node = _nodes[id];
+      if (node?.context != null) node!.requestFocus();
+    });
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  /// True while a secret is shown as it was typed.
+  bool revealed(String id) => _revealed.contains(id);
+  void reveal(String id, {required bool shown}) => shown ? _revealed.add(id) : _revealed.remove(id);
 
   Widget input(
     String key,
@@ -28,15 +52,31 @@ final class ScreenFields {
     bool autofocus = false,
     ValueChanged<String>? onChanged,
     VoidCallback? onSearch,
+
+    /// The field that Enter moves to.
+    String? next,
+
+    /// What Enter does in the last field of a form.
+    VoidCallback? onDone,
+    List<String>? autofill,
   }) => TextField(
     key: ValueKey('design-field-$key'),
     controller: controller(key),
+    focusNode: node(key),
     enabled: enabled && !_blocked(),
     autofocus: autofocus,
-    obscureText: secret,
+    obscureText: secret && !revealed(key),
+    // A keyboard must not learn a password, shown or not.
+    enableSuggestions: !secret,
+    autocorrect: !secret,
+    autofillHints: autofill,
     maxLines: 1,
     keyboardType: keyboard,
-    textInputAction: onSearch == null ? TextInputAction.done : TextInputAction.search,
+    textInputAction: onSearch != null
+        ? TextInputAction.search
+        : next != null
+        ? TextInputAction.next
+        : TextInputAction.done,
     // A phone number keeps its plus sign in front, on the side the design writes on.
     textDirection: keyboard == TextInputType.phone ? TextDirection.ltr : original.textDirection,
     textAlign: keyboard == TextInputType.phone ? TextAlign.right : original.textAlign ?? TextAlign.start,
@@ -54,10 +94,17 @@ final class ScreenFields {
       hintStyle: original.style?.copyWith(color: const Color(0xFF607586)),
     ),
     onChanged: onChanged,
-    onSubmitted: onSearch == null ? null : (_) => onSearch(),
+    onSubmitted: switch (onSearch ?? onDone) {
+      final act? => (_) => act(),
+      _ when next != null => (_) => focus(next),
+      _ => null,
+    },
   );
 
   void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
     for (final controller in _controllers.values) {
       controller.dispose();
     }

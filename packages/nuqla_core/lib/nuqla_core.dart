@@ -15,6 +15,10 @@ abstract class DesignRuntime extends ChangeNotifier {
 
   /// The icon beside a live row; null keeps the drawn one.
   IconData? rowIcon(String key) => null;
+
+  /// Live controls that the export has no drawing for, each a [Positioned] on
+  /// the 390 by 844 screen.
+  List<Widget> extras(BuildContext context, int screen) => const [];
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
 
@@ -613,6 +617,7 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
                         ),
                       ),
                     ),
+                  ...?widget.runtime?.extras(context, screen.number),
                   if (reviewMode)
                     Positioned(
                       left: 12,
@@ -674,8 +679,10 @@ class _ShownAction extends StatelessWidget {
             child: Padding(
               // Tajawal's letters stand above the middle of their line.
               padding: const EdgeInsets.only(top: 4),
+              // The button around it already carries the name.
               child: Text(
                 label,
+                semanticsLabel: '',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'Tajawal',

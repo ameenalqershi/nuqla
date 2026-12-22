@@ -40,12 +40,13 @@ final class PromotionEditorScreens extends ScreenFeature {
   @override
   Widget? value(String key, Text original) {
     if (!_owned.contains(key)) return null;
-    Widget number(String hint) => shell.input(
+    Widget number(String hint, {String? next}) => shell.input(
       key,
       original,
       length: 9,
       keyboard: const TextInputType.numberWithOptions(decimal: true),
       hint: hint,
+      next: next,
       enabled: !desk.busy,
     );
     return switch (key) {
@@ -55,9 +56,13 @@ final class PromotionEditorScreens extends ScreenFeature {
         length: 24,
         keyboard: TextInputType.visiblePassword,
         hint: 'اكتب الرمز',
+        next: 'promo-value',
         enabled: !desk.busy,
       ),
-      'promo-value' => number(_percentage ? 'نسبة الخصم من 100' : 'المبلغ بالريال'),
+      'promo-value' => number(
+        _percentage ? 'نسبة الخصم من 100' : 'المبلغ بالريال',
+        next: _percentage ? 'promo-max' : null,
+      ),
       'promo-max' when _percentage => number('بالريال، أو اتركه دون حد'),
       _ => fittedLine(
         original,

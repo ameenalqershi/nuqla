@@ -36,6 +36,7 @@ final class TransferScreens extends ScreenFeature {
             length: 9,
             keyboard: TextInputType.number,
             hint: 'بالريال',
+            next: 'epay-send-note',
             enabled: !desk.busy,
           ),
           'epay-send-phone' => shell.input(
@@ -44,6 +45,7 @@ final class TransferScreens extends ScreenFeature {
             length: 16,
             keyboard: TextInputType.phone,
             hint: '+9677XXXXXXXX',
+            next: 'epay-send-amount',
             enabled: !desk.busy,
           ),
           'epay-send-note' => shell.input(key, original, length: 200, hint: 'اختياري', enabled: !desk.busy),

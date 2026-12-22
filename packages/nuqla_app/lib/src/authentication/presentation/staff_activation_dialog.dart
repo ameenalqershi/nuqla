@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shared/error_message.dart';
+import 'sign_in_extras.dart';
 
 /// What an administrator gives a new colleague to type in place of a password.
 final staffActivationCode = RegExp(r'^NQ(-[0-9A-F]{4}){4}$');
@@ -17,12 +18,14 @@ class StaffActivationDialog extends StatefulWidget {
 
 class _StaffActivationDialogState extends State<StaffActivationDialog> {
   final _password = TextEditingController(), _again = TextEditingController();
-  bool _busy = false;
+  final _againFocus = FocusNode();
+  bool _busy = false, _shown = false;
   String? _error, _secret;
   @override
   void dispose() {
     _password.dispose();
     _again.dispose();
+    _againFocus.dispose();
     super.dispose();
   }
 
@@ -65,15 +68,36 @@ class _StaffActivationDialogState extends State<StaffActivationDialog> {
                 TextField(
                   key: const ValueKey('staff-password'),
                   controller: _password,
-                  obscureText: true,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _againFocus.requestFocus(),
+                  obscureText: !_shown,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  keyboardType: TextInputType.visiblePassword,
+                  autofillHints: const [AutofillHints.newPassword],
                   enabled: !_busy,
                   maxLength: 256,
-                  decoration: const InputDecoration(labelText: 'كلمة مرور جديدة', helperText: '12 حرفًا على الأقل'),
+                  decoration: InputDecoration(
+                    labelText: 'كلمة مرور جديدة',
+                    helperText: '12 حرفًا على الأقل',
+                    suffixIcon: RevealButton(
+                      key: const ValueKey('staff-password-reveal'),
+                      shown: _shown,
+                      onChanged: (shown) => setState(() => _shown = shown),
+                    ),
+                  ),
                 ),
                 TextField(
                   key: const ValueKey('staff-password-again'),
                   controller: _again,
-                  obscureText: true,
+                  focusNode: _againFocus,
+                  onSubmitted: (_) => _busy ? null : _send(),
+                  obscureText: !_shown,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  keyboardType: TextInputType.visiblePassword,
+                  autofillHints: const [AutofillHints.newPassword],
                   enabled: !_busy,
                   maxLength: 256,
                   decoration: const InputDecoration(labelText: 'أعد كتابتها'),
@@ -108,7 +132,7 @@ class _StaffActivationDialogState extends State<StaffActivationDialog> {
               ),
               FilledButton(
                 key: const ValueKey('staff-activation-done'),
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(context, true),
                 child: const Text('أضفته'),
               ),
             ],

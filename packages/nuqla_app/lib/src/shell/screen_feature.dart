@@ -23,6 +23,10 @@ abstract class ScreenFeature {
   /// The icon that fits what a live row says, in place of the drawn one.
   IconData? rowIcon(String key) => null;
 
+  /// Live controls that the design has no drawing for, each a [Positioned] on
+  /// the 390 by 844 screen.
+  List<Widget> extras(BuildContext context, int screen) => const [];
+
   /// The touch areas of a screen. [shown] already holds what the features
   /// further down the list decided.
   List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => shown;

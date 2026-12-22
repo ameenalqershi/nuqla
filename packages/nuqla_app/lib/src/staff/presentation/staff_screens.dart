@@ -64,7 +64,7 @@ final class StaffScreens extends ScreenFeature {
     }
     return switch (key) {
       'control-role-name' => slotText(original, x.selected?.name ?? 'اختر دورًا'),
-      'control-staff-name' => shell.input(key, original, length: 100, enabled: !x.busy),
+      'control-staff-name' => shell.input(key, original, length: 100, enabled: !x.busy, next: 'control-staff-email'),
       'control-staff-email' => shell.input(
         key,
         original,

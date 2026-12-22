@@ -49,7 +49,12 @@ void main() {
     await tester.touch(phone, 'rider-12-fig-19:1978');
     await tester.seeScreen(phone, 49);
     expect(phone.session, isNull);
+    // Another code has to wait a minute, and it goes to the same number; the arrow leads to another number.
     await tester.touch(phone, 'rider-49-fig-32:2592');
+    await tester.see(phone, phone.containing('يمكنك طلب رمز جديد بعد'));
+    await tester.touch(phone, 'rider-49-fig-32:2648');
+    await tester.seeScreen(phone, 12);
+    await tester.touch(phone, 'rider-12-fig-19:2445');
     await tester.seeScreen(phone, 11);
     final second = newNumber();
     await tester.write(phone, 'phone', second);
@@ -187,7 +192,7 @@ void main() {
     await tester.write(colleague, 'admin-secret', password);
     await tester.touch(colleague, 'control-38-fig-19:2412');
     await tester.see(colleague, colleague.text('رمز تطبيق المصادقة'));
-    await tester.write(colleague, 'admin-secret', Live.totpNow(secret));
+    await tester.write(colleague, 'admin-code', Live.totpNow(secret));
     await tester.touch(colleague, 'control-38-fig-19:2412');
     await tester.seeScreen(colleague, 1);
 
