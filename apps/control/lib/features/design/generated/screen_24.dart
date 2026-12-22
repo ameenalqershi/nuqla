@@ -296,7 +296,7 @@ class ControlScreen24 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 134,
-                child: Container(
+                child: DesignIconSlot("control-audit-icon-0", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -450,7 +450,7 @@ class ControlScreen24 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-audit-icon-0
               ),
               Positioned(
                 left: 20,
@@ -584,7 +584,7 @@ class ControlScreen24 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 210,
-                child: Container(
+                child: DesignIconSlot("control-audit-icon-1", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -722,7 +722,7 @@ class ControlScreen24 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-audit-icon-1
               ),
               Positioned(
                 left: 20,
@@ -856,7 +856,7 @@ class ControlScreen24 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 286,
-                child: Container(
+                child: DesignIconSlot("control-audit-icon-2", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1024,7 +1024,7 @@ class ControlScreen24 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-audit-icon-2
               ),
               Positioned(
                 left: 20,
@@ -1158,7 +1158,7 @@ class ControlScreen24 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 362,
-                child: Container(
+                child: DesignIconSlot("control-audit-icon-3", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1292,7 +1292,7 @@ class ControlScreen24 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-audit-icon-3
               ),
               Positioned(
                 left: 142,

@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../../maps/key_free_maps.dart';
+import '../../maps/map_screens.dart';
+import '../../maps/street_painter.dart' show MapScene;
 import '../../authentication/presentation/sign_in_screens.dart';
 import '../../authentication/presentation/sign_out_screens.dart';
 import '../../device_location/rider_device_pickup.dart';
@@ -93,8 +96,9 @@ final class RiderComposition extends AppComposition {
             journey,
             foreground: foreground,
             sessionApi: client,
-            showsMap: d.enableGoogleTripMap,
+            showsMap: d.enableGoogleTripMap || d.streetMap,
             mapBuilder: d.tripMapBuilder,
+            waitingMap: d.streetMap ? streetWaitingMap : null,
           )
         : null;
 
@@ -137,6 +141,7 @@ final class RiderComposition extends AppComposition {
     );
 
     return [
+      if (d.streetMap) MapScreens(shell, {'rider-history-map-09': () => tripScene(viewed.trip)}),
       SignInScreens(shell, d.api),
       if (d.enablePayments) ..._payments(viewed),
       if (promotions != null) RiderPromotionScreens(shell, promotions, openLink: d.openLink),
@@ -241,10 +246,33 @@ final class RiderComposition extends AppComposition {
       onStart: fares.clear,
       onDestination: (c, destination) => fares.load(c, destination, replace: true),
       editingPlace: () => draft.active,
-      showsMap: d.enableGooglePickupMap,
+      showsMap: d.enableGooglePickupMap || d.streetMap,
       mapBuilder: d.pickupMapBuilder,
     );
+    MapScene? here() {
+      final known = [
+        ?device?.measured,
+        for (final kind in const ['home', 'work']) ...places.items.where((p) => p.kind == kind).map((p) => p.address.point),
+      ];
+      return device?.measured != null
+          ? MapScene(self: device!.measured)
+          : known.isEmpty
+          ? null
+          : MapScene(around: known.first);
+    }
+
     return [
+      if (d.streetMap)
+        MapScreens(shell, {
+          'rider-home-map-02': here,
+          for (final n in const ['04', '05', '06'])
+            'rider-fare-map-$n': () => switch (fares.ends) {
+              (final from, final to) => endsScene(from, to),
+              null => here(),
+            },
+          'rider-settings-map-30': here,
+          'rider-search-map-32': () => tripScene(journey.trackedTrip ?? journey.booking?.trip, waits: true),
+        }),
       pickup,
       PlaceScreens(shell, places, draft, onDestination: slots == null ? null : fares.load),
       PlaceSearchScreens(

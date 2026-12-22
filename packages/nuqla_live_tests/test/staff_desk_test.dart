@@ -196,7 +196,8 @@ void main() {
     await tester.seeScreen(control, 30);
     await tester.write(control, 'control-pricing-detail-base', '450');
     await tester.touch(control, 'control-30-fig-32:2878');
-    await tester.touchOn(control, control.containing('غدًا •'));
+    // Not tomorrow: a run that crosses midnight in Yemen would approve a start that has passed.
+    await tester.touchOn(control, control.containing('بعد يومين •'));
     await tester.touch(control, 'change-send');
     await tester.seeScreen(control, 13);
     await tester.see(control, control.containing('بانتظار الاعتماد'));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../documents/document_picker.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/screen_feature.dart';
@@ -85,6 +86,13 @@ abstract class SupportScreens extends ScreenFeature {
       },
       _ => '—',
     };
+  }
+
+  @override
+  IconData? rowIcon(String key) {
+    if (!key.startsWith('support-icon-')) return null;
+    final index = rowOf(key), rows = desk.window(rowCount);
+    return index < rows.length ? subjectIcons[rows[index].category] ?? subjectIcons['other'] : null;
   }
 
   String _rowText(String key) {

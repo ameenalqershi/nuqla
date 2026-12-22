@@ -122,6 +122,8 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
   Future<bool>? _flight;
   DateTime? _acceptedAt;
   DateTime? _lastSentAt;
+  /// The last position the server took, for the captain's own map.
+  GeoPoint? measured;
   String? error;
   String? get backgroundNotice => policy.allowBackgroundTripTracking&&_meteredTrip!=null&&
       _backgroundAttempted&&!_backgroundRunning
@@ -243,7 +245,7 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
       final session=_session!;
       await send(session,fix);
       if (!_valid(generation)) return false;
-      _acceptedAt=time; error=null; notifyListeners(); return true;
+      _acceptedAt=time; error=null; measured=fix.point; notifyListeners(); return true;
     } catch (e) {
       if (_valid(generation)) {
         _acceptedAt=null;
@@ -273,7 +275,7 @@ final class CaptainLocationPublisher extends ChangeNotifier with WidgetsBindingO
     if (!identical(next,_session)) {
       _endBackground();_meteredTrip=null;_terminalMeteredTrip=null;_backgroundAttempted=false;
       _session=next; _authorized=false; _required=false; _held=false;
-      _lastSentAt=null; error=null; _stop();
+      _lastSentAt=null; error=null; measured=null; _stop();
       notifyListeners();
     }
   }

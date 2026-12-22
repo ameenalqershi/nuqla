@@ -53,6 +53,8 @@ final class NoticeInboxSlots {
     return List.unmodifiable(actions);
   }
 
+  Notice? noticeAt(int index, int offset) => controller.canRead ? _notice(index, offset) : null;
+
   Notice? _notice(int index, int offset) {
     if (offset < 0 || offset % pageSize != 0 ||
         !controller.canList || !controller.loaded || controller.error != null) {

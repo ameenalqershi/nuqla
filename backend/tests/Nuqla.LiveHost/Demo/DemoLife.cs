@@ -28,19 +28,35 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
 
     private async Task WaitAsync(DemoCaptain captain)
     {
-        var me = await captain.Get("captains/me");
-        if ((string)me["availability"]! is "busy") return; // a trip of the story is still theirs
+        System.Text.Json.Nodes.JsonNode me;
+        while (true) // a demo started twice in a minute must wait for its next sign-in code
+            try { me = await captain.Get("captains/me"); break; }
+            catch (DemoFault e) when (e.Status == 429) { await engine.After(30); }
+        var id = (Guid)me["id"]!;
+        if ((string)me["availability"]! is "busy")
+        {
+            // The demo was stopped during this trip: go on from where the car stood.
+            var open = await engine.Query("SELECT t.\"Id\",l.\"Latitude\",l.\"Longitude\" FROM trips.trips t JOIN geography.captain_locations l ON l.\"CaptainId\"=t.\"CaptainId\" WHERE t.\"CaptainId\"=$1 AND t.\"Status\" IN ('Accepted','Arrived','InProgress') LIMIT 1", id);
+            if (open.Count == 0) return;
+            captain.At = ((double)open[0][1]!, (double)open[0][2]!);
+            captain.Sequence = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            try { await DriveAsync(captain, (Guid)open[0][0]!); } catch (DemoFault e) when (e.Status is 409 or 412) { }
+            me = await captain.Get("captains/me");
+        }
         captain.At = Near(captain.City, captain.City.Places[engine.Roll(0, captain.City.Places.Length)]);
         if ((string)me["availability"]! != "online") await captain.AvailableAsync(new { state = "online" });
         captain.Sequence = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var seen = DateTimeOffset.MinValue;
         while (true)
         {
+            if (await HeldAsync("l.\"CaptainId\"=$1", id)) { await engine.After(15); continue; }
             if (DateTimeOffset.UtcNow - seen > TimeSpan.FromSeconds(60))
             { await captain.MoveAsync((captain.At.Lat + (engine.Dice.NextDouble() - .5) * .002, captain.At.Lng + (engine.Dice.NextDouble() - .5) * .002), 6); seen = DateTimeOffset.UtcNow; }
             var offer = (await captain.Get("offers"))["items"]!.AsArray().FirstOrDefault();
             if (offer is null) { await engine.After(4); continue; }
-            await engine.After(3);
+            // A person who holds a phone gets time to read the same offer first.
+            var rival = await HeldAsync("l.\"CaptainId\" IN (SELECT o.\"CaptainId\" FROM dispatch.offers o WHERE o.\"TripId\"=$1 AND o.\"State\"='Pending')", (Guid)offer["tripId"]!);
+            await engine.After(rival ? 14 : 3);
             try { await captain.Post($"offers/{(Guid)offer["id"]!}/accept", null, (long)offer["version"]!); }
             catch (DemoFault e) when (e.Status is 404 or 409 or 412) { continue; }
             try { await DriveAsync(captain, (Guid)offer["tripId"]!); }
@@ -48,20 +64,32 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
         }
     }
 
+    /// <summary>Whether a real phone reported for one of these captains lately. The demo's own reports always
+    /// carry the same accuracy and heading.</summary>
+    private async Task<bool> HeldAsync(string which, Guid id) => (await engine.Query(
+        "SELECT 1 FROM geography.captain_locations l WHERE l.\"RecordedAt\">now()-interval '2 minutes' AND NOT (l.\"AccuracyMeters\"=8 AND l.\"HeadingDegrees\" IS NOT DISTINCT FROM 90) AND " + which, id)).Count > 0;
+
     private async Task DriveAsync(DemoCaptain captain, Guid id)
     {
         var trip = await captain.Get($"trips/{id}");
         var (from, to) = (Point(trip["pickup"]!), Point(trip["destination"]!)); var start = captain.At;
-        for (var step = 1; step <= 6; step++) { await engine.After(6); await captain.MoveAsync(Between(start, from, step / 6.0), 9); }
-        trip = await captain.Post($"trips/{id}/actions", new { action = "arrive" }, (long)(await captain.Get($"trips/{id}"))["version"]!);
-        await engine.After(20);
-        var rows = await engine.Query("SELECT \"Phone\",\"FullName\" FROM identity.accounts WHERE \"Id\"=$1", (Guid)trip["riderId"]!);
-        var rider = new DemoMember(engine, "rider", (string)rows[0][0]!, (string)rows[0][1]!);
-        var code = (string)(await rider.Get($"trips/{id}/start-code"))["code"]!;
-        await captain.MoveAsync(from);
-        trip = await captain.Post($"trips/{id}/actions", new { action = "start", startCode = code }, (long)trip["version"]!);
-        var steps = Math.Max(3, (int)(DemoWorld.Meters(from, to) / 250));
-        for (var step = 1; step <= steps; step++) { await engine.After(10); await captain.MoveAsync(Between(from, to, step / (double)steps), 25); }
+        if ((string)trip["status"]! == "accepted")
+        {
+            for (var step = 1; step <= 9; step++) { await engine.After(4); await captain.MoveAsync(DemoStreets.Along(start, from, step / 9.0), 9); }
+            trip = await captain.Post($"trips/{id}/actions", new { action = "arrive" }, (long)(await captain.Get($"trips/{id}"))["version"]!);
+        }
+        if ((string)trip["status"]! == "arrived")
+        {
+            await engine.After(20);
+            var rows = await engine.Query("SELECT \"Phone\",\"FullName\" FROM identity.accounts WHERE \"Id\"=$1", (Guid)trip["riderId"]!);
+            var rider = new DemoMember(engine, "rider", (string)rows[0][0]!, (string)rows[0][1]!);
+            var code = (string)(await rider.Get($"trips/{id}/start-code"))["code"]!;
+            await captain.MoveAsync(from);
+            trip = await captain.Post($"trips/{id}/actions", new { action = "start", startCode = code }, (long)trip["version"]!);
+            start = from;
+        }
+        var steps = Math.Max(3, (int)(DemoWorld.Meters(start, to) / 100));
+        for (var step = 1; step <= steps; step++) { await engine.After(4); await captain.MoveAsync(DemoStreets.Along(start, to, step / (double)steps), 25); }
         await captain.Post($"trips/{id}/actions", new { action = "complete" }, (long)(await captain.Get($"trips/{id}"))["version"]!);
         captain.At = to;
         await engine.After(60); // time to pay from the wallet
@@ -71,5 +99,4 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
 
     private (double, double) Near(City city, Place place) => (place.Lat + (engine.Dice.NextDouble() - .5) * .01, place.Lng + (engine.Dice.NextDouble() - .5) * .01);
     private static (double Lat, double Lng) Point(System.Text.Json.Nodes.JsonNode a) => ((double)a["point"]!["latitude"]!, (double)a["point"]!["longitude"]!);
-    private static (double, double) Between((double Lat, double Lng) a, (double Lat, double Lng) b, double part) => (a.Lat + (b.Lat - a.Lat) * part, a.Lng + (b.Lng - a.Lng) * part);
 }

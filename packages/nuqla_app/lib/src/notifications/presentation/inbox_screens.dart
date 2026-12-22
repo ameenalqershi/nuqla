@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/session_gate.dart';
@@ -44,6 +45,11 @@ final class InboxScreens extends ScreenFeature {
     if (!gate.open) return slotText(original, key.endsWith('-1-title') ? 'الإشعارات غير متاحة' : '');
     return slotText(original, _slots.textFor(key, offset: _offset) ?? '');
   }
+
+  @override
+  IconData? rowIcon(String key) => !key.startsWith('inbox-captain-icon-') || !gate.open
+      ? null
+      : subjectIcons[_slots.noticeAt(rowOf(key), _offset)?.kind.split('.').first];
 
   @override
   List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) {

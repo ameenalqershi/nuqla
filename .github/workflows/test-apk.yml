@@ -44,6 +44,7 @@ jobs:
           API_URL: ${{ secrets.NUQLA_TEST_API_URL }}
           FIREBASE_RIDER: ${{ secrets.NUQLA_TEST_FIREBASE_RIDER }}
           FIREBASE_CAPTAIN: ${{ secrets.NUQLA_TEST_FIREBASE_CAPTAIN }}
+          HAS_MAPS_KEY: ${{ secrets.NUQLA_TEST_MAPS_KEY != '' }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -54,6 +55,8 @@ jobs:
           if firebase:
               values.update(json.loads(firebase))
               values["NUQLA_PUSH"] = True
+          # Without a Google key the apps draw the streets themselves.
+          values["NUQLA_STREET_MAP"] = os.environ["HAS_MAPS_KEY"] != "true"
           json.dump(values, open(os.path.join(os.environ["RUNNER_TEMP"], "defines.json"), "w", encoding="utf-8"), ensure_ascii=False)
           PY
       - name: Test signing key

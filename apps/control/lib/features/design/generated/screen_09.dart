@@ -296,7 +296,7 @@ class ControlScreen09 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 134,
-                child: Container(
+                child: DesignIconSlot("control-rider-icon-0", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -430,7 +430,7 @@ class ControlScreen09 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-rider-icon-0
               ),
               Positioned(
                 left: 20,
@@ -564,7 +564,7 @@ class ControlScreen09 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 210,
-                child: Container(
+                child: DesignIconSlot("control-rider-icon-1", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -698,7 +698,7 @@ class ControlScreen09 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-rider-icon-1
               ),
               Positioned(
                 left: 20,
@@ -832,7 +832,7 @@ class ControlScreen09 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 286,
-                child: Container(
+                child: DesignIconSlot("control-rider-icon-2", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1000,7 +1000,7 @@ class ControlScreen09 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-rider-icon-2
               ),
               Positioned(
                 left: 20,

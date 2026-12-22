@@ -167,7 +167,7 @@ class RiderScreen09 extends StatelessWidget {
               Positioned(
                 left: 20,
                 top: 110,
-                child: Container(
+                child: DesignMapSlot("rider-history-map-09", child: Container(
                   width: 350,
                   height: 190,
                   clipBehavior: Clip.antiAlias,
@@ -1847,7 +1847,7 @@ class RiderScreen09 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_MAP_SLOT:rider-history-map-09
               ),
               Positioned(
                 left: 245,

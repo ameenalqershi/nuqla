@@ -5,7 +5,8 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 String moneyText(Money amount) {
   if (amount.currency != 'YER') return '—';
   final units = amount.minorUnits;
-  final sign = units < 0 ? '-' : '';
+  // The mark keeps the minus on the left of the number inside Arabic text.
+  final sign = units < 0 ? '\u200e-' : '';
   final absolute = units.abs(), fils = absolute % 100;
   return '$sign${groupedDigits(absolute ~/ 100)}${fils == 0 ? '' : '.${fils.toString().padLeft(2, '0')}'} ر.ي';
 }
@@ -20,10 +21,10 @@ String groupedDigits(int value) {
   return out.toString();
 }
 
-/// A change in hundredths of a percent, with its sign.
+/// A change in hundredths of a percent, with the design's arrow.
 String changeText(int basisPoints) {
-  final value = basisPoints / 100;
-  return '${value > 0 ? '+' : ''}${value.toStringAsFixed(2)}%';
+  final value = (basisPoints.abs() / 100).toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+  return '${basisPoints > 0 ? '↑ ' : basisPoints < 0 ? '↓ ' : ''}$value%';
 }
 
 /// Amounts are typed in whole rials, in Arabic or Latin digits.

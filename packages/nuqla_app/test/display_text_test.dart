@@ -14,7 +14,7 @@ void main() {
     expect(moneyText(yer(68000)), '680 ر.ي');
     expect(moneyText(yer(1703689)), '17,036.89 ر.ي');
     expect(moneyText(yer(123456789050)), '1,234,567,890.50 ر.ي');
-    expect(moneyText(yer(-150005)), '-1,500.05 ر.ي');
+    expect(moneyText(yer(-150005)), '\u200e-1,500.05 ر.ي');
     expect(moneyText(const Money(minorUnits: 100, currency: 'USD')), '—');
     expect(groupedDigits(999), '999');
     expect(groupedDigits(1000), '1,000');

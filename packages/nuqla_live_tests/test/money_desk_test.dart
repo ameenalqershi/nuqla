@@ -170,7 +170,8 @@ void main() {
     tester.refusedHere(control, 'commission over 100%');
     await tester.write(control, 'control-commission-rate', '12.5');
     await tester.touch(control, 'control-58-start');
-    await tester.touchOn(control, control.containing('غدًا •'));
+    // Not tomorrow: a run that crosses midnight in Yemen would approve a start that has passed.
+    await tester.touchOn(control, control.containing('بعد يومين •'));
     await tester.touch(control, review);
     await tester.see(control, control.text('العمولة: من 15% إلى 12.5%'));
     await tester.touch(control, 'change-send');

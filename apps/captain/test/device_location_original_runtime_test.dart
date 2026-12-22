@@ -107,8 +107,10 @@ void main() {
     expect(await publisher.ensureFresh(),isFalse);expect(sent,isEmpty);
     gps.accuracy=5;gps.stale=true;
     expect(await publisher.ensureFresh(),isFalse);expect(sent,isEmpty);
+    expect(publisher.measured,isNull,reason:'the own map shows no place the server refused');
     gps.stale=false;
     expect(await publisher.ensureFresh(),isTrue);expect(sent,hasLength(1));
+    expect(publisher.measured!.toJson(),sent.single.point.toJson());
     expect(publisher.fresh,isTrue);
     expect(sent.single.sequence,sent.single.recordedAt.millisecondsSinceEpoch);
     await publisher.hold();
@@ -136,6 +138,8 @@ void main() {
     await tester.pump(const Duration(seconds:20));
     expect(gps.reads,beforeOffline);
     expect(gps.cancels,greaterThan(0));
+    await tester.runAsync(()=>deps.auth.logout());
+    expect(publisher.measured,isNull,reason:'the next captain does not see where this one was');
   });
 
   testWidgets('original C21/C01 permission and heartbeat integration refreshes version before offline',

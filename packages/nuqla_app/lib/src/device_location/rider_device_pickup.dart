@@ -73,6 +73,8 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
     catch(_){return false;}
   }
   bool get busy=>_busy;
+  /// Where the phone last was, to open the maps there. It is never a pickup.
+  GeoPoint? measured;
   bool get _live=>!_disposed&&!auth.busy&&!auth.restoring&&
     _session?.role=='rider'&&identical(_session,auth.session);
   bool get _valid=>_live&&_visible&&_deadline?.isAfter(appClock.now().toUtc())==true;
@@ -109,6 +111,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
           fix.sequence!=time.millisecondsSinceEpoch) {
         error='الموقع غير دقيق أو قديم؛ أعد المحاولة';return false;
       }
+      measured=fix.point;
       final resolved=await client(session).reverseGeocode(body:fix.point);
       if(!_current(generation)||!_visible)return false;
       final deadline=time.add(policy.confirmationLifetime);
@@ -177,7 +180,7 @@ final class RiderDevicePickup extends ChangeNotifier with WidgetsBindingObserver
   void _sessionChanged(){
     if(_disposed)return;
     final next=auth.busy||auth.restoring?null:auth.session;
-    if(!identical(next,_session)){_session=next;clear();}
+    if(!identical(next,_session)){_session=next;measured=null;clear();}
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){

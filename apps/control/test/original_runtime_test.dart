@@ -182,8 +182,9 @@ void main() {
     }
     expect(find.text('17'), findsOneWidget);
     expect(find.text('123.45 ر.ي'), findsOneWidget);
-    expect(find.text('+2.50%'), findsOneWidget);
-    expect(find.text('-1.25%'), findsOneWidget);
+    expect(find.text('↑ 2.5%'), findsOneWidget);
+    expect(find.text('↓ 1.3%'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('↓ 1.3%')).style!.color, const Color(0xFFB8463E), reason: 'a fall is not good news');
     expect(find.text('تنبيهان يحتاجان إجراء'), findsOneWidget);
     expect(find.text('4 قيد المراجعة'), findsOneWidget);
     expect(find.text('1,284'), findsNothing);

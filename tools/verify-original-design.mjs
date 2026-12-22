@@ -6,15 +6,44 @@ import assert from 'node:assert/strict';
 // Normalize only nonvisual bindings whose exact original preview child
 // remains covered by the approved SHA. C08 metric bindings are narrowly
 // validated; no geometry, decoration or baseline hash can change.
-// Only the seven approved map placeholders may be bound. Their complete
+// Only the approved map placeholders may be bound. Their complete
 // original Container, and every other source byte, remains SHA-checked.
 const mapSlots = new Map([
   ["apps/rider/lib/features/design/generated/screen_20.dart",["rider-pickup-map-20",844]],
   ["apps/control/lib/features/design/generated/screen_04.dart",["control-trip-map-04",190,350,245,313]],
   ...[33,34,36].map(n=>[`apps/rider/lib/features/design/generated/screen_${n}.dart`,[`rider-route-map-${n}`,530]]),
   ...['03','04','06'].map(n=>[`apps/captain/lib/features/design/generated/screen_${n}.dart`,[`captain-route-map-${n}`,570]]),
+  // Every other drawn map, bound when the owner asked for working maps on all screens.
+  ["apps/rider/lib/features/design/generated/screen_02.dart",["rider-home-map-02",690,390,22,13]],
+  ["apps/rider/lib/features/design/generated/screen_09.dart",["rider-history-map-09",190,350,245,319]],
+  ["apps/rider/lib/features/design/generated/screen_30.dart",["rider-settings-map-30",844,390,0,0]],
+  ["apps/rider/lib/features/design/generated/screen_32.dart",["rider-search-map-32",530,390,22,13]],
+  ["apps/rider/lib/features/design/generated/screen_04.dart",["rider-fare-map-04",400,390,22,13]],
+  ["apps/rider/lib/features/design/generated/screen_05.dart",["rider-fare-map-05",400,390,22,13]],
+  ["apps/rider/lib/features/design/generated/screen_06.dart",["rider-fare-map-06",400,390,22,13]],
+  ["apps/captain/lib/features/design/generated/screen_01.dart",["captain-home-map-01",630,390,22,13]],
+  ["apps/captain/lib/features/design/generated/screen_02.dart",["captain-offer-map-02",380,390,22,13]],
+  ["apps/captain/lib/features/design/generated/screen_10.dart",["captain-demand-map-10",844,390,22,13]],
+  ["apps/control/lib/features/design/generated/screen_02.dart",["control-fleet-map-02",844,390,22,13]],
+]);
+// The 22-point icon beside a live row, bound so that it can match what the row says.
+const iconSlots = new Map([
+  ["apps/control/lib/features/design/generated/screen_03.dart",[["control-trip-icon-0",187],["control-trip-icon-1",263],["control-trip-icon-2",339],["control-trip-icon-3",415],["control-trip-icon-4",491]]],
+  ["apps/control/lib/features/design/generated/screen_09.dart",[["control-rider-icon-0",134],["control-rider-icon-1",210],["control-rider-icon-2",286]]],
+  ["apps/control/lib/features/design/generated/screen_19.dart",[["support-icon-0",134],["support-icon-1",210],["support-icon-2",286]]],
+  ["apps/control/lib/features/design/generated/screen_24.dart",[["control-audit-icon-0",134],["control-audit-icon-1",210],["control-audit-icon-2",286],["control-audit-icon-3",362]]],
+  ["apps/captain/lib/features/design/generated/screen_19.dart",[["inbox-captain-icon-0",134],["inbox-captain-icon-1",210],["inbox-captain-icon-2",286]]],
 ]);
 function canonical(source, file) {
+  for (const [id,top] of iconSlots.get(file) ?? []) {
+    const start=`                left: 329,\n                top: ${top},\n                child: DesignIconSlot("${id}", child: Container(\n                  width: 22,\n                  height: 22,`;
+    const end=`\n                )), // NUQLA_ICON_SLOT:${id}\n`;
+    assert.equal(source.split(start).length,2,'Expected exact original icon slot opening');
+    assert.equal(source.split(end).length,2,'Expected exact original icon slot closing');
+    source=source.replace(start,`                left: 329,\n                top: ${top},\n                child: Container(\n                  width: 22,\n                  height: 22,`)
+      .replace(end,`\n                ),\n`);
+  }
+  assert.doesNotMatch(source,/DesignIconSlot\(|NUQLA_ICON_SLOT/,'Unapproved icon slot');
   if (mapSlots.has(file)) {
     const [id,height,width=390,left=22,top=13]=mapSlots.get(file);
     const start=`                child: DesignMapSlot("${id}", child: Container(\n                  width: ${width},\n                  height: ${height},`;
