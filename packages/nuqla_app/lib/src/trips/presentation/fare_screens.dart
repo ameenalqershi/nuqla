@@ -52,6 +52,7 @@ final class FareScreens extends ScreenFeature {
   bool _naming = false;
 
   Address? _pickup, _destination;
+  (Address, Address)? get ends => _pickup == null || _destination == null ? null : (_pickup!, _destination!);
   int _generation = 0;
   bool _loading = false;
 

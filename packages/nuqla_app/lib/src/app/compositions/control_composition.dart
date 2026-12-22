@@ -1,3 +1,4 @@
+import '../../maps/map_screens.dart';
 import '../../administration/presentation/risk_review_screens.dart';
 import '../../administration/presentation/service_settings_screens.dart';
 import '../../administration/risk_desk.dart';
@@ -204,6 +205,8 @@ final class ControlComposition extends AppComposition {
     );
     return [
       if (desk != null) ...[
+        if (d.streetMap)
+          MapScreens(shell, {'control-fleet-map-02': () => zonesScene(desk.fleet?.zones, captains: true)}),
         LiveFleetScreens(shell, desk),
         ZoneScreens(
           shell,
@@ -299,6 +302,7 @@ final class ControlComposition extends AppComposition {
         ? shell.watch(OperatorCancellationController(auth, client, d.operatorCancellationReasons))
         : null;
     return [
+      if (d.streetMap) MapScreens(shell, {'control-trip-map-04': () => tripScene(trips?.selected)}),
       ReassignmentScreens(shell, trips, reassign),
       ControlTripScreens(
         shell,

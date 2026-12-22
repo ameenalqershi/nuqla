@@ -90,6 +90,14 @@ String auditAction(String action)=>switch(action){
   'tariff.create'=>'إضافة سعر','tariff.update'=>'تعديل سعر','tariff.propose'=>'اقتراح تعديل سعر',_=>action,
 };
 
+/// What an action is about, as the row icons name it.
+String auditSubject(String action)=>switch(action.split('.').first){
+  _ when action=='rider.wallet'=>'payment',
+  'staff'||'captain'||'rider'=>'account','role'||'security'||'incident'||'risk'=>'safety',
+  'vehicle'||'trip'||'category'=>'trip','document'||'settlement'=>'settlement',
+  'refund'||'withdrawal'||'provider'||'reconciliation'||'tariff'=>'payment','notice'=>'broadcast',_=>'setting',
+};
+
 /// The action of one row. A changed setting is named, because its value alone does not say which one it is.
 String auditTitle(AuditEvent e)=>switch((auditAction(e.action),settingNames[e.resourceType])){
   (final action,final name?) when e.action.startsWith('setting.')=>'$action: $name',

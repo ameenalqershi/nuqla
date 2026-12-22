@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import 'package:nuqla_control/navigation_registry.dart';
 import 'original_runtime_test.dart' show MemoryVault,actor,address,jsonResponse,tapKey;
 
@@ -71,6 +72,8 @@ void main(){
     await tapKey(tester,'control-01-fig-19:2427');
     await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
     expect(lists,1);expect(find.text('#NU-1048 • جارية'),findsNothing);
+    // The design drew another icon beside each sample row; a live row has the one of its status.
+    expect(tester.widget<Icon>(find.descendant(of:find.byWidgetPredicate((w)=>w is DesignIconSlot&&w.binding=='control-trip-icon-0'),matching:find.byType(Icon))).icon,Icons.directions_car_outlined);
     expect(find.byKey(const ValueKey('control-03-fig-19:2210')),findsNothing);
     await tapKey(tester,'control-03-fig-19:2208');
     await ready(tester,find.byKey(const ValueKey('screen-4')));
@@ -159,6 +162,7 @@ void main(){
     await ready(tester,find.byKey(const ValueKey('screen-4')));
     await tapKey(tester,'control-04-fig-19:2218');
     await ready(tester,find.byKey(const ValueKey('screen-40')));
+    expect(find.text('رقم الراكب أو الكابتن'),findsOneWidget);
     await tapKey(tester,'control-40-fig-19:2222');
     await ready(tester,find.text('الكابتن كابتن حقيقي'));
     expect(asked,isEmpty);

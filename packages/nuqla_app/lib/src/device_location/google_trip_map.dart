@@ -11,7 +11,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 final class TripMapFrame {
   TripMapFrame({required this.tripId,required this.version,required List<GeoPoint> points,
     required this.captain,required this.target,required this.expiresAt,
-    required this.top,required this.bottom}):points=List.unmodifiable(points) {
+    required this.top,required this.bottom,this.toPickup=false}):points=List.unmodifiable(points) {
     if(version<1||this.points.length<2||this.points.length>10000||
         [...this.points,captain,target].any((p)=>!validPoint(p))||
         this.points.every((p)=>p.latitude==this.points.first.latitude&&p.longitude==this.points.first.longitude)||
@@ -22,6 +22,8 @@ final class TripMapFrame {
   final List<GeoPoint> points;
   final GeoPoint captain,target;
   final DateTime expiresAt;
+  /// The captain is still on the way to the rider.
+  final bool toPickup;
   static bool validPoint(GeoPoint p)=>p.latitude.isFinite&&p.longitude.isFinite&&
       p.latitude.abs()<=90&&p.longitude.abs()<=180;
   bool get fresh {
@@ -95,6 +97,7 @@ final class _GoogleTripMapState extends State<GoogleTripMap> {
   }
 }
 
+typedef TripMapBuilder=Widget Function(TripMapFrame frame);
 typedef PickupMapBuilder=Widget Function(GeoPoint anchor,GeoPoint? candidate,
     VoidCallback moving,ValueChanged<GeoPoint> selected);
 

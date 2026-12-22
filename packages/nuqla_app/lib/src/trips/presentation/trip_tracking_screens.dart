@@ -22,6 +22,7 @@ final class TripTrackingScreens extends ScreenFeature {
     required this.sessionApi,
     this.showsMap = false,
     this.mapBuilder,
+    this.waitingMap,
   }) {
     foreground.onChange((active) {
       if (!active) clear();
@@ -39,7 +40,10 @@ final class TripTrackingScreens extends ScreenFeature {
   final AppForeground foreground;
   final NuqlaClient Function(Session) sessionApi;
   final bool showsMap;
-  final Widget Function(TripMapFrame)? mapBuilder;
+  final TripMapBuilder? mapBuilder;
+
+  /// The streets around the trip while there is no confirmed position to show.
+  final Widget Function(Trip)? waitingMap;
 
   TripTrackingController? _reader;
   Session? _session;
@@ -135,11 +139,15 @@ final class TripTrackingScreens extends ScreenFeature {
 
   @override
   Widget? mapSlot(BuildContext context, String key, Container original) {
+    if (!key.contains('-route-map-')) return null;
     if (!showsMap) return original;
     final screen = int.tryParse(key.split('-').last), frame = _frame;
     // The original map rectangle is the only replacement; all other artwork,
     // controls and touch areas remain untouched.
-    Widget content = unavailableTripMap('الموقع أو المسار غير متاح');
+    final trip = journey.trackedTrip;
+    var content = trip == null || waitingMap == null
+        ? unavailableTripMap('الموقع أو المسار غير متاح')
+        : waitingMap!(trip);
     if (_screens.contains(screen) &&
         shell.here(context) &&
         _verified != null &&
@@ -208,6 +216,7 @@ final class TripTrackingScreens extends ScreenFeature {
         captain: _location!.point,
         target: trip.status == 'inProgress' ? trip.destination.point : trip.pickup.point,
         expiresAt: until,
+        toPickup: trip.status != 'inProgress',
         top: rider ? 140 : 150,
         bottom: rider ? 40 : 50,
       );

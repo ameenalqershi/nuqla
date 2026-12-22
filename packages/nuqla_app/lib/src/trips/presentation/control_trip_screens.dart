@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../device_location/google_trip_map.dart';
 import '../../shared/list_filter.dart';
 import '../../shared/list_handoff.dart';
@@ -89,8 +90,12 @@ final class ControlTripScreens extends ScreenFeature {
         return trips?.canList == true
             ? trips!.filter.summary(tripStates, 'ضمن صلاحياتك • كل الفترات')
             : 'الرحلات غير متاحة';
+      // The row that reaches both sides of the trip.
       case 'control-trip-management-unavailable':
-        return 'الإجراء غير متاح';
+        if (!safety) return 'الإجراء غير متاح';
+        return const ['assigned', 'arriving', 'arrived', 'inProgress'].contains(t?.status)
+            ? 'رقم الراكب أو الكابتن'
+            : 'متاح أثناء الرحلة فقط';
       case 'control-trip-cancel-state':
         return cancellation?.stateText(t) ?? 'الإجراء غير متاح';
       case 'control-trip-proceed':
@@ -115,6 +120,17 @@ final class ControlTripScreens extends ScreenFeature {
       _ => '—',
     };
   }
+
+  @override
+  IconData? rowIcon(String key) => !key.startsWith('control-trip-icon-')
+      ? null
+      : switch (_rowAt(rowOf(key))?.status) {
+          null => null,
+          'searching' => Icons.schedule,
+          'completed' => Icons.check_circle_outline,
+          'cancelled' || 'noShow' => Icons.cancel_outlined,
+          _ => subjectIcons['trip'],
+        };
 
   String _rowText(String key) {
     final index = int.tryParse(key.split('-').last) ?? -1, trip = _rowAt(index), x = trips;

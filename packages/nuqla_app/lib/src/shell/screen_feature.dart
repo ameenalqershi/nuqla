@@ -20,6 +20,9 @@ abstract class ScreenFeature {
   /// The live content of an original map rectangle.
   Widget? mapSlot(BuildContext context, String key, Container original) => null;
 
+  /// The icon that fits what a live row says, in place of the drawn one.
+  IconData? rowIcon(String key) => null;
+
   /// The touch areas of a screen. [shown] already holds what the features
   /// further down the list decided.
   List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => shown;

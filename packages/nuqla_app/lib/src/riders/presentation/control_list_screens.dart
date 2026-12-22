@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../captains/captain_account_controller.dart';
 import '../../captains/control_captains_controller.dart';
 import '../../shared/change_confirmation.dart';
@@ -79,6 +80,9 @@ final class ControlListScreens extends ScreenFeature {
     if (w == null) return 'تعذر قراءة الرصيد';
     return full ? 'المتاح ${riyals(w.available)} • المحجوز ${riyals(w.held)}' : riyals(w.available);
   }
+
+  @override
+  IconData? rowIcon(String key) => key.startsWith('control-rider-icon-') ? subjectIcons['account'] : null;
 
   String text(String key) {
     final x = riders, r = x?.selected;

@@ -24,7 +24,7 @@ class RiderScreen02 extends StatelessWidget {
               Positioned(
                 left: 0,
                 top: 0,
-                child: Container(
+                child: DesignMapSlot("rider-home-map-02", child: Container(
                   width: 390,
                   height: 690,
                   clipBehavior: Clip.antiAlias,
@@ -3791,7 +3791,7 @@ class RiderScreen02 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_MAP_SLOT:rider-home-map-02
               ),
               Positioned(
                 left: 22,

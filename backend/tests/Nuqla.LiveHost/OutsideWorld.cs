@@ -164,7 +164,7 @@ public sealed class OutsideWorld : IAsyncDisposable
                     var reply = new HttpResponseMessage(status) { Content = new ByteArrayContent(bytes) };
                     if (type.Length > 0) reply.Content.Headers.ContentType = new(type);
                     return reply;
-                case "routes.googleapis.com": return Json(Route(JsonDocument.Parse(body).RootElement));
+                case "routes.googleapis.com": return Json(Route(JsonDocument.Parse(body).RootElement, ReferenceEquals(world.Known, Known)));
                 case "places.googleapis.com": return Json(Places(world.Known, JsonDocument.Parse(body).RootElement.GetProperty("textQuery").GetString()!));
                 case "maps.googleapis.com": return Json(Geocode(world.Known, HttpUtility.ParseQueryString(url.Query)["latlng"]!));
                 default: throw new HttpRequestException($"The live tests know no company at {url.Host}.");
@@ -174,7 +174,8 @@ public sealed class OutsideWorld : IAsyncDisposable
         private static HttpResponseMessage Json(object value) => new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
 
         /// <summary>A straight road driven at 36 km/h, with a point every 50 metres or so.</summary>
-        private static object Route(JsonElement body)
+        /// <remarks>The demo drives along the real streets of its cities instead.</remarks>
+        private static object Route(JsonElement body, bool straight)
         {
             static (double Lat, double Lng) Point(JsonElement e)
             {
@@ -182,6 +183,14 @@ public sealed class OutsideWorld : IAsyncDisposable
                 return (p.GetProperty("latitude").GetDouble(), p.GetProperty("longitude").GetDouble());
             }
             var (from, to) = (Point(body.GetProperty("origin")), Point(body.GetProperty("destination")));
+            if (!straight && Demo.DemoStreets.Route(from, to) is { } road)
+                return new
+                {
+                    routes = new[] { new { distanceMeters = road.Meters, duration = $"{road.Seconds}s", polyline = new { geoJsonLinestring = new
+                    {
+                        type = "LineString", coordinates = road.Points.Select(p => new[] { p.Lng, p.Lat }),
+                    } } } },
+                };
             const double radius = 6371000, degree = Math.PI / 180;
             var a = Math.Pow(Math.Sin((to.Lat - from.Lat) * degree / 2), 2) + Math.Cos(from.Lat * degree) * Math.Cos(to.Lat * degree) *
                 Math.Pow(Math.Sin((to.Lng - from.Lng) * degree / 2), 2);

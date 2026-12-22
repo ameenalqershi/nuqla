@@ -437,7 +437,7 @@ class ControlScreen03 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 187,
-                child: Container(
+                child: DesignIconSlot("control-trip-icon-0", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -673,7 +673,7 @@ class ControlScreen03 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-trip-icon-0
               ),
               Positioned(
                 left: 20,
@@ -805,7 +805,7 @@ class ControlScreen03 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 263,
-                child: Container(
+                child: DesignIconSlot("control-trip-icon-1", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -904,7 +904,7 @@ class ControlScreen03 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-trip-icon-1
               ),
               Positioned(
                 left: 20,
@@ -1036,7 +1036,7 @@ class ControlScreen03 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 339,
-                child: Container(
+                child: DesignIconSlot("control-trip-icon-2", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1164,7 +1164,7 @@ class ControlScreen03 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-trip-icon-2
               ),
               Positioned(
                 left: 20,
@@ -1296,7 +1296,7 @@ class ControlScreen03 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 415,
-                child: Container(
+                child: DesignIconSlot("control-trip-icon-3", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1351,7 +1351,7 @@ class ControlScreen03 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-trip-icon-3
               ),
               Positioned(
                 left: 20,
@@ -1483,7 +1483,7 @@ class ControlScreen03 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 491,
-                child: Container(
+                child: DesignIconSlot("control-trip-icon-4", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -1637,7 +1637,7 @@ class ControlScreen03 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:control-trip-icon-4
               ),
               Positioned(
                 left: 142,

@@ -12,6 +12,9 @@ abstract class DesignRuntime extends ChangeNotifier {
   double? metric(String key) => null;
   Widget mapSlot(BuildContext context, String key, Container original) =>
       original;
+
+  /// The icon beside a live row; null keeps the drawn one.
+  IconData? rowIcon(String key) => null;
   Future<bool> activate(BuildContext context, int screen, ScreenAction action);
   void enter(BuildContext context, int screen) {}
 
@@ -106,6 +109,21 @@ class DesignMapSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       _DesignScope.of(context)?.mapSlot(context, binding, child) ?? child;
+}
+
+/// The icon drawn beside a row of a list. The design drew each one for its
+/// sample row; a live row may need another in the same place and colour.
+class DesignIconSlot extends StatelessWidget {
+  const DesignIconSlot(this.binding, {super.key, required this.child});
+  final String binding;
+  final Container child;
+  @override
+  Widget build(BuildContext context) {
+    final icon = _DesignScope.of(context)?.rowIcon(binding);
+    return icon == null
+        ? child
+        : Icon(icon, size: 22, color: const Color(0xFF006F79));
+  }
 }
 
 /// A numeric binding on an original chart bar. In review mode the exact
@@ -587,6 +605,8 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
                       // The screen below is built first, so its slots are known here.
                       child: Builder(
                         builder: (_) => Semantics(
+                          // Alone on its screen, it would otherwise grow to the whole screen.
+                          container: true,
                           button: true,
                           label: _label(action),
                           child: _touch(context, action),

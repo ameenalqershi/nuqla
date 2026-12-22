@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
 import 'package:nuqla_app/src/device_location/google_trip_map.dart';
+import 'package:nuqla_app/src/maps/street_map.dart';
 import 'package:nuqla_rider/navigation_registry.dart';
 import 'original_runtime_test.dart' show MemoryVault,session,jsonResponse;
 import 'cancellation_receipt_original_runtime_test.dart' show CashFixture,tripId;
@@ -104,6 +105,58 @@ void main(){
     await tester.pump(const Duration(seconds:20));
     expect(routeCalls,before);expect(slot,findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('without a key the same trip is drawn on the streets, from its first moment to its verified road',
+      (tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final trip=Trip.fromJson(CashFixture().trip('completed',5).toJson()
+      ..['status']='assigned'..['version']=2..remove('completedAt')..remove('finalFare'));
+    var route=false;
+    final deps=AppDependencies(role:'rider',streetMap:true,enableCashCycle:true,enableTripRecovery:true,
+      enableTripTracking:true,tripPollInterval:const Duration(seconds:5),
+      bookingJournal:MemoryJournal(),cancellationJournal:MemoryCancellationJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        final now=DateTime.now().toUtc();
+        const start=GeoPoint(latitude:15.341,longitude:44.211);
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(
+          items:r.url.queryParameters['status']=='assigned'?[trip]:[]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId')return jsonResponse(trip.toJson());
+        if(!route)return http.Response('unavailable',409);
+        if(r.url.path.endsWith('/location'))return jsonResponse(LocationUpdate(point:start,recordedAt:now,
+          accuracyMeters:5,sequence:now.millisecondsSinceEpoch).toJson());
+        return jsonResponse(TripRoute(tripId:tripId,route:RouteGeometry(points:[start,trip.pickup.point],
+          distanceMeters:1370,durationSeconds:125,calculatedAt:now),
+          remainingDistanceMeters:1370,remainingSeconds:125,version:2).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:2,dependencies:deps));
+    Future<StreetMap> mapWhere(bool Function(StreetMap) condition)async{
+      final maps=find.byType(StreetMap);
+      for(var i=0;i<130;i++){
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+        await tester.pump(const Duration(milliseconds:100));
+        if(maps.evaluate().isNotEmpty&&condition(tester.widget<StreetMap>(maps.last)))return tester.widget<StreetMap>(maps.last);
+      }
+      throw StateError('The street map did not come');
+    }
+    await untilScreen(tester,33);
+    final waiting=await mapWhere((m)=>m.note!=null);
+    expect(waiting.note,'بانتظار موقع السيارة');
+    expect(waiting.scene.pickup!.toJson(),trip.pickup.point.toJson());
+    expect(waiting.scene.car,isNull,reason:'no car is drawn where nobody measured one');
+    expect(waiting.scene.route,isEmpty);
+    route=true;
+    final moving=await mapWhere((m)=>m.scene.car!=null);
+    expect(moving.note,isNull);
+    expect(moving.scene.pickup!.toJson(),trip.pickup.point.toJson());
+    expect(moving.scene.destination,isNull,reason:'the captain drives to the rider first');
+    expect(moving.scene.route,hasLength(2));
+    expect(tester.getSize(find.byType(StreetMap).last),const Size(390,530));
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(),isNull);
   });

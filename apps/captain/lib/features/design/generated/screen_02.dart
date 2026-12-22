@@ -24,7 +24,7 @@ class CaptainScreen02 extends StatelessWidget {
               Positioned(
                 left: 0,
                 top: 0,
-                child: Container(
+                child: DesignMapSlot("captain-offer-map-02", child: Container(
                   width: 390,
                   height: 380,
                   clipBehavior: Clip.antiAlias,
@@ -1688,7 +1688,7 @@ class CaptainScreen02 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_MAP_SLOT:captain-offer-map-02
               ),
               Positioned(
                 left: 22,

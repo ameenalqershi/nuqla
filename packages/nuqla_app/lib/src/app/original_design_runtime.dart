@@ -59,6 +59,9 @@ final class OriginalDesignRuntime extends DesignRuntime {
       _first((x) => x.mapSlot(context, key, original)) ?? original;
 
   @override
+  IconData? rowIcon(String key) => _first((x) => x.rowIcon(key));
+
+  @override
   List<ScreenAction> actions(ScreenSpec screen) =>
       _features.reversed.fold(screen.actions, (shown, x) => x.actions(screen, shown));
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
@@ -26,6 +27,15 @@ final class AuditScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) => key.startsWith('control-audit-') ? slotText(original, _text(key)) : null;
+
+  @override
+  IconData? rowIcon(String key) {
+    if (!key.startsWith('control-audit-icon-')) return null;
+    final index = rowOf(key);
+    if (index >= audit.rows.length) return null;
+    final event = audit.rows[index];
+    return subjectIcons[auditSubject(event.action)];
+  }
 
   String _text(String key) {
     final x = audit;

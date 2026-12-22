@@ -1,3 +1,5 @@
+import '../../maps/key_free_maps.dart';
+import '../../maps/map_screens.dart';
 import '../../authentication/presentation/sign_in_screens.dart';
 import '../../authentication/presentation/sign_out_screens.dart';
 import '../../captains/captain_documents_controller.dart';
@@ -93,8 +95,9 @@ final class CaptainComposition extends AppComposition {
             shift,
             foreground: foreground,
             sessionApi: client,
-            showsMap: d.enableGoogleTripMap,
+            showsMap: d.enableGoogleTripMap || d.streetMap,
             mapBuilder: d.tripMapBuilder,
+            waitingMap: d.streetMap ? (trip) => streetWaitingMap(trip, note: 'نحدد موقعك الآن') : null,
           )
         : null;
     final picker = d.documentImages == null ? null : DocumentPicker(shell, d.documentImages!);
@@ -127,16 +130,28 @@ final class CaptainComposition extends AppComposition {
     );
 
     final offers = OfferScreens(shell, shift);
+    final zones = d.enableZones ? shell.watch(ZoneDesk(auth, client)) : null;
     final joining = d.enableCaptainRegistration
         ? shell.watch(CaptainJoiningController(auth, client, d.privateFiles, scanInterval: d.documentScanInterval))
         : null;
 
     return [
+      if (d.streetMap)
+        MapScreens(shell, {
+          'captain-home-map-01': () => selfScene(shift.gps?.measured),
+          'captain-offer-map-02': () {
+            final offer = shift.dispatch?.offer;
+            return offer == null
+                ? selfScene(shift.gps?.measured)
+                : endsScene(offer.pickup, offer.destination, self: shift.gps?.measured);
+          },
+          'captain-demand-map-10': () => zonesScene(zones?.demand?.zones, self: shift.gps?.measured),
+        }),
       SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
       if (d.enablePayments) CaptainPaymentScreens(shell, shell.watch(CaptainMoney(auth, client))),
       if (d.enableSettlements) CaptainSettlementScreens(shell, shell.watch(SettlementDesk(auth, client))),
       if (d.enablePromotions) CaptainGoalScreens(shell, shell.watch(PromotionDesk(auth, client))),
-      if (d.enableZones) DemandScreens(shell, shell.watch(ZoneDesk(auth, client)), openLink: d.openLink),
+      if (d.enableZones) DemandScreens(shell, zones!, openLink: d.openLink),
       if (d.enableSettlements) ExpenseScreens(shell, shell.watch(ExpenseDesk(auth, client))),
       if (d.enableHomeward && shift.duty != null)
         HomewardScreens(shell, shift, shift.duty!, shell.watch(LocationSearchController(d.api))),

@@ -33,12 +33,24 @@ final class DashboardScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) {
-    if (key == 'unavailable') return slotText(original, _text(original.data) ?? '—');
+    if (key == 'unavailable') {
+      final text = _text(original.data) ?? '—';
+      // Fewer trips or less revenue is no good news.
+      return slotText(text.startsWith('↓') ? _warning(original) : original, text);
+    }
     if (key == 'dashboard-chart-label')
       return slotText(original, _days.isEmpty ? 'الأداء — غير متاح' : 'رحلات آخر 7 أيام');
     if (!_front || !key.startsWith('chart-day-')) return null;
     return ReportChartDay(index: int.parse(key.split('-').last), days: _days, label: original);
   }
+
+  static Text _warning(Text original) => Text(
+    '',
+    style: original.style?.copyWith(color: const Color(0xFFB8463E)),
+    textDirection: original.textDirection,
+    textAlign: original.textAlign,
+    textHeightBehavior: original.textHeightBehavior,
+  );
 
   // These exact existing text slots belong to control-01. Preserve original
   // geometry/typography and do not infer a count or render static samples.
