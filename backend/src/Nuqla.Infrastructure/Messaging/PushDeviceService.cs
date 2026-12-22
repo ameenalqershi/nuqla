@@ -23,7 +23,9 @@ public sealed class PushDeviceService(DbContext db, IUnitOfWork work, TimeProvid
             s.RevokedAt == null).Select(s => (Guid?)s.FamilyId).SingleOrDefaultAsync(ct) ?? throw AppFault.Forbidden();
         var device = await db.Set<PushDevice>().SingleOrDefaultAsync(d => d.Token == request.Token, ct);
         if (device is null) db.Add(new PushDevice(actor.Id, family, request.Token, request.Platform, now));
-        else device.Bind(actor.Id, family, request.Platform, now);
+        else
+            try { device.Bind(actor.Id, family, request.Platform, now); }
+            catch (InvalidOperationException) { throw new AppFault(409, "state_conflict", "رُبط هذا الجهاز بطلب أحدث"); }
         await tx.CommitAsync(ct);
     }
 }

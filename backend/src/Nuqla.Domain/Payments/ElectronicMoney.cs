@@ -90,7 +90,8 @@ public sealed class RefundRequest
     public RefundRequest(PaymentOperation payment, long amount, string reason, bool toWallet, Guid requestedBy, DateTimeOffset now)
     {
         if (payment.Kind == PaymentKind.Refund || payment.Status != PaymentStatus.Succeeded || amount <= 0 || amount > payment.AmountMinor ||
-            !Reasons.Contains(reason, StringComparer.Ordinal) || requestedBy == Guid.Empty) throw new ArgumentException("Invalid refund.");
+            !Reasons.Contains(reason, StringComparer.Ordinal) || requestedBy == Guid.Empty || Instant.Of(now) < payment.UpdatedAt)
+            throw new ArgumentException("Invalid refund.");
         Id = Guid.NewGuid(); PaymentId = payment.Id; TripId = payment.TripId; RiderId = payment.RiderId; AmountMinor = amount;
         ReasonCode = reason; ToWallet = toWallet; RequestedBy = requestedBy; CreatedAt = UpdatedAt = Instant.Of(now); Version = 1;
     }
@@ -140,7 +141,9 @@ public sealed class PayoutAccount
     public string Masked => Phone.Length < 4 ? "" : "•••• " + Phone[^3..];
     public void Change(Guid provider, string phone)
     {
-        if (provider == Guid.Empty || phone.Length != 13) throw new ArgumentException("Invalid payout account.");
+        // A Yemeni mobile number, as the service accepts it: checked here too, so no caller can store anything else.
+        if (provider == Guid.Empty || phone is null || !System.Text.RegularExpressions.Regex.IsMatch(phone, @"\A\+9677[0-9]{8}\z"))
+            throw new ArgumentException("Invalid payout account.");
         ProviderId = provider; Phone = phone; Version++;
     }
     public void Erase() { Phone = ""; Version++; }
@@ -155,7 +158,8 @@ public sealed class PayoutRequest
     private PayoutRequest() { }
     public PayoutRequest(PayoutAccount account, long amount, DateTimeOffset now)
     {
-        if (amount <= 0) throw new ArgumentException("Positive amount required.");
+        // An account erased for privacy has no destination left to pay.
+        if (amount <= 0 || account.Phone.Length == 0) throw new ArgumentException("Positive amount and a payout destination required.");
         Id = Guid.NewGuid(); CaptainId = account.CaptainId; AccountId = account.Id; ProviderId = account.ProviderId; MaskedAccount = account.Masked;
         AmountMinor = amount; CreatedAt = UpdatedAt = Instant.Of(now); Version = 1;
     }
@@ -211,6 +215,7 @@ public sealed class ProviderRecord
     public void Approve(Guid staff, DateTimeOffset now)
     {
         if (staff == Guid.Empty || !Matched || ApprovedAt is not null) throw new InvalidOperationException("Only a matched record can be approved once.");
+        Instant.After(RecordedAt, now);
         ApprovedBy = staff; ApprovedAt = Instant.Of(now); Version++;
     }
 }

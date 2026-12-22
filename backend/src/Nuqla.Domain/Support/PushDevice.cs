@@ -25,6 +25,8 @@ public sealed class PushDevice
     {
         if (actorId == Guid.Empty || sessionFamilyId == Guid.Empty || platform is not ("android" or "ios") || !ValidToken(Token))
             throw new ArgumentException("Invalid push device.");
+        // A late request from before the newest binding never takes the device back.
+        if (now < UpdatedAt) throw new InvalidOperationException("A newer binding exists.");
         ActorId = actorId; SessionFamilyId = sessionFamilyId; Platform = platform; UpdatedAt = now.ToUniversalTime();
     }
 }

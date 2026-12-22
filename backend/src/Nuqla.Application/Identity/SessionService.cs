@@ -20,7 +20,9 @@ public sealed class SessionService(IIdentityRepository repository, ISecretServic
     {
         if (token.Length is < 32 or > 256) return null;
         var session = await repository.SessionByAccessAsync(secrets.TokenHash(token), ct);
-        if (session is null || session.RevokedAt != null || clock.GetUtcNow() >= session.AccessExpiresAt) return null;
+        var now = clock.GetUtcNow();
+        // A session does not exist before it was created, so a clock that went back cannot use it.
+        if (session is null || session.RevokedAt != null || now < session.CreatedAt || now >= session.AccessExpiresAt) return null;
         var account = await repository.AccountAsync(session.ActorId, ct);
         return account is { Status: "active" } ? new(account.Id, session.Id, account.Role, account.Permissions) : null;
     }
@@ -41,7 +43,7 @@ public sealed class SessionService(IIdentityRepository repository, ISecretServic
             throw Invalid();
         }
         var account = await repository.AccountAsync(current.ActorId, ct);
-        if (current.RevokedAt != null || now >= current.RefreshExpiresAt || account is not { Status: "active" }) throw Invalid();
+        if (current.RevokedAt != null || now < current.CreatedAt || now >= current.RefreshExpiresAt || account is not { Status: "active" }) throw Invalid();
         var staff = account.Role == "control" ? await repository.StaffSecurityAsync(ct) : null;
         // A shorter limit also ends the sessions that began before it.
         if (staff is not null && now >= current.CreatedAt + staff.SessionLifetime) throw Invalid();

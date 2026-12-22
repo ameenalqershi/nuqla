@@ -18,5 +18,11 @@ public sealed class AccountDeletion
     public DateTimeOffset RequestedAt { get; private set; }
     public DateTimeOffset DueAt { get; private set; }
     public DateTimeOffset? ErasedAt { get; private set; }
-    public void Erased(DateTimeOffset now) { ErasedAt = now.ToUniversalTime(); Notes = null; }
+    /// <summary>Once, and only after the waiting time: the first erasure time is the one kept.</summary>
+    public void Erased(DateTimeOffset now)
+    {
+        if (ErasedAt is not null) throw new InvalidOperationException("The account was already erased.");
+        if (now < DueAt) throw new InvalidOperationException("The waiting time has not ended.");
+        ErasedAt = now.ToUniversalTime(); Notes = null;
+    }
 }

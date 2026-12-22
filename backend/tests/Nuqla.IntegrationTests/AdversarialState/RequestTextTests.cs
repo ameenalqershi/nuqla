@@ -52,6 +52,33 @@ public sealed class RequestTextTests
         Assert.Equal(3L, (await Read<SavedPlace>(await Send(client, HttpMethod.Put, path, input with { Label = "bare" }, version: "2"))).Version);
     }
 
+    [PostgresFact]
+    public async Task A_required_header_is_refused_before_the_body_or_the_resource_is_looked_at()
+    {
+        await using var host = new IdentityTestHost(); await host.InitializeAsync(); using var client = host.CreateClient();
+        await SignIn(host, client);
+        var invalid = new { label = "", kind = "nowhere" };
+        var missing = "/api/v1/me/places/" + Guid.NewGuid();
+        foreach (var (method, path, key, version, message) in new[]
+        {
+            (HttpMethod.Post, "/api/v1/me/places", (string?)null, (string?)null, "يلزم مفتاح طلب صالح لمنع تكرار العملية"),
+            (HttpMethod.Post, "/api/v1/me/places", "short", null, "يلزم مفتاح طلب صالح لمنع تكرار العملية"),
+            (HttpMethod.Put, missing, null, null, "يلزم إرسال إصدار البيانات في If-Match"),
+            (HttpMethod.Put, missing, null, "\"1", "يلزم إرسال إصدار البيانات في If-Match"),
+        })
+        {
+            using var response = await Send(client, method, path, invalid, key, version);
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == HttpStatusCode.BadRequest && text.Contains(message), $"{method} {path}: {(int)response.StatusCode} {text}");
+        }
+        // With the header right, the same requests reach the body and the resource.
+        using (var body = await Send(client, HttpMethod.Post, "/api/v1/me/places", invalid, Guid.NewGuid().ToString("N")))
+            Assert.DoesNotContain("يلزم مفتاح طلب", await body.Content.ReadAsStringAsync());
+        var input = new SavePlace("test home", "home", new Address(Guid.NewGuid(), "test city", "test street", new GeoPoint(15.33, 44.2)));
+        using (var gone = await Send(client, HttpMethod.Put, missing, input, version: "1"))
+            Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+    }
+
     private static async Task<T> Read<T>(HttpResponseMessage response)
     {
         using var r = response; var json = await r.Content.ReadAsStringAsync();

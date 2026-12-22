@@ -2593,6 +2593,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
+
                     b.Property<string>("Selection")
                         .IsRequired()
                         .HasColumnType("jsonb")

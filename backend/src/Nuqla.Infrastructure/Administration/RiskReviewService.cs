@@ -54,18 +54,19 @@ public sealed class RiskDetector(NuqlaDbContext db, RiskPolicy policy, TimeProvi
         return added.Count;
     }
 
+    // Every rule reads only what already happened: a row dated after now (a clock behind, or a bad import) is never evidence.
     private async Task TopUpsAsync(List<Found> found, DateTimeOffset now, CancellationToken ct)
     {
         var hour = now.AddHours(-1); var day = now.AddDays(-1);
-        var failed = await db.Set<TopUp>().AsNoTracking().Where(t => t.Status == TopUpStatus.Failed && t.UpdatedAt >= hour).GroupBy(t => t.RiderId)
+        var failed = await db.Set<TopUp>().AsNoTracking().Where(t => t.Status == TopUpStatus.Failed && t.UpdatedAt >= hour && t.UpdatedAt <= now).GroupBy(t => t.RiderId)
             .Where(g => g.Count() >= policy.FailedTopUps).Select(g => new { Rider = g.Key, Count = g.Count(), Amount = g.Sum(t => t.AmountMinor) }).ToListAsync(ct);
         foreach (var row in failed)
         {
-            var last = await db.Set<TopUp>().AsNoTracking().Where(t => t.RiderId == row.Rider && t.Status == TopUpStatus.Failed).OrderByDescending(t => t.UpdatedAt).ThenBy(t => t.Id).Select(t => t.Id).FirstAsync(ct);
+            var last = await db.Set<TopUp>().AsNoTracking().Where(t => t.RiderId == row.Rider && t.Status == TopUpStatus.Failed && t.UpdatedAt >= hour && t.UpdatedAt <= now).OrderByDescending(t => t.UpdatedAt).ThenBy(t => t.Id).Select(t => t.Id).FirstAsync(ct);
             found.Add(new("failed_top_ups", last, row.Rider, "rider", row.Amount, $"{row.Count} محاولات شحن فاشلة خلال ساعة"));
         }
         var window = TimeSpan.FromMinutes(policy.DuplicateMinutes);
-        var paid = db.Set<TopUp>().AsNoTracking().Where(t => t.Status == TopUpStatus.Succeeded && t.CreatedAt >= day);
+        var paid = db.Set<TopUp>().AsNoTracking().Where(t => t.Status == TopUpStatus.Succeeded && t.CreatedAt >= day && t.CreatedAt <= now);
         var twice = await (from a in paid from b in paid where a.RiderId == b.RiderId && a.AmountMinor == b.AmountMinor && a.ProviderId == b.ProviderId && a.Id != b.Id &&
             a.CreatedAt <= b.CreatedAt && b.CreatedAt - a.CreatedAt <= window orderby b.CreatedAt select new { b.Id, b.RiderId, b.AmountMinor }).Take(200).ToListAsync(ct);
         found.AddRange(twice.Select(t => new Found("duplicate_payment", t.Id, t.RiderId, "rider", t.AmountMinor, $"عمليتا شحن بالمبلغ نفسه خلال {policy.DuplicateMinutes} دقائق")));
@@ -74,7 +75,7 @@ public sealed class RiskDetector(NuqlaDbContext db, RiskPolicy policy, TimeProvi
     private async Task TransfersAsync(List<Found> found, DateTimeOffset now, CancellationToken ct)
     {
         var day = now.AddDays(-1); var window = TimeSpan.FromMinutes(policy.QuickTransferMinutes);
-        var rows = await db.Set<WalletTransfer>().AsNoTracking().Where(t => t.CompletedAt >= day && t.AmountMinor >= policy.MinimumMinor).Select(t => new
+        var rows = await db.Set<WalletTransfer>().AsNoTracking().Where(t => t.CompletedAt >= day && t.CompletedAt <= now && t.AmountMinor >= policy.MinimumMinor).Select(t => new
         {
             t.Id, t.SenderId, t.AmountMinor,
             Added = db.Set<TopUp>().Where(u => u.RiderId == t.SenderId && u.Status == TopUpStatus.Succeeded && u.UpdatedAt <= t.CompletedAt && t.CompletedAt - u.UpdatedAt <= window).Sum(u => u.AmountMinor),
@@ -85,7 +86,7 @@ public sealed class RiskDetector(NuqlaDbContext db, RiskPolicy policy, TimeProvi
     private async Task WithdrawalsAsync(List<Found> found, DateTimeOffset now, CancellationToken ct)
     {
         var day = now.AddDays(-1);
-        var recent = db.Set<PayoutRequest>().AsNoTracking().Where(p => p.CreatedAt >= day);
+        var recent = db.Set<PayoutRequest>().AsNoTracking().Where(p => p.CreatedAt >= day && p.CreatedAt <= now);
         var large = await recent.Where(p => p.AmountMinor >= policy.MinimumMinor).Select(p => new
         {
             p.Id, p.CaptainId, p.AmountMinor,
@@ -102,12 +103,13 @@ public sealed class RiskDetector(NuqlaDbContext db, RiskPolicy policy, TimeProvi
     private async Task PairsAsync(List<Found> found, DateTimeOffset now, CancellationToken ct)
     {
         var day = now.AddDays(-1);
-        var pairs = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.Status == TripLifecycleStatus.Completed && t.CompletedAt >= day && t.CaptainId != null)
+        var pairs = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.Status == TripLifecycleStatus.Completed && t.CompletedAt >= day && t.CompletedAt <= now && t.CaptainId != null)
             .GroupBy(t => new { t.RiderId, t.CaptainId }).Where(g => g.Count() >= policy.PairTripsPerDay)
             .Select(g => new { g.Key.RiderId, g.Key.CaptainId, Count = g.Count(), Amount = g.Sum(t => t.FinalFareMinor ?? 0) }).Take(200).ToListAsync(ct);
         foreach (var pair in pairs)
         {
-            var last = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.RiderId == pair.RiderId && t.CaptainId == pair.CaptainId && t.Status == TripLifecycleStatus.Completed)
+            var last = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.RiderId == pair.RiderId && t.CaptainId == pair.CaptainId && t.Status == TripLifecycleStatus.Completed &&
+                t.CompletedAt >= day && t.CompletedAt <= now)
                 .OrderByDescending(t => t.CompletedAt).ThenBy(t => t.Id).Select(t => t.Id).FirstAsync(ct);
             found.Add(new("repeated_pair", last, pair.CaptainId!.Value, "captain", pair.Amount, $"{pair.Count} رحلات مع الراكب نفسه خلال يوم"));
         }
@@ -153,7 +155,8 @@ public sealed class RiskReviewService(NuqlaDbContext db, IIdempotentCommand comm
             if (row.Version != version) throw AppFault.Version();
             if (row.Status != RiskReviewStatus.Pending) throw RiderPaymentService.Conflict("اتُخذ القرار في هذه المراجعة من قبل");
             var now = clock.GetUtcNow();
-            row.Decide(actor.Id, sound ? null : decision.ReasonCode, now.AddTicks(-(now.UtcTicks % 10)));
+            try { row.Decide(actor.Id, sound ? null : decision.ReasonCode, now.AddTicks(-(now.UtcTicks % 10))); }
+            catch (InvalidOperationException) { throw RiderPaymentService.Conflict("لا يمكن اتخاذ القرار قبل وقت رصد المراجعة"); }
             db.Add(new AuditEntry(actor.Id, "risk.decide", "risk", id, "بانتظار المراجعة", (sound ? "سليمة" : "اشتباه مؤكد") + (string.IsNullOrWhiteSpace(decision.Notes) ? "" : " • " + decision.Notes.Trim()), row.DecidedAt!.Value));
             return id;
         }, ct);
