@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the three apps, with their original screens, against the real API and a real PostgreSQL.
 # Needs: dotnet, flutter, and NUQLA_TEST_POSTGRES (a server whose named database ends in _test).
-# Usage: tools/live-tests.sh [arguments for flutter test]
+# Usage: tools/live-tests.sh [arguments for flutter test] [FILE_test.dart ...]
+# CI runs one file per runner, side by side (docs/quality/live-tests.ar.md); with no file it runs them all here.
 # Every test file gets a new server and database, so none meets the people and trips of another.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +32,12 @@ files=() options=()
 for argument in "$@"; do
   case "$argument" in *_test.dart) files+=("$argument") ;; *) options+=("$argument") ;; esac
 done
-dotnet build "$root/backend/tests/Nuqla.LiveHost" --configuration Release --verbosity quiet --nologo
+# CI restores the host already built for these exact backend sources (see .github/workflows/ci.yml).
+if [ "${NUQLA_LIVE_PREBUILT:-}" = 1 ] && [ -f "$root/backend/tests/Nuqla.LiveHost/bin/Release/net10.0/Nuqla.LiveHost.dll" ]; then
+  echo "The live host was built for these sources already."
+else
+  dotnet build "$root/backend/tests/Nuqla.LiveHost" --configuration Release --verbosity quiet --nologo
+fi
 cd "$root/packages/nuqla_live_tests"
 all=0
 [ ${#files[@]} -gt 0 ] || { files=(test/*_test.dart); all=1; }
