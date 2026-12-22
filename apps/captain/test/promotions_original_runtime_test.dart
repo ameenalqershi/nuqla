@@ -44,14 +44,14 @@ void main() {
     await open(tester, [goal(64)], level: 'gold');
     await until(tester, find.text('⁦64 / 80⁩ رحلة'));
     expect(find.text('هدف الأسبوع • حتى 18 ديسمبر'), findsOneWidget);
-    expect(find.text('5000 ر.ي'), findsOneWidget);
+    expect(find.text('5,000 ر.ي'), findsOneWidget);
     expect(find.text('ذهبي • ⁦130 / 200⁩ رحلة'), findsOneWidget);
     expect(find.text('المستوى الذهبي'), findsNothing);
     expect(find.text('YER 5,000'), findsNothing);
   });
   testWidgets('a reached goal says how the reward is paid', (tester) async {
     await open(tester, [goal(80)]);
-    await until(tester, find.text('تحققت • 5000 ر.ي تُخصم من عمولتك'));
+    await until(tester, find.text('تحققت • 5,000 ر.ي تُخصم من عمولتك'));
     expect(find.text('غير متاح الآن'), findsOneWidget);
   });
   testWidgets('without a configured goal nothing is promised', (tester) async {

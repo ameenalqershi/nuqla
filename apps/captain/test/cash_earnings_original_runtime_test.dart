@@ -63,7 +63,7 @@ void main() {
     addTearDown(deps.dispose);
     await tester.pumpWidget(NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens,
       start: 44, home: 8, dependencies: deps));
-    await _until(tester, () => find.text('120.00 ر.ي').evaluate().isNotEmpty);
+    await _until(tester, () => find.text('120 ر.ي').evaluate().isNotEmpty);
     expect(find.byKey(const ValueKey('screen-8')), findsOneWidget);
     expect(find.text('2026-12-15 — 2026-12-16'), findsOneWidget);
     expect(find.text('3:10'), findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
     expect(calls, ['GET /api/v1/earnings']);
     await tester.runAsync(() async { await deps.auth.logout(); });
     await tester.pumpAndSettle();
-    expect(find.text('120.00 ر.ي'), findsNothing);
+    expect(find.text('120 ر.ي'), findsNothing);
     expect(calls.last, 'POST /api/v1/auth/logout');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

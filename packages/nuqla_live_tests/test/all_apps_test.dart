@@ -56,11 +56,11 @@ void main() {
     await reopen(tester, c: 53);
     await tester.captainGoesOnline(captain);
     await tester.riderBooks(rider, newName: riderName);
-    expect(rider.containing('800.00').evaluate(), isNotEmpty);
+    expect(rider.containing('800 ر.ي').evaluate(), isNotEmpty);
 
     // Nobody presses: the offer opens by itself, with what the captain will earn.
     await tester.seeScreen(captain, 2);
-    expect(captain.text('680.00 ر.ي').evaluate(), isNotEmpty);
+    expect(captain.text('680 ر.ي').evaluate(), isNotEmpty);
     expect(captain.text('باب اليمن').evaluate(), isNotEmpty);
     await tester.touch(captain, 'captain-02-fig-19:2128');
     await tester.seeScreen(captain, 3);
@@ -99,7 +99,7 @@ void main() {
     await tester.touch(captain, 'captain-06-fig-19:2138');
     await tester.seeScreen(captain, 7);
     await tester.see(captain, captain.text('680 ر.ي'));
-    expect(captain.text('800.00 ر.ي').evaluate(), isNotEmpty);
+    expect(captain.text('800 ر.ي').evaluate(), isNotEmpty);
     expect(captain.text('120 ر.ي').evaluate(), isNotEmpty);
     await tester.touch(captain, 'captain-07-fig-19:2140');
     await tester.seeScreen(captain, 28);
@@ -108,7 +108,7 @@ void main() {
     await tester.seeScreen(captain, 1);
 
     await tester.seeScreen(rider, 9);
-    expect(rider.text('800.00 ر.ي').evaluate(), isNotEmpty);
+    expect(rider.text('800 ر.ي').evaluate(), isNotEmpty);
     await tester.touch(rider, 'rider-09-local-3-37-195-675');
     await tester.seeScreen(rider, 37);
     await tester.touch(rider, 'rating-star-5');
@@ -138,7 +138,7 @@ void main() {
     await tester.seeScreen(rider, 38);
     await tester.touch(rider, 'design-field-cancellation-reason');
     await tester.touchOn(rider, rider.text('تغيّرت خطتي'));
-    await tester.see(rider, rider.text('0.00 ر.ي'));
+    await tester.see(rider, rider.text('0 ر.ي'));
     await tester.touch(rider, 'rider-38-fig-32:2562');
     await tester.seeScreen(rider, 50);
     await tester.until(() => captain.screen(3).evaluate().isEmpty, 'the captain to leave the cancelled trip', on: captain);

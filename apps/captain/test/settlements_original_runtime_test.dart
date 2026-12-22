@@ -81,13 +81,13 @@ void main() {
     await open(tester);
     await press(tester, 'captain-09-fig-19:2158');
     await until(tester, find.text('تسوية \u2066#A00000\u2069'));
-    expect(find.text('قيد المراجعة • 150.00 ر.ي'), findsOneWidget);
-    expect(find.text('بانتظار السداد • 151.00 ر.ي'), findsOneWidget);
-    expect(find.text('المطلوب سداده 301.00 ر.ي'), findsOneWidget);
+    expect(find.text('قيد المراجعة • 150 ر.ي'), findsOneWidget);
+    expect(find.text('بانتظار السداد • 151 ر.ي'), findsOneWidget);
+    expect(find.text('المطلوب سداده 301 ر.ي'), findsOneWidget);
     expect(find.text('تسوية #902'), findsNothing);
     await press(tester, 'captain-14-fig-19:2170');
     await until(tester, screen(32));
-    for (final text in ['التسوية \u2066#A00000\u2069', '5 – 11 ديسمبر', '150.00 ر.ي', '850.00 ر.ي', 'قيد المراجعة']) { expect(find.text(text), findsOneWidget); }
+    for (final text in ['التسوية \u2066#A00000\u2069', '5 – 11 ديسمبر', '150 ر.ي', '850 ر.ي', 'قيد المراجعة']) { expect(find.text(text), findsOneWidget); }
     expect(find.text('1,000.00 ر.ي'), findsNothing);
     await press(tester, 'captain-32-fig-32:2720');
     await until(tester, screen(48));
@@ -117,7 +117,7 @@ void main() {
       return null;
     });
     await press(tester, 'settle-pay');
-    await until(tester, find.text('سداد 151.00 ر.ي'));
+    await until(tester, find.text('سداد 151 ر.ي'));
     expect(find.text('حوالة • شركة الاختبار'), findsOneWidget);
     expect(find.text('محفظة • محفظة الاختبار'), findsOneWidget);
     expect(find.text('شارع الاختبار\n8 - 4'), findsOneWidget);
@@ -144,16 +144,16 @@ void main() {
     rows = [reduced(0, 20000, 5000), reduced(1, 4000, 0)];
     await open(tester);
     await press(tester, 'captain-09-fig-19:2158');
-    await until(tester, find.text('بانتظار السداد • 100.00 ر.ي لك'));
-    expect(find.text('بانتظار السداد • 111.00 ر.ي'), findsOneWidget);
-    expect(find.text('عليك 111.00 ر.ي • لك 100.00 ر.ي'), findsOneWidget);
+    await until(tester, find.text('بانتظار السداد • 100 ر.ي لك'));
+    expect(find.text('بانتظار السداد • 111 ر.ي'), findsOneWidget);
+    expect(find.text('عليك 111 ر.ي • لك 100 ر.ي'), findsOneWidget);
     await press(tester, 'captain-14-fig-19:2170');
     await until(tester, find.text('لك مبلغ مستحق • اضغط للتفاصيل'));
-    expect(find.text('150.00 ر.ي • لك 100.00 ر.ي بعد الخصومات'), findsOneWidget);
+    expect(find.text('150 ر.ي • لك 100 ر.ي بعد الخصومات'), findsOneWidget);
     await press(tester, 'settle-pay');
-    await until(tester, find.text('لك 100.00 ر.ي'));
-    expect(find.textContaining('ناقص خصومات الركاب 200.00 ر.ي'), findsOneWidget);
-    expect(find.textContaining('ناقص مكافأة الهدف 50.00 ر.ي'), findsOneWidget);
+    await until(tester, find.text('لك 100 ر.ي'));
+    expect(find.textContaining('ناقص خصومات الركاب 200 ر.ي'), findsOneWidget);
+    expect(find.textContaining('ناقص مكافأة الهدف 50 ر.ي'), findsOneWidget);
     // Nobody is told to pay when the company is the one who owes.
     expect(find.textContaining('شركة الاختبار'), findsNothing);
     await tester.pumpWidget(const SizedBox());

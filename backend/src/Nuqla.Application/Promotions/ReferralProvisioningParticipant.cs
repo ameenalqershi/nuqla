@@ -29,10 +29,14 @@ public sealed class ReferralSharePolicy
 
     public string Link(string code)
     {
-        if (code.Length != 32 || code.Any(c => c is not (>= '0' and <= '9' or >= 'A' and <= 'F')))
-            throw new ArgumentException("Invalid referral token.", nameof(code));
+        if (!IsCode(code)) throw new ArgumentException("Invalid referral token.", nameof(code));
         return new Uri(BaseUri, code).AbsoluteUri;
     }
+
+    /// Codes given out now (eight readable letters and digits), or the 32 hex digits given out before.
+    public static bool IsCode(string code) =>
+        code.Length == 8 && code.All(c => ReferralProvisioningParticipant.CodeAlphabet.Contains(c)) ||
+        code.Length == 32 && code.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'F');
 }
 
 /// <summary>Internal signup participant. Requires the same caller transaction as identity,
@@ -55,7 +59,7 @@ public sealed class ReferralProvisioningParticipant(IReferralProfileStore profil
         }
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            var code = NewCode();
             if (await profiles.CodeExistsAsync(code, ct)) continue;
             var profile = new ReferralProfile(riderId, code, share.Link(code));
             await profiles.StageProfileAsync(profile, ct);
@@ -63,4 +67,12 @@ public sealed class ReferralProvisioningParticipant(IReferralProfileStore profil
         }
         throw new AppFault(503, "storage_unavailable", "تعذر إنشاء رمز الإحالة");
     }
+
+    /// Eight letters and digits a friend can read aloud and type: no 0/O or 1/I to confuse.
+    /// About 40 bits; a code that is taken is drawn again.
+    internal const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    internal static string NewCode() => string.Create(8, 0, static (span, _) =>
+    {
+        for (var i = 0; i < span.Length; i++) span[i] = CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)];
+    });
 }

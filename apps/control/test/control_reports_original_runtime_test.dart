@@ -118,7 +118,7 @@ void main(){
     expect(find.text('4.86'),findsNothing);
     await back(tester,27);
     expect(find.text('رحلات آخر 7 أيام'),findsOneWidget);
-    expect(find.text('500.00 ر.ي'),findsOneWidget);
+    expect(find.text('500 ر.ي'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
@@ -126,11 +126,11 @@ void main(){
   testWidgets('original 22 opens every report with returned figures',(tester)async{
     await open(tester);
     for(final (action,number,texts) in [
-      ('control-22-fig-32:2852',45,['21','15 • 71.4%','6 • 28.6%','5.0 دقيقة','1234.00 ر.ي','صنعاء']),
-      ('control-22-fig-32:2854',46,['9000.00 ر.ي','1350.00 ر.ي','7650.00 ر.ي','0%','100%','0.00 ر.ي']),
+      ('control-22-fig-32:2852',45,['21','15 • 71.4%','6 • 28.6%','5.0 دقيقة','1,234 ر.ي','صنعاء']),
+      ('control-22-fig-32:2854',46,['9,000 ر.ي','1,350 ر.ي','7,650 ر.ي','0%','100%','0 ر.ي']),
       ('control-22-fig-32:2856',71,['2','80.5%','0%','—','6.5 ساعة خلال الفترة']),
       ('control-22-fig-32:2858',72,['11','7','33.3%','1.9','2']),
-      ('control-22-fig-32:2860',73,['93%','8','0.00 ر.ي']),
+      ('control-22-fig-32:2860',73,['93%','8','0 ر.ي']),
     ]){
       await tapKey(tester,action);await ready(tester,screen(number));
       await ready(tester,find.text(texts.first));

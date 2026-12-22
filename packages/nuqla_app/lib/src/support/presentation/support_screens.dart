@@ -64,7 +64,7 @@ abstract class SupportScreens extends ScreenFeature {
       'support-ticket-status' => t == null ? (x.busy ? 'جارٍ التحميل' : '—') : supportStatus(t),
       'support-ticket-subject' => t?.subject ?? '—',
       'support-ticket-requester' => t?.requesterDisplayName ?? '—',
-      'support-ticket-trip' => t == null ? '—' : t.tripReference ?? 'غير مرتبطة برحلة',
+      'support-ticket-trip' => t == null ? '—' : (t.tripReference == null ? 'غير مرتبطة برحلة' : tripReference(t.tripReference!)),
       'support-ticket-staff' => t == null ? '—' : t.assignedStaffName ?? 'لم تُسند بعد',
       'support-ticket-reply' => t == null ? '—' : reply(t),
       'support-ticket-files' => switch (t?.messages.expand((m) => m.attachments ?? const <Attachment>[]).length ?? 0) {

@@ -9,7 +9,6 @@ import '../../shared/error_message.dart';
 import '../../trips/trip_history_controller.dart';
 import '../../shared/list_filter.dart';
 import '../rider_directory.dart';
-import '../../shared/numbers.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -17,6 +16,7 @@ import '../../shell/session_gate.dart';
 import '../../shell/slot_text.dart';
 import '../../shared/list_handoff.dart';
 import '../../geography/data/service_catalog.dart';
+import '../../shared/money_text.dart';
 
 /// The original control screens 09 and 10 (customers), 62 (trip filter) and 65 (people filter).
 final class ControlListScreens extends ScreenFeature {
@@ -73,7 +73,7 @@ final class ControlListScreens extends ScreenFeature {
   };
 
   String _balance({bool full = false}) {
-    String riyals(Money m) => '${plainNumber(m.minorUnits, 2)} ر.ي';
+    String riyals(Money m) => moneyText(m);
     if (riders?.canReadWallet != true) return 'خارج صلاحياتك';
     final w = riders?.wallet;
     if (w == null) return 'تعذر قراءة الرصيد';

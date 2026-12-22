@@ -51,7 +51,7 @@ void main(){
     await tapKey(tester,'rider-02-fig-19:1980');
     await tapKey(tester,'rider-31-fig-19:1990');
     await untilScreen(tester,26);
-    expect(pages,1);expect(find.text('مكتملة • 1337.50 ر.ي'),findsOneWidget);
+    expect(pages,1);expect(find.text('مكتملة • 1,337.50 ر.ي'),findsOneWidget);
     expect(find.text('ملغاة'),findsOneWidget);
     expect(find.text('مديرية السبعين'),findsNothing);
     expect(find.byKey(const ValueKey('rider-26-fig-19:2100')),findsNothing);

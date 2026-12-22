@@ -27,9 +27,18 @@ final class AuthController extends ChangeNotifier {
   }
   Future<void> restore() => _run(() async { try { session = await repository.restore(); } finally { restoring = false; } });
   Future<void> request(String phone) => _run(() async { challenge = await repository.requestOtp(phone); });
+  /// The server refused the code itself (wrong or expired), not the account or the connection.
+  bool codeRejected = false;
   Future<void> verify(String code) => _run(() async {
     final current = challenge;
-    if (current != null) session = await repository.verifyOtp(current.challengeId, code);
+    codeRejected = false;
+    if (current == null) return;
+    try {
+      session = await repository.verifyOtp(current.challengeId, code);
+    } on ApiException catch (e) {
+      codeRejected = e.statusCode == 400;
+      rethrow;
+    }
   });
   Future<void> adminLogin(String email, String password, String otp) => _run(() async { session = await repository.adminLogin(email, password, otp); });
   void changePhone() { challenge = null; error = null; notifyListeners(); }

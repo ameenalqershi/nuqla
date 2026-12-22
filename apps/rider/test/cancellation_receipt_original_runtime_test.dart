@@ -126,7 +126,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(f.quoteCalls,1);
-    expect(find.text('0.00 ر.ي'),findsOneWidget);
+    expect(find.text('0 ر.ي'),findsOneWidget);
     await tapKey(tester,'rider-38-fig-32:2562');
     expect(find.byKey(const ValueKey('screen-38')),findsOneWidget);
     expect(f.cancelKeys,hasLength(1));
@@ -151,7 +151,7 @@ void main() {
     await tapKey(tester,'rider-09-fig-32:2558');
     expect(find.byKey(const ValueKey('screen-56')),findsOneWidget);
     expect(find.text('فاتورة الرحلة NU-R-REAL'),findsOneWidget);
-    expect(find.text('1337.50 ر.ي'),findsNWidgets(2));
+    expect(find.text('1,337.50 ر.ي'),findsNWidgets(2));
     expect(find.text('YER 1,250'),findsNothing);
     expect(f.receipts,2);
     expect(find.byKey(const ValueKey('rider-56-local-1-None-20-754')),findsNothing);

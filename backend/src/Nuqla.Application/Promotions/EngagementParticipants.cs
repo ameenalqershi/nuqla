@@ -29,7 +29,7 @@ public sealed class ReferralSignupParticipant(IReferralAttributionRepository rep
         if (newRiderId == Guid.Empty || string.IsNullOrWhiteSpace(code) || code.Trim().Length > 128)
             throw AppFault.Invalid("بيانات الإحالة غير صحيحة");
         await repository.LockAsync(ct);
-        var profile = await repository.FindByCodeAsync(code.Trim(), ct) ?? throw AppFault.Missing();
+        var profile = await repository.FindByCodeAsync(code.Trim().ToUpperInvariant(), ct) ?? throw AppFault.Missing();
         if (profile.OwnerId == newRiderId) throw Conflict();
         var existing = await repository.FindAttributionAsync(newRiderId, ct);
         if (existing is not null)

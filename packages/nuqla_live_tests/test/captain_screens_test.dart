@@ -245,7 +245,7 @@ void main() {
     await tester.touch(captain, 'captain-01-fig-19:2116');
     await tester.seeScreen(captain, 8);
     await answers(tester, captain, 'GET', '/earnings');
-    await tester.see(captain, captain.text('0.00 ر.ي'));
+    await tester.see(captain, captain.text('0 ر.ي'));
     await tester.touch(captain, 'captain-08-fig-19:2483');
     await tester.seeScreen(captain, 1);
 

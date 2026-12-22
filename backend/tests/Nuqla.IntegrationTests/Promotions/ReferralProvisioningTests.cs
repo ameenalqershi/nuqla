@@ -30,6 +30,20 @@ public sealed class ReferralProvisioningTests
     }
 
     [Theory]
+    [InlineData("K7M2QX9P", true)]
+    [InlineData("0123456789ABCDEF0123456789ABCDEF", true)]
+    [InlineData("K7M2QX9O", false)]
+    [InlineData("k7m2qx9p", false)]
+    [InlineData("K7M2QX9", false)]
+    [InlineData("../admin", false)]
+    public void LinksAcceptNewShortCodesAndOldLongOnes(string code, bool valid)
+    {
+        var policy = new ReferralSharePolicy("https://example.invalid/invite/");
+        if (valid) Assert.Equal("https://example.invalid/invite/" + code, policy.Link(code));
+        else Assert.Throws<ArgumentException>(() => policy.Link(code));
+    }
+
+    [Theory]
     [InlineData("http://example.invalid/invite/")]
     [InlineData("https://name:password@example.invalid/invite/")]
     [InlineData("https://example.invalid/invite/?redirect=evil")]
@@ -47,7 +61,7 @@ public sealed class ReferralProvisioningTests
         var service = new ReferralProvisioningParticipant(store, store,
             new ReferralSharePolicy("https://example.invalid/invite/"));
         var profile = await service.EnsureProfileAsync(rider, default);
-        Assert.Matches("^[0-9A-F]{32}$", profile.Code);
+        Assert.Matches("^[A-HJ-NP-Z2-9]{8}$", profile.Code);
         Assert.Equal("https://example.invalid/invite/" + profile.Code, profile.ShareUrl);
         Assert.Equal(profile, await new ReferralProvisioningParticipant(store, store,
             new ReferralSharePolicy("https://example.invalid/other/")).EnsureProfileAsync(rider, default));

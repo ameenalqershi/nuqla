@@ -32,8 +32,9 @@ final class PlaceScreens extends ScreenFeature {
       'place-address' => slotText(original, draft.address?.formattedAddress ?? 'اختر الموقع'),
       'home-address' => slotText(original, _ofKind('home')?.address.label ?? 'غير محفوظ'),
       'work-address' => slotText(original, _ofKind('work')?.address.label ?? 'غير محفوظ'),
-      _ when key.startsWith('saved-title-') => slotText(original, _saved(row)?.label ?? '—'),
-      _ when key.startsWith('saved-address-') => slotText(original, _saved(row)?.address.formattedAddress ?? '—'),
+      // A row with no place stays empty (with none at all, the original 47 opens instead).
+      _ when key.startsWith('saved-title-') => slotText(original, _saved(row)?.label ?? ''),
+      _ when key.startsWith('saved-address-') => slotText(original, _saved(row)?.address.formattedAddress ?? ''),
       _ => null,
     };
   }

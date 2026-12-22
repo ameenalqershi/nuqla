@@ -49,7 +49,7 @@ final class TripHistoryScreens extends ScreenFeature {
     return index >= 0 && index < rows.length ? rows[index] : null;
   }
 
-  String _title(Trip t) => _rider ? t.destination.label : 'الرحلة ${t.referenceNumber}';
+  String _title(Trip t) => _rider ? t.destination.label : 'الرحلة ${tripReference(t.referenceNumber)}';
 
   int? _index(ScreenAction a) => (_rider
       ? const {'rider-26-fig-19:2096': 0, 'rider-26-fig-19:2098': 1, 'rider-26-fig-19:2100': 2}
@@ -72,7 +72,7 @@ final class TripHistoryScreens extends ScreenFeature {
     final t = history?.selected;
     if (!viewed.fromHistory || t == null) return key == 'history-reference' ? 'الرحلة غير متاحة' : '—';
     return switch (key) {
-      'history-reference' => 'الرحلة ${t.referenceNumber}',
+      'history-reference' => 'الرحلة ${tripReference(t.referenceNumber)}',
       'history-pickup' => t.pickup.label,
       'history-destination' => t.destination.label,
       'history-measurement' =>

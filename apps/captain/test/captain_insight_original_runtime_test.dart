@@ -58,11 +58,11 @@ void main() {
     final answers = {'/api/v1/captains/me/performance': week,
       '/api/v1/captains/me/last-shift': () => ShiftSummary(tripCount: 12, onlineMinutes: 455, earnings: yer(950000), from: from, to: to).toJson()};
     await open(tester, 1, answers);
-    await see(tester, '12450 ر.ي');
+    await see(tester, '12,450 ر.ي');
     expect(find.text('8 رحلات • 4.9 تقييم'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await open(tester, 21, answers);
-    await see(tester, '12 رحلة • 7 س 35 د • 9500 ر.ي');
+    await see(tester, '12 رحلة • 7 س 35 د • 9,500 ر.ي');
     await tester.pumpWidget(const SizedBox());
     await open(tester, 21, const {});
     await see(tester, 'لا وردية سابقة بعد');
@@ -76,7 +76,7 @@ void main() {
           cashCollected: yer(0), distanceMeters: 7100, durationSeconds: 1100).toJson(),
     }, trips: true);
     await waitFor(tester, () => screen(7).evaluate().isNotEmpty);
-    await see(tester, '1466 ر.ي');
+    await see(tester, '1,466 ر.ي');
     expect(find.text('209 ر.ي'), findsOneWidget);
     expect(find.text('غير متاح'), findsNothing);
     await tester.pumpWidget(const SizedBox());

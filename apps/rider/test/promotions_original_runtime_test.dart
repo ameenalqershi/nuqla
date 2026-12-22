@@ -129,12 +129,12 @@ void main() {
     expect(booked.single['couponDiscount'], yer(20000).toJson());
     await tapKey(tester, 'rider-32-fig-19:2080'); await settle(tester);
     expect(screen(9), findsOneWidget);
-    expect(find.text('900.00 ر.ي'), findsOneWidget);
+    expect(find.text('900 ر.ي'), findsOneWidget);
     await tapKey(tester, nuqlaScreens[9]!.actions.firstWhere((a) => a.target == 56).id); await settle(tester);
     expect(screen(56), findsOneWidget);
-    expect(find.text('1100.00 ر.ي'), findsOneWidget);
-    expect(find.text('200.00 ر.ي'), findsOneWidget);
-    expect(find.text('900.00 ر.ي'), findsOneWidget);
+    expect(find.text('1,100 ر.ي'), findsOneWidget);
+    expect(find.text('200 ر.ي'), findsOneWidget);
+    expect(find.text('900 ر.ي'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

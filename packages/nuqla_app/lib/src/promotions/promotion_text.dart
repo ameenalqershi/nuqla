@@ -2,6 +2,7 @@ import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../shared/numbers.dart';
 import '../shared/yemen_time.dart';
+import '../shared/money_text.dart';
 
 const promotionKinds = [
   (('percentage', 'all'), 'نسبة مئوية'),
@@ -9,7 +10,7 @@ const promotionKinds = [
   (('fixed', 'all'), 'مبلغ ثابت'),
   (('fixed', 'firstTrip'), 'مبلغ ثابت لأول رحلة'),
 ];
-String promotionMoney(Money m) => '${plainNumber(m.minorUnits, 2)} ر.ي';
+String promotionMoney(Money m) => moneyText(m);
 String _day(DateTime at) {
   final d = yemenTime(at);
   return '${d.day} ${yemenMonths[d.month - 1]}${d.year == yemenTime(appClock.now()).year ? '' : ' ${d.year}'}';

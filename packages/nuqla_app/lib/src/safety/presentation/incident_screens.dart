@@ -11,6 +11,7 @@ import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
 import '../safety_desk.dart';
 import 'trip_contact.dart';
+import '../../trips/trip_text.dart';
 
 /// Safety reports as staff follow them, on the original control 20, 21 and 63,
 /// and the calls to both sides of a trip on 40.
@@ -57,7 +58,7 @@ final class IncidentScreens extends ScreenFeature {
       'safety-count-fraud' => 'الكشف التلقائي غير متاح بعد',
       'safety-reference' => value((x) => 'بلاغ ${x.referenceNumber} • ${incidentStates[x.status]}'),
       'safety-category' => value((x) => incidentCategories[x.category] ?? x.category),
-      'safety-trip' => value((x) => x.tripReference ?? 'دون رحلة'),
+      'safety-trip' => value((x) => x.tripReference == null ? 'دون رحلة' : tripReference(x.tripReference!)),
       'safety-updated' => value((x) => auditTime(x.updatedAt)),
       'safety-contact-title' => incident?.contactRole == 'captain' ? 'التواصل مع الكابتن' : 'التواصل مع الراكب',
       'safety-contact' => value((x) => x.contactPhone == null ? null : phoneText(x.contactPhone!)),

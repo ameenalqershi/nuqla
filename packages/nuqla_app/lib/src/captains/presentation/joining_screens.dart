@@ -29,6 +29,10 @@ final class JoiningScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) {
+    if (key == 'account-vehicle') {
+      final v = joining.captain?.vehicle;
+      return slotText(original, v != null ? '${v.make} ${v.model}' : joining.captain != null ? 'لم تُسجَّل مركبة بعد' : '—');
+    }
     if (!key.startsWith('captain-join-') && !key.startsWith('captain-vehicle-')) return null;
     final x = joining;
     if (shell.auth.session == null)

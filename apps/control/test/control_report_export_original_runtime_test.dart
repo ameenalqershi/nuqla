@@ -18,14 +18,14 @@ void main() {
   late List<(String, String, String)> saved;
   late String outcome;
 
-  Future<void> open(WidgetTester tester, {bool allowed = true}) async {
+  Future<void> open(WidgetTester tester, {bool allowed = true, bool canSave = true}) async {
     sent = []; saved = []; outcome = 'ready';
     var polls = 0;
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deps = AppDependencies(role: 'control', enableReportingDashboard: true, enableSupport: false, baseUri: Uri.parse('https://api.test'),
       documentScanInterval: const Duration(milliseconds: 5),
-      saveFile: (name, type, bytes) async { saved.add((name, type, utf8.decode(bytes))); return true; },
+      saveFile: !canSave ? null : (name, type, bytes) async { saved.add((name, type, utf8.decode(bytes))); return true; },
       vault: MemoryVault()..value = controlSession(['adm-01.getTripReport', if (allowed) ...['adm-01.createExport', 'adm-01.getExport']]),
       transport: MockClient((r) async {
         sent.add(r);
@@ -132,6 +132,15 @@ void main() {
     expect(find.text('لا تملك صلاحية تصدير التقارير'), findsOneWidget);
     expect(screen(36), findsNothing);
     expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('where files cannot be saved, staff with the permission are told it is the device', (tester) async {
+    await open(tester, canSave: false);
+    await tapKey(tester, 'control-22-fig-32:2862');
+    expect(find.text('تصدير التقارير غير متاح على هذا الجهاز أو الاتصال'), findsOneWidget);
+    expect(find.text('لا تملك صلاحية تصدير التقارير'), findsNothing);
+    expect(sent.where((r) => r.url.path == '/api/v1/reports/exports'), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 }

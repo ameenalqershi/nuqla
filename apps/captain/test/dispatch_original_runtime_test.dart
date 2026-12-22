@@ -178,7 +178,7 @@ void main() {
     await tapKey(tester,'captain-01-fig-19:2126');
     expect(find.byKey(const ValueKey('screen-2')),findsOneWidget);
     expect(find.text('نقطة التقاء فعلية'),findsOneWidget);
-    expect(find.text('1340.50 ر.ي'),findsOneWidget);
+    expect(find.text('1,340.50 ر.ي'),findsOneWidget);
     expect(find.text('YER 1,250'),findsNothing);
     await tapKey(tester,'captain-02-fig-32:2696');
     expect(find.byKey(const ValueKey('screen-52')),findsOneWidget);
@@ -230,7 +230,7 @@ void main() {
     expect(f.transitionKeys[1],isNot(f.transitionKeys[2]));
     await tapKey(tester,'captain-06-fig-19:2138');
     expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
-    expect(find.text('1675.00 ر.ي'),findsOneWidget);
+    expect(find.text('1,675 ر.ي'),findsOneWidget);
     expect(find.text('YER 150'),findsNothing);
     expect(f.cashCalls,0);
     await tapKey(tester,'captain-07-fig-19:2140');

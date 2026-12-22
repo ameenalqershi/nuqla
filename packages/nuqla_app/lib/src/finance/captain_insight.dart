@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../shared/numbers.dart';
+import '../shared/money_text.dart';
 
 /// What captain 1, 7, 11 and 21 say about the captain's own work. A value the server
 /// does not have is shown as missing, never as zero.
@@ -66,7 +67,7 @@ final class CaptainInsight extends ChangeNotifier {
   static String _percent(int basisPoints) => '${plainNumber((basisPoints / 10).round(), 1)}%';
   static String _change(int? basisPoints) => basisPoints == null ? 'آخر 7 أيام'
       : (basisPoints / 10).round() == 0 ? 'دون تغيير' : '${basisPoints > 0 ? '↑' : '↓'} ${_percent(basisPoints.abs())}';
-  static String _riyals(Money m) => '${plainNumber(m.minorUnits, 2)} ر.ي';
+  static String _riyals(Money m) => moneyText(m);
   static String _trips(int count) => switch (count) { 0 => 'لا رحلات', 1 => 'رحلة واحدة', 2 => 'رحلتان', < 11 => '$count رحلات', _ => '$count رحلة' };
 
   /// Captain 11 keeps one binding for all its samples, so the sample says which value it is.

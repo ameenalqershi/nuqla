@@ -97,10 +97,10 @@ void main() {
         effectiveFrom: DateTime.utc(2027, 1, 1, 21), enabled: true));
     final proposed = pending!.input.toJson();
     await open(tester);
-    expect(find.text('400.00 ر.ي • تعديل بانتظار الاعتماد'), findsOneWidget);
+    expect(find.text('400 ر.ي • تعديل بانتظار الاعتماد'), findsOneWidget);
     await tapKey(tester, 'control-13-fig-19:2272'); await ready(tester, screen(30));
     expect(input('control-pricing-detail-base'), findsNothing);
-    expect(find.text('450.00 ر.ي'), findsOneWidget);
+    expect(find.text('450 ر.ي'), findsOneWidget);
     await tapKey(tester, 'control-30-fig-32:2878'); await tester.pumpAndSettle();
     for (final line in ['اقترحه: سالم', 'سعر البداية: من 400 ر.ي إلى 450 ر.ي', 'العمولة: من 15% إلى 12%', 'يسري من 2/1/2027']) {
       expect(find.text(line), findsOneWidget);

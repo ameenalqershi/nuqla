@@ -69,6 +69,8 @@ final class DutyScreens extends ScreenFeature {
             ? _shift.gps!.error!
             : data == null
             ? 'تعذر التحقق من حالة الكابتن'
+            : captainNotApproved(data.status) != null && data.availability != 'online'
+            ? switch (data.status) { 'pending' => 'الحساب قيد المراجعة', 'rejected' => 'الحساب غير معتمد', _ => 'الحساب موقوف' }
             : data.availability == 'online'
             ? 'أنت متصل'
             : 'الحالة مؤكدة من الخادم',

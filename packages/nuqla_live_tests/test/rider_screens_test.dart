@@ -221,7 +221,7 @@ void main() {
     await tester.touch(rider, 'rider-31-fig-19:1992');
     await tester.seeScreen(rider, 7);
     await tester.answered(rider, 'GET', '/wallet');
-    await tester.see(rider, rider.containing('0.00'));
+    await tester.see(rider, rider.containing('0 ر.ي'));
     await tester.touch(rider, 'rider-07-fig-19:2016');
     await tester.seeScreen(rider, 24);
     await tester.answered(rider, 'GET', '/wallet/entries');
@@ -371,7 +371,7 @@ void main() {
     expect(rider.seen.where((e) => e.path.endsWith('/actions')), isEmpty);
     await tester.touch(rider, 'design-field-cancellation-reason');
     await tester.touchOn(rider, rider.text('انتظار طويل'));
-    await tester.see(rider, rider.text('0.00 ر.ي'));
+    await tester.see(rider, rider.text('0 ر.ي'));
     await tester.touch(rider, 'rider-38-fig-32:2562');
     await tester.seeScreen(rider, 50);
     await tester.answered(rider, 'POST', '/actions');
