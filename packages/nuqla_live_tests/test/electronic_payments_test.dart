@@ -43,7 +43,7 @@ void main() {
     await tester.write(rider, 'epay-top-amount', amount);
     await tester.touch(rider, 'rider-17-fig-19:2024');
     await tester.seeScreen(rider, 18);
-    await tester.see(rider, rider.containing('$amount.00 ر.ي'));
+    await tester.see(rider, rider.containing('${amount.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')} ر.ي'));
     await tester.touch(rider, 'rider-18-fig-19:2026');
     await tester.seeScreen(rider, 23);
     await tester.touch(rider, 'rider-23-local-3-None-20-206');
@@ -69,7 +69,7 @@ void main() {
     await tester.seeScreen(rider, 45);
     // The provider answers after three seconds; the app follows it by itself.
     await tester.seeScreen(rider, 44, within: const Duration(seconds: 40));
-    await tester.see(rider, rider.containing('5000.00 ر.ي'));
+    await tester.see(rider, rider.containing('5,000 ر.ي'));
 
     // An amount ending in 14 stays with the provider: the rider asks again, and it still waits.
     await reopen(tester, r: 17);
@@ -91,7 +91,7 @@ void main() {
 
     // A newly opened app reads the balance: only the first top-up counts.
     await reopen(tester, r: 7);
-    await tester.see(rider, rider.containing('5000.00 ر.ي'));
+    await tester.see(rider, rider.containing('5,000 ر.ي'));
   }, skip: skip != null, timeout: long);
 
   testWidgets('a transfer reaches the friend named by the server, and the tip share is kept', (tester) async {
@@ -116,8 +116,8 @@ void main() {
     await answered(tester, rider, 'PUT', '/preferences');
 
     await reopen(tester, r: 7, f: 7);
-    await tester.see(friend, friend.containing('500.00 ر.ي'));
-    await tester.see(rider, rider.containing('4500.00 ر.ي'));
+    await tester.see(friend, friend.containing('500 ر.ي'));
+    await tester.see(rider, rider.containing('4,500 ر.ي'));
     await tester.touch(rider, 'rider-07-fig-32:2552');
     await tester.seeScreen(rider, 25);
     await tester.until(() => rider.seen.any((e) => e.path.endsWith('/preferences') && e.method == 'GET'), 'the preferences', on: rider);
@@ -155,9 +155,9 @@ void main() {
     await tester.touch(captain, 'captain-26-fig-32:2718');
     await tester.touch(captain, 'change-send');
     await tester.seeScreen(captain, 39);
-    await tester.see(captain, captain.text('100.00 ر.ي • قيد المراجعة'));
+    await tester.see(captain, captain.text('100 ر.ي • قيد المراجعة'));
     await reopen(tester, c: 9);
-    await tester.see(captain, captain.containing('100.00'));
+    await tester.see(captain, captain.containing('100 ر.ي'));
   }, skip: skip != null, timeout: Timeout(Duration(minutes: 15)));
 
   testWidgets('staff match a provider record, and a refund waits for a second person', (tester) async {
@@ -179,8 +179,8 @@ void main() {
     await tester.see(control, control.text('معتمدة'));
 
     // A part of the fare goes back to the wallet: one asks, the other decides.
-    double? balance() => switch (RegExp(r'رصيد المحفظة \| ([0-9.]+) ر\.ي').firstMatch(rider.shown)) {
-      final m? => double.parse(m.group(1)!),
+    double? balance() => switch (RegExp(r'رصيد المحفظة \| ([0-9.,]+) ر\.ي').firstMatch(rider.shown)) {
+      final m? => double.parse(m.group(1)!.replaceAll(',', '')),
       _ => null,
     };
     await reopen(tester, o: 17, r: 7);

@@ -134,7 +134,7 @@ void main() {
     await open(tester, 20);
     expect(find.text('1 للمراجعة'), findsOneWidget);
     await tapKey(tester, 'control-20-fig-19:2330'); await pick(tester, 'دفع متكرر'); await ready(tester, screen(42));
-    for (final text in ['دفع متكرر', '8000.00 ر.ي', 'R-3C4D', 'عمليتا شحن بالمبلغ نفسه خلال 3 دقائق', 'بانتظار المراجعة']) { expect(find.text(text), findsOneWidget); }
+    for (final text in ['دفع متكرر', '8,000 ر.ي', 'R-3C4D', 'عمليتا شحن بالمبلغ نفسه خلال 3 دقائق', 'بانتظار المراجعة']) { expect(find.text(text), findsOneWidget); }
     expect(find.textContaining('F-1002'), findsNothing);
     await tester.pumpAndSettle(); // shot 42
     await tapKey(tester, 'control-42-fig-32:2968'); await pick(tester, 'احتيال مؤكد');

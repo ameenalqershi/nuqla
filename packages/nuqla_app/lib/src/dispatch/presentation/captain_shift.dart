@@ -106,8 +106,15 @@ final class CaptainShift implements TrackedJourney {
     if (entry != screen) _enter(c, entry);
   }
 
-  Future<void> setOnline(BuildContext c, bool online) =>
-      changeDuty(c, (duty) => duty.setOnline(online), needsLocation: online, entry: online ? 1 : 21);
+  Future<void> setOnline(BuildContext c, bool online) async {
+    // Only an approved account may work; the others are told why, and nothing is sent.
+    final why = online ? captainNotApproved(duty?.data?.status) : null;
+    if (why != null) {
+      shell.notice(c, why);
+      return;
+    }
+    await changeDuty(c, (duty) => duty.setOnline(online), needsLocation: online, entry: online ? 1 : 21);
+  }
 
   /// Changes availability and opens the [entry] screen of the new state.
   Future<void> changeDuty(
@@ -149,3 +156,11 @@ final class CaptainShift implements TrackedJourney {
     shell.go(c, entry, replace: true);
   }
 }
+
+/// Why a captain whose account is in [status] cannot start work; null when it is approved or unknown.
+String? captainNotApproved(String? status) => switch (status) {
+  'pending' => 'حسابك قيد المراجعة. يمكنك بدء العمل بعد اعتماده',
+  'rejected' => 'لم يُعتمد حسابك. تواصل مع الدعم لمعرفة السبب',
+  'suspended' => 'حسابك موقوف. تواصل مع الدعم',
+  _ => null,
+};

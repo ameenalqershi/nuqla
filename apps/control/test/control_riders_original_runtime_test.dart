@@ -67,7 +67,7 @@ void main() {
     expect(last('/riders'), {'limit': '3'});
     for (final sample in ['أحمد محمد', 'نور علي', 'محمد سالم']) { expect(find.text(sample), findsNothing); }
     await tapKey(tester, 'control-09-fig-19:2250'); await ready(tester, screen(10));
-    for (final text in ['راكب حقيقي', 'ID: R-1A2B3C4D • نشط', '25000 ر.ي', '28 رحلة • 2 ملغاة', 'تذكرة مفتوحة', 'تعليق الحساب']) {
+    for (final text in ['راكب حقيقي', 'ID: R-1A2B3C4D • نشط', '25,000 ر.ي', '28 رحلة • 2 ملغاة', 'تذكرة مفتوحة', 'تعليق الحساب']) {
       expect(find.text(text), findsOneWidget);
     }
     expect(find.text('YER 25,000'), findsNothing);

@@ -92,7 +92,7 @@ void main() {
   Future<void> openFirst(WidgetTester tester, {String row = 'control-15-fig-19:2286'}) async {
     await tapKey(tester, 'control-26-fig-19:2372'); await ready(tester, screen(28));
     await tapKey(tester, 'control-28-local-1-15-20-650'); await ready(tester, screen(15));
-    await tapKey(tester, row); await pick(tester, '150.00'); await ready(tester, screen(33));
+    await tapKey(tester, row); await pick(tester, '150 ر.ي'); await ready(tester, screen(33));
   }
 
   testWidgets('original 26, 28, 15, 33 and 48: ask, then a colleague approves, then the payment is recorded', (tester) async {
@@ -107,7 +107,7 @@ void main() {
     expect(find.text('لا توجد فروقات'), findsOneWidget); expect(find.text('طلب سحب #902'), findsNothing);
     await tapKey(tester, 'control-15-fig-19:2288');
     await ready(tester, find.text('لم تُسدد أي تسوية بعد'));
-    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('طلب الاعتماد'));
     expect(find.text('سامي علي'), findsOneWidget); expect(find.text('\u2066#A00000\u2069'), findsOneWidget);
     await tapKey(tester, 'control-33-fig-19:2400'); await ready(tester, screen(48));
@@ -118,19 +118,19 @@ void main() {
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
 
     // The person who asked cannot approve.
-    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('بانتظار موظف آخر'));
     await tapKey(tester, 'control-33-fig-19:2400'); expect(screen(48), findsNothing);
     requester = other;
     Navigator.of(tester.element(screen(33))).pop(); await tester.pumpAndSettle();
-    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('مراجعة الاعتماد'));
     await tapKey(tester, 'control-33-fig-19:2400'); await pick(tester, 'اعتماد التسوية'); await ready(tester, screen(48));
     await tapKey(tester, 'control-48-fig-32:2890'); await ready(tester, screen(55));
     expect(jsonDecode(sent.last.body)['decision'], 'approve');
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
 
-    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('تسجيل السداد'));
     await tapKey(tester, 'control-33-fig-19:2400'); await pick(tester, 'محفظة إلكترونية');
     await ready(tester, find.byKey(const ValueKey('change-value')));
@@ -147,7 +147,7 @@ void main() {
     expect(sent.last.headers['If-Match'], contains('2'));
     expect(sent.last.headers['Idempotency-Key'], sent[sent.length - 2].headers['Idempotency-Key']);
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
-    await tapKey(tester, 'control-15-fig-19:2288'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2288'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('تم السداد'));
     expect(find.text('TRX-77'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -161,7 +161,7 @@ void main() {
     await tapKey(tester, 'control-48-fig-32:2890'); await ready(tester, screen(55));
     expect(jsonDecode(sent.single.body)['decision'], 'reject');
     Navigator.of(tester.element(screen(55))).pop(); await tester.pumpAndSettle();
-    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150.00');
+    await tapKey(tester, 'control-15-fig-19:2286'); await pick(tester, '150 ر.ي');
     await ready(tester, find.text('طلب الاعتماد'));
     await tester.pumpWidget(const SizedBox());
   });

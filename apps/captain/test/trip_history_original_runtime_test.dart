@@ -49,7 +49,7 @@ void main(){
     await waitFor(tester,()=>find.byKey(const ValueKey('screen-30')).evaluate().isNotEmpty);
     expect(reads,1);expect(find.text('2.3 كم • 3 دقيقة'),findsOneWidget);
     expect(find.text('YER 150'),findsNothing);expect(find.text('YER 1,100'),findsNothing);
-    if(withMoney)await waitFor(tester,()=>find.text('1100 ر.ي').evaluate().isNotEmpty);
+    if(withMoney)await waitFor(tester,()=>find.text('1,100 ر.ي').evaluate().isNotEmpty);
     expect(find.text('150 ر.ي'),withMoney?findsOneWidget:findsNothing);
     expect(find.text('غير متاح'),withMoney?findsNothing:findsNWidgets(2));
     expect(find.text('الإبلاغ عن مشكلة'),withMoney?findsOneWidget:findsNothing);

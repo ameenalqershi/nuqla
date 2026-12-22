@@ -60,7 +60,7 @@ void main(){
     await until(tester,()=>find.text('123.45 ر.ي').evaluate().isNotEmpty);
     expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
     expect(find.text('YER 25,000'),findsNothing);
-    expect(find.text('محجوز: 2.00 ر.ي'),findsOneWidget);
+    expect(find.text('محجوز: 2 ر.ي'),findsOneWidget);
     await tester.pumpAndSettle();
     await tester.runAsync(()async{
       await tester.tap(find.byKey(const ValueKey('rider-07-fig-19:2016')));

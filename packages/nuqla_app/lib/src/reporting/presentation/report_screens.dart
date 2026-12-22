@@ -143,7 +143,7 @@ final class ReportScreens extends ScreenFeature {
 
   Future<bool> _chooseFormat(BuildContext c, ReportSelection s) async {
     if (!export!.allowed) {
-      shell.notice(c, 'لا تملك صلاحية تصدير التقارير');
+      shell.notice(c, export!.refusal);
       return false;
     }
     final file = await chooseFrom(c, 'الصيغة', [

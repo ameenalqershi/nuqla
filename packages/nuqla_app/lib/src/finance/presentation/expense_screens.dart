@@ -9,6 +9,7 @@ import '../../shared/yemen_time.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
+import '../../shared/money_text.dart';
 
 const _categories = [
   ('fuel', 'الوقود'),
@@ -18,8 +19,9 @@ const _categories = [
   ('other', 'أخرى'),
 ];
 String _name(String category) => _categories.where((k) => k.$1 == category).firstOrNull?.$2 ?? 'أخرى';
-String _riyals(Money m) =>
-    m.minorUnits < 0 ? '\u2066-${plainNumber(-m.minorUnits, 2)}\u2069 ر.ي' : '${plainNumber(m.minorUnits, 2)} ر.ي';
+String _riyals(Money m) => m.minorUnits < 0
+    ? '\u2066-${moneyText(Money(minorUnits: -m.minorUnits, currency: m.currency)).replaceFirst(' ر.ي', '')}\u2069 ر.ي'
+    : moneyText(m);
 DateTime _today() {
   final now = yemenTime(appClock.now());
   return DateTime(now.year, now.month, now.day);

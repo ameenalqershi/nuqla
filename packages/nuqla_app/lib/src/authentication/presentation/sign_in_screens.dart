@@ -192,7 +192,8 @@ final class SignInScreens extends ScreenFeature {
     await shell.auth.verify(code);
     if (!c.mounted) return;
     if (shell.auth.session == null) {
-      if (shell.role == 'rider')
+      // Screen 49 is about the code. A stopped account or a lost connection is told as it is.
+      if (shell.role == 'rider' && shell.auth.codeRejected)
         shell.go(c, 49);
       else
         shell.notice(c, shell.auth.error ?? 'رمز غير صحيح');

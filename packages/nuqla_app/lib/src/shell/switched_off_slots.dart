@@ -56,6 +56,8 @@ final class SwitchedOffSlots extends ScreenFeature {
     if (key.startsWith('control-audit-detail-')) return '—';
     if (key.startsWith('control-audit-')) return key == 'control-audit-title-0' ? 'سجل التدقيق غير متاح' : '';
     if (key == 'captain-join-submit' || key.startsWith('captain-document-title-')) return sample;
+    // Recent searches are not kept yet: the first row says so, and the rest stay empty.
+    if (key.startsWith('recent-')) return key == 'recent-0' ? 'لا عمليات بحث سابقة' : '';
     if (_unknown.any(key.startsWith)) return '—';
     return _services.any(key.startsWith) ? 'غير متاح' : null;
   }

@@ -24,11 +24,12 @@ final class ReportExport extends ScreenFeature {
   final ReportFileSaver? save;
   bool running = false;
 
-  bool get allowed =>
-      selection.may('createExport') &&
-      selection.may('getExport') &&
-      save != null &&
-      selection.reporting.artifactTransport != null;
+  bool get allowed => permitted && save != null && selection.reporting.artifactTransport != null;
+
+  bool get permitted => selection.may('createExport') && selection.may('getExport');
+
+  /// Why export cannot start: the staff member's access, or this device and connection.
+  String get refusal => permitted ? 'تصدير التقارير غير متاح على هذا الجهاز أو الاتصال' : 'لا تملك صلاحية تصدير التقارير';
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
@@ -48,7 +49,7 @@ final class ReportExport extends ScreenFeature {
   }
 
   Future<void> _choose(BuildContext c) async {
-    if (!allowed) return shell.notice(c, 'لا تملك صلاحية تصدير التقارير');
+    if (!allowed) return shell.notice(c, refusal);
     final kind = await chooseFrom(c, 'أي تقرير تريد تصديره؟', [for (final e in reportNames.entries) (e.key, e.value)]);
     if (kind == null || !shell.here(c)) return;
     selection

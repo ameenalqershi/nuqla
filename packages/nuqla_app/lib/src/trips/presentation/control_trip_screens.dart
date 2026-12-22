@@ -56,7 +56,7 @@ final class ControlTripScreens extends ScreenFeature {
     return index >= 0 && index < rows.length ? rows[index] : null;
   }
 
-  String _title(Trip trip) => '${trip.referenceNumber} • ${tripStatusText(trip)}';
+  String _title(Trip trip) => '${tripReference(trip.referenceNumber)} • ${tripStatusText(trip)}';
   String _eventStatus(String status) => switch (status) {
     'searching' => 'تم الحجز',
     'assigned' => 'قبول الكابتن',
@@ -95,7 +95,7 @@ final class ControlTripScreens extends ScreenFeature {
     if (key.startsWith('control-trip-event-')) return _eventText(key);
     if (t == null) return key == 'control-trip-reference' ? 'الرحلة غير متاحة' : '—';
     return switch (key) {
-      'control-trip-reference' => 'الرحلة ${t.referenceNumber}',
+      'control-trip-reference' => 'الرحلة ${tripReference(t.referenceNumber)}',
       'control-trip-status' => tripStatusText(t),
       'control-trip-rider' => t.rider.displayName,
       'control-trip-captain' => t.captain?.displayName ?? 'لم يُسند كابتن',
@@ -238,7 +238,7 @@ final class ControlTripScreens extends ScreenFeature {
     final x = completion!;
     if (!x.canComplete(trip) || !shell.here(c)) return;
     final answer = await confirmChange(c, _completeLabel, [
-      'الرحلة ${trip.referenceNumber}',
+      'الرحلة ${tripReference(trip.referenceNumber)}',
       'الأجرة المقدّرة عند الحجز ${moneyText(trip.quote.amount)}',
       'تُقبل فقط إذا تعطّل عدّاد الرحلة أو انقطع موقع الكابتن، ويبقى تحصيل النقد على الكابتن.',
     ], [('complete', 'إنهاء الرحلة')]);

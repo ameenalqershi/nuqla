@@ -85,11 +85,11 @@ void main() {
 
   testWidgets('a refund is decided by another person and waits for the provider', (tester) async {
     await open(tester);
-    await tapKey(tester, 'control-28-local-2-16-20-728'); await ready(tester, find.text('120000.00 ر.ي • ناجحة'));
-    expect(find.text('560000.00 ر.ي'), findsOneWidget); expect(find.text('جيب'), findsNothing);
+    await tapKey(tester, 'control-28-local-2-16-20-728'); await ready(tester, find.text('120,000 ر.ي • ناجحة'));
+    expect(find.text('560,000 ر.ي'), findsOneWidget); expect(find.text('جيب'), findsNothing);
     expect(find.byKey(const ValueKey('control-16-fig-19:2296')), findsNothing);
     await tester.pumpAndSettle(); // shot 16
-    await tapKey(tester, 'control-16-fig-19:2302'); await ready(tester, find.text('800.00 ر.ي • عملية مكررة'));
+    await tapKey(tester, 'control-16-fig-19:2302'); await ready(tester, find.text('800 ر.ي • عملية مكررة'));
     expect(find.text('#RF-1002'), findsNothing);
     await tester.pumpAndSettle(); // shot 17
     await tapKey(tester, 'control-17-fig-19:2306'); await ready(tester, screen(34));
@@ -112,7 +112,7 @@ void main() {
     await settle(tester); await tapKey(tester, 'control-17-fig-19:2308'); await pick(tester, 'طلب استرداد جديد');
     await ready(tester, find.textContaining('أجرة رحلة')); expect(find.textContaining('شحن محفظة'), findsNothing);
     await pick(tester, 'أجرة رحلة');
-    await ready(tester, screen(34)); expect(find.text('800.00 ر.ي'), findsOneWidget);
+    await ready(tester, screen(34)); expect(find.text('800 ر.ي'), findsOneWidget);
     await tapKey(tester, 'epay-back-amount'); await ready(tester, find.byKey(const ValueKey('change-value')));
     await tester.enterText(find.byKey(const ValueKey('change-value')), '801'); await tapKey(tester, 'change-next');
     await ready(tester, find.textContaining('لا يتجاوز'));

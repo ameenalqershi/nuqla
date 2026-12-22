@@ -99,7 +99,7 @@ void main() {
   testWidgets('a trial top-up is reviewed, charged once and shown only after the provider answers', (tester) async {
     await open(tester);
     await tapKey(tester, 'rider-31-fig-19:1992');
-    await until(tester, find.text('تجريبي • محجوز: 0.00 ر.ي'));
+    await until(tester, find.text('تجريبي • محجوز: 0 ر.ي'));
     await tapKey(tester, 'rider-07-fig-19:2014');
     await until(tester, find.text('جوالي (تجريبي)'));
     await tapKey(tester, 'rider-17-fig-19:2024');
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle(); // shot 17
     await tapKey(tester, 'rider-17-fig-19:2024');
     await until(tester, find.byKey(const ValueKey('screen-18')));
-    expect(find.text('5000.00 ر.ي'), findsNWidgets(2)); expect(find.text('YER 5,000'), findsNothing);
+    expect(find.text('5,000 ر.ي'), findsNWidgets(2)); expect(find.text('YER 5,000'), findsNothing);
     await tester.pumpAndSettle(); // shot 18
     await tapKey(tester, 'rider-18-fig-19:2026');
     await until(tester, find.byKey(const ValueKey('screen-23')));
@@ -132,14 +132,14 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     }
     await until(tester, find.byKey(const ValueKey('screen-44')));
-    expect(find.text('5000.00 ر.ي'), findsOneWidget);
+    expect(find.text('5,000 ر.ي'), findsOneWidget);
     await tester.pumpAndSettle(); // shot 44
     await tapKey(tester, 'rider-44-fig-32:2576');
     await until(tester, find.text('17 ديسمبر • 12:05'));
     expect(find.text('جيب (تجريبي)'), findsOneWidget); expect(find.text('TX-1048'), findsNothing);
     await tester.pumpAndSettle(); // shot 60
     await tapKey(tester, 'rider-60-fig-32:2612');
-    await until(tester, find.text('30000.00 ر.ي'));
+    await until(tester, find.text('30,000 ر.ي'));
     await close(tester);
   });
 
@@ -188,9 +188,9 @@ void main() {
     await tapKey(tester, 'rider-31-fig-19:1990'); await untilScreen(tester, 26); await until(tester, find.textContaining('مكتملة'));
     await tapKey(tester, 'rider-26-fig-19:2096'); await untilScreen(tester, 9);
     await tapKey(tester, 'rider-09-fig-32:2558'); await untilScreen(tester, 22);
-    await until(tester, find.textContaining('25000.00 ر.ي'));
+    await until(tester, find.textContaining('25,000 ر.ي'));
     await tapKey(tester, 'rider-22-local-3-None-20-191');
-    expect(find.text('25000.00 ر.ي • تجريبي • محددة'), findsOneWidget);
+    expect(find.text('25,000 ر.ي • تجريبي • محددة'), findsOneWidget);
     await tester.pumpAndSettle(); // shot 22
     await tapKey(tester, 'rider-22-local-4-None-20-754');
     await until(tester, find.byKey(const ValueKey('change-pay'))); expect(sent, isEmpty);
@@ -201,11 +201,11 @@ void main() {
     await tapKey(tester, 'rider-44-fig-32:2574'); await untilScreen(tester, 7);
     await tapKey(tester, 'rider-07-fig-19:2435'); await untilScreen(tester, 9);
     await tapKey(tester, 'rider-09-fig-32:2558'); await untilScreen(tester, 56);
-    await tapKey(tester, 'epay-tip'); await until(tester, find.text('10% • 133.00 ر.ي'));
-    await tester.tap(find.text('10% • 133.00 ر.ي'));
+    await tapKey(tester, 'epay-tip'); await until(tester, find.text('10% • 133 ر.ي'));
+    await tester.tap(find.text('10% • 133 ر.ي'));
     await until(tester, find.textContaining('وصلت إكراميتك'));
     expect(body(sent.last)['amount'], yer(133).toJson());
-    await until(tester, find.text('133.00 ر.ي'));
+    await until(tester, find.text('133 ر.ي'));
     expect(find.byKey(const ValueKey('epay-tip')), findsNothing);
     ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
     await tester.pumpAndSettle(); // shot 56

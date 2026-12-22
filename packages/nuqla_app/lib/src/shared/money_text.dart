@@ -1,12 +1,23 @@
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 
-/// An amount as the app shows it: rials with two decimals.
+/// An amount as the app shows it: rials with thousands separated, and the
+/// fils only when there are any (1,250 ر.ي and 1,250.50 ر.ي).
 String moneyText(Money amount) {
   if (amount.currency != 'YER') return '—';
   final units = amount.minorUnits;
   final sign = units < 0 ? '-' : '';
-  final absolute = units.abs();
-  return '$sign${absolute ~/ 100}.${(absolute % 100).toString().padLeft(2, '0')} ر.ي';
+  final absolute = units.abs(), fils = absolute % 100;
+  return '$sign${groupedDigits(absolute ~/ 100)}${fils == 0 ? '' : '.${fils.toString().padLeft(2, '0')}'} ر.ي';
+}
+
+/// A whole number with its thousands separated by commas.
+String groupedDigits(int value) {
+  final digits = value.abs().toString(), out = StringBuffer(value < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return out.toString();
 }
 
 /// A change in hundredths of a percent, with its sign.

@@ -7,6 +7,7 @@ import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
 import '../../trips/trip_history_controller.dart';
 import '../trip_reassignment_controller.dart';
+import '../../trips/trip_text.dart';
 
 /// Offering a running trip to another captain on the original control 5.
 final class ReassignmentScreens extends ScreenFeature {
@@ -44,7 +45,7 @@ final class ReassignmentScreens extends ScreenFeature {
 
   String _text(String key) {
     final r = reassign, t = r?.trip;
-    if (key == 'control-reassign-reference') return t == null ? 'الرحلة غير متاحة' : 'الرحلة ${t.referenceNumber}';
+    if (key == 'control-reassign-reference') return t == null ? 'الرحلة غير متاحة' : 'الرحلة ${tripReference(t.referenceNumber)}';
     if (key == 'control-reassign-confirm') {
       return r?.busy == true
           ? 'جارٍ التحقق'

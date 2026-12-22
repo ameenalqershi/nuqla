@@ -147,7 +147,7 @@ void main(){
       await Future<void>.delayed(const Duration(milliseconds:100));
     });
     await tester.pumpAndSettle();
-    expect(find.text('0.00 ر.ي'),findsOneWidget);
+    expect(find.text('0 ر.ي'),findsOneWidget);
     cancellations.failWrite=true;
     await tapKey(tester,'rider-38-fig-32:2562');
     expect(sent,0);

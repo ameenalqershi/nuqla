@@ -15,6 +15,8 @@ const _true = {
   'captain 45': {'+967'},
   'captain 47': {'15 دقيقة'}, // the shortest break, chosen first
   'captain 11': {'من 5'}, // the highest rating
+  // The fares in force: the seeded tariffs are the designer's own numbers, written the same way.
+  'control 13': {'سعر البداية 400 ر.ي', 'سعر البداية 500 ر.ي', 'سعر البداية 800 ر.ي', '20 ر.ي / دقيقة'},
   'control 14': {'وزن 40%', 'وزن 25%', 'وزن 20%', 'وزن 15%'}, // the rules in force
   // The period that was asked for, the highest rating, and the server's busiest hours: the run's own
   // trips fall in 17:00–20:00 when the run happens in that window, as it did on 20 December.

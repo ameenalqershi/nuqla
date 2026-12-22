@@ -60,7 +60,7 @@ void main() {
     await open(tester);
     await see(tester, find.text('لا توجد مصروفات بعد'));
     expect(find.text('صيانة'), findsNothing);
-    expect(find.text('10000 ر.ي • هذا الشهر'), findsOneWidget);
+    expect(find.text('10,000 ر.ي • هذا الشهر'), findsOneWidget);
     await tester.tap(key('captain-49-fig-32:2758'));
     await see(tester, screen(33));
     expect(find.text('اختر الفئة'), findsOneWidget);
@@ -80,7 +80,7 @@ void main() {
     // The message covers the button until it goes.
     await tester.pump(const Duration(seconds: 5)); await tester.pumpAndSettle();
     await tester.tap(key('captain-33-local-2-49-20-754'));
-    await see(tester, find.text('\u2066-1500.5\u2069 ر.ي • هذا الشهر'));
+    await see(tester, find.text('\u2066-1,500.50\u2069 ر.ي • هذا الشهر'));
     expect(screen(49), findsOneWidget);
     // The lost reply is repeated as the same command.
     expect(sent.map((r) => r.headers['Idempotency-Key']).toSet(), hasLength(1));
@@ -94,7 +94,7 @@ void main() {
     kept = [cost(3, 50000, 'fine'), cost(2, 200000, 'maintenance'), cost(1, 70000, 'cleaning')];
     await open(tester);
     await see(tester, find.text('500 ر.ي • 3 يناير'));
-    expect(find.text('2000 ر.ي • 2 يناير'), findsOneWidget);
+    expect(find.text('2,000 ر.ي • 2 يناير'), findsOneWidget);
     await tester.fling(screen(49), const Offset(0, -300), 1000);
     await see(tester, find.text('700 ر.ي • 1 يناير'));
     await tester.tap(key('expense-row-0'));
@@ -103,6 +103,6 @@ void main() {
     await see(tester, find.text('500 ر.ي • 3 يناير'));
     expect(sent.single.method, 'DELETE');
     expect(kept.map((e) => e.category), ['fine', 'maintenance']);
-    expect(find.text('2500 ر.ي • هذا الشهر'), findsOneWidget);
+    expect(find.text('2,500 ر.ي • هذا الشهر'), findsOneWidget);
   });
 }

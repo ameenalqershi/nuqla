@@ -143,7 +143,7 @@ void main() {
     await tester.seeScreen(rider, 38);
     await tester.touch(rider, 'design-field-cancellation-reason');
     await tester.touchOn(rider, rider.text('تغيّرت خطتي'));
-    await tester.see(rider, rider.text('0.00 ر.ي'));
+    await tester.see(rider, rider.text('0 ر.ي'));
     await tester.touch(rider, 'rider-38-fig-32:2562');
     await tester.seeScreen(rider, 50);
   }, skip: skip != null, timeout: long);

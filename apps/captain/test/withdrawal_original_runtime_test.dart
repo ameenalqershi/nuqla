@@ -52,12 +52,12 @@ void main() {
       }));
     addTearDown(deps.dispose);
     await tester.pumpWidget(NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 20, home: 9, dependencies: deps));
-    await until(tester, find.text('تجريبي • محجوز: 0.00 ر.ي'));
+    await until(tester, find.text('تجريبي • محجوز: 0 ر.ي'));
     await tapKey(tester, 'captain-09-fig-19:2156');
     await until(tester, find.text('جوالي (تجريبي)'));
     await tester.enterText(input('epay-out-amount'), '50000');
     await tapKey(tester, 'captain-26-fig-32:2718');
-    await until(tester, find.text('المتاح للسحب 42500.00 ر.ي'));
+    await until(tester, find.text('المتاح للسحب 42,500 ر.ي'));
     await tester.enterText(input('epay-out-amount'), '10000');
     await tapKey(tester, 'captain-26-fig-32:2718');
     await until(tester, find.text('اكتب رقم محفظتك الإلكترونية'));
@@ -76,14 +76,14 @@ void main() {
     expect(sent[0].headers['idempotency-key'], sent[1].headers['idempotency-key']);
     expect(jsonDecode(sent[1].body), {'providerId': id(6), 'accountPhone': '+967771234567'});
     expect(jsonDecode(sent[2].body), {'amount': yer(10000).toJson(), 'payoutMethodId': id(8)});
-    expect(find.text('10000.00 ر.ي • قيد المراجعة'), findsOneWidget);
+    expect(find.text('10,000 ر.ي • قيد المراجعة'), findsOneWidget);
     await tester.pumpAndSettle(); // shot 39
-    await tapKey(tester, 'captain-39-fig-32:2734'); await until(tester, find.text('ناجحة • 1000.00 ر.ي'));
+    await tapKey(tester, 'captain-39-fig-32:2734'); await until(tester, find.text('ناجحة • 1,000 ر.ي'));
     expect(find.text('#W-1048'), findsNothing);
     await tester.pumpAndSettle(); // shot 51
     await tapKey(tester, 'captain-51-fig-32:2770'); await until(tester, screen(40));
     await tapKey(tester, 'captain-40-fig-32:2738'); await until(tester, screen(9));
-    await tapKey(tester, 'captain-09-fig-32:2708'); await until(tester, find.text('مرفوضة • 2000.00 ر.ي'));
+    await tapKey(tester, 'captain-09-fig-32:2708'); await until(tester, find.text('مرفوضة • 2,000 ر.ي'));
     await tapKey(tester, 'captain-51-fig-32:2772'); await until(tester, screen(41));
     expect(find.textContaining('رقم المحفظة غير صحيح'), findsOneWidget);
     await tester.pumpAndSettle(); // shot 41
@@ -112,7 +112,7 @@ void main() {
       }));
     addTearDown(deps.dispose);
     await tester.pumpWidget(NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 20, home: 9, dependencies: deps));
-    await until(tester, find.text('تجريبي • محجوز: 0.00 ر.ي'));
+    await until(tester, find.text('تجريبي • محجوز: 0 ر.ي'));
     await tapKey(tester, 'captain-09-fig-19:2156'); await until(tester, find.textContaining('•••• 567'));
     await tapKey(tester, 'epay-out-wallet'); await until(tester, find.text('تعديل رقم جوالي (تجريبي)'));
     await tester.tap(find.text('تعديل رقم جوالي (تجريبي)')); await until(tester, find.byKey(const ValueKey('change-value')));
