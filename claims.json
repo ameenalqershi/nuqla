@@ -242,6 +242,7 @@
       "issue": 11,
       "agent": "nuqla-claude-reassign-20261216",
       "paths": [
+        "apps/captain/test/captain_account_state_test.dart",
         "apps/captain/test/every_press_answered_test.dart",
         "apps/control/android/app/build.gradle.kts",
         "apps/control/android/app/src/main/AndroidManifest.xml",
