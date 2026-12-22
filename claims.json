@@ -242,6 +242,7 @@
       "issue": 11,
       "agent": "nuqla-claude-reassign-20261216",
       "paths": [
+        "apps/captain/lib/features/design/generated/screen_15.dart",
         "apps/captain/test/captain_account_state_test.dart",
         "apps/captain/test/every_press_answered_test.dart",
         "apps/control/android/app/build.gradle.kts",
@@ -307,6 +308,7 @@
         "packages/nuqla_app/lib/src/shared/reasons.dart",
         "packages/nuqla_app/lib/src/shared/yemen_time.dart",
         "packages/nuqla_app/lib/src/shell",
+        "packages/nuqla_app/lib/src/shell/switched_off_slots.dart",
         "packages/nuqla_app/lib/src/support/presentation",
         "packages/nuqla_app/test/architecture_test.dart",
         "packages/nuqla_app/test/control_pricing_controller_test.dart",
