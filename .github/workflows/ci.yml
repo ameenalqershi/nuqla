@@ -1,5 +1,21 @@
 name: NUQLA CI
-on: [push, pull_request]
+# Once per change: a pull request runs here, and main runs here after a merge. A branch without a
+# pull request runs it by hand (gh workflow run ci.yml --ref BRANCH). A newer push cancels the older
+# run of the same pull request; main keeps every run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      live_files:
+        description: 'Live test files to run, comma separated (empty: all of them)'
+        required: false
+        default: ''
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
@@ -29,8 +45,33 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore Nuqla.sln
       - run: dotnet test Nuqla.sln --no-restore --configuration Release
+  backend-coverage:
+    # The integration tests again, with the recorder, on their own runner beside the plain run.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: nuqla_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NUQLA_REQUIRE_POSTGRES: '1'
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_test;Username=nuqla_test;Password=ephemeral_ci_only
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       # What the integration tests prove for each operation may only grow. See docs/quality/api-coverage.json.
-      - run: dotnet test tests/Nuqla.IntegrationTests --no-build --configuration Release
+      - run: dotnet test tests/Nuqla.IntegrationTests --configuration Release
         env:
           NUQLA_API_COVERAGE: ${{ runner.temp }}/api-coverage.jsonl
           ASPNETCORE_HOSTINGSTARTUPASSEMBLIES: Nuqla.IntegrationTests
@@ -58,6 +99,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'
+          cache: true
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -76,24 +118,61 @@ jobs:
           dart pub get
           dart analyze
           NUQLA_TEST_API_URI=http://127.0.0.1:18765 dart test
-  live:
-    # The three apps with their original screens and release settings, against the real API and database.
+  # The three apps with their original screens and release settings, against the real API and a real
+  # PostgreSQL. One runner per live test file, side by side; each has its own database server, and each
+  # file still gets a new API and a new database. See docs/quality/live-tests.ar.md.
+  live-plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    outputs:
+      files: ${{ steps.plan.outputs.files }}
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The tools that split the live files over runners and gather them again.
+      - run: node --test tools/live-tools.test.mjs
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CHOSEN: ${{ inputs.live_files }}
+        run: |
+          # Only work in progress runs part of them: a draft pull request runs the files its change can
+          # affect, a manual run the files it names. Ready for review, and main, run every file.
+          if [ "$EVENT" = pull_request ] && [ "$DRAFT" = true ]; then files=$(node tools/live-plan.mjs --changed "$BASE")
+          elif [ "$EVENT" = workflow_dispatch ] && [ -n "$CHOSEN" ]; then files=$(node tools/live-plan.mjs --files "$CHOSEN")
+          else files=$(node tools/live-plan.mjs --all); fi
+          full=false; [ "$files" = "$(node tools/live-plan.mjs --all)" ] && full=true
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Live files ($full = every file): $files" >> "$GITHUB_STEP_SUMMARY"
+  live-file:
+    name: live (${{ matrix.file }})
+    needs: live-plan
+    if: needs.live-plan.outputs.files != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.live-plan.outputs.files) }}
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: nuqla_test
           POSTGRES_PASSWORD: ephemeral_ci_only
-          POSTGRES_DB: nuqla_live_test
+          POSTGRES_DB: nuqla_live_file_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U nuqla_test -d nuqla_live_test"
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_live_file_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_live_test;Username=nuqla_test;Password=ephemeral_ci_only
-      NUQLA_LIVE_LOG: /tmp/nuqla-live-api.log
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_live_file_test;Username=nuqla_test;Password=ephemeral_ci_only
+      NUQLA_LIVE_LOG: /tmp/nuqla-live/${{ matrix.file }}.api.log
+      NUQLA_LIVE_COVERAGE: /tmp/nuqla-live/${{ matrix.file }}.jsonl
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -102,17 +181,87 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'
-      - run: tools/live-tests.sh
-      # What the live tests proved on each original screen may only grow. See docs/quality/live-screen-coverage.json.
-      - run: node tools/verify-live-screens.mjs build/live-coverage.jsonl
-      # Two days of the demo: every step of its people must still be accepted. See docs/DEMO.ar.md.
+          cache: true
+      # The host built once for these exact backend sources, by whichever runner got there first.
+      - id: host
+        uses: actions/cache/restore@v4
+        with:
+          path: backend/tests/Nuqla.LiveHost/bin/Release/net10.0
+          key: live-host-${{ runner.os }}-${{ hashFiles('backend/**') }}
+      - if: steps.host.outputs.cache-hit != 'true'
+        run: dotnet build backend/tests/Nuqla.LiveHost --configuration Release --verbosity quiet --nologo
+      - if: steps.host.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true # another runner may have saved the same build a moment before
+        with:
+          path: backend/tests/Nuqla.LiveHost/bin/Release/net10.0
+          key: ${{ steps.host.outputs.cache-primary-key }}
+      - run: mkdir -p /tmp/nuqla-live
+      - run: tools/live-tests.sh "test/${{ matrix.file }}"
+        env:
+          NUQLA_LIVE_PREBUILT: '1'
+      - run: touch "/tmp/nuqla-live/${{ matrix.file }}.passed"
+      - name: What the API said
+        if: failure()
+        run: tail -n 200 "$NUQLA_LIVE_LOG" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-${{ matrix.file }}
+          path: /tmp/nuqla-live
+          retention-days: 7
+  live-demo:
+    # Two days of the demo: every step of its people must still be accepted. See docs/DEMO.ar.md.
+    needs: live-plan
+    if: needs.live-plan.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17
+        env:
+          POSTGRES_USER: nuqla_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: nuqla_demo
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nuqla_test -d nuqla_demo"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - run: tools/demo.sh build --days 2 --captains 14 --riders 30 --trips 25
         env:
           NUQLA_DEMO_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_demo;Username=nuqla_test;Password=ephemeral_ci_only
           NUQLA_DEMO_FOLDER: ${{ runner.temp }}/nuqla-demo
-      - name: What the API said
-        if: failure()
-        run: tail -n 200 /tmp/nuqla-live-api.log || true
+  live:
+    # The one result of the live tests: every planned file passed on its runner, and on a full run every
+    # file was planned, the demo was built, and what they proved on each original screen did not shrink.
+    needs: [live-plan, live-file, live-demo]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true # none on a run with no live file; the next step checks each one
+        with:
+          pattern: live-*_test.dart
+          path: build/live
+          merge-multiple: true
+      - env:
+          PLAN: ${{ needs.live-plan.result }}
+          FILES: ${{ needs.live-file.result }}
+          DEMO: ${{ needs.live-demo.result }}
+          PLANNED: ${{ needs.live-plan.outputs.files }}
+          FULL: ${{ needs.live-plan.outputs.full }}
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: node tools/live-gather.mjs build/live build/live-coverage.jsonl
+      # What the live tests proved on each original screen may only grow. See docs/quality/live-screen-coverage.json.
+      - if: needs.live-plan.outputs.full == 'true'
+        run: node tools/verify-live-screens.mjs build/live-coverage.jsonl
   mobile:
     runs-on: ubuntu-latest
     strategy:
@@ -124,12 +273,28 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.0'
+          cache: true
       - run: flutter pub get
         working-directory: apps/${{ matrix.app }}
       - run: flutter test --concurrency=1
         working-directory: apps/${{ matrix.app }}
       - name: Every original press is answered with the release settings
         run: flutter test --concurrency=1 --dart-define-from-file=../../infra/apps/${{ matrix.app }}.example.json test/every_press_answered_test.dart
+        working-directory: apps/${{ matrix.app }}
+  android:
+    # Each app compiled for Android with its native bridges, on its own runner beside its tests.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rider, captain, control]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          cache: true
+      - run: flutter pub get
         working-directory: apps/${{ matrix.app }}
       # Maven Central answers 429 when every run downloads the same artifacts again.
       - name: Reuse downloaded Gradle artifacts
