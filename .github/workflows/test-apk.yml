@@ -70,3 +70,34 @@ jobs:
           name: nuqla-${{ matrix.app }}
           path: ${{ runner.temp }}/nuqla-${{ matrix.app }}.apk
           retention-days: 14
+  install:
+    # Android's own verdict on the built files: signature, manifest, and a real install on Android 14.
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apks
+          merge-multiple: true
+      - name: Signature and manifest
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          for f in apks/*.apk; do
+            echo "== $f"
+            "$tools/apksigner" verify --verbose "$f" | head -n 6
+            "$tools/aapt2" dump badging "$f" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            for f in apks/*.apk; do echo "== install $f"; adb install -r "$f" 2>&1 | tail -n 3; done
+            adb shell pm list packages | grep nuqla
