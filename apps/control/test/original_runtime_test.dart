@@ -129,7 +129,7 @@ void main() {
       expect(requests, isEmpty);
       expect(find.text('رمز تطبيق المصادقة'), findsOneWidget);
       await tester.enterText(
-        find.byKey(const ValueKey('design-field-admin-secret')),
+        find.byKey(const ValueKey('design-field-admin-code')),
         '123456',
       );
       await tapKey(tester, 'control-38-fig-19:2412');

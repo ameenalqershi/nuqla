@@ -28,8 +28,15 @@ final class ProfileScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) => switch (key) {
-    'name' => shell.input(key, original, length: 100, hint: 'الاسم', enabled: _editable),
-    'email' => shell.input(key, original, keyboard: TextInputType.emailAddress, length: 254, enabled: _editable),
+    'name' => shell.input(key, original, length: 100, hint: 'الاسم', enabled: _editable, next: 'email'),
+    'email' => shell.input(
+      key,
+      original,
+      keyboard: TextInputType.emailAddress,
+      length: 254,
+      enabled: _editable,
+      next: 'emergency',
+    ),
     'emergency' => shell.input(
       key,
       original,

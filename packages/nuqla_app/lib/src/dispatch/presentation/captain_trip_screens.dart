@@ -50,7 +50,6 @@ final class CaptainTripScreens extends ScreenFeature {
       return shell.input(
         key,
         original,
-        secret: true,
         digits: true,
         length: 6,
         hint: '••••••',

@@ -227,7 +227,8 @@ void main() {
     await tester.seeScreen(first, 3);
     await tester.seeScreen(rider, 33);
 
-    await reopen(tester, o: 3, s: 1);
+    // Either captain may have been asked first, so both wait where an offer arrives.
+    await reopen(tester, c: 1, o: 3, s: 1);
     await tester.touch(control, 'control-03-fig-19:2208');
     await tester.seeScreen(control, 4);
     await tester.touch(control, 'control-04-fig-19:2218');

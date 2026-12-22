@@ -5,6 +5,7 @@ import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/change_confirmation.dart';
 import '../../shared/numbers.dart';
 import '../../shell/screen_feature.dart';
+import '../../shell/screen_fields.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
 import '../dispatch_rules_controller.dart';
@@ -52,6 +53,7 @@ final class DispatchRulesScreens extends ScreenFeature {
         original,
         enabled: x.canEdit && !x.busy,
         length: 6,
+        next: keyAfter(key, _fields.keys),
         keyboard: const TextInputType.numberWithOptions(decimal: true),
       );
     }

@@ -48,6 +48,7 @@ final class CaptainPaymentScreens extends ScreenFeature {
             length: 9,
             keyboard: TextInputType.number,
             enabled: !desk.busy,
+            next: desk.account == null ? 'epay-out-phone' : null,
             hint: desk.balance == null ? 'بالريال' : 'حتى ${moneyText(desk.balance!)}',
           ),
           'epay-out-phone' when desk.account == null => shell.input(

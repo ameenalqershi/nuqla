@@ -62,6 +62,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
   IconData? rowIcon(String key) => _first((x) => x.rowIcon(key));
 
   @override
+  List<Widget> extras(BuildContext context, int screen) => [
+    for (final feature in _features) ...feature.extras(context, screen),
+  ];
+
+  @override
   List<ScreenAction> actions(ScreenSpec screen) =>
       _features.reversed.fold(screen.actions, (shown, x) => x.actions(screen, shown));
 

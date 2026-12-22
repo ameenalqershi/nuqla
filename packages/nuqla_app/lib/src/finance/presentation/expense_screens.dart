@@ -63,6 +63,7 @@ final class ExpenseScreens extends ScreenFeature {
           length: 11,
           keyboard: const TextInputType.numberWithOptions(decimal: true),
           hint: 'بالريال',
+          next: 'expense-notes',
           enabled: !desk.busy,
         );
       case 'expense-notes':
