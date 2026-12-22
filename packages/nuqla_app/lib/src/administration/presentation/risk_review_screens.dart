@@ -68,7 +68,7 @@ final class RiskReviewScreens extends ScreenFeature {
     }
 
     if (screen == 20 && a.target == 42) {
-      if (!desk.canList) return say('هذا الإجراء خارج صلاحياتك');
+      if (!desk.canList) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
       if (desk.busy) return true;
       final done = await desk.load();
       if (gone()) return true;
@@ -92,7 +92,7 @@ final class RiskReviewScreens extends ScreenFeature {
     if (r == null || desk.busy) return true;
     if (r.status != 'pending')
       return say('${_state(r)}. اتُخذ القرار ${r.decidedAt == null ? '' : paymentDay(r.decidedAt!)}');
-    if (!desk.canDecide) return say('هذا الإجراء خارج صلاحياتك');
+    if (!desk.canDecide) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
     final answer = await chooseFrom(c, 'قرار المراجعة', [
       ('', 'العملية سليمة'),
       for (final e in riskReasons.entries) (e.key, 'تأكيد الاشتباه • ${e.value}'),

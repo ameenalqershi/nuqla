@@ -91,11 +91,10 @@ final class DocumentReviewScreens extends ScreenFeature {
     } else if (t == 57) {
       if (r.target != null) return false;
       final waiting = captains!.documents.any((d) => d.status == 'pending');
+      if (!r.canDecide) return shell.denied(c, 'رفض الوثائق خارج صلاحياتك');
       shell.notice(
         c,
-        !r.canDecide
-            ? 'رفض الوثائق خارج صلاحياتك'
-            : waiting
+        waiting
             ? 'افتح ملف الوثيقة المراد رفضها أولًا'
             : 'لا توجد وثيقة بانتظار القرار',
       );
@@ -146,7 +145,7 @@ final class DocumentReviewScreens extends ScreenFeature {
 
   Future<void> _approve(BuildContext c, DocumentReviewController r) async {
     if (!r.canDecide) {
-      shell.notice(c, 'اعتماد الوثائق خارج صلاحياتك');
+      shell.denied(c, 'اعتماد الوثائق خارج صلاحياتك');
       return;
     }
     final result = await r.approve();

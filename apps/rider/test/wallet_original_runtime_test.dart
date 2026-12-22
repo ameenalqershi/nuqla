@@ -79,4 +79,34 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('with payments on, the balance opens original 39, whose button returns to it',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final now=DateTime.now().toUtc();
+    final session=Session(accessToken:'wallet-live-token',refreshToken:'refresh',
+      expiresAt:now.add(const Duration(hours:1)),actorId:actor,role:'rider',permissions:const []);
+    final deps=AppDependencies(role:'rider',enablePayments:true,baseUri:Uri.parse('https://api.test'),vault:_Vault(session),
+      transport:MockClient((r)async=>r.url.path=='/api/v1/wallet'
+        ?http.Response(jsonEncode(Wallet(id:actor,available:const Money(minorUnits:12345,currency:'YER'),
+            held:const Money(minorUnits:200,currency:'YER'),version:2,updatedAt:now).toJson()),200,
+            headers:{'content-type':'application/json; charset=utf-8'})
+        :http.Response('',503)));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:31,dependencies:deps));
+    await until(tester,()=>find.byKey(const ValueKey('screen-31')).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rider-31-fig-19:1992')));
+    await until(tester,()=>find.text('123.45 ر.ي').evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rider-07-fig-19:2022')));
+    await until(tester,()=>find.byKey(const ValueKey('screen-39')).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rider-39-fig-19:2112')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('screen-39')),findsNothing);
+    expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

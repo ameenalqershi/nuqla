@@ -7,6 +7,7 @@ import '../authentication/application/auth_controller.dart';
 import '../authentication/data/api_session_repository.dart';
 import '../authentication/data/secure_session_vault.dart';
 import '../authentication/domain/session_vault.dart';
+import '../network/connection_watch.dart';
 import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -106,7 +107,7 @@ final class AppDependencies {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
-    _transport = TimeoutClient(transport ?? http.Client());
+    _transport = connection = ConnectionWatch(TimeoutClient(transport ?? http.Client()));
     _repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
     if(pushTokens!=null){
@@ -260,6 +261,7 @@ final class AppDependencies {
   }
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
+  late final ConnectionWatch connection;
   late final ApiSessionRepository _repository;
   late final NuqlaClient api;
   late final AuthController auth;

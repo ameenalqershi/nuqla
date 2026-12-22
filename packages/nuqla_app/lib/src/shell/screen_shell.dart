@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../authentication/application/auth_controller.dart';
+import '../shared/error_message.dart';
 import 'screen_fields.dart';
 
 /// What every feature needs from the running app: the session, the typed
@@ -139,8 +140,25 @@ final class ScreenShell {
     }
   }
 
+  /// Staff pressed something their role does not allow: the original control 50
+  /// says so and shows the role. Always true, so a press can answer with it.
+  bool denied(BuildContext context, String text) {
+    if (!context.mounted || !here(context)) return true;
+    denial = text;
+    go(context, 50);
+    return true;
+  }
+
+  /// What the original control 50 names.
+  String? denial;
+
+  /// What the original control 55 names; without a note it keeps the original one.
+  ({String title, String? note})? done;
+
   void notice(BuildContext context, String text) {
     if (!context.mounted) return;
+    // A save that lost to another person's has its own original page.
+    if (role == 'control' && text == changedMeanwhile && here(context)) return go(context, 51);
     // The newest message matters most, so it never waits for an older one.
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
@@ -24,6 +25,9 @@ final class ReportExport extends ScreenFeature {
   final ReportFileSaver? save;
   bool running = false;
 
+  /// 52 returned to 36 to ask for the same file at once.
+  bool _again = false;
+
   bool get allowed => permitted && save != null && selection.reporting.artifactTransport != null;
 
   bool get permitted => selection.may('createExport') && selection.may('getExport');
@@ -32,11 +36,21 @@ final class ReportExport extends ScreenFeature {
   String get refusal => permitted ? 'تصدير التقارير غير متاح على هذا الجهاز أو الاتصال' : 'لا تملك صلاحية تصدير التقارير';
 
   @override
+  void enter(BuildContext context, int screen) {
+    if (screen != 36 || !_again) return;
+    _again = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted && shell.here(context)) unawaited(create(context));
+    });
+  }
+
+  @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     switch ((screen, action.target)) {
       case (22, 36):
         await _choose(c);
       case (52, 36):
+        _again = action.id == 'control-52-fig-32:2902';
         shell.go(c, 36, replace: true);
       case (53, 22) when action.id == 'control-53-fig-32:2906':
         await _open(c);

@@ -256,7 +256,9 @@ final class CaptainDispatchController extends ChangeNotifier {
       // A definitive first failure may be corrected. After a lost reply
       // retain the same command even on conflict; the server may have committed.
       final code = e is ApiException ? e.problem?.code : null;
-      if(commandJournal!=null&&command.kind!='cash') {
+      if(command.kind=='cash'&&code=='payment_pending') {
+        _clearCommand();
+      } else if(commandJournal!=null&&command.kind!='cash') {
         _uncertain=true;
         if(command.kind=='start'&&code=='idempotency_conflict') {
           // A different re-entered code must not create a second command.

@@ -109,8 +109,13 @@ void main() {
     await ready(tester, find.byKey(const ValueKey('change-value')));
     await tester.enterText(find.byKey(const ValueKey('change-value')), '  سالم  علي ');
     await tester.tap(find.byKey(const ValueKey('change-next'))); await tester.pumpAndSettle();
-    await tapKey(tester, 'control-65-fig-32:2934'); await ready(tester, find.text('لا توجد نتائج'));
+    await tapKey(tester, 'control-65-fig-32:2934'); await ready(tester, screen(54));
     expect(last('/riders'), {'limit': '3', 'status': 'suspended', 'query': 'سالم علي'});
+    // Its button opens the same filter with the same choices.
+    await tapKey(tester, 'control-54-fig-32:2910'); await ready(tester, screen(65));
+    expect(find.text('سالم علي'), findsOneWidget);
+    Navigator.of(tester.element(screen(65))).pop();
+    await ready(tester, find.text('لا توجد نتائج'));
     expect(find.text('موقوف • سالم علي'), findsOneWidget);
     await tapKey(tester, 'control-09-local-4-65-20-343'); await ready(tester, screen(65));
     await tapKey(tester, 'control-filter-reset');
@@ -185,8 +190,9 @@ void main() {
   testWidgets('without the permissions nothing personal is read', (tester) async {
     await open(tester, grants: ['trp-01.listTrips']);
     await tapKey(tester, 'control-26-fig-19:2370');
-    await ready(tester, find.text('إدارة العملاء خارج صلاحياتك'));
-    expect(screen(26), findsOneWidget);
+    await ready(tester, find.textContaining('إدارة العملاء خارج صلاحياتك'));
+    await tapKey(tester, 'control-50-fig-32:2894');
+    await ready(tester, screen(26));
     expect(reads.where((u) => u.path.contains('riders')), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

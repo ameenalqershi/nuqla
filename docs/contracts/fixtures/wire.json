@@ -6493,7 +6493,6 @@
     "name": "OperationsDashboard",
     "variant": "required",
     "value": {
-      "cityId": "12345678-1234-4234-8234-123456789abc",
       "cityName": "اختبار NUQLA",
       "generatedAt": "2026-12-13T01:00:00.000Z",
       "todayTrips": 2,

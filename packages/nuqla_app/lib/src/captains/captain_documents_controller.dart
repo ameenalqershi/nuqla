@@ -38,6 +38,9 @@ final class CaptainDocumentsController extends ChangeNotifier {
   bool get canEdit=>live&&!busy&&_kind!=null;
   bool get canSubmit=>canEdit&&_expiry!=null&&_image!=null;
   Document? documentFor(String kind)=>live?_documents.where((d)=>d.kind==kind).firstOrNull:null;
+  /// Every paper is in and at least one still waits for a decision.
+  bool get allSent=>loaded&&kinds.keys.every((k)=>const {'pending','approved'}.contains(documentFor(k)?.status))&&
+      kinds.keys.any((k)=>documentFor(k)?.status=='pending');
   Document? get current=>_kind==null?null:documentFor(_kind!);
 
   void choose(String kind){

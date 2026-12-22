@@ -10,6 +10,11 @@ abstract interface class DeviceLocationSource {
   Future<void> cancel();
 }
 
+/// A source that can open the phone's own page for allowing or switching on the location.
+abstract interface class LocationSettingsSource {
+  Future<bool> openSettings();
+}
+
 abstract interface class BackgroundTripLocationSource implements DeviceLocationSource {
   Future<bool> startTripTracking(DateTime expiresAt);
   Future<bool> tripTrackingActive();

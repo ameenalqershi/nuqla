@@ -14,8 +14,8 @@ public sealed class OtpService(IIdentityRepository repository, ISecretService se
         var now = clock.GetUtcNow();
         await using var tx = await work.BeginAsync("otp-phone:" + request.Phone, ct);
         var recent = await repository.RecentChallengesAsync(request.Phone, now.AddHours(-1), ct);
-        if (recent.Count >= 5 || recent.Any(x => x.CreatedAt > now.AddSeconds(-60)))
-            throw new AppFault(429, "rate_limited", "انتظر قبل طلب رمز آخر");
+        if (AppFault.CodeWait(recent.Select(x => x.CreatedAt), now) is { } wait)
+            throw AppFault.TooMany("انتظر قبل طلب رمز آخر", wait);
         foreach (var old in recent.Where(x => x.Role == request.Role)) old.Consume();
         var id = Guid.NewGuid(); var code = secrets.NewCode();
         var challenge = new LoginChallenge(id, request.Phone, request.Role, secrets.HashCode(id, code), now);

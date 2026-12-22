@@ -22,7 +22,7 @@ final class ControlSettlementScreens extends ScreenFeature {
   final Captain? Function() captain;
 
   /// What control 48 will do when confirmed.
-  (String title, String reason, Future<bool> Function() run)? _review;
+  (String title, String reason, Future<bool> Function() run, String done, String? note)? _review;
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
@@ -149,6 +149,8 @@ final class ControlSettlementScreens extends ScreenFeature {
           'طلب اعتماد تسوية',
           settlementSteps(s).isEmpty ? 'يعتمدها موظف آخر' : settlementSteps(s).join(' • '),
           desk.request,
+          'أُرسل طلب الاعتماد',
+          'ينتظر الآن قرار موظف آخر. سُجّل الطلب في سجل التدقيق.',
         );
       case SettlementStep.decide:
         final answer = await chooseFrom(c, 'قرار الاعتماد', const [(true, 'اعتماد التسوية'), (false, 'رفض الطلب')]);
@@ -157,6 +159,8 @@ final class ControlSettlementScreens extends ScreenFeature {
           answer ? 'اعتماد تسوية' : 'رفض طلب الاعتماد',
           [settlementPeriod(s), ...settlementSteps(s)].join(' • '),
           () => desk.decide(approve: answer),
+          answer ? 'تم اعتماد التسوية' : 'رُفض طلب الاعتماد',
+          null,
         );
       case SettlementStep.collect:
         final method = await chooseFrom(
@@ -185,6 +189,8 @@ final class ControlSettlementScreens extends ScreenFeature {
           owedToCaptain(s) ? 'تسجيل الدفع للكابتن' : 'تسجيل سداد العمولة',
           '${settlementMethods.firstWhere((m) => m.$1 == method).$2} • $reference',
           () => desk.collect(method, reference),
+          owedToCaptain(s) ? 'سُجّل الدفع للكابتن' : 'سُجّل سداد العمولة',
+          null,
         );
       case SettlementStep.waiting:
         shell.notice(c, 'أنت من طلب الاعتماد أو لا تملك صلاحيته. يلزم قرار موظف آخر.');
@@ -205,7 +211,8 @@ final class ControlSettlementScreens extends ScreenFeature {
 
   Future<bool> _confirm(BuildContext c) async {
     if (desk.busy) return true;
-    final done = await _review!.$3();
+    final (_, _, send, title, note) = _review!;
+    final done = await send();
     if (!c.mounted || !shell.here(c)) return true;
     if (!done) {
       shell.notice(c, desk.error ?? 'تعذر تنفيذ الإجراء');
@@ -213,6 +220,7 @@ final class ControlSettlementScreens extends ScreenFeature {
     }
     final navigator = Navigator.of(c);
     navigator.popUntil((r) => r.isFirst || r.settings.name == '/screen/15' || r.settings.name == '/screen/70');
+    shell.done = (title: title, note: note);
     navigator.pushNamed('/screen/55');
     return true;
   }

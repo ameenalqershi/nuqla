@@ -123,7 +123,7 @@ final class StaffScreens extends ScreenFeature {
     final x = staff;
     if (action.target == 35) {
       if (x.canCreate) return false;
-      shell.notice(c, 'إضافة الموظفين خارج صلاحياتك');
+      shell.denied(c, 'إضافة الموظفين خارج صلاحياتك');
       return true;
     }
     final index = _rows[action.id] ?? -1;
@@ -143,7 +143,7 @@ final class StaffScreens extends ScreenFeature {
     final x = staff;
     if (action.id.startsWith('control-44-group-')) {
       if (!x.canEditRole) {
-        shell.notice(c, 'تعديل الأدوار خارج صلاحياتك');
+        shell.denied(c, 'تعديل الأدوار خارج صلاحياتك');
       } else {
         x.toggle(int.parse(action.id.split('-').last));
       }

@@ -208,7 +208,7 @@ final class ControlListScreens extends ScreenFeature {
     switch (screen) {
       case 26 when t == 9 && x != null:
         if (x.canList) return false;
-        shell.notice(c, 'إدارة العملاء خارج صلاحياتك');
+        shell.denied(c, 'إدارة العملاء خارج صلاحياتك');
         return true;
       case 3 when t == 62:
         _from = 3;
@@ -221,7 +221,7 @@ final class ControlListScreens extends ScreenFeature {
         return !captains!.canList;
       case 11 when t == 8 && captains != null:
         if (!captains!.canList) {
-          shell.notice(c, 'قائمة الكباتن خارج صلاحياتك');
+          shell.denied(c, 'قائمة الكباتن خارج صلاحياتك');
           return true;
         }
         handoff.toCaptains(ListFilter(documents: 'expired'));
@@ -258,8 +258,11 @@ final class ControlListScreens extends ScreenFeature {
           case 16:
             shell.notice(c, _balance(full: true));
           default:
-            shell.notice(c, 'هذه البيانات خارج صلاحياتك');
+            shell.denied(c, 'هذه البيانات خارج صلاحياتك');
         }
+        return true;
+      case 54:
+        shell.go(c, _emptyFilter ?? 62, replace: true);
         return true;
       case 62 || 65 when _from != null:
         if (action.id.startsWith('control-filter-')) {
@@ -286,13 +289,36 @@ final class ControlListScreens extends ScreenFeature {
       return true;
     }
     Navigator.of(c).pop();
-    unawaited(switch (target) {
-      3 => trips?.load(chosen),
-      9 => riders?.load(chosen),
-      _ => captains?.filter(chosen),
-    });
+    unawaited(
+      Future<Object?>.value(switch (target) {
+        3 => trips?.load(chosen),
+        9 => riders?.load(chosen),
+        _ => captains?.filter(chosen),
+      }).then((_) => _sayWhenEmpty(target, screen, chosen)),
+    );
     return true;
   }
+
+  /// The original 54, when the chosen filter leaves nothing. Its button opens the same filter again.
+  void _sayWhenEmpty(int list, int filter, ListFilter chosen) {
+    final empty = switch (list) {
+      3 => trips != null && trips!.error == null && !trips!.busy && trips!.rows.isEmpty,
+      9 => riders != null && riders!.error == null && !riders!.busy && riders!.rows.isEmpty,
+      _ => captains != null && captains!.error == null && !captains!.busy && captains!.rows.isEmpty,
+    };
+    if (!empty || chosen.summary(const {}, '').isEmpty && chosen.status == null || shell.disposed) return;
+    String? front;
+    shell.navigator?.popUntil((r) {
+      front = r.settings.name;
+      return true;
+    });
+    if (front != '/screen/$list') return;
+    _emptyFilter = filter;
+    shell.navigator!.pushNamed('/screen/54');
+  }
+
+  /// The filter screen that left nothing.
+  int? _emptyFilter;
 
   Future<void> _choose(BuildContext c, int screen, String field) async {
     Future<void> pick(String title, Map<String, String> values, void Function(String?) set) async {

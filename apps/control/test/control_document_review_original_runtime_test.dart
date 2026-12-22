@@ -178,7 +178,7 @@ void main(){
     await open(tester,session:grants.take(2).toList());
     expect(find.byKey(const ValueKey('control-08-document-0')),findsNothing);
     await tapKey(tester,'control-08-fig-32:2828');
-    await ready(tester,find.text('اعتماد الوثائق خارج صلاحياتك'));
+    await ready(tester,find.textContaining('اعتماد الوثائق خارج صلاحياتك'));
     expect(opens,0);expect(writes,isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

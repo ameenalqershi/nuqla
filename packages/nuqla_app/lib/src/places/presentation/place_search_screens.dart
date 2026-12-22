@@ -10,7 +10,7 @@ import '../application/place_draft.dart';
 
 /// Looking for an address on the original rider 3, and its results on 29 and 51.
 final class PlaceSearchScreens extends ScreenFeature {
-  PlaceSearchScreens(this.shell, this.locations, this.draft, {this.onTyping, this.onDestination});
+  PlaceSearchScreens(this.shell, this.locations, this.draft, {this.onTyping, this.onDestination, this.onMap});
 
   final ScreenShell shell;
   final LocationSearchController locations;
@@ -21,6 +21,9 @@ final class PlaceSearchScreens extends ScreenFeature {
 
   /// Prices a trip to the chosen place; null while booking is switched off.
   final Future<void> Function(BuildContext, Address)? onDestination;
+
+  /// Opens the map to choose the place there; null while this phone's location is not used.
+  final Future<void> Function(BuildContext, Future<void> Function(BuildContext, Address))? onMap;
 
   int _offset = 0;
   VoidCallback? _submit;
@@ -90,7 +93,7 @@ final class PlaceSearchScreens extends ScreenFeature {
   }
 
   @override
-  Set<int>? get pressScreens => const {3, 29};
+  Set<int>? get pressScreens => const {3, 29, 51};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
@@ -98,10 +101,19 @@ final class PlaceSearchScreens extends ScreenFeature {
       await _search(c);
       return true;
     }
+    if (screen == 51) {
+      if (action.target != 20 || onMap == null) return null;
+      await onMap!(c, _choose);
+      return true;
+    }
     final recent = screen == 3 ? _recentRows[action.id] : null;
     if (recent == null && (screen != 29 || action.target != 4)) return null;
     final selected = recent != null ? _recentAt(recent) : _result(_resultRow(action));
-    if (selected == null) return true;
+    if (selected != null) await _choose(c, selected);
+    return true;
+  }
+
+  Future<void> _choose(BuildContext c, Address selected) async {
     _recent
       ..removeWhere((x) => x.id == selected.id)
       ..insert(0, selected);
@@ -116,7 +128,6 @@ final class PlaceSearchScreens extends ScreenFeature {
     } else {
       shell.notice(c, 'تم تحديد الوجهة، الحجز غير متاح بعد');
     }
-    return true;
   }
 
   @override

@@ -12,13 +12,13 @@ public sealed record ReportSourceRevision(string Source, long Revision);
 /// For dashboard and forecast the fleet revision must correspond to the MAP
 /// reporting aggregate for this exact actor, session, operation and selection.
 /// The history revision covers all historical demand/earnings/duty evidence.</summary>
-public sealed record ReportCompositeFence(string Operation, Guid ActorId, Guid SessionId, Guid CityId,
+public sealed record ReportCompositeFence(string Operation, Guid ActorId, Guid SessionId, Guid? CityId,
     IReadOnlyList<Guid>? ZoneIds, IReadOnlyList<ReportSourceRevision> Sources)
 {
     private static readonly string[] DashboardSources = ["alerts", "captainReviews", "finance", "fleet", "trips"];
     private static readonly string[] ForecastSources = ["fleet", "history"];
 
-    public ReportCompositeFence Validate(AuthenticatedActor actor, string operation, Guid cityId,
+    public ReportCompositeFence Validate(AuthenticatedActor actor, string operation, Guid? cityId,
         IEnumerable<Guid>? disclosedZones = null)
     {
         var required = operation switch
@@ -29,6 +29,8 @@ public sealed record ReportCompositeFence(string Operation, Guid ActorId, Guid S
         };
         if (Operation != operation || ActorId != actor.Id || SessionId != actor.SessionId ||
             actor.Id == Guid.Empty || actor.SessionId == Guid.Empty || CityId != cityId || cityId == Guid.Empty ||
+            // Only the dashboard may cover every city at once.
+            cityId is null && operation != "getDashboard" ||
             Sources is null || Sources.Count != required.Length)
             throw Unavailable();
 

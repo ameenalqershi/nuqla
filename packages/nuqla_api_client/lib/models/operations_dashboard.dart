@@ -3,8 +3,8 @@ import '../wire_validator.dart';
 import 'daily_earnings.dart';
 import 'money.dart';
 final class OperationsDashboard {
-  const OperationsDashboard({required this.cityId, required this.cityName, required this.generatedAt, required this.todayTrips, this.tripChangeBasisPoints, required this.todayRevenue, this.revenueChangeBasisPoints, required this.availableCaptains, required this.pendingTrips, required this.openAlerts, required this.pendingCaptainReviews, required this.daily});
-  final String cityId;
+  const OperationsDashboard({this.cityId, required this.cityName, required this.generatedAt, required this.todayTrips, this.tripChangeBasisPoints, required this.todayRevenue, this.revenueChangeBasisPoints, required this.availableCaptains, required this.pendingTrips, required this.openAlerts, required this.pendingCaptainReviews, required this.daily});
+  final String? cityId;
   final String cityName;
   final DateTime generatedAt;
   final int todayTrips;
@@ -19,7 +19,7 @@ final class OperationsDashboard {
   factory OperationsDashboard.fromJson(Map<String, dynamic> json) {
     WireValidator.requireValid("OperationsDashboard", json);
     return OperationsDashboard(
-    cityId: json["cityId"] as String,
+    cityId: json["cityId"] == null ? null : json["cityId"] as String,
     cityName: json["cityName"] as String,
     generatedAt: DateTime.parse(json["generatedAt"] as String),
     todayTrips: json["todayTrips"] as int,
@@ -35,7 +35,7 @@ final class OperationsDashboard {
   }
   Map<String, dynamic> toJson() {
     final json = <String,dynamic>{
-    "cityId": cityId,
+    if (cityId != null) "cityId": cityId!,
     "cityName": cityName,
     "generatedAt": generatedAt.toUtc().toIso8601String(),
     "todayTrips": todayTrips,

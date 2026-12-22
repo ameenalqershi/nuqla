@@ -105,7 +105,7 @@ final class ControlSupportScreens extends SupportScreens {
       return true;
     }
     if (!desk.may('updateTicket') || !desk.may('addTicketMessage')) {
-      shell.notice(c, 'الرد على التذاكر خارج صلاحياتك');
+      shell.denied(c, 'الرد على التذاكر خارج صلاحياتك');
       return true;
     }
     shell.field('support-message').clear();

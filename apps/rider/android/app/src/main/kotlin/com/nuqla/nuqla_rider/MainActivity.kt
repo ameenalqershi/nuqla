@@ -1,15 +1,19 @@
 package com.nuqla.nuqla_rider
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -35,6 +39,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "authorize" -> authorize(result)
                     "read" -> read(result)
+                    "openSettings" -> openSettings(result)
                     "cancel" -> {
                         failFix("cancelled", "Observation cancelled")
                         result.success(null)
@@ -42,6 +47,18 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Refused permission is changed on the app's own page, a switched off GPS on the phone's location page. */
+    private fun openSettings(result: MethodChannel.Result) {
+        val page = if (finePermission()) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        try {
+            startActivity(page)
+            result.success(true)
+        } catch (_: ActivityNotFoundException) {
+            result.success(false)
+        }
     }
 
     private fun finePermission(): Boolean =

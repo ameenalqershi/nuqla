@@ -112,7 +112,7 @@ final class IncidentScreens extends ScreenFeature {
   /// Staff reach either side of a running trip from its details.
   Future<bool> _callParty(BuildContext c) async {
     if (!desk.may('createTripContact')) {
-      shell.notice(c, 'الاتصال بأطراف الرحلة خارج صلاحياتك');
+      shell.denied(c, 'الاتصال بأطراف الرحلة خارج صلاحياتك');
       return true;
     }
     if (contact.running == null) {
@@ -135,7 +135,7 @@ final class IncidentScreens extends ScreenFeature {
       return true;
     }
     if (!desk.may('listIncidents') || !desk.may('getIncident')) {
-      shell.notice(c, 'البلاغات الأمنية خارج صلاحياتك');
+      shell.denied(c, 'البلاغات الأمنية خارج صلاحياتك');
       return true;
     }
     final (category, status) = switch (button) {
@@ -177,7 +177,7 @@ final class IncidentScreens extends ScreenFeature {
         return true;
       }
       if (!desk.may('resolveIncident')) {
-        shell.notice(c, 'تسجيل القرار خارج صلاحياتك');
+        shell.denied(c, 'تسجيل القرار خارج صلاحياتك');
         return true;
       }
       shell.field('safety-notes').clear();
@@ -223,7 +223,7 @@ final class IncidentScreens extends ScreenFeature {
       return;
     }
     if (screen == 63 && !desk.may('resolveIncident')) {
-      shell.notice(c, 'تسجيل القرار خارج صلاحياتك');
+      shell.denied(c, 'تسجيل القرار خارج صلاحياتك');
       return;
     }
     shell.field('safety-notes').clear();

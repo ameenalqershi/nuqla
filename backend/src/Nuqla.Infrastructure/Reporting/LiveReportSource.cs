@@ -156,7 +156,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     private DateTimeOffset Start(DateTime day) => new DateTimeOffset(day, policy.Zone.GetUtcOffset(day)).ToUniversalTime();
 
     /// <summary>The last seven local days, today so far included.</summary>
-    private async Task<List<DailyEarnings>> DailyAsync(Guid city, List<DateTimeOffset> booked, List<Collection> money, DateTimeOffset now, CancellationToken ct)
+    private async Task<List<DailyEarnings>> DailyAsync(Guid? city, List<DateTimeOffset> booked, List<Collection> money, DateTimeOffset now, CancellationToken ct)
     {
         var today = LocalDay(now);
         var daily = new List<DailyEarnings>();
@@ -174,9 +174,10 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     public async Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor, CancellationToken ct)
     {
         var staff = await StaffAsync(actor.Id, ct);
-        // Staff of every city see the first open one: the original screen names one city.
-        var city = places.Cities.FirstOrDefault(c => staff.City is { } own ? c.Id == own : c.Enabled);
-        if (!staff.Found || city is null) return null;
+        var cities = places.Cities.Where(c => staff.City is { } own ? c.Id == own : c.Enabled).ToArray();
+        if (!staff.Found || cities.Length == 0) return null;
+        // Staff of every city see all of them together, as in finance; one open city is named.
+        var (city, name) = cities.Length == 1 ? (cities[0].Id, cities[0].Name) : ((Guid?)null, "كل المدن");
         return await ReadAsync<DashboardFacts?>(async () =>
         {
             var now = clock.GetUtcNow();
@@ -186,11 +187,11 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
             // Today so far is compared with the same part of yesterday.
             var priorStart = Start(today.AddDays(-1));
             var priorEnd = priorStart + (now - start);
-            var trips = Trips(city.Id);
+            var trips = Trips(city);
             var booked = await trips.Where(t => t.BookedAt >= first && t.BookedAt <= now).Select(t => t.BookedAt).ToListAsync(ct);
             var money = await CollectionsAsync(trips, first, now, ct);
-            var daily = await DailyAsync(city.Id, booked, money, now, ct);
-            var captains = Captains(city.Id);
+            var daily = await DailyAsync(city, booked, money, now, ct);
+            var captains = Captains(city);
             var fresh = now - policy.Presence;
             var available = await db.Set<FleetDutyRecord>().AsNoTracking().CountAsync(d => d.State == DutyState.Online &&
                 d.LastHeartbeat > fresh && captains.Contains(d.CaptainId), ct);
@@ -200,10 +201,10 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
                     t.RequesterRole == TicketRequesterRole.Rider || captains.Contains(t.RequesterId)), ct);
             var reviews = await db.Set<DocumentReview>().AsNoTracking().Where(d => d.State == DocumentReviewState.Pending &&
                 captains.Contains(d.CaptainId)).Select(d => d.CaptainId).Distinct().CountAsync(ct);
-            return new(city.Id, city.Name, now, booked.Count(at => at >= start), booked.Count(at => at >= priorStart && at < priorEnd),
+            return new(city, name, now, booked.Count(at => at >= start), booked.Count(at => at >= priorStart && at < priorEnd),
                 new(Total(money.Where(m => m.At >= start)).Gross, Currency),
                 new(Total(money.Where(m => m.At >= priorStart && m.At < priorEnd)).Gross, Currency),
-                available, pending, alerts, reviews, daily, new("getDashboard", actor.Id, actor.SessionId, city.Id, null,
+                available, pending, alerts, reviews, daily, new("getDashboard", actor.Id, actor.SessionId, city, null,
                     new[] { "alerts", "captainReviews", "finance", "fleet", "trips" }.Select(s => new ReportSourceRevision(s, _snapshot)).ToArray()));
         }, ct);
     }

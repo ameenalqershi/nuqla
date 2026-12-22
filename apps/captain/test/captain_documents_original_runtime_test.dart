@@ -17,14 +17,16 @@ void main(){
   late List<Document> stored;
   late String scan;
   var loseSubmitReply=false;
-  Future<AppDependencies> open(WidgetTester tester)async{
+  /// With [joining] the captain is not approved yet, and only the license is missing.
+  Future<AppDependencies> open(WidgetTester tester,{bool joining=false})async{
     sent=[];scan='ready';loseSubmitReply=false;
     stored=[Document(id:idDoc,kind:'id',status:'pending',expiresAt:DateTime.utc(2028,3,4)),
       const Document(id:licenseDoc,kind:'license',status:'rejected',rejectionReason:'unclear',
         reuploadInstructions:'أرفق الوجهين')];
+    if(joining)stored.add(const Document(id:'99999999-9999-4999-8999-999999999991',kind:'vehicle',status:'pending'));
     await tester.binding.setSurfaceSize(const Size(390,844));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
-    final deps=AppDependencies(role:'captain',enableCaptainDocuments:true,
+    final deps=AppDependencies(role:'captain',enableCaptainDocuments:true,enableCaptainRegistration:joining,
       documentKindLabels:const {'id':'الهوية الشخصية','license':'رخصة القيادة','vehicle':'استمارة المركبة'},
       vehicleDocumentKinds:const {'vehicle'},documentRejectionReasons:const {'unclear':'الصورة غير واضحة'},
       documentImages:({required bool camera})async=>photo,documentScanInterval:const Duration(milliseconds:5),
@@ -37,6 +39,14 @@ void main(){
           return http.Response('',200);
         }
         expect(r.headers['authorization'],'Bearer access-token-verified');
+        switch(joining?r.url.path:''){
+          case '/api/v1/captains/me':return jsonResponse(Captain(id:session().actorId,fullName:'كابتن جديد',
+            phone:'+967777123456',status:'pending',availability:'offline',version:3,
+            vehicle:Vehicle(id:newDoc,captainId:session().actorId,categoryId:idDoc,make:'Toyota',model:'Yaris',
+              plate:'1-99881',color:'أبيض',seats:4,status:'pending',version:1,manufactureYear:2018)).toJson());
+          case '/api/v1/cities':return jsonResponse(const CityPage(items:[]).toJson());
+          case '/api/v1/vehicle-categories':return jsonResponse(const VehicleCategoryPage(items:[]).toJson());
+        }
         final path=r.url.path.replaceFirst('/api/v1/captains/me/documents','');
         if(r.method=='GET'&&path.isEmpty)return jsonResponse(DocumentPage(items:stored).toJson());
         if(path=='/upload')return jsonResponse(UploadTicket(uploadId:uploadId,uploadUrl:'https://files.test/put?sig=1',
@@ -50,14 +60,18 @@ void main(){
           final body=DocumentInput.fromJson(jsonDecode(r.body) as Map<String,dynamic>);
           final result=Document(id:newDoc,kind:body.kind,status:'pending',expiresAt:body.expiresAt,version:1,
             file:Attachment(id:body.uploadId,fileName:'document.png',contentType:'image/png',sizeBytes:photo.length));
-          stored=[stored.first,result];
+          stored=[for(final d in stored)if(d.kind!=body.kind)d,result];
           if(loseSubmitReply){loseSubmitReply=false;throw http.ClientException('lost');}
           return jsonResponse(result.toJson());
         }
         throw StateError('Unexpected ${r.method} ${r.url.path}');
       }));
     addTearDown(deps.dispose);
-    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:15,dependencies:deps));
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:joining?53:15,dependencies:deps));
+    if(joining){
+      await settle(tester,find.byKey(const ValueKey('screen-53')));
+      await tapKey(tester,'captain-53-fig-32:2690');
+    }
     await settle(tester,find.byKey(const ValueKey('screen-15')));
     await tapKey(tester,'captain-15-fig-19:2148');
     await settle(tester,find.text('مرفوضة'));
@@ -106,6 +120,19 @@ void main(){
     final upload=jsonDecode(sent.firstWhere((r)=>r.url.path.endsWith('/upload')).body) as Map<String,dynamic>;
     expect(upload['purpose'],'identity');expect(upload['contentType'],'image/png');
     expect(find.text('مرفوضة'),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the last paper of a new captain opens original 36',(tester)async{
+    await open(tester,joining:true);
+    await tapKey(tester,'captain-16-fig-19:2178');
+    await tapKey(tester,'captain-37-fig-32:2728');
+    await fill(tester);
+    await tapKey(tester,'captain-34-fig-19:2200');
+    await settle(tester,find.byKey(const ValueKey('screen-36')));
+    await tapKey(tester,'captain-36-fig-32:2724');
+    expect(find.byKey(const ValueKey('screen-16')),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -84,19 +84,19 @@ final class PaymentDayScreens extends ScreenFeature {
     }
 
     const denied = 'هذا الإجراء خارج صلاحياتك';
-    if (screen == 28) return desk.may('pay-02.getPaymentOperationsSummary') ? false : say(denied);
+    if (screen == 28) return desk.may('pay-02.getPaymentOperationsSummary') ? false : shell.denied(c, denied);
     if (desk.busy) return true;
-    if (t == 17) return desk.canRefund ? false : say(denied);
+    if (t == 17) return desk.canRefund ? false : shell.denied(c, denied);
     if (t == 42) return _failed(c);
     if (a.id == 'control-16-fig-19:2298') return say('النقد يُطابق مع تسويات الكباتن');
     final row = _dayRow(a.id);
     if (row < 0 || row >= _electronic.length) return true;
-    return desk.canMatch ? matching.choose(c, _electronic[row].providerName) : say(denied);
+    return desk.canMatch ? matching.choose(c, _electronic[row].providerName) : shell.denied(c, denied);
   }
 
   Future<bool> _failed(BuildContext c) async {
     if (!desk.may('pay-02.listPayments')) {
-      shell.notice(c, 'هذا الإجراء خارج صلاحياتك');
+      shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
       return true;
     }
     final done = await desk.loadPayments();

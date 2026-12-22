@@ -24,7 +24,7 @@ abstract class AppComposition {
   final AppDependencies dependencies;
   final ScreenShell shell;
   late final gate = SessionGate(shell);
-  late final foreground = AppForeground(watched: dependencies.tripPollInterval != null);
+  late final foreground = AppForeground(watched: dependencies.tripPollInterval != null || dependencies.pickupSource != null);
   late final List<ScreenFeature> features;
 
   AuthController get auth => dependencies.auth;

@@ -86,8 +86,9 @@ void main() {
     await tapKey(tester, 'control-63-fig-32:2930');
     await ready(tester, find.byKey(const ValueKey('change-send')));
     await tester.tap(find.byKey(const ValueKey('change-send')));
-    await ready(tester, find.byType(SnackBar));
-    expect(screen(63), findsOneWidget);
+    await ready(tester, screen(51));
+    await tapKey(tester, 'control-51-fig-32:2900');
+    await ready(tester, screen(63));
     expect(find.text('الراكب بخير'), findsOneWidget);
     await tapKey(tester, 'safety-decision');
     await ready(tester, find.text('إغلاق: تمت المعالجة'));
@@ -131,7 +132,7 @@ void main() {
     await open(tester, grants: ['trp-01.listTrips']);
     expect(find.text('بلاغ نشط واحد'), findsNothing);
     await tapKey(tester, 'control-20-fig-19:2326');
-    await ready(tester, find.text('البلاغات الأمنية خارج صلاحياتك'));
+    await ready(tester, find.textContaining('البلاغات الأمنية خارج صلاحياتك'));
     expect(screen(21), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });

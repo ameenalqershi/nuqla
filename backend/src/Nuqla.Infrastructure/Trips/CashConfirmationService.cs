@@ -49,6 +49,9 @@ public sealed class CashConfirmationService(NuqlaDbContext db,TimeProvider clock
             return Receipt(previous);
         }
         if(trip.Version!=version)throw AppFault.Version();
+        // The rider asked a provider to pay: cash taken now could be a second payment.
+        if(await db.Set<PaymentOperation>().AnyAsync(p=>p.TripId==tripId && p.Kind==PaymentKind.Fare && p.Status==PaymentStatus.Pending,ct))
+            throw new AppFault(409,"payment_pending","الراكب يدفع إلكترونيًا الآن. لا تستلم منه نقدًا حتى تظهر نتيجة الدفع");
         if(trip.Status!=TripLifecycleStatus.Completed || trip.PaymentMethodId!=InitialCashPolicy.MethodId ||
             trip.CashConfirmedAt is not null || trip.FinalFareMinor is null ||
             await db.Set<PaymentOperation>().AnyAsync(p=>p.TripId==tripId && p.Kind==PaymentKind.Fare && p.Status!=PaymentStatus.Failed,ct))

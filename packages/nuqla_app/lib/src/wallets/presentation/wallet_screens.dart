@@ -10,10 +10,13 @@ import '../wallet_read_controller.dart';
 /// The balance on the original rider 7 and captain 9, and its movements on
 /// rider 24 and captain 48.
 final class WalletScreens extends ScreenFeature {
-  WalletScreens(this.shell, this.wallet);
+  WalletScreens(this.shell, this.wallet, {this.payable = false});
 
   final ScreenShell shell;
   final WalletReadController wallet;
+
+  /// Whether the wallet can be charged and used to pay.
+  final bool payable;
 
   bool get _rider => shell.role == 'rider';
   int get _balance => _rider ? 7 : 9;
@@ -100,6 +103,8 @@ final class WalletScreens extends ScreenFeature {
     if (screen == _balance) {
       final history = _rider ? 'rider-07-fig-19:2016' : 'captain-09-fig-32:2706';
       if (action.id == history && wallet.canRead) return false;
+      // The balance opens the page about the wallet, which invites to charge it.
+      if (_rider && payable && action.target == 39) return false;
       if (action.target == null) {
         wallet.reset();
         return false;
@@ -110,6 +115,10 @@ final class WalletScreens extends ScreenFeature {
     if (screen == _history) {
       if (action.target != null) return true;
       return false;
+    }
+    if (_rider && screen == 39 && action.target == _balance) {
+      Navigator.of(c).pop();
+      return true;
     }
     return _rider && screen == 31 && action.id == 'rider-31-fig-19:1992' ||
             !_rider && screen == 8 && action.id == 'captain-08-local-2-9-190-677'

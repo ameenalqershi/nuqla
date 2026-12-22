@@ -169,15 +169,20 @@ final class CaptainTripScreens extends ScreenFeature {
     if (gps != null && const [3, 4, 5, 6].contains(screen) && shift.dispatch?.trip != null && !gps.authorized) {
       unawaited(gps.authorize());
     }
+    if (screen == 4) _wrongCodes = 0;
     if (screen == 5 && shift.dispatch?.pendingKind != 'start') shell.field('trip-start-input').clear();
   }
 
   @override
-  Set<int>? get pressScreens => const {3, 4, 5, 6, 7, 31};
+  Set<int>? get pressScreens => const {3, 4, 5, 6, 7, 31, 42};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final d = shift.dispatch, t = action.target;
+    if (screen == 42 && t != 17) {
+      Navigator.of(c).pop();
+      return true;
+    }
     if (d == null || screen != 31 && !_screens.contains(screen)) return null;
     final arrived = d.trip?.status == 'arrived';
     switch ((screen, t)) {
@@ -209,6 +214,16 @@ final class CaptainTripScreens extends ScreenFeature {
   }
 
   bool _sending = false;
+
+  /// Wrong start codes in a row on this trip.
+  int _wrongCodes = 0;
+
+  /// The first wrong code is said on the spot; from the second on, the original 42 offers help.
+  bool _codeRefused(BuildContext c, CaptainDispatchController d) {
+    if (d.trip?.status != 'arrived' || d.error?.contains('رمز') != true || ++_wrongCodes < 2) return false;
+    shell.go(c, 42);
+    return true;
+  }
 
   /// One press is one command: a second press while the first is on its way is ignored.
   /// A press during a scheduled read of the trip waits for it and is then sent.
@@ -244,7 +259,7 @@ final class CaptainTripScreens extends ScreenFeature {
     if (!shell.here(c)) return;
     if (!done) {
       if (action == 'start' && (!d.unresolved || d.needsOriginalStartCode)) shell.field('trip-start-input').clear();
-      shell.notice(c, d.error ?? 'تعذر تأكيد العملية');
+      if (action != 'start' || !_codeRefused(c, d)) shell.notice(c, d.error ?? 'تعذر تأكيد العملية');
       return;
     }
     shell.field('trip-start-input').clear();
@@ -294,7 +309,10 @@ final class CaptainTripScreens extends ScreenFeature {
     final next = shift.tripScreen;
     // A definitive rejected code leaves the user on the original code
     // field, ready for another explicitly confirmed attempt.
-    if (next == null || action == 'start' && next == 4 && d.error != null) return;
+    if (next == null || action == 'start' && next == 4 && d.error != null) {
+      _codeRefused(c, d);
+      return;
+    }
     shell.go(c, next, replace: true);
   }
 
@@ -330,11 +348,14 @@ final class CaptainTripScreens extends ScreenFeature {
     if (trip == null) return false;
     final settled = trip.status == 'completed' && trip.paymentStatus != 'pending';
     if (settled || trip.status == 'cancelled' || trip.status == 'noShow') {
+      final rated = ratings.open(c, trip);
       if (!d.releaseTerminal()) return false;
-      if (trip.paymentMethod.kind != 'cash') shell.notice(c, 'دفع العميل أجرة الرحلة إلكترونيًا. لا تستلم منه نقدًا');
+      if (settled && trip.paymentMethod.kind != 'cash') {
+        shell.notice(c, 'دفع العميل أجرة الرحلة إلكترونيًا. لا تستلم منه نقدًا');
+      }
       shell.field('trip-start-input').clear();
       shift.duty?.invalidate();
-      shell.go(c, 1, replace: true);
+      rated ? shell.restart(c, 28) : shell.go(c, 1, replace: true);
       return true;
     }
     final next = shift.tripScreen;

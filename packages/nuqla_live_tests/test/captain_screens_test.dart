@@ -66,7 +66,11 @@ void main() {
     await tester.show([rider, captain, control]);
     await tester.riderSignsIn(rider);
     await tester.captainJoins(captain, name: captainName);
-    // A paper under review opens the review page, which leads back to the papers.
+    // The last paper opens the review page by itself, and it leads back to the papers.
+    await tester.seeScreen(captain, 36);
+    await tester.touch(captain, 'captain-36-fig-32:2724');
+    await tester.seeScreen(captain, 16);
+    // A paper under review opens it again.
     await tester.touch(captain, 'captain-16-fig-19:2176');
     await tester.seeScreen(captain, 36);
     await tester.touch(captain, 'captain-36-fig-32:2724');

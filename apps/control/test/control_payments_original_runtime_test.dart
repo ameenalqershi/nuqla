@@ -154,7 +154,8 @@ void main() {
   testWidgets('without the permission nothing opens and nothing is read', (tester) async {
     await open(tester, may: const ['fin-01.getFinancialDashboard']);
     await tapKey(tester, 'control-28-local-2-16-20-728');
-    await ready(tester, find.text('هذا الإجراء خارج صلاحياتك')); expect(screen(16), findsNothing);
+    await ready(tester, screen(50)); expect(find.textContaining('هذا الإجراء خارج صلاحياتك'), findsOneWidget);
+    await tapKey(tester, 'control-50-fig-32:2894'); await ready(tester, screen(28)); expect(screen(16), findsNothing);
     await close(tester);
   });
 }

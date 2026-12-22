@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_app/nuqla_app.dart';
+import 'package:nuqla_app/src/shared/app_clock.dart';
 import 'package:nuqla_rider/navigation_registry.dart';
 import 'original_runtime_test.dart' show MemoryVault,session,jsonResponse;
 import 'cancellation_receipt_original_runtime_test.dart' show CashFixture,tripId;
@@ -83,5 +84,59 @@ void main(){
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('an outage opens original 46 over the running trip, and it closes by itself',(tester)async{
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final started=DateTime.now();
+    var ahead=Duration.zero;
+    appClock=Clock(()=>started.add(ahead));
+    addTearDown(()=>appClock=const Clock());
+    final f=CashFixture();
+    final json=f.trip('completed',5).toJson()
+      ..['status']='assigned'..['version']=2
+      ..remove('completedAt')..remove('finalFare');
+    final trip=Trip.fromJson(json);
+    var offline=false,lost=0;
+    final deps=AppDependencies(role:'rider',enableCashCycle:true,enableTripRecovery:true,
+      tripPollInterval:const Duration(seconds:5),
+      bookingJournal:MemoryJournal(),cancellationJournal:MemoryCancellationJournal(),
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r)async{
+        if(offline){lost++;throw http.ClientException('no network');}
+        if(r.url.path=='/api/v1/health')return jsonResponse(const {'status':'healthy'});
+        if(r.url.path=='/api/v1/trips')return jsonResponse(TripPage(
+          items:r.url.queryParameters['status']=='assigned'?[trip]:[]).toJson());
+        if(r.url.path=='/api/v1/trips/$tripId')return jsonResponse(trip.toJson());
+        throw StateError('Unexpected request ${r.url.path}');
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'rider',screens:nuqlaScreens,start:1,home:2,dependencies:deps));
+    await untilScreen(tester,33);
+    Future<void> until(bool Function() ready)async{
+      for(var i=0;i<60&&!ready();i++){
+        ahead+=const Duration(seconds:1);
+        await tester.pump(const Duration(seconds:1));
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:10)));
+      }
+      await tester.pumpAndSettle();expect(ready(),isTrue);
+    }
+    bool shows(int screen)=>find.byKey(ValueKey('screen-$screen')).evaluate().isNotEmpty;
+    offline=true;
+    // One lost request is not an outage.
+    await until(()=>lost>=1);expect(shows(46),isFalse);
+    await until(()=>shows(46));expect(lost,greaterThanOrEqualTo(3));
+    // Closed by hand, it does not come back while the same outage lasts.
+    await tester.tap(find.byKey(const ValueKey('rider-46-fig-32:2584')));await tester.pumpAndSettle();
+    final before=lost;
+    await until(()=>lost>=before+2);expect(shows(46),isFalse);
+    offline=false;await until(()=>!deps.connection.lost);
+    offline=true;await until(()=>shows(46));
+    offline=false;await until(()=>!shows(46));
+    expect(shows(33),isTrue);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 }

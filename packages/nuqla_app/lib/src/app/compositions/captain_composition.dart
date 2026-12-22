@@ -43,6 +43,7 @@ import '../../shell/switched_off_slots.dart';
 import '../../support/presentation/captain_support_screens.dart';
 import '../../trips/presentation/rating_screens.dart';
 import '../../trips/presentation/trip_history_screens.dart';
+import '../../shell/connection_screens.dart';
 import '../../trips/presentation/trip_poller.dart';
 import '../../trips/presentation/trip_tracking_screens.dart';
 import '../../trips/trip_history_controller.dart';
@@ -126,6 +127,9 @@ final class CaptainComposition extends AppComposition {
     );
 
     final offers = OfferScreens(shell, shift);
+    final joining = d.enableCaptainRegistration
+        ? shell.watch(CaptainJoiningController(auth, client, d.privateFiles, scanInterval: d.documentScanInterval))
+        : null;
 
     return [
       SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
@@ -140,11 +144,7 @@ final class CaptainComposition extends AppComposition {
       ?safety,
       ?support,
       if (d.enableCaptainRegistration)
-        JoiningScreens(
-          shell,
-          shell.watch(CaptainJoiningController(auth, client, d.privateFiles, scanInterval: d.documentScanInterval)),
-          picker!,
-        ),
+        JoiningScreens(shell, joining!, picker!),
       if (d.enableCaptainDocuments)
         OwnDocumentScreens(
           shell,
@@ -160,6 +160,7 @@ final class CaptainComposition extends AppComposition {
           ),
           picker!,
           refusals: d.documentRejectionReasons,
+          joining: () => joining?.captain != null && joining!.captain!.status != 'approved',
         ),
       WalletScreens(shell, wallet),
       InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
@@ -202,6 +203,15 @@ final class CaptainComposition extends AppComposition {
           paused: (_) => shift.recovery.running,
           poll: (c, _, current) => offers.watch(c, current),
         ),
+      // Not while driving: only where the captain waits for an offer or for the rider.
+      ConnectionScreens(
+        shell,
+        d.connection,
+        page: 22,
+        covers: const {1, 4},
+        ping: d.api.health,
+        keepsTrip: () => shift.dispatch?.trip != null,
+      ),
       const SwitchedOffSlots(),
     ];
   }

@@ -54,7 +54,8 @@ public static class ServiceRegistration
             options.AddPolicy("maps", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
-            options.OnRejected = (context, _) => new ValueTask(ApiProblems.WriteAsync(context.HttpContext, 429, "rate_limited", "طلبات كثيرة؛ حاول مجددًا لاحقًا"));
+            options.OnRejected = (context, _) => new ValueTask(ApiProblems.WriteAsync(context.HttpContext, 429, "rate_limited", "طلبات كثيرة؛ حاول مجددًا لاحقًا",
+                context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)) : null));
             options.AddPolicy("authentication", context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
