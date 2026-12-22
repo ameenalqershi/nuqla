@@ -488,7 +488,6 @@
         "packages/nuqla_app/lib/src/finance",
         "packages/nuqla_app/lib/src/finance/settlement_desk.dart",
         "packages/nuqla_app/lib/src/finance/settlement_screens.dart",
-        "packages/nuqla_core/lib/nuqla_core.dart",
         "packages/nuqla_core/lib/src",
         "packages/nuqla_core/test",
         "tools/verify-original-design.mjs"
@@ -671,6 +670,7 @@
         "docs/quality/screen-scenario-audit.ar.md",
         "packages/nuqla_app/lib/src/reporting/application/reporting_controller.dart",
         "packages/nuqla_app/test/reporting_controller_test.dart",
+        "packages/nuqla_core/lib/nuqla_core.dart",
         "tools/audit-screen-contracts.mjs",
         "tools/bind-screens.mjs",
         "tools/finalize-screen-contracts.mjs",
