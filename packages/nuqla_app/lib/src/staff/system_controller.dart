@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../network/request_key.dart';
+import '../shared/arabic_count.dart';
 import '../shared/error_message.dart';
 
 /// State of the original control screens 47 (system status) and 66 (staff security).
@@ -158,9 +159,13 @@ String systemText(SystemStatus s, String row) {
   String of(String name) => _states[s.services.where((x) => x.serviceName == name).firstOrNull?.status] ?? 'غير معروفة';
   return switch (row) {
     'notices' => of('sms') == of('push') ? of('sms') : 'رسائل التحقق ${of('sms')} • إشعارات الهاتف ${of('push')}',
-    'jobs' => s.pendingJobs == 0 ? 'لا مهام منتظرة' : '${s.pendingJobs} مهمة منتظرة',
+    'jobs' => s.pendingJobs == 0 ? 'لا مهام منتظرة' : 'بانتظار التنفيذ: ${countedText(s.pendingJobs, 'مهمة')}',
     'incident' => s.lastIncidentSummary ?? 'لا أعطال منذ تشغيل الخادم',
-    'payments' => systemLevel(s, row) == null ? 'غير مفعّل بعد' : of(row),
+    'payments' => switch (systemLevel(s, row)) {
+      null => 'غير مفعّل بعد',
+      'healthy' => 'متاح',
+      _ => 'بعض المزودين متوقف',
+    },
     _ => of(row),
   };
 }

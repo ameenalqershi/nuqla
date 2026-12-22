@@ -53,6 +53,7 @@ import '../../safety/presentation/safety_alert_banner.dart';
 import '../../safety/presentation/trip_contact.dart';
 import '../../safety/safety_desk.dart';
 import '../../shared/list_handoff.dart';
+import '../../shell/saved_screens.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/switched_off_slots.dart';
 import '../../staff/audit_log_controller.dart';
@@ -122,6 +123,7 @@ final class ControlComposition extends AppComposition {
       ..._people(settlements),
       ..._journeys(),
       ..._services(),
+      const SavedScreens(),
       const SwitchedOffSlots(),
     ];
   }
@@ -238,7 +240,16 @@ final class ControlComposition extends AppComposition {
       ?supportScreens,
       DocumentReviewScreens(shell, _captains, reviews, kinds: d.documentKindLabels),
       if (d.enableStaffAccess) ...[
-        AuditScreens(shell, shell.watch(AuditLogController(auth, client))),
+        AuditScreens(
+          shell,
+          shell.watch(AuditLogController(auth, client)),
+          words: {
+            ...d.reassignmentReasons,
+            ...d.suspensionReasons,
+            ...d.documentRejectionReasons,
+            ...d.documentKindLabels,
+          },
+        ),
         StaffScreens(shell, shell.watch(StaffAccessController(auth, client))),
       ],
       AccountScreens(

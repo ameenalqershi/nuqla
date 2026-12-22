@@ -99,6 +99,7 @@ public sealed class PricingApprovalService(NuqlaDbContext db, IPricingRepository
     private static bool Same(PricingChange change) =>
         change.After with { Version = change.Before.Version, EffectiveFrom = change.Before.EffectiveFrom } == change.Before;
 
+    // Read by people in the audit log, so the amounts are in riyals.
     private static string Describe(PricingRule r) => string.Create(CultureInfo.InvariantCulture,
-        $"بداية {r.BaseFare.MinorUnits} • كم {r.PerKm.MinorUnits} • دقيقة {r.PerMinute.MinorUnits} • أدنى {r.MinimumFare.MinorUnits} • انتظار {r.WaitingPerMinute.MinorUnits} • ذروة {r.PeakMultiplierBasisPoints / 10000m:0.####} • عمولة {r.CommissionBasisPoints / 100m:0.##}% • {(r.Enabled ? "مفعلة" : "متوقفة")} • من {r.EffectiveFrom.UtcDateTime:yyyy-MM-dd HH:mm} UTC");
+        $"بداية {r.BaseFare.MinorUnits / 100m:0.##} • كم {r.PerKm.MinorUnits / 100m:0.##} • دقيقة {r.PerMinute.MinorUnits / 100m:0.##} • أدنى {r.MinimumFare.MinorUnits / 100m:0.##} • انتظار {r.WaitingPerMinute.MinorUnits / 100m:0.##} • ذروة {r.PeakMultiplierBasisPoints / 10000m:0.####} • عمولة {r.CommissionBasisPoints / 100m:0.##}% • {(r.Enabled ? "مفعلة" : "متوقفة")} • من {r.EffectiveFrom.UtcDateTime:yyyy-MM-dd HH:mm} UTC");
 }

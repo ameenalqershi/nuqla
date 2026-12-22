@@ -503,8 +503,8 @@ void main() {
       expect(find.byKey(const ValueKey('screen-4')), findsOneWidget);
       expect(fareCalls, 3);
       expect(pickupCalls, 3);
-      expect(find.text('YER 4.90'), findsOneWidget);
-      expect(find.text('YER 1234.56'), findsOneWidget);
+      expect(find.text('4.90 ر.ي'), findsOneWidget);
+      expect(find.text('1,234.56 ر.ي'), findsOneWidget);
       expect(find.text('2 – 3 دقائق • 6 ركاب'), findsOneWidget);
       expect(find.text('نقطة الانطلاق المؤكدة'), findsOneWidget);
       expect(find.text('YER 800'), findsNothing);

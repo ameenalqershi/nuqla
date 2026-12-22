@@ -125,6 +125,9 @@ final class ExpenseScreens extends ScreenFeature {
 
   /// Two costs at a time.
   @override
+  bool hasBelow(int screen) => screen == 49 && (_offset + 2 < desk.rows.length || desk.hasMore);
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 49) return false;
     if (velocity.abs() < 100) return true;

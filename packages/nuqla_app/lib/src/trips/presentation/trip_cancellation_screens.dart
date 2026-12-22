@@ -4,6 +4,7 @@ import '../../shared/money_text.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
+import '../rider_cash_booking_controller.dart';
 import '../viewed_trip.dart';
 import 'rider_journey.dart';
 
@@ -39,7 +40,7 @@ final class TripCancellationScreens extends ScreenFeature {
       }),
       'trip-cancel-info' => slotText(original, switch (status) {
         'noShow' => 'أُنهي الحجز بناءً على بلاغ؛ دون رسوم',
-        'cancelled' => 'تم إلغاء الحجز وفق نتيجة الخادم',
+        'cancelled' => 'تم إلغاء الحجز',
         _ => 'تعذر التحقق من الإلغاء',
       }),
       _ => null,
@@ -57,6 +58,15 @@ final class TripCancellationScreens extends ScreenFeature {
     return moneyText(quote.fee);
   }
 
+  /// What still stands between the rider and the cancellation.
+  String _missing(RiderCashBookingController booking) {
+    final quote = booking.cancellation;
+    if (booking.busy) return 'انتظر حتى تظهر رسوم الإلغاء';
+    if (quote == null) return booking.error ?? 'اختر سبب الإلغاء أولًا';
+    if (!quote.canCancel) return 'لا يمكن إلغاء الرحلة الآن';
+    return 'انتهت صلاحية الرسوم. اختر السبب مرة أخرى';
+  }
+
   Widget _reason(Text original) {
     final booking = journey.booking, quote = booking?.cancellation;
     final label = quote != null
@@ -66,6 +76,7 @@ final class TripCancellationScreens extends ScreenFeature {
         : 'اختر السبب';
     return PopupMenuButton<String>(
       key: const ValueKey('design-field-cancellation-reason'),
+      tooltip: 'سبب الإلغاء',
       enabled: available && booking?.busy == false && booking?.cancellationUnresolved == false,
       padding: EdgeInsets.zero,
       onSelected: (reason) {
@@ -98,7 +109,7 @@ final class TripCancellationScreens extends ScreenFeature {
     }
     if (t != 50) return true;
     if (!booking.cancellationUnresolved && !booking.canConfirmCancellation) {
-      shell.notice(c, 'اختر السبب وانتظر عرض رسوم صالح');
+      shell.notice(c, _missing(booking));
       return true;
     }
     final answered = await booking.cancel();

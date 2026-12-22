@@ -16,7 +16,7 @@ final class NoticeScreens extends ScreenFeature {
 
   static String people(String audience, int n) {
     final (one, two, few, many) = switch (audience) {
-      'captains' => ('كابتن واحد', 'كابتنان', 'كباتن', 'كابتن'),
+      'captains' => ('كابتن واحد', 'كابتنان', 'كباتن', 'كابتنًا'),
       'riders' => ('عميل واحد', 'عميلان', 'عملاء', 'عميلًا'),
       'staff' => ('موظف واحد', 'موظفان', 'موظفين', 'موظفًا'),
       _ => ('شخص واحد', 'شخصان', 'أشخاص', 'شخصًا'),
@@ -123,7 +123,7 @@ final class NoticeScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) {
-    if (!(key.startsWith('notice-') || key.startsWith('outcome-'))) return null;
+    if (!(key.startsWith('notice-') || key.startsWith('outcome-') && x.sent != null)) return null;
     if (key == 'notice-title') return shell.input(key, original, length: 200, hint: 'عنوان الإشعار');
     return Text(
       text(key, original.data ?? ''),

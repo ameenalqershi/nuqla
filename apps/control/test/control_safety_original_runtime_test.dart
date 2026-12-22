@@ -51,7 +51,7 @@ void main() {
 
   testWidgets('original 20, 21 and 63 carry one report from alert to decision', (tester) async {
     await open(tester);
-    await ready(tester, find.text('1 بلاغ نشط'));
+    await ready(tester, find.text('بلاغ نشط واحد'));
     expect(find.text('لا توجد تنبيهات'), findsOneWidget);
     expect(find.text('5 للمراجعة'), findsNothing);
     await tapKey(tester, 'control-20-fig-19:2328');
@@ -114,9 +114,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('an alert goes away once its report is opened from the list', (tester) async {
+    await open(tester, interval: const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 31));
+    await ready(tester, find.byKey(const ValueKey('safety-alert-open')));
+    await tapKey(tester, 'control-20-fig-19:2326');
+    await ready(tester, screen(21));
+    await ready(tester, find.text('بلاغ S-7 • جديد'));
+    // The report arrived in real time, so the end of the closing is reported there too.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    expect(find.byType(MaterialBanner), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('staff without the permission see no reports', (tester) async {
     await open(tester, grants: ['trp-01.listTrips']);
-    expect(find.text('1 بلاغ نشط'), findsNothing);
+    expect(find.text('بلاغ نشط واحد'), findsNothing);
     await tapKey(tester, 'control-20-fig-19:2326');
     await ready(tester, find.text('البلاغات الأمنية خارج صلاحياتك'));
     expect(screen(21), findsNothing);

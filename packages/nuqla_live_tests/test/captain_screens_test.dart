@@ -350,9 +350,9 @@ void main() {
     await tester.see(captain, captain.text('غير متاح'));
     await tester.touch(captain, 'captain-30-fig-19:2206');
     await tester.seeScreen(captain, 27);
-    // The report about this trip still needs its subject and details.
+    // The report already has its subject, a trip, and still needs its details.
     await tester.touch(captain, 'captain-27-fig-19:2198');
-    await tester.seeRefused(captain, 'اختر الموضوع واكتب التفاصيل');
+    await tester.seeRefused(captain, 'اكتب تفاصيل المشكلة');
     await tester.touch(captain, 'captain-27-fig-19:2519');
     await tester.seeScreen(captain, 30);
   }, skip: skip != null, timeout: long);
@@ -379,7 +379,7 @@ void main() {
 
     // Without a name nothing is registered.
     await tester.touch(joiner, 'captain-23-fig-19:2190');
-    await tester.seeRefused(joiner, 'اكتب اسمك الكامل واختر المدينة');
+    await tester.seeRefused(joiner, 'اكتب اسمك الكامل كما في الهوية');
     expect(joiner.seen.where((e) => e.method == 'POST' && e.path.endsWith('/captains')), isEmpty);
     await tester.write(joiner, 'captain-join-name', 'كابتن ناقص');
     await tester.touch(joiner, 'captain-23-fig-19:2190');
@@ -400,7 +400,7 @@ void main() {
 
     // A vehicle without make, model, plate and year is not saved.
     await tester.touch(joiner, 'captain-25-fig-32:2716');
-    await tester.seeRefused(joiner, 'أكمل الماركة والموديل ورقم اللوحة وسنة صنع صحيحة');
+    await tester.seeRefused(joiner, 'اكتب بيانات المركبة أولًا');
     expect(joiner.seen.where((e) => e.method == 'PUT' && e.path.contains('vehicle')), isEmpty);
     await tester.pumpWidget(const SizedBox());
     joiner.dispose();

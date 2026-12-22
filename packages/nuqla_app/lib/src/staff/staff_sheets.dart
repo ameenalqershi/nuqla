@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'staff_access_controller.dart';
+import '../shared/arabic_count.dart';
 import '../shared/choice_sheet.dart';
 
 /// Shown once. The administrator passes it to the staff member privately.
@@ -28,14 +29,14 @@ class StaffRoleSheet extends StatelessWidget {
     final owner=x.isOwner(role),members=x.membersOf(role);
     return Directionality(textDirection:TextDirection.rtl,child:SafeArea(child:ListView(shrinkWrap:true,children:[
       ListTile(title:Text(role.name,style:const TextStyle(fontWeight:FontWeight.bold)),
-        subtitle:Text(owner?'صلاحيات كاملة، وتُدار من الخادم':members.isEmpty?'لا يوجد موظفون بهذا الدور':'${members.length} موظف')),
+        subtitle:Text(owner?'صلاحيات كاملة، وتُدار من الخادم':members.isEmpty?'لا يوجد موظفون بهذا الدور':countedText(members.length,'موظف'))),
       if(!owner)ListTile(key:const ValueKey('staff-role-permissions'),leading:const Icon(Icons.tune),
         title:const Text('صلاحيات الدور'),onTap:()=>Navigator.pop(context,true)),
       if(x.busy)const LinearProgressIndicator(),
       if(x.error!=null)Padding(padding:const EdgeInsets.all(16),child:Text(x.error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
       for(final m in members)ListTile(key:ValueKey('staff-${m.id}'),leading:Icon(m.active?Icons.person_outline:Icons.block),
         title:Text(m.name),subtitle:Text('${m.username}\n${x.cityName(m)} • ${m.active?'نشط':'موقوف'}'),isThreeLine:true,
-        trailing:owner||x.isSelf(m)||!x.canUpdate?null:PopupMenuButton<String>(key:ValueKey('staff-menu-${m.id}'),enabled:!x.busy,
+        trailing:owner||x.isSelf(m)||!x.canUpdate?null:PopupMenuButton<String>(key:ValueKey('staff-menu-${m.id}'),tooltip:'إدارة حساب ${m.name}',enabled:!x.busy,
           onSelected:(v)=>_act(context,m,v),itemBuilder:(_)=>[
             PopupMenuItem(value:'active',child:Text(m.active?'إيقاف الحساب':'إعادة التفعيل')),
             const PopupMenuItem(value:'role',child:Text('تغيير الدور')),

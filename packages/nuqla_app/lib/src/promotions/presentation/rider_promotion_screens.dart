@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/copy_text.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/fitted_text.dart';
 import '../../shell/screen_feature.dart';
@@ -151,8 +151,8 @@ final class RiderPromotionScreens extends ScreenFeature {
     if (way == 'whatsapp' &&
         await openLink!(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('جرّب نقلة في رحلتك القادمة: $link')}')))
       return;
-    await Clipboard.setData(ClipboardData(text: link));
+    final copied = await copyText(link);
     if (c.mounted && shell.here(c))
-      shell.notice(c, way == 'copy' ? 'نُسخ رابط الدعوة' : 'تعذر فتح واتساب، فنسخنا الرابط لتلصقه بنفسك');
+      shell.notice(c, !copied ? 'تعذر نسخ رابط الدعوة' : way == 'copy' ? 'نُسخ رابط الدعوة' : 'تعذر فتح واتساب، فنسخنا الرابط لتلصقه بنفسك');
   }
 }

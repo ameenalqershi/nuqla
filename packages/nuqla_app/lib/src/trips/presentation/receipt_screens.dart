@@ -3,6 +3,7 @@ import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/slot_text.dart';
+import '../trip_text.dart';
 import '../viewed_trip.dart';
 
 /// The receipt of a finished trip on the original rider 56.
@@ -18,7 +19,7 @@ final class ReceiptScreens extends ScreenFeature {
     final receipt = viewed.receipt;
     if (receipt == null) return slotText(original, key == 'receipt-title' ? 'الإيصال غير متاح' : '—');
     return slotText(original, switch (key) {
-      'receipt-title' => 'فاتورة الرحلة ${receipt.receiptNumber}',
+      'receipt-title' => 'فاتورة الرحلة ${tripReference(receipt.receiptNumber)}',
       'receipt-fare' => moneyText(receipt.fare),
       'receipt-wait' => moneyText(receipt.waitingFee),
       'receipt-tip' => moneyText(receipt.tip),

@@ -30,7 +30,9 @@ public sealed class C4NoShowEdgeTests
         await w.ArriveAsync();
         w.Clock.Now=w.Clock.Now.AddSeconds(C3TripWorld.NoShowWaitSeconds-1);
         await w.FixOk(C3TripWorld.Pickup);
-        await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.NoShow,3,"state_conflict");
+        // The captain is told how long is left.
+        var refused=await w.Expect(409,"captain","POST",w.T+"/actions",C3TripWorld.NoShow,3,"state_conflict");
+        Assert.Contains("أقل من دقيقة",System.Text.Json.JsonDocument.Parse(refused).RootElement.GetProperty("title").GetString());
         await AssertStillArrived(w);
     }
 

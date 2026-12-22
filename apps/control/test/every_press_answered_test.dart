@@ -40,7 +40,6 @@ const unanswered = <String, String>{
   'control-25-fig-32:2864': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'control-34-fig-19:2404': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'control-43-fig-32:2970': 'Electronic payments are off in the release settings until a real provider is chosen.',
-  'control-49-fig-32:2892': 'Answered only after the feature that opens this screen has saved or approved something.',
   'control-50-fig-32:2894': 'No feature opens this error screen; the app reports the problem in a notice instead.',
   'control-50-fig-32:2896': 'No feature opens this error screen; the app reports the problem in a notice instead.',
   'control-51-fig-32:2898': 'No feature opens this error screen; the app reports the problem in a notice instead.',

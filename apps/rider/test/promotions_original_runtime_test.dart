@@ -120,7 +120,7 @@ void main() {
     expect(find.textContaining('مُطبّق على رحلتك القادمة'), findsOneWidget);
     await backHome(tester);
     await toFare(tester);
-    expect(find.text('YER 800'), findsOneWidget);
+    expect(find.text('800 ر.ي'), findsOneWidget);
     expect(find.textContaining('بعد خصم 200'), findsOneWidget);
     await confirmCash(tester);
     await tapKey(tester, 'rider-04-fig-19:2058');
@@ -150,7 +150,7 @@ void main() {
     refuse = true;
     await tapKey(tester, 'rider-04-fig-19:2058');
     expect(screen(4), findsOneWidget);
-    expect(find.text('YER 1000'), findsOneWidget);
+    expect(find.text('1,000 ر.ي'), findsOneWidget);
     refuse = false;
     await tapKey(tester, 'rider-04-fig-19:2058');
     expect(booked, hasLength(2));

@@ -23,9 +23,7 @@ final class EarningsScreens extends ScreenFeature {
     if (key == 'earnings-period') {
       if (controller?.busy == true) return 'جارٍ تحميل الأرباح';
       if (data == null) return 'الأرباح غير متاحة';
-      final from = CashEarningsController.dayKey(yemenTime(data.from));
-      final to = CashEarningsController.dayKey(yemenTime(data.to.subtract(const Duration(microseconds: 1))));
-      return '$from — $to';
+      return '${yemenDay(data.from)} — ${yemenDay(data.to.subtract(const Duration(microseconds: 1)))}';
     }
     if (data == null) return key == 'earnings-net' ? 'غير متاح' : '';
     if (key.startsWith('earnings-day-')) {
@@ -55,6 +53,11 @@ final class EarningsScreens extends ScreenFeature {
 
   @override
   void enter(BuildContext context, int screen) => screen == 8 ? _cashEarnings?.load() : _cashEarnings?.reset();
+
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 8) _cashEarnings?.load();
+  }
 
   @override
   Set<int>? get pressScreens => const {53};

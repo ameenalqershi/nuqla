@@ -120,11 +120,13 @@ final class RiderMoney extends SessionDesk {
   }
 
   /// Asks until the provider's answer is final. A failed question is simply asked again.
-  void watch(Duration every, void Function() done) {
+  void watch(Duration every, void Function() done, {void Function(Future<bool> read)? reading}) {
     unwatch();
     _watch = Timer.periodic(every, (timer) async {
       if (busy) return;
-      await refresh();
+      final read = refresh();
+      reading?.call(read);
+      await read;
       if (!timer.isActive || payment?.status == 'pending') return;
       unwatch();
       done();

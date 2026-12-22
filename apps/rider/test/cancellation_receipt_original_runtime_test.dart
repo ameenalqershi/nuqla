@@ -166,7 +166,8 @@ void main() {
     await tapKey(tester,'rider-32-fig-19:2080');
     await tapKey(tester,'rider-09-local-3-37-195-675');
     expect(find.byKey(const ValueKey('screen-37')),findsOneWidget);
-    expect(find.byKey(const ValueKey('rider-37-fig-19:2090')),findsNothing);
+    await tapKey(tester,'rider-37-fig-19:2090');
+    expect(find.text('اختر عدد النجوم أولًا'),findsOneWidget);
     expect(f.ratingKeys,isEmpty);
     await tapKey(tester,'rating-star-4');
     final input=find.byKey(const ValueKey('design-field-rating-comment'));

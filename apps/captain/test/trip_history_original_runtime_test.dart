@@ -47,7 +47,7 @@ void main(){
     expect(find.text('رحلة #1048'),findsNothing);
     await tapKey(tester,'captain-12-fig-19:2164');
     await waitFor(tester,()=>find.byKey(const ValueKey('screen-30')).evaluate().isNotEmpty);
-    expect(reads,1);expect(find.text('2.3 كم • 3 دقيقة'),findsOneWidget);
+    expect(reads,1);expect(find.text('2.3 كم • 3 دقائق'),findsOneWidget);
     expect(find.text('YER 150'),findsNothing);expect(find.text('YER 1,100'),findsNothing);
     if(withMoney)await waitFor(tester,()=>find.text('1,100 ر.ي').evaluate().isNotEmpty);
     expect(find.text('150 ر.ي'),withMoney?findsOneWidget:findsNothing);

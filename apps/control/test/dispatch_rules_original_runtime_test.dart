@@ -70,7 +70,7 @@ void main() {
     expect(sent, hasLength(2));
     expect(jsonDecode(sent.last.body), {'radiusMeters': 3500, 'offerTimeoutSeconds': 20, 'maxAttempts': 5, 'etaWeightBasisPoints': 5000,
       'distanceWeightBasisPoints': 1500, 'ratingWeightBasisPoints': 1500, 'fairnessWeightBasisPoints': 2000});
-    await tester.tap(find.text('عرض الإعدادات')); await tester.pumpAndSettle();
+    await tester.tap(find.text('متابعة')); await tester.pumpAndSettle();
     await ready(tester, find.text('3.5 كم • 20 ثانية'));
     expect(find.text('وزن 50%'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

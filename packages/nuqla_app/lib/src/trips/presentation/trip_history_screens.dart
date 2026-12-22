@@ -23,6 +23,7 @@ final class TripHistoryScreens extends ScreenFeature {
     this.reports = false,
     this.captainMoney,
     this.onOpened,
+    this.rebook,
   });
 
   final ScreenShell shell;
@@ -38,6 +39,10 @@ final class TripHistoryScreens extends ScreenFeature {
   /// Commission and net of a finished trip; null while they are not read.
   final String Function(String key, String tripId)? captainMoney;
   final void Function(Trip)? onOpened;
+
+  /// Prices a new trip to the place of an earlier one; null while booking is switched off.
+  final Future<void> Function(BuildContext, Address)? rebook;
+  bool _again = false;
 
   bool get _rider => shell.role == 'rider';
   int get _list => _rider ? 26 : 12;
@@ -75,10 +80,7 @@ final class TripHistoryScreens extends ScreenFeature {
       'history-reference' => 'الرحلة ${tripReference(t.referenceNumber)}',
       'history-pickup' => t.pickup.label,
       'history-destination' => t.destination.label,
-      'history-measurement' =>
-        t.actualDistanceMeters == null || t.actualDurationSeconds == null
-            ? 'غير متاح'
-            : '${(t.actualDistanceMeters! / 1000).toStringAsFixed(1)} كم • ${(t.actualDurationSeconds! + 59) ~/ 60} دقيقة',
+      'history-measurement' => measuredText(t),
       'history-fare' => t.finalFare == null ? '—' : moneyText(t.finalFare!),
       'history-commission' || 'history-net' =>
         t.status == 'completed' && captainMoney != null
@@ -125,6 +127,7 @@ final class TripHistoryScreens extends ScreenFeature {
       for (final a in shown)
         if (a.target == null ||
             !_rider && a.target == 27 && reports ||
+            _rider && a.target == 4 && rebook != null ||
             _rider && a.target == 56 && (history.canReceipt || paysOnline && viewed.unpaid() != null) ||
             _rider && a.target == 37 && ratings.eligible(history.selected))
           a,
@@ -168,6 +171,12 @@ final class TripHistoryScreens extends ScreenFeature {
     }
     if (!viewed.fromHistory || screen != _detail) return null;
     if (t == null) return false;
+    if (_rider && t == 4 && rebook != null) {
+      // The new trip starts from the list, so the old one is no longer in view.
+      _again = true;
+      Navigator.of(c).pop();
+      return true;
+    }
     if (_rider && t == 56 && history.canReceipt) {
       final loaded = await history.loadReceipt();
       if (!shell.here(c)) return true;
@@ -177,6 +186,9 @@ final class TripHistoryScreens extends ScreenFeature {
     }
     return true;
   }
+
+  @override
+  bool hasBelow(int screen) => screen == _list && _history?.hasNext == true;
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
@@ -196,6 +208,7 @@ final class TripHistoryScreens extends ScreenFeature {
     final trip = history.selected;
     if (!shell.here(c) || trip == null) return;
     viewed.fromHistory = true;
+    _again = false;
     shell.redraw();
     onOpened?.call(trip);
     try {
@@ -207,5 +220,6 @@ final class TripHistoryScreens extends ScreenFeature {
         shell.redraw();
       }
     }
+    if (_again && c.mounted && shell.here(c)) await rebook!(c, trip.destination);
   }
 }

@@ -81,7 +81,7 @@ void main(){
     await settle(tester,editable('captain-join-name'));
     expect(find.text('صنعاء'),findsNothing);expect(find.text('+967777123456'),findsOneWidget);
     await tapKey(tester,'captain-23-fig-19:2190');
-    expect(find.text('اكتب اسمك الكامل واختر المدينة'),findsOneWidget);expect(sent,isEmpty);
+    expect(find.text('اكتب اسمك الكامل كما في الهوية'),findsOneWidget);expect(sent,isEmpty);
     await tester.enterText(find.byKey(const ValueKey('design-field-captain-join-name')),'كابتن جديد');
     await tapKey(tester,'captain-23-fig-19:2190');
     await settle(tester,find.byKey(const ValueKey('screen-24')));

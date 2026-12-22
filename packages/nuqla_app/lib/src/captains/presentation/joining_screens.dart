@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../documents/document_picker.dart';
+import '../../shared/person_details.dart';
 import '../../shared/yemen_time.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -49,6 +50,7 @@ final class JoiningScreens extends ScreenFeature {
         length: 14,
         digits: true,
         enabled: enabled,
+        hint: 'كما في الهوية',
         keyboard: TextInputType.number,
       ),
       'captain-join-identity' => slotText(original, file(x.identity)),
@@ -60,9 +62,21 @@ final class JoiningScreens extends ScreenFeature {
         length: 4,
         digits: true,
         enabled: enabled,
+        hint: 'مثل 2015',
         keyboard: TextInputType.number,
       ),
-      _ => shell.input(key, original, length: key == 'captain-vehicle-plate' ? 64 : 100, enabled: enabled),
+      _ => shell.input(
+        key,
+        original,
+        length: key == 'captain-vehicle-plate' ? 64 : 100,
+        enabled: enabled,
+        hint: switch (key) {
+          'captain-vehicle-make' => 'مثل تويوتا',
+          'captain-vehicle-model' => 'مثل يارس',
+          'captain-vehicle-plate' => 'كما في الاستمارة',
+          _ => null,
+        },
+      ),
     };
   }
 
@@ -144,8 +158,14 @@ final class JoiningScreens extends ScreenFeature {
       return true;
     }
     if (screen == 23) {
-      if (shell.text('captain-join-name').length < 2 || x.city == null) {
-        shell.notice(c, 'اكتب اسمك الكامل واختر المدينة');
+      final name = shell.text('captain-join-name');
+      // The document carries more than a first name.
+      if (!isPersonName(name) || !name.contains(' ')) {
+        shell.notice(c, x.city == null ? 'اكتب اسمك الكامل واختر المدينة' : 'اكتب اسمك الكامل كما في الهوية');
+        return true;
+      }
+      if (x.city == null) {
+        shell.notice(c, 'اختر المدينة');
         return true;
       }
       if (await x.register(shell.text('captain-join-name'))) {
@@ -157,8 +177,16 @@ final class JoiningScreens extends ScreenFeature {
     }
     if (screen == 24) {
       final number = shell.text('captain-join-number');
-      if (number.length < 8 || x.identity == null || x.license == null) {
-        shell.notice(c, 'اكتب الرقم الوطني وأرفق صورتي الهوية والرخصة');
+      final missing = switch ((number.length >= 8, x.identity != null, x.license != null)) {
+        (false, false, false) => 'اكتب الرقم الوطني وأرفق صورتي الهوية والرخصة',
+        (false, _, _) => 'اكتب الرقم الوطني كاملًا كما في الهوية',
+        (_, false, false) => 'أرفق صورتي الهوية والرخصة',
+        (_, false, _) => 'أرفق صورة الهوية',
+        (_, _, false) => 'أرفق صورة الرخصة',
+        _ => null,
+      };
+      if (missing != null) {
+        shell.notice(c, missing);
         return true;
       }
       if (await x.submitIdentity(number)) {
@@ -200,9 +228,13 @@ final class JoiningScreens extends ScreenFeature {
 
   Future<void> _saveVehicle(BuildContext c) async {
     final x = joining, values = [for (final f in _vehicleFields) shell.text(f)], year = int.tryParse(values[3]);
-    if (values.any((v) => v.isEmpty) || year == null || year < 1980 || year > appClock.now().year + 1) {
-      shell.notice(c, 'أكمل الماركة والموديل ورقم اللوحة وسنة صنع صحيحة');
-      return;
+    if (values.every((v) => v.isEmpty)) return shell.notice(c, 'اكتب بيانات المركبة أولًا');
+    for (final (i, name) in const ['ماركة المركبة', 'موديل المركبة', 'رقم اللوحة'].indexed) {
+      if (values[i].isEmpty) return shell.notice(c, 'اكتب $name');
+    }
+    final newest = appClock.now().year + 1;
+    if (year == null || year < 1980 || year > newest) {
+      return shell.notice(c, 'اكتب سنة الصنع بين 1980 و$newest');
     }
     if (x.categories.isEmpty) {
       shell.notice(c, 'لا توجد فئات مركبات متاحة الآن');

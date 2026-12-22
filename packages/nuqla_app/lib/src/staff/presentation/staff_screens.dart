@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/choice_sheet.dart';
+import '../../shared/person_details.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
@@ -176,8 +177,17 @@ final class StaffScreens extends ScreenFeature {
       return true;
     }
     final name = shell.text('control-staff-name'), email = shell.text('control-staff-email');
-    if (name.length < 2 || !email.contains('@') || x.draftRole == null || x.draftCity == null) {
-      shell.notice(c, 'أكمل الاسم والبريد والدور والمدينة');
+    final missing = !isPersonName(name)
+        ? 'اكتب اسم الموظف بحرفين على الأقل'
+        : !isEmailAddress(email)
+        ? 'أدخل بريدًا صحيحًا مثل name@example.com'
+        : x.draftRole == null
+        ? 'اختر دور الموظف'
+        : x.draftCity == null
+        ? 'اختر مدينة الموظف'
+        : null;
+    if (missing != null) {
+      shell.notice(c, missing);
       return true;
     }
     final created = await x.create(name, email);

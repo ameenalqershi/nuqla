@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -196,15 +195,7 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
     private static string Describe(StaffRoleRecord role,StaffAssignment staff,UserAccount account)=>$"{account.FullName} | {role.Name} | {staff.CityId} | {account.Status}";
     private static StaffRole Wire(StaffRoleRecord r)=>new(r.Id,r.Name,r.Permissions,r.Version,r.Description);
     private static Staff Wire(StaffAssignment a,UserAccount u)=>new(u.Id,u.FullName,a.Email,u.Permissions,u.Status=="active",a.Version,a.Email,a.RoleId,a.CityId);
-    private static string Name(string? value)
-    {
-        var name=value?.Trim();
-        return name is {Length:>=2 and <=100}&&!name.Any(char.IsControl)?name:throw AppFault.Invalid("الاسم يجب أن يكون بين حرفين و100 حرف");
-    }
-    private static string Email(string? value)
-    {
-        var email=value?.Trim().ToLowerInvariant();
-        return email is {Length:>3 and <=254}&&MailAddress.TryCreate(email,out var parsed)&&parsed.Address==email?email:throw AppFault.Invalid("البريد الإلكتروني غير صحيح");
-    }
+    private static string Name(string? value)=>PersonDetails.Name(value);
+    private static string Email(string? value)=>PersonDetails.Email(value?.Trim().ToLowerInvariant());
     private static AppFault Refused()=>new(401,"invalid_credentials","رمز التفعيل غير صحيح أو انتهت صلاحيته");
 }

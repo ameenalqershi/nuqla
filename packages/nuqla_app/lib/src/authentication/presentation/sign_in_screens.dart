@@ -40,6 +40,8 @@ final class SignInScreens extends ScreenFeature {
       digits: true,
       secret: true,
       hint: '••••••',
+      // Rider 12 asks for nothing else.
+      autofocus: shell.role == 'rider',
     ),
     'admin-email' => shell.input(
       key,
@@ -177,10 +179,8 @@ final class SignInScreens extends ScreenFeature {
     }
     _requestedPhone = phone;
     shell.field('otp').clear();
-    if (shell.role == 'rider')
-      shell.go(c, 12, replace: resend);
-    else
-      shell.notice(c, 'أدخل رمز التحقق المرسل');
+    shell.notice(c, 'أدخل الرمز المرسل إلى ${phoneText(phone)}');
+    if (shell.role == 'rider') shell.go(c, 12, replace: resend);
   }
 
   Future<void> _verify(BuildContext c) async {

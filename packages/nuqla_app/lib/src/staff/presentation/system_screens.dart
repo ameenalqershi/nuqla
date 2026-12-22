@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/arabic_count.dart';
 import '../../shared/change_confirmation.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/screen_feature.dart';
@@ -53,15 +54,8 @@ final class SystemScreens extends ScreenFeature {
     );
   }
 
-  static String _minutesText(int m) => m % 60 == 0
-      ? (m == 60
-            ? 'ساعة واحدة'
-            : m == 120
-            ? 'ساعتان'
-            : m ~/ 60 <= 10
-            ? '${m ~/ 60} ساعات'
-            : '${m ~/ 60} ساعة')
-      : '$m دقيقة';
+  static String _minutesText(int m) =>
+      m % 60 == 0 ? countedText(m ~/ 60, 'ساعة') : countedText(m, 'دقيقة');
 
   static const _rows = [
     ('mfa', 'المصادقة الثنائية'),

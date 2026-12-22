@@ -45,7 +45,11 @@ public sealed class ProfileValidationTests
             new { fullName = "Changed", email = "Display Name <other@example.test>" },
             new { fullName = "Changed", email = "other@example.test (comment)" },
             new { fullName = "Changed", emergencyPhone = "+967712345678\n" },
-            new { fullName = "Changed\tName" }
+            new { fullName = "Changed\tName" },
+            new { fullName = "12345" },
+            new { fullName = "Changed", email = "other@host" },
+            // Nobody answers for themselves in an emergency.
+            new { fullName = "Changed", emergencyPhone = initial.Phone }
         ];
         foreach (var body in invalid)
         {

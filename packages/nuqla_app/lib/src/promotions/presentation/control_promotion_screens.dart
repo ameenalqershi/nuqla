@@ -71,6 +71,9 @@ final class ControlPromotionScreens extends ScreenFeature {
 
   /// Three offers at a time.
   @override
+  bool hasBelow(int screen) => screen == 18 && _offset + 3 < desk.offers.length;
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 18) return false;
     if (velocity.abs() < 100) return true;

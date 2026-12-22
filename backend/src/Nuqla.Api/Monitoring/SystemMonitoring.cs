@@ -54,7 +54,8 @@ public static class SystemMonitoring
     }
 }
 
-public sealed class SystemStatusService(NuqlaDbContext db, ServiceHealth health, ConfiguredServices configured, TimeProvider clock)
+public sealed class SystemStatusService(NuqlaDbContext db, ServiceHealth health, ConfiguredServices configured, TimeProvider clock,
+    Nuqla.Application.Payments.IPaymentGateway? gateway = null)
 {
     private const string Permission = "adm-02.systemStatus", PushEvent = "support.notice.push.requested";
     private static readonly TimeSpan WorkerSilence = TimeSpan.FromMinutes(1);
@@ -71,14 +72,22 @@ public sealed class SystemStatusService(NuqlaDbContext db, ServiceHealth health,
         [
             new("booking", booking),
             new("maps", health.Status("maps")),
-            // The cash cycle has no electronic payment provider yet.
-            new("payments", "unavailable"),
+            new("payments", await PaymentsAsync(ct)),
             new("push", configured.Push ? health.Status("push") : "unavailable"),
             new("sms", configured.Sms ? health.Status("sms") : "unavailable"),
         ];
         var running = services.Where(s => s.ServiceName is "booking" or "maps" || s.ServiceName == "push" && configured.Push || s.ServiceName == "sms" && configured.Sms);
         var overall = booking == "unavailable" ? "unavailable" : running.Any(s => s.Status != "healthy") ? "degraded" : "healthy";
         return new(Status: overall, CheckedAt: now, Services: services, PendingJobs: pending, LastIncidentSummary: Describe(health.LastIncident()));
+    }
+
+    /// <summary>Unavailable without a provider that takes new payments, and degraded while some of them are switched off.</summary>
+    private async Task<string> PaymentsAsync(CancellationToken ct)
+    {
+        if (gateway is null) return "unavailable";
+        var off = await db.Set<Nuqla.Domain.Payments.ProviderSwitch>().Where(s => !s.Enabled).Select(s => s.ProviderId).ToListAsync(ct);
+        var open = gateway.Providers.Count(p => !off.Contains(p.Id));
+        return open == 0 ? "unavailable" : open == gateway.Providers.Count ? "healthy" : "degraded";
     }
 
     private static string? Describe(ServiceHealth.Incident? incident)

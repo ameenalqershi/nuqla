@@ -53,17 +53,19 @@ final class CaptainTripScreens extends ScreenFeature {
         secret: true,
         digits: true,
         length: 6,
+        hint: '••••••',
         keyboard: TextInputType.number,
+        autofocus: true,
+        // A scheduled read must not close the keyboard while the code is typed.
         enabled:
             d?.trip?.status == 'arrived' &&
-            d?.busy == false &&
             (d?.unresolved == false || d?.needsOriginalStartCode == true),
       );
     }
     if (key.startsWith('no-show-')) {
       return slotText(original, switch (key) {
         'no-show-title' => 'بلاغ عدم حضور الراكب',
-        'no-show-wait' => 'يتحقق الخادم',
+        'no-show-wait' => 'تُراجع مدة انتظارك',
         'no-show-reason' => 'بلاغ الكابتن',
         'no-show-fee' => 'دون رسوم',
         'no-show-confirm' =>
@@ -85,8 +87,7 @@ final class CaptainTripScreens extends ScreenFeature {
   static String _waitedText(Trip trip) {
     final since = trip.arrivedAt;
     if (since == null || trip.status != 'arrived') return 'مدة الانتظار غير متاحة';
-    final minutes = appClock.now().difference(since).inMinutes;
-    return minutes < 1 ? 'وقت الانتظار أقل من دقيقة' : 'وقت الانتظار $minutes د';
+    return 'وقت الانتظار ${minutesText(appClock.now().difference(since).inMinutes)}';
   }
 
   String _text(String key) {
@@ -96,7 +97,7 @@ final class CaptainTripScreens extends ScreenFeature {
     if (key == 'captain-trip-title')
       return trip == null
           ? 'الرحلة غير متاحة'
-          : d!.error != null
+          : d!.stale
           ? 'تعذر تحديث الرحلة'
           : switch (trip.status) {
               'assigned' || 'arriving' => 'اتجه إلى نقطة الالتقاء',
@@ -119,7 +120,7 @@ final class CaptainTripScreens extends ScreenFeature {
             ? (tracking!.distanceAndEta ?? 'المسار غير متاح')
             : trip.pickupEtaSeconds == null
             ? 'وقت الوصول غير متاح'
-            : '${wholeMinutes(trip.pickupEtaSeconds!)} دقائق',
+            : minutesText(wholeMinutes(trip.pickupEtaSeconds!)),
       'captain-trip-unavailable' => callText?.call() ?? 'الاتصال غير متاح',
       'captain-trip-wait' => _waitedText(trip),
       'captain-trip-remaining' => tracking?.distanceAndEta ?? 'المسار غير متاح',
@@ -128,10 +129,7 @@ final class CaptainTripScreens extends ScreenFeature {
         trip.discount == null
             ? trip.paymentMethod.label
             : '${trip.paymentMethod.label} • خصم ${plainNumber(trip.discount!.minorUnits, 2)} على نقلة',
-      'captain-trip-measurement' =>
-        trip.actualDistanceMeters == null || trip.actualDurationSeconds == null
-            ? '—'
-            : '${kilometersText(trip.actualDistanceMeters!)} • ${wholeMinutes(trip.actualDurationSeconds!)} دقائق',
+      'captain-trip-measurement' => measuredText(trip),
       'captain-trip-state' => switch (trip.status) {
         'assigned' || 'arriving' => 'في الطريق',
         'arrived' => 'انتظار',
@@ -145,7 +143,7 @@ final class CaptainTripScreens extends ScreenFeature {
 
   /// Nobody came: only after arriving, and never beside another open command.
   bool _mayReportNoShow(CaptainDispatchController d) =>
-      reportsNoShow && d.trip?.status == 'arrived' && !d.busy && (!d.unresolved || d.pendingKind == 'noShow');
+      reportsNoShow && d.trip?.status == 'arrived' && (!d.unresolved || !d.busy && d.pendingKind == 'noShow');
 
   @override
   List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) {
@@ -154,7 +152,7 @@ final class CaptainTripScreens extends ScreenFeature {
     if (screen.number == 31) {
       return [
         for (final a in shown)
-          if (a.target == null ? !d.busy && !d.unresolved : _mayReportNoShow(d)) a,
+          if (a.target == null ? !d.unresolved : _mayReportNoShow(d)) a,
       ];
     }
     if (!_screens.contains(screen.number)) return shown;
@@ -187,7 +185,7 @@ final class CaptainTripScreens extends ScreenFeature {
         await _command(c, 'arrive');
       case (4, 31) when _mayReportNoShow(d):
         shell.go(c, 31);
-      case (31, null) when !d.busy && !d.unresolved:
+      case (31, null) when !d.unresolved:
         return false;
       case (31, _):
         if (t == 1 && reportsNoShow && arrived) await _command(c, 'noShow');
@@ -202,15 +200,33 @@ final class CaptainTripScreens extends ScreenFeature {
         await _command(c, 'complete');
       case (7, 28):
         await _command(c, 'cash');
+      case (_, null):
+        shell.notice(c, screen == 7 ? 'أكّد استلام الأجرة أولًا' : 'الرحلة جارية. أكملها لتعود إلى بقية الشاشات');
       default:
         shell.notice(c, 'هذا الإجراء غير متاح');
     }
     return true;
   }
 
+  bool _sending = false;
+
+  /// One press is one command: a second press while the first is on its way is ignored.
+  /// A press during a scheduled read of the trip waits for it and is then sent.
   Future<void> _command(BuildContext c, String action) async {
+    if (_sending) return;
+    _sending = true;
+    try {
+      await _idle();
+      if (c.mounted && shell.here(c)) await _send(c, action);
+    } finally {
+      _sending = false;
+    }
+  }
+
+  Future<void> _idle() => shell.whenIdle(shift.dispatch!, () => shift.dispatch!.busy);
+
+  Future<void> _send(BuildContext c, String action) async {
     final d = shift.dispatch!;
-    if (d.busy) return;
     final code = action == 'start' ? shell.text('trip-start-input') : null;
     if (code != null && (!d.unresolved || d.needsOriginalStartCode) && !RegExp(r'^[0-9]{6}$').hasMatch(code)) {
       shell.notice(c, 'أدخل رمز الرحلة المكوّن من ستة أرقام');
@@ -221,6 +237,9 @@ final class CaptainTripScreens extends ScreenFeature {
       return;
     }
     if (shift.gps != null && action != 'cash' && !d.unresolved && !await _locate(c)) return;
+    // Another read may have started while the position was found.
+    await _idle();
+    if (!c.mounted || !shell.here(c)) return;
     final done = d.unresolved && !d.needsOriginalStartCode ? await d.retry() : await d.transition(action, code: code);
     if (!shell.here(c)) return;
     if (!done) {

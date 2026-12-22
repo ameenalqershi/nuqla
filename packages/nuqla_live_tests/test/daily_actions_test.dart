@@ -51,7 +51,7 @@ void main() {
       await tester.write(phone, 'name', name);
       await tester.write(phone, 'email', 'not an address');
       await tester.touch(phone, save);
-      await tester.see(phone, phone.text('أدخل بريدًا صحيحًا'));
+      await tester.see(phone, phone.containing('أدخل بريدًا صحيحًا'));
       await tester.write(phone, 'email', '${phone.role}@live.test');
       await tester.write(phone, 'emergency', '771234567');
       await tester.touch(phone, save);

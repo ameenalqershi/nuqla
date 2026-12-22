@@ -77,7 +77,7 @@ public sealed class TripCompletionService(NuqlaDbContext db, TimeProvider clock,
         // gives way to the booked estimate rather than trapping the trip.
         var evidence = await authority.ReadCompletionAsync(actor,tripId,expectedVersion,vehicle,ct);
         if (evidence is null)
-            throw new AppFault(409,"state_conflict","قياسات الرحلة أو سياسة الأجرة غير متاحة");
+            throw new AppFault(409,"state_conflict","لا يمكن إنهاء الرحلة هنا. تابع إلى الوجهة وموقعك مفعّل، أو تواصل مع الدعم");
         var tariff = await db.Set<FareTariff>().AsNoTracking().SingleOrDefaultAsync(t =>
             t.Id == trip.TariffId && t.Version == trip.TariffVersion,ct)
             ?? throw new AppFault(409,"state_conflict","تعرفة الرحلة غير متاحة");

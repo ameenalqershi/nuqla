@@ -41,6 +41,7 @@ final class RiderDirectory extends ChangeNotifier {
     await _read(null);
   }
 
+  bool get hasNext => !busy && _next != null;
   Future<void> next() async {
     final from = _cursor, to = _next;
     if (!busy && to != null && await _read(to)) _back.add(from);

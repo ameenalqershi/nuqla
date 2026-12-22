@@ -111,8 +111,12 @@ final class RatingScreens extends ScreenFeature {
       shell.go(c, 9, replace: true);
   }
 
+  /// Everything is ready but the stars.
+  bool get _unstarred => ratings?.trip != null && !ratings!.busy && !ratings!.locked && ratings!.score == 0;
+
   Future<void> _submit(BuildContext c) async {
     final ratings = this.ratings;
+    if (_unstarred && shell.here(c)) return shell.notice(c, 'اختر عدد النجوم أولًا');
     if (ratings == null || !ratings.canSubmit || !shell.here(c)) return;
     final ok = await ratings.submit(shell.text('rating-comment'));
     if (!shell.here(c)) return;
@@ -128,7 +132,7 @@ final class RatingScreens extends ScreenFeature {
       ? shown
       : [
           for (final a in shown)
-            if (a.target == null ? !ratings!.busy : ratings!.canSubmit) a,
+            if (a.target == null ? !ratings!.busy : ratings!.canSubmit || _unstarred) a,
         ];
 
   @override
@@ -154,6 +158,9 @@ final class RatingScreens extends ScreenFeature {
     }
     return screen == 53 && t == 11 || screen == 11 && t == 50 ? false : null;
   }
+
+  @override
+  bool hasBelow(int screen) => shell.role == 'captain' && screen == 50 && ratings?.hasNext == true;
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

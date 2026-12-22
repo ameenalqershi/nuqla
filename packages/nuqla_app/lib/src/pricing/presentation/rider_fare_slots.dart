@@ -1,4 +1,6 @@
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../../shared/money_text.dart';
+import '../../trips/trip_text.dart';
 import '../application/fare_options_controller.dart';
 
 /// The three original Figma selection variants (R04/R05/R06).
@@ -58,11 +60,7 @@ final class RiderFareSlots {
     if (quote == null || quote.amount.currency != 'YER' ||
         quote.amount.minorUnits < 0) return '—';
     final minor = quote.amount.minorUnits - (discount?.minorUnits ?? 0);
-    final whole = minor ~/ 100;
-    final remainder = minor % 100;
-    // Integer formatting avoids rounding or losing minor units.
-    return remainder == 0 ? 'YER $whole'
-        : 'YER $whole.${remainder.toString().padLeft(2, '0')}';
+    return moneyText(Money(minorUnits: minor, currency: 'YER'));
   }
 
   String etaText(int screen) {
@@ -70,7 +68,7 @@ final class RiderFareSlots {
     if (quote == null) return '—';
     final min = (quote.pickupEtaMinSeconds + 59) ~/ 60;
     final max = (quote.pickupEtaMaxSeconds + 59) ~/ 60;
-    final time = min == max ? '$min' : '$min – $max';
-    return '$time دقائق • ${quote.seats} ركاب';
+    final time = min == max ? minutesText(max) : '$min – ${minutesText(max)}';
+    return '$time • ${quote.seats} ركاب';
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/change_confirmation.dart';
+import '../../shared/person_details.dart';
 import '../../shared/phone_number.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -89,7 +90,7 @@ final class ProfileScreens extends ScreenFeature {
     if (!c.mounted || !shell.live(c, epoch)) return false;
     final name = (await askForText(c, 'ما اسمك؟', 'الاسم الذي يراه الكابتن', action: 'متابعة', length: 100))?.trim();
     if (name == null || !c.mounted || !shell.live(c, epoch)) return false;
-    if (name.length < 2) {
+    if (!isPersonName(name)) {
       shell.notice(c, 'اكتب اسمك لإكمال الحجز');
       return false;
     }
@@ -100,20 +101,28 @@ final class ProfileScreens extends ScreenFeature {
 
   Future<void> _save(BuildContext c, int target) async {
     if (profile.busy) return;
-    if (!loaded || profile.profile == null || shell.text('name').length < 2) {
-      shell.notice(c, 'أدخل الاسم بعد تحميل البيانات');
+    if (!loaded || profile.profile == null) {
+      shell.notice(c, 'لم تكتمل قراءة بياناتك. أعد فتح الصفحة');
+      return;
+    }
+    if (!isPersonName(shell.text('name'))) {
+      shell.notice(c, 'اكتب اسمك بحرفين على الأقل');
       return;
     }
     final epoch = shell.epoch;
     final email = shell.text('email');
     final emergency = shell.text('emergency');
-    if (email.isNotEmpty && !email.contains('@')) {
-      shell.notice(c, 'أدخل بريدًا صحيحًا');
+    if (email.isNotEmpty && !isEmailAddress(email)) {
+      shell.notice(c, 'أدخل بريدًا صحيحًا مثل name@example.com');
       return;
     }
     final normalized = emergency.isEmpty ? null : yemenPhone(emergency);
     if (emergency.isNotEmpty && normalized == null) {
       shell.notice(c, 'أدخل رقم طوارئ صحيح');
+      return;
+    }
+    if (normalized != null && normalized == profile.profile!.phone) {
+      shell.notice(c, 'رقم الطوارئ لشخص آخر غيرك');
       return;
     }
     if (await profile.save(shell.text('name'), email.isEmpty ? null : email, normalized) && shell.live(c, epoch)) {

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../authentication/application/auth_controller.dart';
 import 'screen_fields.dart';
 
@@ -79,6 +81,7 @@ final class ScreenShell {
     bool digits = false,
     String? hint,
     bool enabled = true,
+    bool autofocus = false,
     ValueChanged<String>? onChanged,
     VoidCallback? onSearch,
   }) => fields.input(
@@ -90,6 +93,7 @@ final class ScreenShell {
     digits: digits,
     hint: hint,
     enabled: enabled,
+    autofocus: autofocus,
     onChanged: onChanged,
     onSearch: onSearch,
   );
@@ -101,12 +105,46 @@ final class ScreenShell {
   /// The screen still exists and the same person is signed in.
   bool live(BuildContext context, int since) => !disposed && context.mounted && since == epoch;
 
+  Future<void>? _reading;
+
+  /// Marks [read] as one that a timer started and nobody asked for, so a press
+  /// made meanwhile waits for it instead of being refused as busy.
+  Future<void> background(Future<Object?> read) {
+    final Future<void> mine = read.then((_) {}, onError: (_) {});
+    _reading = mine;
+    return mine.whenComplete(() {
+      if (identical(_reading, mine)) _reading = null;
+    });
+  }
+
+  bool get reading => _reading != null;
+
+  /// Ends with the background read, or after a while when the network is slow.
+  Future<void> quiet() async => _reading?.timeout(const Duration(seconds: 5), onTimeout: () {});
+
+  /// Waits for a read that [work] has under way, so what a person does meanwhile
+  /// is not lost. It gives up after a while instead of holding the screen.
+  Future<void> whenIdle(Listenable work, bool Function() busy) async {
+    if (!busy()) return;
+    final idle = Completer<void>();
+    void check() {
+      if (!busy() && !idle.isCompleted) idle.complete();
+    }
+
+    work.addListener(check);
+    try {
+      await idle.future.timeout(const Duration(seconds: 20), onTimeout: () {});
+    } finally {
+      work.removeListener(check);
+    }
+  }
+
   void notice(BuildContext context, String text) {
     if (!context.mounted) return;
     // The newest message matters most, so it never waits for an older one.
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(NoticeBar(text: text));
   }
 
   void go(BuildContext context, int screen, {bool replace = false}) {

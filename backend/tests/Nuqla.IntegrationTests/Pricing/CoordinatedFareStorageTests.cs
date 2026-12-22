@@ -1066,6 +1066,20 @@ public sealed class CoordinatedFareStorageTests
                     Assert.Equal(45,candidate.PickupEtaSeconds);Assert.Equal(700,candidate.PickupDistanceMeters);
                     Assert.True(candidate.Available);Assert.Null(candidate.Rating);Assert.Null(candidates.NextCursor);
                 }
+                // The same captain in another city is hours away and is not offered.
+                async Task Move(double degrees)
+                {
+                    await using var moved=Context();
+                    Assert.Equal(1,await moved.Database.ExecuteSqlAsync(
+                        $"UPDATE geography.captain_locations SET \"Latitude\"=\"Latitude\"+{degrees} WHERE \"CaptainId\"={replacementId}"));
+                }
+                await Move(-1);
+                using(var elsewhere=await Candidates(operatorToken))
+                {
+                    elsewhere.EnsureSuccessStatusCode();
+                    Assert.Empty(wire.Decode<DispatchCandidatePage>(await elsewhere.Content.ReadAsStringAsync()).Items);
+                }
+                await Move(1);
                 using(var exhausted=await Candidates(operatorToken,"?cursor="+replacementId.ToString("N")))
                 {
                     exhausted.EnsureSuccessStatusCode();

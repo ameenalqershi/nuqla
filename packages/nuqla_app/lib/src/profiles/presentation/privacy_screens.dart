@@ -159,16 +159,18 @@ final class PrivacyScreens extends ScreenFeature {
       if (shell.here(c)) shell.notice(c, x.error ?? 'تعذر إرسال الرمز');
       return;
     }
+    String? wrong;
     while (shell.here(c)) {
-      final code = (await askForValue(c, 'الرمز المرسل إلى هاتفك لحذف الحساب', '', code: true))?.trim();
+      final code = (await askForValue(c, 'الرمز المرسل إلى هاتفك لحذف الحساب', '', code: true, error: wrong))?.trim();
       if (code == null || !shell.here(c)) return;
       if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
-        shell.notice(c, 'أدخل الرمز المكون من 6 أرقام');
+        wrong = 'أدخل الرمز المكون من 6 أرقام';
         continue;
       }
       if (!await x.delete(code)) {
-        if (shell.here(c)) shell.notice(c, x.error ?? 'تعذر حذف الحساب');
+        wrong = x.error ?? 'تعذر حذف الحساب';
         if (x.codeSent) continue;
+        if (shell.here(c)) shell.notice(c, wrong);
         return;
       }
       if (c.mounted)
@@ -185,7 +187,7 @@ final class PrivacyScreens extends ScreenFeature {
   }
 
   Future<void> _changePhone(BuildContext c, AccountPrivacy x) async {
-    final typed = await askForText(c, 'رقم الهاتف الجديد', '+967 7XX XXX XXX', action: 'إرسال الرمز', length: 16);
+    final typed = await askForText(c, 'رقم الهاتف الجديد', '+967 7XX XXX XXX', action: 'إرسال الرمز', length: 16, phone: true);
     if (typed == null || !shell.here(c)) return;
     final phone = yemenPhone(typed);
     if (phone == null) {
@@ -196,16 +198,21 @@ final class PrivacyScreens extends ScreenFeature {
       if (shell.here(c)) shell.notice(c, x.error ?? 'تعذر إرسال الرمز');
       return;
     }
+    String? wrong;
     while (shell.here(c) && x.phoneCodeUsable) {
-      final code = await askForValue(c, 'الرمز المرسل إلى \u2066$phone\u2069', '', code: true);
+      final code = await askForValue(c, 'الرمز المرسل إلى \u2066$phone\u2069', '', code: true, error: wrong);
       if (code == null || !shell.here(c)) return;
       final version = profiles.profile.profile?.version;
       if (version == null) return;
       final changed = await x.confirmPhone(code.trim(), version);
       if (changed != null) profiles.profile.replace(changed);
       if (!shell.here(c)) return;
-      shell.notice(c, changed != null ? 'تم تغيير رقمك. استخدمه في الدخول القادم' : x.error ?? 'تعذر تغيير الرقم');
-      if (changed != null) return;
+      if (changed != null) return shell.notice(c, 'تم تغيير رقمك. استخدمه في الدخول القادم');
+      // Shown inside the next question, which would hide a message below it.
+      wrong = x.error ?? 'تعذر تغيير الرقم';
+    }
+    if (wrong != null && shell.here(c)) {
+      shell.notice(c, wrong);
     }
   }
 }

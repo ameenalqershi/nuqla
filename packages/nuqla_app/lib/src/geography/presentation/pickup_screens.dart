@@ -100,7 +100,9 @@ final class PickupScreens extends ScreenFeature {
             ? (_moving
                   ? 'حرّك الخريطة لاختيار النقطة'
                   : device.error ?? (_anchor != null ? 'حرّك الخريطة لاختيار النقطة' : 'تحقق من الموقع الدقيق'))
-            : '${candidate.point.latitude.toStringAsFixed(6)}, ${candidate.point.longitude.toStringAsFixed(6)}',
+            : candidate.formattedAddress == candidate.label
+            ? 'أكّد النقطة للمتابعة'
+            : candidate.formattedAddress,
       'pickup-confirm' =>
         device.busy || _moving
             ? 'جارٍ التحقق'

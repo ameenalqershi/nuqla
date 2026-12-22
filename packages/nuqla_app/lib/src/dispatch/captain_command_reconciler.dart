@@ -169,7 +169,9 @@ final class CaptainCommandReconciler {
     }
     if (!current()) throw StateError('Session changed');
     await commandJournal!.clear(session.actorId);
-    return CommandOutcome(result, refusal == null ? null : errorMessage(refusal));
+    // An offer that is gone is not a failed edit: the next screen says so itself.
+    final gone = offer && result == null && refusal?.problem?.code != 'captain_unavailable';
+    return CommandOutcome(result, refusal == null || gone ? null : errorMessage(refusal));
   }
 
   bool missingTrip(ApiException e) => e.statusCode == 404 && e.problem?.code == 'not_found';

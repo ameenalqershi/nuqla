@@ -55,6 +55,13 @@ final class ControlCaptainsController extends ChangeNotifier {
     if(!canList){if(!_disposed)notifyListeners();return;}
     await _readList(null,_Move.reset);
   }
+  bool get hasNext=>!busy&&canList&&_list.next!=null;
+  /// Reads the shown page again, or the one before it when a decision emptied this one.
+  Future<void> refresh()async{
+    if(busy)return;
+    await _readList(_list.cursor,_Move.stay);
+    if(!busy&&error==null&&_rows.isEmpty)await previous();
+  }
   Future<void> next()async{if(!busy&&_list.next!=null)await _readList(_list.next,_Move.forward);}
   Future<void> previous()async{if(!busy&&_list.back.isNotEmpty)await _readList(_list.back.last,_Move.backward);}
   bool select(Captain row){
@@ -71,6 +78,8 @@ final class ControlCaptainsController extends ChangeNotifier {
     _documents=const [];_files=_Pages();
     if(!busy)await _readDocuments(null,_Move.reset);
   }
+  /// Reads the shown captain's documents again and keeps the old rows until the new ones arrive.
+  Future<void> refreshDocuments()async{if(!busy)await _readDocuments(null,_Move.reset);}
   Future<void> nextDocuments()async{if(!busy&&_files.next!=null)await _readDocuments(_files.next,_Move.forward);}
   Future<void> previousDocuments()async{if(!busy&&_files.back.isNotEmpty)await _readDocuments(_files.back.last,_Move.backward);}
 
@@ -139,7 +148,7 @@ final class ControlCaptainsController extends ChangeNotifier {
   void dispose(){_disposed=true;++_generation;auth.removeListener(_sessionChanged);super.dispose();}
 }
 
-enum _Move{reset,forward,backward}
+enum _Move{reset,forward,backward,stay}
 final class _Pages{
   String? cursor,next;
   final back=<String?>[];

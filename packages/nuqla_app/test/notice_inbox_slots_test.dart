@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/src/shared/yemen_time.dart';
 import 'package:nuqla_app/src/notifications/application/notice_inbox_controller.dart';
 import 'package:nuqla_app/src/notifications/presentation/notice_inbox_slots.dart';
 
@@ -41,7 +42,7 @@ void main() {
     expect(slots.textFor('inbox-rider-1-title'), '');
     await c.load();
     expect(slots.textFor('inbox-rider-1-title'), 'Actual title 0');
-    expect(slots.textFor('inbox-rider-1-time'), '2026-12-14 01:02 UTC');
+    expect(slots.textFor('inbox-rider-1-time'), auditTime(now));
     expect(slots.textFor('inbox-rider-1-unread'), '•');
     expect(slots.textFor('inbox-rider-2-body'), 'Actual body 1');
     expect(slots.textFor('inbox-rider-2-unread'), '');

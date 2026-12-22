@@ -8,6 +8,7 @@ import '../../shared/yemen_time.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
+import '../../trips/trip_text.dart';
 import 'captain_shift.dart';
 
 /// Going online, offline and on a break on the original captain 1, 21, 43 and 47.
@@ -41,7 +42,7 @@ final class DutyScreens extends ScreenFeature {
   }
 
   String _breakText(String key) {
-    if (key == 'break-minutes') return '$_breakMinutes دقيقة';
+    if (key == 'break-minutes') return minutesText(_breakMinutes);
     if (key == 'break-resume') return _breakAutomatic ? 'تلقائي' : 'يدوي';
     final data = _shift.duty?.data, until = data?.breakUntil;
     if (data == null) return _shift.duty?.busy == true ? 'جارٍ التحقق من حالتك' : 'تعذر التحقق من حالة الاستراحة';
@@ -73,7 +74,9 @@ final class DutyScreens extends ScreenFeature {
             ? switch (data.status) { 'pending' => 'الحساب قيد المراجعة', 'rejected' => 'الحساب غير معتمد', _ => 'الحساب موقوف' }
             : data.availability == 'online'
             ? 'أنت متصل'
-            : 'الحالة مؤكدة من الخادم',
+            : data.availability == 'busy'
+            ? 'لديك رحلة جارية'
+            : 'لن تصلك طلبات حتى تبدأ العمل',
       'duty-offers' =>
         _shift.gps != null && !_shift.gps!.fresh
             ? 'تحقق من الموقع لاستقبال الطلبات'
@@ -168,7 +171,7 @@ final class DutyScreens extends ScreenFeature {
     if (_shift.duty!.busy || _shift.changing) return;
     switch (id) {
       case 'break-minutes':
-        final minutes = await chooseFrom<int>(c, 'مدة الاستراحة', [for (final m in _breakLengths) (m, '$m دقيقة')]);
+        final minutes = await chooseFrom<int>(c, 'مدة الاستراحة', [for (final m in _breakLengths) (m, minutesText(m))]);
         if (minutes == null || shell.disposed) return;
         _breakMinutes = minutes;
         shell.redraw();

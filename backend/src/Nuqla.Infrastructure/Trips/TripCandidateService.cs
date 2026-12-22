@@ -9,6 +9,7 @@ using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Authorization;
+using Nuqla.Infrastructure.Geography;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Trips;
@@ -21,6 +22,8 @@ public sealed class TripCandidateService(NuqlaDbContext db,TimeProvider clock,
     TripReassignmentPolicy policy,DispatchBatchPolicy dispatch,FleetDispatchService fleet,IFleetGeography geography)
 {
     private const string Permission="dsp-01.listDispatchCandidates";
+    /// <summary>The widest search the dispatch rules allow. A captain beyond it is in another city.</summary>
+    private const double FarthestMeters=50_000;
 
     public async Task<DispatchCandidatePage> ListAsync(AuthenticatedActor actor,Guid id,string? cursor,
         int limit,CancellationToken ct)
@@ -53,12 +56,15 @@ public sealed class TripCandidateService(NuqlaDbContext db,TimeProvider clock,
             throw Conflict();
         var page=await fleet.FindCandidatesWithEvidenceAsync(new EfUnitOfWork(db),trip.CategoryId,trip.Passengers,
             after,dispatch.Issuance.ScanLimit,dispatch.Issuance.PresenceLimit,ct);
+        var scanned=page.Candidates.Select(c=>c.CaptainId).ToArray();
+        var near=(await db.Set<CaptainLocationRow>().AsNoTracking().Where(l=>scanned.Contains(l.CaptainId)).ToListAsync(ct))
+            .Where(l=>trip.PickupPoint.DistanceMetersTo(new(l.Latitude,l.Longitude))<=FarthestMeters).Select(l=>l.CaptainId).ToHashSet();
         var estimates=new List<PickupEstimate>();
         Guid? next=page.NextCursor;
         for(var i=0;i<page.Candidates.Count;i++)
         {
             var captain=page.Candidates[i].CaptainId;
-            if(excluded.Contains(captain))continue;
+            if(excluded.Contains(captain)||!near.Contains(captain))continue;
             if(estimates.Count==limit)
             {
                 // Resume after the last scanned row; the next eligible captain

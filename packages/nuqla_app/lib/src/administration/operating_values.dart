@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../shared/arabic_count.dart';
 import '../shared/change_confirmation.dart';
 import '../shared/money_text.dart';
 import '../shared/choice_sheet.dart';
@@ -59,11 +60,14 @@ String? operatingNote(String key) => switch (key) {
 String _shown(num value) => '$value'.replaceFirst(RegExp(r'\.0$'), '');
 String operatingText(String key, String value) {
   final list = value.split(':').map(int.tryParse).toList();
-  if (_numbers[key] case final n? when list.first != null) return '${_shown(list.first! / n.scale)} ${n.unit}';
+  if (_numbers[key] case final n? when list.first != null) {
+    final whole = list.first! % n.scale == 0;
+    return whole ? countedText(list.first! ~/ n.scale, n.unit) : '${_shown(list.first! / n.scale)} ${n.unit}';
+  }
   try {
     switch (key) {
       case 'payment.limits': return 'من ${list[0]! ~/ 100} إلى ${list[1]! ~/ 100} ر.ي';
-      case 'captain.levels': return [for (var i = 0; i < 3; i++) '${_tiers[i]}: ${list[i * 2]} رحلة وتقييم ${_shown(list[i * 2 + 1]! / 100)}'].join(' • ');
+      case 'captain.levels': return [for (var i = 0; i < 3; i++) '${_tiers[i]}: ${countedText(list[i * 2]!, 'رحلة')} وتقييم ${_shown(list[i * 2 + 1]! / 100)}'].join(' • ');
       case 'service.cities': return [for (final c in _cities(value)) c.enabled ? c.name : '${c.name} (موقوفة)'].join('، ');
       case 'app.android_url' || 'app.apple_url': return value.isEmpty ? 'غير مضاف' : '⁦$value⁩';
     }

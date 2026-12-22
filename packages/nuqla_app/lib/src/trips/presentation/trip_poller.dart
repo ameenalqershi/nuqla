@@ -85,11 +85,13 @@ final class TripPoller extends ScreenFeature {
     final epoch = _epoch;
     _polling = true;
     try {
-      await poll(
+      final read = poll(
         c,
         screen,
         () => foreground.active && epoch == _epoch && shell.here(c) && identical(shell.auth.session, session),
       );
+      unawaited(shell.background(read));
+      await read;
     } finally {
       _polling = false;
     }

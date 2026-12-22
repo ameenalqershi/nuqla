@@ -65,7 +65,7 @@ void main() {
       start: 44, home: 8, dependencies: deps));
     await _until(tester, () => find.text('120 ر.ي').evaluate().isNotEmpty);
     expect(find.byKey(const ValueKey('screen-8')), findsOneWidget);
-    expect(find.text('2026-12-15 — 2026-12-16'), findsOneWidget);
+    expect(find.text('15 ديسمبر — 16 ديسمبر'), findsOneWidget);
     expect(find.text('3:10'), findsOneWidget);
     expect(find.text('YER 86,400'), findsNothing);
     expect(find.text('↑ 12% عن الأسبوع الماضي'), findsNothing);

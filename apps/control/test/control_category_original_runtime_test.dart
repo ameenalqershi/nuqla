@@ -47,9 +47,9 @@ void main() {
     await tester.pumpWidget(NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 11, dependencies: deps));
     await ready(tester, screen(11));
     await ready(tester, find.text('فئة 1'));
-    await ready(tester, find.text('5 مركبة'));
-    expect(find.text('9 مركبة'), findsOneWidget);
-    expect(find.text('2 مركبة'), findsOneWidget);
+    await ready(tester, find.text('5 مركبات'));
+    expect(find.text('9 مركبات'), findsOneWidget);
+    expect(find.text('مركبتان'), findsOneWidget);
     expect(find.text('العدد غير متاح'), findsOneWidget);
     await tapKey(tester, 'control-11-fig-32:2832'); await ready(tester, screen(59));
   }

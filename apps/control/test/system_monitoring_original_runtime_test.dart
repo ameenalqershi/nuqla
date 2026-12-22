@@ -56,7 +56,7 @@ void main() {
     await open(tester, ['adm-02.systemStatus']);
     await tapKey(tester, 'control-25-fig-19:2366'); await ready(tester, screen(47));
     await ready(tester, find.text('متعثرة جزئيًا'));
-    for (final text in ['متاحة', 'غير مفعّل بعد', 'رسائل التحقق متاحة • إشعارات الهاتف متوقفة', '7 مهمة منتظرة', 'خدمة المواقع • 17/12 05:03 • ما زالت متعثرة']) {
+    for (final text in ['متاحة', 'غير مفعّل بعد', 'رسائل التحقق متاحة • إشعارات الهاتف متوقفة', 'بانتظار التنفيذ: 7 مهام', 'خدمة المواقع • 17/12 05:03 • ما زالت متعثرة']) {
       expect(find.text(text), findsOneWidget);
     }
     expect(find.text('24 مهمة'), findsNothing);

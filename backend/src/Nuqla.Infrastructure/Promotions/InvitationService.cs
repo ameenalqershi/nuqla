@@ -25,7 +25,12 @@ public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipa
         await using (var tx = await new EfUnitOfWork(db).BeginAsync(EngagementRepository.LockKey, ct))
         {
             if (await db.Set<TripLifecycle>().AnyAsync(t => t.RiderId == actor.Id && t.Status == TripLifecycleStatus.Completed, ct))
+            {
+                // A code that is nobody's stays unknown, whoever typed it.
+                var code = input.Code.Trim().ToUpperInvariant();
+                if (!await db.Set<ReferralProfile>().AnyAsync(p => p.Code == code, ct)) throw AppFault.Missing();
                 throw new AppFault(409, "state_conflict", "رمز الدعوة لمن لم يكمل رحلته الأولى بعد");
+            }
             await attribution.AttributeAsync(actor.Id, input.Code, ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);

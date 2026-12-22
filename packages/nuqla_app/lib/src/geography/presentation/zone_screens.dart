@@ -118,6 +118,9 @@ final class ZoneScreens extends ScreenFeature {
 
   /// Three zones at a time.
   @override
+  bool hasBelow(int screen) => screen == 12 && _offset + 3 < _entries.length;
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 12) return false;
     if (velocity.abs() < 100) return true;

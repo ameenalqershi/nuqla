@@ -27,7 +27,7 @@ void main(){
       documentKindLabels:const {'id':'الهوية الشخصية','license':'رخصة القيادة'},
       baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession(session),
       transport:MockClient((r)async{
-        expect(r.method,'GET');
+        if(r.method!='GET')throw StateError('Unexpected method ${r.method}');
         if(!r.url.path.startsWith('/api/v1/captains'))throw StateError('Unexpected request ${r.url.path}');
         reads.add(r.url);return reply(r);
       }));
@@ -61,6 +61,7 @@ void main(){
     expect(find.text('في رحلة • بدون تقييم'),findsOneWidget);
     expect(find.text('غير متصل'),findsOneWidget);
     expect(find.text('سامي علي'),findsNothing);
+    await ready(tester,find.text('اسحب لأعلى لعرض المزيد'));
     await swipeNext(tester);
     await ready(tester,find.text('كابتن رقم 5'));
     expect(reads.last.queryParameters['cursor'],id(4).replaceAll('-',''));
@@ -103,6 +104,31 @@ void main(){
       expect(find.byKey(const ValueKey('screen-8')),findsOneWidget);
     }
     expect(reads,hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a slow drag turns the page too, and a decided captain leaves the list on the way back',(tester)async{
+    var decided=false;
+    reply=(r)async=>r.url.path.endsWith('/documents')?jsonResponse(const DocumentPage(items:[]).toJson()):
+      jsonResponse(r.url.queryParameters['cursor']==null?
+        CaptainPage(items:[captain(1,status:'pending',availability:'offline',vehicle:false)],nextCursor:id(1).replaceAll('-','')).toJson():
+        CaptainPage(items:[if(!decided)captain(2,status:'pending',availability:'offline',vehicle:false)]).toJson());
+    await open(tester);
+    await tapKey(tester,'control-06-fig-32:2822');
+    await ready(tester,find.text('كابتن رقم 1'));
+    final finger=await tester.startGesture(const Offset(195,600));
+    for(var i=1;i<=10;i++){await finger.moveBy(const Offset(0,-20),timeStamp:Duration(milliseconds:400*i));await tester.pump();}
+    await finger.up(timeStamp:const Duration(milliseconds:4400));
+    await ready(tester,find.text('كابتن رقم 2'));
+    await tapKey(tester,'control-68-fig-32:2948');
+    await ready(tester,find.byKey(const ValueKey('screen-8')));
+    decided=true;
+    Navigator.of(tester.element(find.byKey(const ValueKey('screen-8')))).pop();
+    await tester.pumpAndSettle();
+    // Nobody is left on the second page, so the first one is shown again.
+    await ready(tester,find.text('كابتن رقم 1'));
+    expect(find.text('كابتن رقم 2'),findsNothing);
+    expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -184,7 +184,7 @@ class CaptainScreen38 extends StatelessWidget {
                   width: 326,
                   height: 44,
                   child: DesignText(
-                    "offer-unavailable", "تم إسناد الطلب إلى كابتن آخر. ابق متاحاً لتلقي الطلبات الجديدة.",
+                    "offer-gone", "تم إسناد الطلب إلى كابتن آخر. ابق متاحاً لتلقي الطلبات الجديدة.",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.center,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

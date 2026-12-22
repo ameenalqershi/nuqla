@@ -4,6 +4,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../pricing/application/pricing_edit_controller.dart' show pricingDay;
 import '../../proposals/proposal_controller.dart';
+import '../../shared/arabic_count.dart';
 import '../../shared/change_confirmation.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shared/numbers.dart';
@@ -63,12 +64,12 @@ final class CategoryScreens extends ScreenFeature {
     if (key == 'category-expired-count' || key.startsWith('category-count-')) {
       final summary = fleet.vehicles;
       if (summary == null) return 'العدد غير متاح';
-      if (key == 'category-expired-count') return '${summary.expiredDocumentVehicles} مركبة';
+      if (key == 'category-expired-count') return countedText(summary.expiredDocumentVehicles, 'مركبة');
       final category = categories.at(int.parse(key.split('-').last));
       final row = category == null
           ? null
           : summary.categories.where((x) => x.categoryId.toLowerCase() == category.id.toLowerCase()).firstOrNull;
-      return row == null ? 'العدد غير متاح' : '${row.vehicleCount} مركبة';
+      return row == null ? 'العدد غير متاح' : countedText(row.vehicleCount, 'مركبة');
     }
     if (key.startsWith('category-name-')) {
       final i = int.parse(key.split('-').last);
@@ -116,6 +117,11 @@ final class CategoryScreens extends ScreenFeature {
     } else if (screen != 59 && screen != 49) {
       categories.reset();
     }
+  }
+
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 11) enter(context, screen);
   }
 
   @override

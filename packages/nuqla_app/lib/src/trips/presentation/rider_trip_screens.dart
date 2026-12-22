@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
 import '../../shell/screen_feature.dart';
@@ -24,6 +25,7 @@ final class RiderTripScreens extends ScreenFeature {
     this.tracking,
     this.contactText,
     this.safety = false,
+    this.rebook,
   });
 
   final ScreenShell shell;
@@ -38,6 +40,9 @@ final class RiderTripScreens extends ScreenFeature {
 
   /// The safety screens open from the journey.
   final bool safety;
+
+  /// Prices a new trip to the place of a finished one; null while booking is switched off.
+  final Future<void> Function(BuildContext, Address)? rebook;
 
   static const _screens = {32, 33, 34, 35, 36, 9, 50};
 
@@ -80,16 +85,16 @@ final class RiderTripScreens extends ScreenFeature {
             ? (tracking!.eta ?? 'الموقع أو المسار غير متاح')
             : trip.pickupEtaSeconds == null
             ? 'وقت الوصول غير متاح'
-            : '${(trip.pickupEtaSeconds! + 59) ~/ 60} دقائق',
+            : minutesText(wholeMinutes(trip.pickupEtaSeconds!)),
       'trip-dropoff-eta' =>
         tracking != null
             ? (tracking!.eta ?? 'الموقع أو المسار غير متاح')
             : trip.dropoffEtaSeconds == null
             ? 'وقت الوصول غير متاح'
-            : '${(trip.dropoffEtaSeconds! + 59) ~/ 60} دقائق',
-      'trip-date' => trip.bookedAt.toLocal().toString().split('.').first,
+            : minutesText(wholeMinutes(trip.dropoffEtaSeconds!)),
+      'trip-date' => tripDateText(trip.bookedAt),
       'trip-total' => viewed.fromHistory && trip.finalFare == null ? '—' : moneyText(tripDue(trip)),
-      'trip-info' => viewed.fromHistory ? 'عرض سجل الرحلة' : booking!.error ?? 'حدّث الحالة للتحقق من الرحلة',
+      'trip-info' => viewed.fromHistory ? 'عرض سجل الرحلة' : booking!.error ?? (trip.status == 'searching' ? 'نبحث عن أقرب كابتن مناسب لرحلتك' : 'وجدنا كابتنًا لرحلتك'),
       'trip-unavailable-action' => contactText?.call() ?? 'الخدمة غير متاحة',
       _ => '—',
     };
@@ -116,6 +121,7 @@ final class RiderTripScreens extends ScreenFeature {
           for (final a in shown)
             if (a.target == null ||
                 a.target == 56 && trip.status == 'completed' ||
+                a.target == 4 && rebook != null && endedTripStatuses.contains(trip.status) ||
                 a.target == 37 && ratings.eligible(trip))
               a,
         ];
@@ -142,7 +148,14 @@ final class RiderTripScreens extends ScreenFeature {
   @override
   void enter(BuildContext context, int screen) {
     if (screen == 2) unawaited(journey.recovery.clear(context));
-    if (screen == 35) unawaited(journey.booking?.loadCode());
+    if (screen == 35) unawaited(_loadCode(context));
+  }
+
+  Future<void> _loadCode(BuildContext c) async {
+    final booking = journey.booking;
+    if (booking == null) return;
+    await shell.whenIdle(booking, () => booking.busy);
+    if (c.mounted && shell.here(c)) await booking.loadCode();
   }
 
   @override
@@ -164,6 +177,8 @@ final class RiderTripScreens extends ScreenFeature {
       final loaded = await booking.loadReceipt();
       if (!shell.here(c)) return true;
       loaded ? shell.go(c, 56) : shell.notice(c, booking.error ?? 'الإيصال غير متاح');
+    } else if (screen == 9 && t == 4 && rebook != null && endedTripStatuses.contains(status)) {
+      await rebook!(c, booking.trip!.destination);
     } else if (screen == 34 && t == 35 && status == 'arrived') {
       shell.go(c, 35);
     } else if (screen == 35 && t == null) {

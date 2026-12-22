@@ -9,10 +9,13 @@ import '../audit_log_controller.dart';
 
 /// Who changed what, on the original control 24 and 75.
 final class AuditScreens extends ScreenFeature {
-  AuditScreens(this.shell, this.audit);
+  AuditScreens(this.shell, this.audit, {this.words = const {}});
 
   final ScreenShell shell;
   final AuditLogController audit;
+
+  /// The reasons and document names this deployment uses.
+  final Map<String, String> words;
 
   static const _rows = {
     'control-24-fig-32:2870': 0,
@@ -32,8 +35,8 @@ final class AuditScreens extends ScreenFeature {
       return switch (key) {
         'control-audit-detail-action' => auditTitle(d.event),
         'control-audit-detail-actor' => d.actorDisplayName,
-        'control-audit-detail-before' => auditValue(d.event.action, d.previousValue),
-        'control-audit-detail-after' => auditValue(d.event.action, d.newValue),
+        'control-audit-detail-before' => auditValue(d.event.action, d.previousValue, words),
+        'control-audit-detail-after' => auditValue(d.event.action, d.newValue, words),
         _ => auditTime(d.event.occurredAt),
       };
     }
@@ -73,6 +76,9 @@ final class AuditScreens extends ScreenFeature {
   }
 
   @override
+  bool hasBelow(int screen) => screen == 24 && audit.hasNext;
+
+  @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 24) return false;
     if (velocity.abs() >= 100) await _read(c, velocity < 0 ? audit.next : audit.previous);
@@ -97,6 +103,8 @@ final class AuditScreens extends ScreenFeature {
     return true;
   }
 
+  String _full(AuditDetail d, String? value) => value == null ? '—' : auditWords(d.event.action, value, words);
+
   Future<void> _showValues(BuildContext c, AuditDetail d) => showDialog<void>(
     context: c,
     builder: (dialog) => Directionality(
@@ -104,7 +112,7 @@ final class AuditScreens extends ScreenFeature {
       child: AlertDialog(
         scrollable: true,
         title: Text(auditTitle(d.event)),
-        content: SelectableText('قبل:\n${d.previousValue ?? '—'}\n\nبعد:\n${d.newValue ?? '—'}'),
+        content: SelectableText('قبل:\n${_full(d, d.previousValue)}\n\nبعد:\n${_full(d, d.newValue)}'),
         actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إغلاق'))],
       ),
     ),

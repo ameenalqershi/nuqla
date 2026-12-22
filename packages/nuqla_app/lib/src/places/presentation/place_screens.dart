@@ -10,11 +10,17 @@ import '../application/places_controller.dart';
 
 /// Saved places on the original rider 2, 3 and 21, and their editors 14 to 16.
 final class PlaceScreens extends ScreenFeature {
-  PlaceScreens(this.shell, this.places, this.draft);
+  PlaceScreens(this.shell, this.places, this.draft, {this.onDestination});
 
   final ScreenShell shell;
   final PlacesController places;
   final PlaceDraft draft;
+
+  /// Prices the trip to a saved place. Null when this app books no trips.
+  final Future<void> Function(BuildContext, Address)? onDestination;
+
+  /// The list was opened to answer «where to», not to change the places.
+  bool _choosing = false;
   bool _loaded = false;
   int _offset = 0;
 
@@ -73,6 +79,9 @@ final class PlaceScreens extends ScreenFeature {
   }
 
   @override
+  bool hasBelow(int screen) => screen == 21 && (_offset + 2 < places.items.length || places.nextCursor != null);
+
+  @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 21) return false;
     if (velocity.abs() < 100) return true;
@@ -89,9 +98,17 @@ final class PlaceScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final t = action.target;
+    if (t == 21) {
+      _choosing = screen == 3;
+      return null;
+    }
     if (screen == 21 && action.id.startsWith('design-saved-')) {
       final place = _saved(int.parse(action.id.split('-').last));
-      if (place != null)
+      if (place != null && _choosing && draft.active)
+        _useAddress(c, place.address);
+      else if (place != null && _choosing && onDestination != null)
+        await onDestination!(c, place.address);
+      else if (place != null)
         _edit(c, switch (place.kind) {
           'home' => 14,
           'work' => 15,
@@ -121,6 +138,15 @@ final class PlaceScreens extends ScreenFeature {
       }
     }
     if (!_editors.contains(t)) return null;
+    // Home and work take the rider there; the list of saved places changes them.
+    if ((screen == 2 || screen == 3) && t != 16 && onDestination != null) {
+      await shell.whenIdle(places, () => places.busy);
+      if (!c.mounted || !shell.here(c)) return true;
+      if (_ofKind(t == 14 ? 'home' : 'work') case final place?) {
+        await onDestination!(c, place.address);
+        return true;
+      }
+    }
     _edit(c, t!, t == 16 ? null : _ofKind(t == 14 ? 'home' : 'work'));
     return true;
   }
@@ -132,7 +158,11 @@ final class PlaceScreens extends ScreenFeature {
       shell.notice(c, 'لا يوجد عنوان محفوظ');
       return;
     }
-    draft.address = place.address;
+    _useAddress(c, place.address);
+  }
+
+  void _useAddress(BuildContext c, Address address) {
+    draft.address = address;
     shell.redraw();
     Navigator.of(c).popUntil((r) => r.settings.name == '/screen/${draft.editor}' || r.isFirst);
   }

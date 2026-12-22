@@ -184,7 +184,7 @@ void main() {
     expect(find.text('123.45 ر.ي'), findsOneWidget);
     expect(find.text('+2.50%'), findsOneWidget);
     expect(find.text('-1.25%'), findsOneWidget);
-    expect(find.text('2 تنبيهات تحتاج إجراء'), findsOneWidget);
+    expect(find.text('تنبيهان يحتاجان إجراء'), findsOneWidget);
     expect(find.text('4 قيد المراجعة'), findsOneWidget);
     expect(find.text('1,284'), findsNothing);
     expect(find.text('الأداء — غير متاح'), findsOneWidget);

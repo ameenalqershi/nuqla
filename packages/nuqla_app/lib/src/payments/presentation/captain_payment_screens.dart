@@ -110,6 +110,9 @@ final class CaptainPaymentScreens extends ScreenFeature {
 
   /// Three requests at a time, newest first.
   @override
+  bool hasBelow(int screen) => screen == 51 && (_offset + 3 < desk.rows.length || desk.next != null);
+
+  @override
   bool swipe(BuildContext c, int screen, double velocity) {
     if (screen != 51) return false;
     if (velocity.abs() < 100 || desk.busy) return true;

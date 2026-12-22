@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/arabic_count.dart';
 import '../../shared/yemen_time.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -57,7 +58,7 @@ final class ForecastScreens extends ScreenFeature {
             ? waiting
             : f.recommendedCaptainCount == 0
             ? 'لا رحلات سابقة كافية للتوقع'
-            : 'تحتاج الذروة إلى ${f.recommendedCaptainCount} كابتن',
+            : 'تحتاج الذروة إلى ${countedText(f.recommendedCaptainCount, 'كابتن')}',
       _ when f == null => key == 'forecast-name-0' ? waiting : '',
       _ when zone == null => '',
       _ when key.startsWith('forecast-name-') => zone.zoneName,

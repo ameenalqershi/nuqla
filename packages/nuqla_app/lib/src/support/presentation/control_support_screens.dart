@@ -43,10 +43,19 @@ final class ControlSupportScreens extends SupportScreens {
     if (screen == 19) unawaited(_load(context));
   }
 
+  /// The ticket on the screens above may just have been closed.
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 19) unawaited(desk.countClosed());
+  }
+
   Future<void> _load(BuildContext c) async {
     await desk.load(of: handoff.takeTickets()?.rider);
     if (desk.error != null && shell.here(c)) shell.notice(c, desk.error!);
   }
+
+  @override
+  bool hasBelow(int screen) => screen == 19 && desk.hasBelow(rowCount);
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
@@ -113,6 +122,7 @@ final class ControlSupportScreens extends SupportScreens {
   }
 
   Future<void> _chooseStaff(BuildContext c) async {
+    if (desk.editStatus == 'closed') return shell.notice(c, 'التذكرة المغلقة تبقى لمسؤولها الحالي');
     final people = await desk.colleagues();
     if (!shell.here(c)) return;
     final person = await chooseFrom(c, 'المسؤول', [for (final p in people) (p, p.$2)]);

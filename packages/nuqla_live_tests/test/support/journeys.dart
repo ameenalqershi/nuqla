@@ -125,7 +125,7 @@ extension Journeys on WidgetTester {
   Future<void> captainGoesOnline(Phone captain) async {
     await touch(captain, 'captain-53-fig-32:2676');
     await seeScreen(captain, 21);
-    await see(captain, captain.text('الحالة مؤكدة من الخادم'));
+    await see(captain, captain.text('لن تصلك طلبات حتى تبدأ العمل'));
     await touch(captain, 'captain-21-fig-19:2120');
     await seeScreen(captain, 1);
     await see(captain, captain.text('أنت متصل'));

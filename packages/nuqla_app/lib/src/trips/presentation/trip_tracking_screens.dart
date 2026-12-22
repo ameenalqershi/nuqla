@@ -61,11 +61,11 @@ final class TripTrackingScreens extends ScreenFeature {
         const ['assigned', 'arriving', 'arrived', 'inProgress'].contains(trip!.status);
   }
 
-  String? get eta => _verified == null ? null : '${wholeMinutes(_verified!.remainingSeconds)} دقائق';
+  String? get eta => _verified == null ? null : minutesText(wholeMinutes(_verified!.remainingSeconds));
 
   String? get distanceAndEta => _verified == null
       ? null
-      : '${kilometersText(_verified!.remainingDistanceMeters)} • ${wholeMinutes(_verified!.remainingSeconds)} دقائق';
+      : '${kilometersText(_verified!.remainingDistanceMeters)} • ${minutesText(wholeMinutes(_verified!.remainingSeconds))}';
 
   /// The label of the map, with the exact position for a screen reader.
   Widget describe(Text original, String label) {

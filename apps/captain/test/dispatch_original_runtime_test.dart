@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,7 @@ class DispatchFixture {
   /// Set before [start]: the phone's position, and the interval that comes with it.
   FakeGps? gps;
   int positions=0;
+  Trip? current;
   late final deps=AppDependencies(role:'captain',enableCashCycle:true,enableSafety:callsEnabled,dial:(phone)async{dialled.add(phone);return true;},enableTripRatings:ratingsEnabled,
     captainLocationSource:gps,captainLocationPolicy:gps==null?null:policy,
     tripPollInterval:gps==null?null:const Duration(seconds:5),enableTripRecovery:gps!=null,
@@ -105,7 +107,7 @@ class DispatchFixture {
           acceptKeys.add(r.headers['idempotency-key']!);
           if(loseAccept&&acceptKeys.length==1)return http.Response('lost response',503);
           assigned=true;
-          return jsonResponse(trip('assigned',2).toJson());
+          return jsonResponse((current=trip('assigned',2)).toJson());
         case '/api/v1/trips/$tripId/actions':
           final action=TripAction.fromJson(jsonDecode(r.body) as Map<String,dynamic>);
           actions.add(action.action);
@@ -113,7 +115,7 @@ class DispatchFixture {
           switch(action.action) {
             case 'arrive':
               expect(r.headers['if-match'],'"2"');
-              return jsonResponse(trip('arrived',3).toJson());
+              return jsonResponse((current=trip('arrived',3)).toJson());
             case 'start':
               expect(r.headers['if-match'],'"3"');
               if(action.startCode=='111111') {
@@ -121,12 +123,14 @@ class DispatchFixture {
                 return problem('start_code_invalid','رمز غير صحيح',409);
               }
               expect(action.startCode,'628194');
-              return jsonResponse(trip('inProgress',4).toJson());
+              return jsonResponse((current=trip('inProgress',4)).toJson());
             case 'complete':
               expect(r.headers['if-match'],'"4"');
               return jsonResponse(trip('completed',5).toJson());
           }
           throw StateError('Unexpected transition');
+        case '/api/v1/trips/$tripId':
+          return jsonResponse(current!.toJson());
         case '/api/v1/trips/$tripId/contact':
           expect(jsonDecode(r.body),{'party':'rider'});
           return jsonResponse(ContactSession(contactUri:'tel:+967770000001',expiresAt:now).toJson());
@@ -272,6 +276,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a second press while the position is read sends nothing and reports no failure',(tester) async {
+    final gps=FakeGps()..permitted=true;
+    final f=DispatchFixture()..gps=gps..loseAccept=false;
+    await f.start(tester);
+    Future<void> pause([int count=12]) async {
+      for(var i=0;i<count;i++) {
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:5)));
+        await tester.pump(const Duration(milliseconds:100));
+      }
+    }
+    for(var i=0;i<20&&find.byKey(const ValueKey('screen-2')).evaluate().isEmpty;i++) {await pause(5);}
+    await tester.tap(find.byKey(const ValueKey('captain-02-fig-19:2128')));await pause();
+    await tester.tap(find.byKey(const ValueKey('captain-03-fig-19:2132')));await pause();
+    await tester.tap(find.byKey(const ValueKey('captain-04-fig-19:2134')));await pause();
+    await tester.enterText(find.byKey(const ValueKey('design-field-trip-start-input')),'628194');
+    final waiting=gps.deferred=Completer<LocationUpdate>(),start=find.byKey(const ValueKey('captain-05-fig-19:2136'));
+    await tester.tap(start);await pause(3);
+    await tester.tap(start,warnIfMissed:false);await pause(3);
+    gps.deferred=null;waiting.complete(gps.observation());
+    await pause(20);
+    expect(find.byKey(const ValueKey('screen-6')),findsOneWidget);
+    expect(find.text('تعذر تأكيد العملية'),findsNothing);
+    expect(f.actions,['arrive','start']);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('original 03 calls the rider of the running trip',(tester) async {
     final f=DispatchFixture()..callsEnabled=true;
     await f.start(tester);
@@ -302,7 +333,8 @@ void main() {
     expect(f.ratingKeys,isEmpty);expect(f.collected,isFalse);
     await tapKey(tester,'captain-07-fig-19:2140');
     expect(f.collected,isTrue);expect(find.byKey(const ValueKey('screen-28')),findsOneWidget);
-    expect(find.byKey(const ValueKey('captain-28-fig-19:2142')),findsNothing);
+    await tapKey(tester,'captain-28-fig-19:2142');
+    expect(find.text('اختر عدد النجوم أولًا'),findsOneWidget);expect(f.ratingKeys,isEmpty);
     await tapKey(tester,'rating-star-3');
     await tapKey(tester,'captain-28-fig-19:2142');
     expect(f.ratingKeys,hasLength(1));

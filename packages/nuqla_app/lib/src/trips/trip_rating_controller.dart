@@ -86,6 +86,7 @@ final class TripRatingController extends ChangeNotifier {
     ++_listGeneration;listBusy=false;_cursor=null;_next=null;_back.clear();
     await _page(null);
   }
+  bool get hasNext=>!listBusy&&_next!=null;
   Future<void> next()async{
     if(listBusy||_next==null)return;
     final old=_cursor;await _page(_next,push:true,previous:old);

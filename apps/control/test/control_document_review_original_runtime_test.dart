@@ -23,9 +23,9 @@ void main(){
   late int opens;
   var loseReply=false,paged=false;
   Vehicle? vehicle;
-  Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered})async{
+  Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered,List<String> kinds=const ['id','license']})async{
     writes=[];opens=0;loseReply=false;vehicle=registered;
-    rows=[document(1,'id'),document(2,'license')];
+    rows=[document(1,kinds[0]),document(2,kinds[1])];
     await tester.binding.setSurfaceSize(const Size(390,844));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final deps=AppDependencies(role:'control',enableControlCaptains:true,enableDocumentReview:true,
@@ -103,6 +103,17 @@ void main(){
       '/api/v1/captains/${id(1)}/decision']);
     expect(writes.last.headers['if-match'],'"3"');
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('each document button is named after the document it opens',(tester)async{
+    final semantics=tester.ensureSemantics();
+    // The design draws «رخصة القيادة» on the second row; here it is the first.
+    await open(tester,kinds:const ['license','id']);
+    String name(int row)=>tester.getSemantics(find.byKey(ValueKey('control-08-document-$row'))).label;
+    expect(name(0),contains('رخصة القيادة'));
+    expect(name(1),contains('الهوية الشخصية'));
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -26,16 +26,7 @@ final class ReassignmentScreens extends ScreenFeature {
     Rect.fromLTWH(20, 208, 350, 65),
     Rect.fromLTWH(20, 284, 350, 65),
   ];
-  static String _minutes(int seconds) {
-    final n = (seconds + 59) ~/ 60;
-    return n == 1
-        ? 'دقيقة'
-        : n == 2
-        ? 'دقيقتان'
-        : n <= 10
-        ? '$n دقائق'
-        : '$n دقيقة';
-  }
+  static String _minutes(int seconds) => minutesText(wholeMinutes(seconds));
 
   @override
   Widget? value(String key, Text original) {
@@ -123,6 +114,9 @@ final class ReassignmentScreens extends ScreenFeature {
   }
 
   @override
+  bool hasBelow(int screen) => screen == 5 && reassign?.hasNext == true;
+
+  @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 5) return false;
     final r = reassign;
@@ -174,6 +168,7 @@ final class ReassignmentScreens extends ScreenFeature {
       await _load(c, r.load);
     } else {
       r.close();
+      if (ok) shell.notice(c, 'تغيّرت حالة الرحلة، ولم تعد إعادة تعيينها ممكنة');
     }
   }
 }

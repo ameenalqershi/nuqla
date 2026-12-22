@@ -247,7 +247,7 @@ class ControlScreen03 extends StatelessWidget {
                           width: 30,
                           height: 16,
                           child: DesignText(
-                            "control-trip-management-unavailable", "جارية",
+                            "control-trip-chip-running", "جارية",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.left,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -287,7 +287,7 @@ class ControlScreen03 extends StatelessWidget {
                           width: 37,
                           height: 16,
                           child: DesignText(
-                            "control-trip-management-unavailable", "معلقة",
+                            "control-trip-chip-waiting", "معلقة",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.left,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

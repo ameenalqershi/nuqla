@@ -18,10 +18,28 @@ final class OriginalDesignRuntime extends DesignRuntime {
       'captain' => CaptainComposition(dependencies, notifyListeners),
       _ => ControlComposition(dependencies, notifyListeners),
     };
+    addListener(_tellOfMore);
   }
 
   late final AppComposition _app;
+
+  /// One press already waits for a background read, so further ones add nothing.
+  bool _waiting = false;
   List<ScreenFeature> get _features => _app.features;
+
+  /// The screen in front, and those that already said their list goes on.
+  (BuildContext, int)? _front;
+  final _told = <int>{};
+
+  /// The drawn lists hold a few rows and move to the next ones with a swipe that
+  /// nothing on them mentions, so each says it once.
+  void _tellOfMore() {
+    if (_front case (final context, final screen)
+        when !_told.contains(screen) && _app.shell.here(context) && _features.any((x) => x.hasBelow(screen))) {
+      _told.add(screen);
+      _app.shell.notice(context, 'اسحب لأعلى لعرض المزيد');
+    }
+  }
 
   T? _first<T>(T? Function(ScreenFeature) ask) {
     for (final feature in _features) {
@@ -47,8 +65,17 @@ final class OriginalDesignRuntime extends DesignRuntime {
   @override
   void enter(BuildContext context, int screen) {
     _app.shell.navigator = Navigator.of(context);
+    _front = (context, screen);
     for (final feature in _features) {
       feature.enter(context, screen);
+    }
+  }
+
+  @override
+  void resume(BuildContext context, int screen) {
+    _front = (context, screen);
+    for (final feature in _features) {
+      feature.resume(context, screen);
     }
   }
 
@@ -56,8 +83,17 @@ final class OriginalDesignRuntime extends DesignRuntime {
   Future<bool> activate(BuildContext context, int screen, ScreenAction action) async {
     final shell = _app.shell;
     if (shell.auth.restoring || shell.auth.busy || shell.locked) return true;
+    // What an earlier press said is over: it would cover the buttons and the next answer.
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     // The touch itself ends first, so no feature ever answers inside the gesture.
     await null;
+    if (shell.reading) {
+      if (_waiting) return true;
+      _waiting = true;
+      await shell.quiet();
+      _waiting = false;
+      if (!context.mounted || !shell.here(context)) return true;
+    }
     for (final feature in _features) {
       if (feature.pressScreens?.contains(screen) == false) continue;
       final answer = feature.activate(context, screen, action);

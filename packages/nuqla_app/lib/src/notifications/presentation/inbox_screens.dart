@@ -64,6 +64,11 @@ final class InboxScreens extends ScreenFeature {
   }
 
   @override
+  void resume(BuildContext context, int screen) {
+    if (screen == _screen) enter(context, screen);
+  }
+
+  @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     if (screen != _screen) return _entries.contains(action.id) ? false : null;
     if (_slots.handlesAction(action.id)) {
@@ -85,6 +90,12 @@ final class InboxScreens extends ScreenFeature {
     shell.redraw();
     if (!done && inbox.error != null) shell.notice(c, inbox.error!);
   }
+
+  @override
+  bool hasBelow(int screen) => 
+      screen == _screen &&
+      gate.open &&
+      (_offset + NoticeInboxSlots.pageSize < inbox.items.length || inbox.hasMore);
 
   @override
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
+import '../../shared/yemen_time.dart';
+import '../../shell/fitted_text.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
@@ -26,7 +28,11 @@ final class OfferScreens extends ScreenFeature {
   };
 
   @override
-  Widget? value(String key, Text original) => key.startsWith('offer-') ? slotText(original, _text(key)) : null;
+  Widget? value(String key, Text original) => key == 'offer-gone'
+      ? fittedText(original, 'ربما سبقك كابتن آخر أو انتهت مهلة القبول. ابق متاحًا لتلقي الطلبات الجديدة.')
+      : key.startsWith('offer-')
+      ? slotText(original, _text(key))
+      : null;
 
   String _text(String key) {
     final d = shift.dispatch, o = d?.offer;
@@ -42,10 +48,10 @@ final class OfferScreens extends ScreenFeature {
     return switch (key) {
       'offer-earnings' => moneyText(o.estimatedEarnings),
       'offer-description' =>
-        '${o.categoryName} • ${kilometersText(o.pickupDistanceMeters)} • ${wholeMinutes(o.pickupEtaSeconds)} دقائق',
+        '${o.categoryName} • ${kilometersText(o.pickupDistanceMeters)} • ${minutesText(wholeMinutes(o.pickupEtaSeconds))}',
       'offer-pickup' => o.pickup.label,
       'offer-destination' => o.destination.label,
-      'offer-expiry' => d!.expired ? 'انتهت المهلة' : 'صالح حتى ${o.expiresAt.toLocal().toString().substring(11, 19)}',
+      'offer-expiry' => d!.expired ? 'انتهت المهلة' : 'صالح حتى ${yemenTime(o.expiresAt).toString().substring(11, 19)}',
       _ => '—',
     };
   }
@@ -103,7 +109,7 @@ final class OfferScreens extends ScreenFeature {
       case (38, _):
         shell.restart(c, 1);
       case (2, _):
-        shell.notice(c, 'هذا الإجراء غير متاح');
+        shell.notice(c, 'اقبل الطلب أو ارفضه أولًا');
       default:
         return null;
     }
@@ -251,7 +257,7 @@ final class OfferScreens extends ScreenFeature {
       }
     } else if (d.offer == null && !d.unresolved) {
       shift.releaseOffer();
-      shell.notice(c, d.error ?? 'العرض غير متاح');
+      // The screen says what became of the offer.
       shell.go(c, 38, replace: true);
     } else {
       shell.notice(c, d.error ?? 'تعذر تأكيد العملية؛ أعد المحاولة');
