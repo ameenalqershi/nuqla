@@ -19,8 +19,6 @@ import 'package:nuqla_rider/navigation_registry.dart';
 /// app tells the user that the operation is not available yet. Each one must
 /// have a reason here; a new dead button, or one that starts working, fails.
 const unanswered = <String, String>{
-  'rider-03-local-6-4-20-538': 'Recent destinations: the app keeps no search history yet.',
-  'rider-03-local-7-4-20-614': 'Recent destinations: the app keeps no search history yet.',
   'rider-17-fig-19:2024': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'rider-18-fig-19:2026': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'rider-23-fig-32:2626': 'Electronic payments are off in the release settings until a real provider is chosen.',

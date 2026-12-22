@@ -210,16 +210,20 @@ final class CaptainTripScreens extends ScreenFeature {
 
   bool _sending = false;
 
-  /// One press is one command: a second press while the position is still read is ignored.
+  /// One press is one command: a second press while the first is on its way is ignored.
+  /// A press during a scheduled read of the trip waits for it and is then sent.
   Future<void> _command(BuildContext c, String action) async {
-    if (_sending || shift.dispatch!.busy) return;
+    if (_sending) return;
     _sending = true;
     try {
-      await _send(c, action);
+      await _idle();
+      if (c.mounted && shell.here(c)) await _send(c, action);
     } finally {
       _sending = false;
     }
   }
+
+  Future<void> _idle() => shell.whenIdle(shift.dispatch!, () => shift.dispatch!.busy);
 
   Future<void> _send(BuildContext c, String action) async {
     final d = shift.dispatch!;
@@ -233,6 +237,9 @@ final class CaptainTripScreens extends ScreenFeature {
       return;
     }
     if (shift.gps != null && action != 'cash' && !d.unresolved && !await _locate(c)) return;
+    // Another read may have started while the position was found.
+    await _idle();
+    if (!c.mounted || !shell.here(c)) return;
     final done = d.unresolved && !d.needsOriginalStartCode ? await d.retry() : await d.transition(action, code: code);
     if (!shell.here(c)) return;
     if (!done) {

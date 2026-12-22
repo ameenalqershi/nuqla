@@ -475,4 +475,73 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a command waits for a scheduled read that began while its position was found, and is sent once', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final f = DispatchFixture(), gps = FakeGps()..permitted = true, held = Completer<void>();
+    var status = 'assigned', hold = false, waiting = false, commands = 0;
+    final deps = AppDependencies(
+      role: 'captain',
+      enableCashCycle: true,
+      enableTripRecovery: true,
+      tripPollInterval: const Duration(seconds: 5),
+      cashConfirmationJournal: MemoryCashJournal(),
+      captainCommandJournal: MemoryCommandJournal(),
+      captainLocationSource: gps,
+      captainLocationPolicy: CaptainLocationPolicy(
+        interval: const Duration(seconds: 5),
+        maximumAge: const Duration(seconds: 15),
+        maximumAccuracyMeters: 10,
+      ),
+      baseUri: Uri.parse('https://api.test'),
+      vault: MemoryVault()..value = session(),
+      transport: MockClient((r) async {
+        if (r.url.path == '/api/v1/captains/me/location') return http.Response('', 204);
+        final trip = f.trip(status, status == 'assigned' ? 2 : 3);
+        if (r.url.path == '/api/v1/trips') {
+          return jsonResponse(TripPage(items: r.url.queryParameters['status'] == status ? [trip] : []).toJson());
+        }
+        if (r.method == 'POST' && r.url.path == '/api/v1/trips/$tripId/actions') {
+          commands++;
+          status = 'arrived';
+          return jsonResponse(f.trip('arrived', 3).toJson());
+        }
+        if (r.url.path == '/api/v1/trips/$tripId') {
+          if (hold && !held.isCompleted) {
+            waiting = true;
+            await held.future;
+          }
+          return jsonResponse(trip.toJson());
+        }
+        throw StateError('Unexpected request ${r.method} ${r.url.path}');
+      }),
+    );
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(
+      NuqlaRuntimeApp(role: 'captain', screens: nuqlaScreens, start: 44, home: 53, dependencies: deps),
+    );
+    await waitFor(tester, () => find.byKey(const ValueKey('screen-3')).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    final position = gps.deferred = Completer<LocationUpdate>(), before = gps.reads;
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const ValueKey('captain-03-fig-19:2132')));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await waitFor(tester, () => gps.reads > before);
+    hold = true;
+    await tester.pump(const Duration(seconds: 5));
+    await waitFor(tester, () => waiting);
+    gps.deferred = null;
+    position.complete(gps.observation());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('تعذر تأكيد العملية'), findsNothing);
+    expect(commands, 0);
+    held.complete();
+    await waitFor(tester, () => find.byKey(const ValueKey('screen-4')).evaluate().isNotEmpty);
+    expect(commands, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

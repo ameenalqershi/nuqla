@@ -350,9 +350,9 @@ void main() {
     await tester.see(captain, captain.text('غير متاح'));
     await tester.touch(captain, 'captain-30-fig-19:2206');
     await tester.seeScreen(captain, 27);
-    // The report about this trip still needs its subject and details.
+    // The report already has its subject, a trip, and still needs its details.
     await tester.touch(captain, 'captain-27-fig-19:2198');
-    await tester.seeRefused(captain, 'اختر الموضوع واكتب التفاصيل');
+    await tester.seeRefused(captain, 'اكتب تفاصيل المشكلة');
     await tester.touch(captain, 'captain-27-fig-19:2519');
     await tester.seeScreen(captain, 30);
   }, skip: skip != null, timeout: long);

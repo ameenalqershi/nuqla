@@ -455,11 +455,12 @@ void main() {
     await tester.touch(rider, 'rider-56-fig-32:2662');
     await tester.seeScreen(rider, 9);
 
-    // A rating needs stars: without them the screen offers no way to send it.
+    // A rating needs stars: without them the screen says so and sends nothing.
     await tester.touch(rider, 'rider-09-local-3-37-195-675');
     await tester.seeScreen(rider, 37);
     await tester.settled([rider]);
-    expect(rider.key('rider-37-fig-19:2090').evaluate(), isEmpty);
+    await tester.touch(rider, 'rider-37-fig-19:2090');
+    await tester.seeRefused(rider, 'اختر عدد النجوم أولًا');
     expect(rider.seen.where((e) => e.path.endsWith('/rating')), isEmpty);
     tester.refusedHere(rider, 'a rating without stars');
     await tester.touch(rider, 'rating-star-4');
