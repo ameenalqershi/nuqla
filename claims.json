@@ -312,6 +312,7 @@
         "packages/nuqla_app/lib/src/support/presentation",
         "packages/nuqla_app/test/architecture_test.dart",
         "packages/nuqla_app/test/control_pricing_controller_test.dart",
+        "packages/nuqla_app/test/display_text_test.dart",
         "packages/nuqla_app/test/fare_options_controller_test.dart",
         "packages/nuqla_app/test/session_renewal_test.dart"
       ],
