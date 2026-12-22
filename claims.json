@@ -753,6 +753,16 @@
         "docs/quality/adversarial-lifecycle-20261222.md"
       ],
       "claimedAt": "2026-12-21T23:35:43.284Z"
+    },
+    {
+      "issue": 132,
+      "agent": "claude-street-maps",
+      "paths": [
+        "packages/nuqla_app/assets",
+        "packages/nuqla_app/lib/src/maps",
+        "tools/build-street-maps.py"
+      ],
+      "claimedAt": "2026-12-22T20:49:27.349Z"
     }
   ]
 }
