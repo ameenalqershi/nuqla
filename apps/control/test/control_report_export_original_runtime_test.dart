@@ -73,6 +73,8 @@ void main() {
     await ready(tester, screen(36));
     expect(find.text('CSV'), findsOneWidget);
     expect(find.text('تصدير الكباتن'), findsOneWidget);
+    // The design's trip type row says it has no meaning for a captains report.
+    expect(find.text('لا ينطبق على هذا التقرير'), findsOneWidget);
     await choose(tester, 'control-36-report-period', 'آخر 7 أيام');
     await tapKey(tester, 'control-36-fig-32:2886');
     await ready(tester, screen(53));

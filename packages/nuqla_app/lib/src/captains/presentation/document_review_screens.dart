@@ -154,12 +154,13 @@ final class DocumentReviewScreens extends ScreenFeature {
     }
     await captains?.loadDocuments();
     if (shell.here(c))
-      shell.notice(
-        c,
-        result == ApprovalResult.documentsOnly
-            ? 'اعتُمدت الوثائق، واعتماد الكابتن خارج صلاحياتك'
-            : r.error ?? 'تعذر اعتماد الوثائق',
-      );
+      shell.notice(c, switch (result) {
+        ApprovalResult.documentsOnly => 'اعتُمدت الوثائق، واعتماد الكابتن خارج صلاحياتك',
+        ApprovalResult.already => 'الكابتن ووثائقه معتمدة من قبل، ولا شيء ينتظر الاعتماد',
+        ApprovalResult.inactive => 'الوثائق معتمدة، والحساب موقوف فيُعاد تفعيله من «إدارة الحساب»',
+        ApprovalResult.documentsOfInactive => 'اعتُمدت الوثائق، والحساب موقوف فيُعاد تفعيله من «إدارة الحساب»',
+        _ => r.error ?? 'تعذر اعتماد الوثائق',
+      });
   }
 
   Future<void> _reject(BuildContext c, DocumentReviewController r) async {

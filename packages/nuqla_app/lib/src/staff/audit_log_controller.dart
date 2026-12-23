@@ -59,7 +59,8 @@ final class AuditLogController extends ChangeNotifier {
     bool current()=>!_disposed&&generation==_generation&&identical(session,auth.session);
     busy=true;error=null;notifyListeners();
     try{await work(client(session),current);return current();}
-    catch(e){if(current())error=errorMessage(e);return false;}
+    // The server shows the audit only to staff over every city, whatever else the role allows.
+    catch(e){if(current())error=e is ApiException&&e.statusCode==403?'سجل التدقيق متاح لمن يدير كل المدن فقط':errorMessage(e);return false;}
     finally{if(!_disposed&&generation==_generation){busy=false;notifyListeners();}}
   }
   void _sessionChanged(){

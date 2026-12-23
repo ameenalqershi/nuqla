@@ -5,7 +5,7 @@ import '../network/request_key.dart';
 import '../shared/error_message.dart';
 import '../documents/private_files.dart';
 
-enum ApprovalResult{failed,documentsOnly,captain}
+enum ApprovalResult{failed,documentsOnly,captain,already,inactive,documentsOfInactive}
 
 /// Decisions about one captain's documents. A document can be decided only
 /// after its own file was opened here; the server enforces the same rule.
@@ -102,6 +102,7 @@ final class DocumentReviewController extends ChangeNotifier {
       if(!current())return null;
       if(observed.id!=captain)throw const FormatException('Invalid captain');
       final vehicle=observed.vehicle;
+      final waited=pending.isNotEmpty||vehicle?.status=='pending';
       if(vehicle!=null&&vehicle.status=='pending'){
         // Without an approved vehicle the captain could never go online.
         if(!_may(const ['cap-02.reviewVehicle']))throw const FormatException('اعتماد المركبة خارج صلاحياتك');
@@ -113,7 +114,9 @@ final class DocumentReviewController extends ChangeNotifier {
         if(!current())return null;
         if(observed.id!=captain)throw const FormatException('Invalid captain');
       }
-      if(observed.status=='approved')return ApprovalResult.captain;
+      if(observed.status=='approved')return waited?ApprovalResult.captain:ApprovalResult.already;
+      // The server approves only a pending account; a suspended one is restored from its own screen.
+      if(observed.status!='pending')return waited?ApprovalResult.documentsOfInactive:ApprovalResult.inactive;
       final result=await api.reviewCaptain(id:captain,body:const Decision(decision:'approve'),
           idempotencyKey:_keys['captain:${observed.version}']??=newRequestKey(),ifMatch:'"${observed.version}"');
       if(!current())return null;

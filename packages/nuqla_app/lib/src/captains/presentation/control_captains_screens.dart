@@ -249,6 +249,7 @@ final class ControlCaptainsScreens extends ScreenFeature {
       shell.go(c, 67);
       return true;
     }
+    if (screen == 6 && t == 39) return shell.denied(c, 'الحسابات الموقوفة خارج صلاحياتك');
     if (t == null || screen == 6 && t == 68) return false;
     final selected = x.selected;
     if (screen == 7 && t == 39 && selected != null && account?.mayChange('captain') == true) {

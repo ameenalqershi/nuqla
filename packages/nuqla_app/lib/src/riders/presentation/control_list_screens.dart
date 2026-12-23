@@ -222,7 +222,9 @@ final class ControlListScreens extends ScreenFeature {
         _from = screen;
         _forRiders = false;
         draft = screen == 67 ? captains!.applied.copy() : ListFilter();
-        return !captains!.canList;
+        if (captains!.canList) return false;
+        shell.denied(c, 'قائمة الكباتن خارج صلاحياتك');
+        return true;
       case 11 when t == 8 && captains != null:
         if (!captains!.canList) {
           shell.denied(c, 'قائمة الكباتن خارج صلاحياتك');
@@ -366,7 +368,9 @@ final class ControlListScreens extends ScreenFeature {
               ? null
               : value.trim().replaceAll(RegExp(r'\s+'), ' ');
       case 'reset':
+        final empty = draft.city == null && draft.status == null && draft.query == null;
         draft = ListFilter();
+        shell.notice(c, empty ? 'لا توجد اختيارات لمسحها' : 'مُسحت كل الاختيارات');
     }
   }
 

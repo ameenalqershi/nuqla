@@ -84,6 +84,9 @@ void main() {
     await ready(tester, find.textContaining('أكبر من المنخفض')); expect(sent, hasLength(1));
     await menu(tester); await pick(tester, 'الطلب والتوقعات'); await pick(tester, 'حدود الطلب'); await type(tester, '٠٫٦'); await type(tester, '1.2'); await pick(tester, 'حفظ');
     expect(jsonDecode(sent.last.body), {'value': '6000:12000'});
+    // The same value again is not sent, and says why.
+    await menu(tester); await pick(tester, 'الطلب والتوقعات'); await pick(tester, 'حدود الطلب'); await type(tester, '0.6'); await type(tester, '1.2');
+    await ready(tester, find.text('القيمة الجديدة مطابقة للحالية، فلا شيء يُحفظ')); expect(sent, hasLength(2));
     await menu(tester); await pick(tester, 'المكافآت'); await pick(tester, 'هدف الكابتن'); await pick(tester, 'إيقاف الهدف'); await pick(tester, 'إرسال للاعتماد');
     expect(jsonDecode(sent.last.body), {'value': ''});
     await menu(tester); await pick(tester, 'قواعد توزيع الطلبات'); await ready(tester, screen(14));

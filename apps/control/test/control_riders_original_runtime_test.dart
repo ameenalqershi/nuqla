@@ -119,6 +119,9 @@ void main() {
     expect(find.text('موقوف • سالم علي'), findsOneWidget);
     await tapKey(tester, 'control-09-local-4-65-20-343'); await ready(tester, screen(65));
     await tapKey(tester, 'control-filter-reset');
+    await ready(tester, find.text('مُسحت كل الاختيارات'));
+    await tapKey(tester, 'control-filter-reset');
+    await ready(tester, find.text('لا توجد اختيارات لمسحها'));
     await tapKey(tester, 'control-65-fig-32:2934'); await ready(tester, find.text('راكب حقيقي'));
     expect(last('/riders'), {'limit': '3'});
     await tester.pumpWidget(const SizedBox());

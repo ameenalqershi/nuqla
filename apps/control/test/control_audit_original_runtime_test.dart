@@ -1,4 +1,6 @@
 import 'package:nuqla_app/src/staff/audit_log_controller.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
@@ -15,6 +17,7 @@ AuditEvent event(int n,String action)=>AuditEvent(id:id(n),actorId:id(9),action:
   occurredAt:DateTime.utc(2026,1,n,22,15),correlationId:'c$n',actorDisplayName:'هدى علي');
 
 void main(){
+  var cityOnly=false;
   Future<List<String>> open(WidgetTester tester,List<String> permissions)async{
     final reads=<String>[];
     await tester.binding.setSurfaceSize(const Size(390,844));
@@ -25,6 +28,7 @@ void main(){
         final path=r.url.path.replaceFirst('/api/v1','');
         reads.add('$path?${r.url.query}');
         if(path=='/audit'){
+          if(cityOnly)return http.Response.bytes(utf8.encode(jsonEncode({'type':'https://httpstatuses.com/403','title':'ليست لديك صلاحية لهذا الإجراء','status':403,'code':'forbidden','traceId':'t'})),403,headers:{'content-type':'application/problem+json'});
           return jsonResponse(r.url.queryParameters['cursor']==null?
             AuditEventPage(items:[event(4,'role.update'),event(3,'settlement.approve'),event(2,'captain.approve'),event(2,'zone.create')],nextCursor:'n').toJson():
             AuditEventPage(items:[event(1,'tariff.update')]).toJson());
@@ -72,7 +76,20 @@ void main(){
     expect(find.text('اعتماد تسوية'),findsNothing);
     await tapKey(tester,'control-24-fig-32:2870');
     expect(find.byKey(const ValueKey('screen-24')),findsOneWidget);
+    expect(find.text('سجل التدقيق خارج صلاحيات دورك'),findsOneWidget);
     expect(reads.where((r)=>r.startsWith('/audit')),isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('staff of one city are told the log is for staff over every city',(tester)async{
+    cityOnly=true;addTearDown(()=>cityOnly=false);
+    await open(tester,const ['adm-02.listAudit','adm-02.getAuditDetail']);
+    await ready(tester,find.text('سجل التدقيق خارج نطاقك'));
+    expect(find.text('سجل التدقيق متاح لمن يدير كل المدن فقط'),findsOneWidget);
+    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+    await tapKey(tester,'control-24-fig-32:2870');
+    // The press asks again and says why it still cannot show the log.
+    expect(find.text('سجل التدقيق متاح لمن يدير كل المدن فقط'),findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

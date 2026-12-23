@@ -20,9 +20,10 @@ void main() {
   late List<http.Request> sent;
   late bool lose;
   PricingProposal? pending;
+  var startsLater = false;
   PricingRule rule(int n) => PricingRule(id: id(n), zoneId: zone, categoryId: id(n + 3), baseFare: yer(40000 + n * 10000), perKm: yer(18000),
       perMinute: yer(2000), minimumFare: yer(80000), commissionBasisPoints: 1500, enabled: true, version: 4, waitingPerMinute: yer(2000),
-      peakMultiplierBasisPoints: 12000, effectiveFrom: DateTime.utc(2026), zoneName: 'صنعاء', pendingChange: n == 0 ? pending : null);
+      peakMultiplierBasisPoints: 12000, effectiveFrom: n == 0 && startsLater ? DateTime.now().toUtc().add(const Duration(days: 2)) : DateTime.utc(2026), zoneName: 'صنعاء', pendingChange: n == 0 ? pending : null);
 
   Future<void> open(WidgetTester tester, {bool editor = true}) async {
     sent = []; lose = false;
@@ -51,7 +52,16 @@ void main() {
     await ready(tester, screen(13));
     await ready(tester, find.text('15% من أجرة الرحلة'));
   }
-  setUp(() => pending = null);
+  setUp(() { pending = null; startsLater = false; });
+
+  testWidgets('a category whose rule starts later still shows its waiting price and peak', (tester) async {
+    startsLater = true;
+    await open(tester);
+    expect(find.textContaining('يسري'), findsOneWidget);
+    expect(find.text('20 ر.ي / دقيقة'), findsOneWidget);
+    expect(find.text('غير متاح'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('original 30 sends only a reviewed proposal and repeats a lost reply', (tester) async {
     await open(tester);

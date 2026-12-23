@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:http/http.dart' as http;
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 
 /// Who may read reports, and whether an answer still belongs to its question.
@@ -108,6 +109,7 @@ final class ReportScope {
       if (error.statusCode == 503) return 'الخدمة غير متاحة حاليًا. أعد المحاولة.';
       if (error.statusCode == 429) return 'طلبات كثيرة. أعد المحاولة لاحقًا.';
     }
+    if (error is TimeoutException || error is http.ClientException) return 'تعذّر الاتصال. تحقق من الإنترنت وأعد المحاولة.';
     return 'تعذّر إكمال الطلب. أعد المحاولة.';
   }
 }

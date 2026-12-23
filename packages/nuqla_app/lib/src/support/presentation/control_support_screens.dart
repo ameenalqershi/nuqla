@@ -87,13 +87,20 @@ final class ControlSupportScreens extends SupportScreens {
   }
 
   Future<void> _list(BuildContext c, String id) async {
+    if (!desk.may('listTickets')) {
+      shell.denied(c, 'تذاكر الدعم خارج صلاحياتك');
+      return;
+    }
     if (id == 'control-19-fig-19:2324') {
       await desk.load(closed: !desk.closedList, of: desk.requester);
       if (desk.error != null) failed(c, '');
       return;
     }
     final shown = desk.window(rowCount), index = _tickets[id] ?? rowCount;
-    if (index >= shown.length) return;
+    if (index >= shown.length) {
+      shell.notice(c, shown.isEmpty ? 'لا توجد تذاكر في هذه القائمة' : 'لا توجد تذكرة أخرى في هذه القائمة');
+      return;
+    }
     if (!await desk.open(shown[index].id)) return failed(c, 'تعذر فتح التذكرة');
     if (shell.here(c)) shell.go(c, 41);
   }
