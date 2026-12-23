@@ -104,7 +104,23 @@ final class AuditScreens extends ScreenFeature {
     if ((screen == 26 || screen == 75) && t == 24) return false;
     if (screen == 24 && t == 75) {
       final index = _rows[action.id] ?? -1;
-      if (index < 0 || index >= audit.rows.length || !audit.canOpen) return true;
+      if (index == 0 && audit.rows.isEmpty) {
+        if (!audit.canList) {
+          shell.notice(c, 'سجل التدقيق خارج صلاحيات دورك');
+        } else if (audit.busy) {
+          shell.notice(c, 'جارٍ تحميل السجل');
+        } else if (audit.error != null) {
+          await _read(c, audit.load);
+        } else {
+          shell.notice(c, 'لا توجد أحداث في السجل');
+        }
+        return true;
+      }
+      if (index < 0 || index >= audit.rows.length) return true;
+      if (!audit.canOpen) {
+        shell.notice(c, 'تفاصيل الأحداث خارج صلاحيات دورك');
+        return true;
+      }
       audit.select(audit.rows[index]);
       return false;
     }

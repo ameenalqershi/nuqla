@@ -76,6 +76,7 @@ void main(){
     expect(find.text('اعتماد تسوية'),findsNothing);
     await tapKey(tester,'control-24-fig-32:2870');
     expect(find.byKey(const ValueKey('screen-24')),findsOneWidget);
+    expect(find.text('سجل التدقيق خارج صلاحيات دورك'),findsOneWidget);
     expect(reads.where((r)=>r.startsWith('/audit')),isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
@@ -84,6 +85,10 @@ void main(){
     cityOnly=true;addTearDown(()=>cityOnly=false);
     await open(tester,const ['adm-02.listAudit','adm-02.getAuditDetail']);
     await ready(tester,find.text('سجل التدقيق خارج نطاقك'));
+    expect(find.text('سجل التدقيق متاح لمن يدير كل المدن فقط'),findsOneWidget);
+    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+    await tapKey(tester,'control-24-fig-32:2870');
+    // The press asks again and says why it still cannot show the log.
     expect(find.text('سجل التدقيق متاح لمن يدير كل المدن فقط'),findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
