@@ -61,7 +61,7 @@ final class AuditScreens extends ScreenFeature {
         : !x.canList
         ? 'سجل التدقيق غير متاح'
         : x.error != null
-        ? 'تعذر تحميل السجل'
+        ? x.error!.startsWith('سجل التدقيق') ? 'سجل التدقيق خارج نطاقك' : 'تعذر تحميل السجل'
         : 'لا توجد أحداث';
   }
 
