@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'src/button_names.dart';
 import 'src/screen_finish.dart';
 import 'src/screen_places.dart';
+import 'src/screen_stack.dart';
+
+export 'src/screen_stack.dart';
 
 /// Runtime adapter for the original generated design, not a replacement screen.
 abstract class DesignRuntime extends ChangeNotifier {
@@ -27,7 +30,7 @@ abstract class DesignRuntime extends ChangeNotifier {
   void resume(BuildContext context, int screen) {}
 
   /// Tells the open screens when a page above them closes.
-  final pages = RouteObserver<PageRoute<void>>();
+  final pages = ScreenStack();
   void longPress(BuildContext context, int screen, ScreenAction action) {}
   void swipe(BuildContext context, int screen, double velocity) {}
 

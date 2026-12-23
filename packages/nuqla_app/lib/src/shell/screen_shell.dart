@@ -29,6 +29,9 @@ final class ScreenShell {
   /// The screen stack of the app; null before the first screen is shown.
   NavigatorState? navigator;
 
+  /// The open screens in their order.
+  ScreenStack? stack;
+
   /// Grows when another person signs in, so an older answer is dropped.
   int epoch = 0;
 

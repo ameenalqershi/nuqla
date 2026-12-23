@@ -175,6 +175,8 @@
 
        flutter build appbundle --dart-define-from-file=/private/rider.json
 
+   حزمة المتجر (`appbundle`) تحمل كل المعالجات، ويرسل المتجر إلى كل هاتف ما يخصه وحده. أما ملف `apk` الذي توزعه بنفسك فابنه للمعالج الشائع في الهواتف الحديثة وحده حتى يبقى صغيرًا (نحو 10 ميجابايت): `flutter build apk --release --target-platform android-arm64`. الهواتف القديمة ذات 32 بت لا تثبّته.
+
    `NUQLA_API_URL` هو `https://` متبوعًا بنطاقك. ومعرّفات الفئات في ملفات التطبيقات مطابقة لملف `catalog.json`، فلا تغيّرها.
 
 ## إذا تسرّب مفتاح
