@@ -19,6 +19,8 @@ final class TripHistoryController extends ChangeNotifier {
   int _generation=0;
   bool _disposed=false;
   bool busy=false;
+  /// A page of the list is on its way, not a trip of it.
+  bool listing=false;
   String? error;
   List<Trip> _rows=const [];
   Trip? _selected;
@@ -30,7 +32,7 @@ final class TripHistoryController extends ChangeNotifier {
   List<Trip> get rows=>canList?List.unmodifiable(_rows):const [];
   Trip? get selected=>canDetail?_selected:null;
   TripReceipt? get receipt=>live?_receipt:null;
-  int get _pageSize=>role=='control'?5:3;
+  int get _pageSize=>role=='control'?25:3;
   bool get canList=>live&&(role!='control'||_session!.permissions.contains('trp-01.listTrips'));
   bool get canDetail=>live&&(role!='control'||_session!.permissions.contains('trp-01.getTrip'));
   bool get canReceipt=>selected?.status=='completed'&&['succeeded','refunded'].contains(selected?.paymentStatus)&&selected?.finalFare!=null;
@@ -43,12 +45,12 @@ final class TripHistoryController extends ChangeNotifier {
   }
   void reset(){
     if(_disposed)return;
-    ++_generation;busy=false;error=null;_rows=const [];_selected=null;_receipt=null;
+    ++_generation;busy=false;listing=false;error=null;moreError=null;_rows=const [];_selected=null;_receipt=null;
     _cursor=null;_next=null;_back.clear();notifyListeners();
   }
   void clearSelection(){
     if(_disposed)return;
-    ++_generation;busy=false;error=null;_selected=null;_receipt=null;notifyListeners();
+    ++_generation;busy=false;listing=false;error=null;_selected=null;_receipt=null;notifyListeners();
   }
   static const states=['searching','assigned','arriving','arrived','inProgress','completed','cancelled','noShow'];
   static bool _validMoney(Money m)=>m.currency=='YER'&&m.minorUnits>=0;
@@ -71,6 +73,39 @@ final class TripHistoryController extends ChangeNotifier {
     await _page(null);
   }
   bool get hasNext=>!busy&&_next!=null;
+  /// More trips wait on the server below the ones read; staff read them as the list scrolls.
+  bool get hasMore=>_next!=null;
+  /// Why the page after the rows did not come; asking for it again is [more].
+  String? moreError;
+  /// Reads the page after the rows shown and puts it under them.
+  Future<void> more()async{
+    if(!live||busy||_next==null||role!='control')return;
+    moreError=null;
+    await _page(_next,append:true);
+  }
+  /// Back on the list: the newest page with the same filter puts newer trips above the rows and
+  /// updates the ones it holds, the rest stay as read. With no row in common, the list is read again.
+  Future<void> fresh()async{
+    if(!canList||busy||role!='control')return;
+    if(_rows.isEmpty)return load(filter);
+    final g=_generation,session=_session!;
+    try{
+      final page=await _list(session,null);
+      if(!_current(g)||busy)return;
+      for(final trip in page.items)_validate(trip);
+      final known={for(final (i,t) in _rows.indexed)t.id:i};
+      if(!page.items.any((t)=>known.containsKey(t.id))){await load(filter);return;}
+      final rows=[..._rows],newer=page.items.takeWhile((t)=>!known.containsKey(t.id)).toList();
+      for(final trip in page.items.skip(newer.length)){
+        final at=known[trip.id];
+        if(at!=null&&trip.version>=rows[at].version)rows[at]=trip;
+      }
+      _rows=List.unmodifiable([...newer,...rows]);notifyListeners();
+    }catch(_){/* The rows already read stay; the next visit asks again. */}
+  }
+  Future<TripPage> _list(Session session,String? cursor)=>client(session).listTrips(cursor:cursor,limit:_pageSize,
+      status:filter.status,from:_since,cityId:filter.city?.id,categoryId:filter.category?.id,riderId:filter.rider?.profile.id,
+      query:role=='control'?filter.query:null);
   Future<void> next()async{
     if(!live||busy||_next==null)return;
     final previous=_cursor,target=_next;
@@ -80,16 +115,15 @@ final class TripHistoryController extends ChangeNotifier {
     if(!live||busy||_back.isEmpty)return;
     await _page(_back.last,pop:true);
   }
-  Future<void> _page(String? cursor,{String? pushPrevious,bool push=false,bool pop=false})async{
+  Future<void> _page(String? cursor,{String? pushPrevious,bool push=false,bool pop=false,bool append=false})async{
     if(!canList||busy)return;
     final g=++_generation,session=_session!;
-    busy=true;error=null;_rows=const [];_selected=null;_receipt=null;notifyListeners();
+    busy=true;listing=true;error=null;if(!append)_rows=const [];_selected=null;_receipt=null;notifyListeners();
     try{
-      final page=await client(session).listTrips(cursor:cursor,limit:_pageSize,status:filter.status,
-          from:_since,cityId:filter.city?.id,categoryId:filter.category?.id,riderId:filter.rider?.profile.id);
+      final page=await _list(session,cursor);
       if(!_current(g))return;
-      final ids=<String>{};
-      DateTime? prior;
+      final ids={if(append)for(final t in _rows)t.id};
+      DateTime? prior=append&&_rows.isNotEmpty?_rows.last.bookedAt:null;
       if(page.items.length>_pageSize)throw const FormatException('Oversized trip page');
       for(final trip in page.items){
         _validate(trip);
@@ -103,13 +137,14 @@ final class TripHistoryController extends ChangeNotifier {
           next.toLowerCase()!=page.items.last.id.replaceAll('-','').toLowerCase()||
           next==cursor||_back.contains(next)&&!pop))
         throw const FormatException('Invalid history cursor');
-      _rows=List.unmodifiable(page.items);_cursor=cursor;_next=next;
+      _rows=List.unmodifiable([if(append)..._rows,...page.items]);_cursor=cursor;_next=next;
       if(push)_back.add(pushPrevious);
       if(pop)_back.removeLast();
     }catch(e){
-      if(_current(g)){_next=null;error=errorMessage(e);}
+      // A page under the rows that failed is asked for again; the rows stay.
+      if(_current(g)){if(append){moreError=errorMessage(e);}else{_next=null;error=errorMessage(e);}}
     }finally{
-      if(_current(g)){busy=false;notifyListeners();}
+      if(_current(g)){busy=false;listing=false;notifyListeners();}
     }
   }
   Future<bool> select(Trip row)async{
