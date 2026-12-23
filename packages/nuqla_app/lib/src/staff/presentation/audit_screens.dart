@@ -7,6 +7,7 @@ import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
 import '../audit_log_controller.dart';
+import 'audit_browser.dart';
 
 /// Who changed what, on the original control 24 and 75.
 final class AuditScreens extends ScreenFeature {
@@ -18,11 +19,12 @@ final class AuditScreens extends ScreenFeature {
   /// The reasons and document names this deployment uses.
   final Map<String, String> words;
 
+  /// The four drawn rows of 24.
   static const _rows = {
-    'control-24-fig-32:2870': 0,
-    'control-24-fig-32:2872': 1,
-    'control-24-fig-32:2874': 2,
-    'control-24-fig-32:2876': 3,
+    'control-24-fig-32:2870',
+    'control-24-fig-32:2872',
+    'control-24-fig-32:2874',
+    'control-24-fig-32:2876',
   };
 
   @override
@@ -50,33 +52,51 @@ final class AuditScreens extends ScreenFeature {
         _ => auditTime(d.event.occurredAt),
       };
     }
-    final index = int.parse(key.split('-').last), rows = x.rows;
-    if (index < rows.length) {
-      final e = rows[index];
-      return key.contains('-title-') ? auditTitle(e) : '${e.actorDisplayName} • ${auditTime(e.occurredAt)}';
-    }
-    if (index != 0 || !key.contains('-title-')) return '';
-    return x.busy
-        ? 'جارٍ التحميل'
-        : !x.canList
-        ? 'سجل التدقيق غير متاح'
-        : x.error != null
-        ? x.error!.startsWith('سجل التدقيق') ? 'سجل التدقيق خارج نطاقك' : 'تعذر تحميل السجل'
-        : 'لا توجد أحداث';
+    // A role that may read the log sees all of it in the list above; the drawn rows stay blank beneath.
+    final first = key.contains('-title-') && key.endsWith('-0');
+    return first && !x.canList ? 'سجل التدقيق غير متاح' : '';
+  }
+
+  /// Staff who may read the log see all of it on 24, in place of the four drawn rows.
+  @override
+  List<Widget> extras(BuildContext context, int screen) => screen != 24 || !audit.canList
+      ? const []
+      : [
+          Positioned(
+            top: 110,
+            left: 0,
+            width: 390,
+            height: 712,
+            child: AuditBrowser(audit: audit, onOpen: _open),
+          ),
+        ];
+
+  void _open(BuildContext c, AuditEvent event) {
+    if (!shell.here(c)) return;
+    if (!audit.canOpen) return shell.notice(c, 'تفاصيل الأحداث خارج صلاحيات دورك');
+    audit.select(event);
+    shell.go(c, 75);
   }
 
   @override
-  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => screen.number != 75
-      ? shown
-      : [
-          ...shown,
-          const ScreenAction('control-75-value-before', 'القيمة السابقة كاملة', Rect.fromLTWH(20, 272, 350, 65), 75),
-          const ScreenAction('control-75-value-after', 'القيمة الجديدة كاملة', Rect.fromLTWH(20, 348, 350, 65), 75),
-        ];
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => switch (screen.number) {
+    // The rows of the list answer for themselves.
+    24 when audit.canList => [
+      for (final a in shown)
+        if (!_rows.contains(a.id)) a,
+    ],
+    75 => [
+      ...shown,
+      const ScreenAction('control-75-value-before', 'القيمة السابقة كاملة', Rect.fromLTWH(20, 272, 350, 65), 75),
+      const ScreenAction('control-75-value-after', 'القيمة الجديدة كاملة', Rect.fromLTWH(20, 348, 350, 65), 75),
+    ],
+    _ => shown,
+  };
 
   @override
   void enter(BuildContext context, int screen) {
-    if (screen == 24) unawaited(_read(context, audit.load));
+    // Each visit starts from the newest event, with nothing typed or chosen.
+    if (screen == 24) unawaited(audit.load(const AuditQuery()));
     if (screen == 75) unawaited(_read(context, audit.open));
   }
 
@@ -85,15 +105,9 @@ final class AuditScreens extends ScreenFeature {
     if (audit.error != null && shell.here(c)) shell.notice(c, audit.error!);
   }
 
+  /// The list scrolls by itself, so no drag on 24 turns a page.
   @override
-  bool hasBelow(int screen) => screen == 24 && audit.hasNext;
-
-  @override
-  Future<bool> swipe(BuildContext c, int screen, double velocity) async {
-    if (screen != 24) return false;
-    if (velocity.abs() >= 100) await _read(c, velocity < 0 ? audit.next : audit.previous);
-    return true;
-  }
+  Future<bool> swipe(BuildContext c, int screen, double velocity) async => screen == 24;
 
   @override
   Set<int>? get pressScreens => const {24, 26, 75};
@@ -101,28 +115,16 @@ final class AuditScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final t = action.target;
+    // Back from one event to the list as it was left, at the same place and with the same search.
+    if (screen == 75 && t == 24 && Navigator.of(c).canPop()) {
+      shell.backTo(c, 24);
+      return true;
+    }
     if ((screen == 26 || screen == 75) && t == 24) return false;
     if (screen == 24 && t == 75) {
-      final index = _rows[action.id] ?? -1;
-      if (index == 0 && audit.rows.isEmpty) {
-        if (!audit.canList) {
-          shell.notice(c, 'سجل التدقيق خارج صلاحيات دورك');
-        } else if (audit.busy) {
-          shell.notice(c, 'جارٍ تحميل السجل');
-        } else if (audit.error != null) {
-          await _read(c, audit.load);
-        } else {
-          shell.notice(c, 'لا توجد أحداث في السجل');
-        }
-        return true;
-      }
-      if (index < 0 || index >= audit.rows.length) return true;
-      if (!audit.canOpen) {
-        shell.notice(c, 'تفاصيل الأحداث خارج صلاحيات دورك');
-        return true;
-      }
-      audit.select(audit.rows[index]);
-      return false;
+      // Only a role without the log keeps the drawn rows; the list answers its own rows.
+      if (!audit.canList) shell.notice(c, 'سجل التدقيق خارج صلاحيات دورك');
+      return true;
     }
     if (screen != 75 || !action.id.startsWith('control-75-value')) return null;
     if (audit.detail case final d?) await _showValues(c, d);
