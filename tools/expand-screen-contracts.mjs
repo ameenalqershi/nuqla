@@ -109,7 +109,7 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  extend('FraudReview','accountId:uuid accountRole:enum:rider|captain createdAt:time reasonCode?:str decidedAt?:time');
  A('PAY-02','control','get','/fraud-reviews','listFraudReviews',null,'FraudReview',pg);
  op('decideFraudReview')['x-domain-invariants']=['paymentId is the reported operation: a top-up, transfer, withdrawal or trip. approve clears it; reject confirms the suspicion with a reason. Neither suspends the account. One decision, with an audit entry.'];
- params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid']]);
+ params('listTrips',[['cityId','uuid'],['categoryId','uuid'],['paymentMethodId','uuid'],['riderId','uuid'],['captainId','uuid'],['query','str']]);
  params('listZones',[['cityId','uuid']]);
  roles('requestDeletion','rider|captain');roles('requestDeletionChallenge','rider|captain');
  roles('shareTrip','rider|captain');roles('revokeShare','rider|captain');
