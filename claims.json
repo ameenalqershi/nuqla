@@ -763,6 +763,15 @@
         "tools/build-street-maps.py"
       ],
       "claimedAt": "2026-12-22T20:49:27.349Z"
+    },
+    {
+      "issue": 140,
+      "agent": "nuqla-claude-control-path-20261223",
+      "paths": [
+        "apps/captain/android/app/build.gradle.kts",
+        "apps/rider/android/app/build.gradle.kts"
+      ],
+      "claimedAt": "2026-12-23T01:43:23.480Z"
     }
   ]
 }
