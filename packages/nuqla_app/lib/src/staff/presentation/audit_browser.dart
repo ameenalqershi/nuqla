@@ -3,11 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../../shell/row_icons.dart';
 import '../audit_log_controller.dart';
+import '../../shared/live_list.dart';
 import 'audit_filter_sheet.dart';
-
-const _ink = Color(0xFF0B1B3B), _muted = Color(0xFF607586), _line = Color(0xFFE0E9ED), _teal = Color(0xFF00B59E);
-const _dark = Color(0xFF006F79), _mint = Color(0xFFE6FAF7), _page = Color(0xFFF4F8FA);
-const _shadow = BoxShadow(color: Color(0x140A263D), blurRadius: 12, offset: Offset(0, 4));
 
 /// The whole audit log on the original control 24: a search field and a filter
 /// button above rows drawn as the original rows are, read page by page as they scroll.
@@ -29,7 +26,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
 
   /// The newest row shown, to keep the rows in view where they are when newer ones arrive above.
   String? _firstId;
-  static const _rowExtent = 76.0;
+  static const _rowExtent = listRowExtent;
 
   @override
   void initState() {
@@ -98,7 +95,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: ColoredBox(
-      color: _page,
+      color: listPage,
       child: ListenableBuilder(
         listenable: audit,
         builder: (context, _) => Column(
@@ -117,38 +114,18 @@ class _AuditBrowserState extends State<AuditBrowser> {
     child: Row(
       children: [
         Expanded(
-          child: Container(
-            decoration: _card(14),
-            child: TextField(
-              key: const ValueKey('audit-search'),
-              controller: _search,
-              onChanged: _typed,
-              onSubmitted: _find,
-              textInputAction: TextInputAction.search,
-              maxLength: 80,
-              style: auditStyle(15, FontWeight.w500, _ink),
-              decoration: InputDecoration(
-                counterText: '',
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                hintText: 'ابحث باسم الموظف أو العملية أو المرجع',
-                hintStyle: auditStyle(13, FontWeight.w500, _muted),
-                prefixIcon: const Icon(Icons.search, color: _muted, size: 22),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        key: const ValueKey('audit-search-clear'),
-                        tooltip: 'مسح البحث',
-                        icon: const Icon(Icons.close, color: _muted, size: 20),
-                        onPressed: () {
-                          _search.clear();
-                          setState(() {});
-                          _top();
-                          audit.load(audit.query.copyWith(text: ''));
-                        },
-                      ),
-              ),
-            ),
+          child: ListSearchField(
+            fieldKey: 'audit-search',
+            controller: _search,
+            hint: 'ابحث باسم الموظف أو العملية أو المرجع',
+            onChanged: _typed,
+            onSubmitted: _find,
+            onClear: () {
+              _search.clear();
+              setState(() {});
+              _top();
+              audit.load(audit.query.copyWith(text: ''));
+            },
           ),
         ),
         const SizedBox(width: 10),
@@ -162,11 +139,11 @@ class _AuditBrowserState extends State<AuditBrowser> {
             child: Container(
               width: 52,
               height: 52,
-              decoration: _card(14),
+              decoration: listCard(14),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  const Icon(Icons.tune, color: _dark, size: 22),
+                  const Icon(Icons.tune, color: listDark, size: 22),
                   if (audit.query.narrowed)
                     Positioned(
                       top: 7,
@@ -175,8 +152,8 @@ class _AuditBrowserState extends State<AuditBrowser> {
                         width: 17,
                         height: 17,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: _teal, shape: BoxShape.circle),
-                        child: Text('${audit.query.count}', style: auditStyle(11, FontWeight.w700, Colors.white)),
+                        decoration: const BoxDecoration(color: listTeal, shape: BoxShape.circle),
+                        child: Text('${audit.query.count}', style: listStyle(11, FontWeight.w700, Colors.white)),
                       ),
                     ),
                 ],
@@ -204,7 +181,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
               key: const ValueKey('audit-summary'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: auditStyle(12, FontWeight.w500, _muted),
+              style: listStyle(12, FontWeight.w500, listMuted),
             ),
           ),
           TextButton(
@@ -214,7 +191,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
               minimumSize: const Size(0, 28),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-            child: Text('مسح التصفية', style: auditStyle(12, FontWeight.w700, _dark)),
+            child: Text('مسح التصفية', style: listStyle(12, FontWeight.w700, listDark)),
           ),
         ],
       ),
@@ -224,7 +201,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
   Widget _list() {
     final rows = audit.rows;
     return RefreshIndicator(
-      color: _teal,
+      color: listTeal,
       onRefresh: () => audit.load(),
       child: ListView.builder(
         key: const ValueKey('audit-list'),
@@ -239,60 +216,13 @@ class _AuditBrowserState extends State<AuditBrowser> {
     );
   }
 
-  Widget _row(AuditEvent e) {
-    final title = auditTitle(e), note = '${e.actorDisplayName} • ${auditTime(e.occurredAt)}';
-    return Semantics(
-      button: true,
-      label: '$title، $note',
-      excludeSemantics: true,
-      child: InkWell(
-        key: ValueKey('audit-row-${e.id}'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => widget.onOpen(context, e),
-        child: Container(
-          height: 65,
-          decoration: _card(16),
-          child: Stack(
-            children: [
-              Positioned(
-                right: 12,
-                top: 13.5,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: _mint, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(subjectIcons[auditSubject(e.action)], color: _dark, size: 20),
-                ),
-              ),
-              Positioned(
-                left: 56,
-                width: 234,
-                top: 12,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: auditStyle(17, FontWeight.w700, _ink),
-                ),
-              ),
-              Positioned(
-                left: 56,
-                width: 234,
-                top: 35,
-                child: Text(
-                  note,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: auditStyle(12, FontWeight.w500, _muted),
-                ),
-              ),
-              const Positioned(left: 15, top: 23.5, child: Icon(Icons.chevron_left, color: _muted, size: 18)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _row(AuditEvent e) => ListRowCard(
+    key: ValueKey('audit-row-${e.id}'),
+    icon: subjectIcons[auditSubject(e.action)],
+    title: auditTitle(e),
+    note: '${e.actorDisplayName} • ${auditTime(e.occurredAt)}',
+    onTap: () => widget.onOpen(context, e),
+  );
 
   /// What follows the last row: the next page on its way, why it did not come, or the end.
   Widget _end(int shown) {
@@ -300,12 +230,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
       return _message(audit.listError!, action: ('إعادة المحاولة', shown == 0 ? () => audit.load() : audit.more));
     }
     if (audit.loading || !audit.loaded) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
-        child: Center(
-          child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.6, color: _teal)),
-        ),
-      );
+      return const ListSpinner();
     }
     if (audit.hasMore) {
       // The end is near: once laid out, the next page is read if it is still in reach.
@@ -319,14 +244,9 @@ class _AuditBrowserState extends State<AuditBrowser> {
         action: searched ? ('مسح البحث والتصفية', _reset) : null,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Text(
-        shown == 1 ? 'نهاية السجل • حدث واحد' : 'نهاية السجل • $shown حدثًا',
-        key: const ValueKey('audit-end'),
-        textAlign: TextAlign.center,
-        style: auditStyle(12, FontWeight.w500, _muted),
-      ),
+    return ListEndLine(
+      key: const ValueKey('audit-end'),
+      text: 'نهاية السجل • ${countText(shown, 'حدث واحد', 'حدثان', 'أحداث', 'حدثًا')}',
     );
   }
 
@@ -336,32 +256,6 @@ class _AuditBrowserState extends State<AuditBrowser> {
     audit.load(const AuditQuery());
   }
 
-  Widget _message(String text, {(String, VoidCallback)? action}) => Container(
-    margin: const EdgeInsets.only(top: 4),
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-    decoration: _card(16),
-    child: Column(
-      children: [
-        Text(
-          text,
-          key: const ValueKey('audit-message'),
-          textAlign: TextAlign.center,
-          style: auditStyle(15, FontWeight.w700, _ink),
-        ),
-        if (action != null)
-          TextButton(
-            key: const ValueKey('audit-message-action'),
-            onPressed: action.$2,
-            child: Text(action.$1, style: auditStyle(14, FontWeight.w700, _dark)),
-          ),
-      ],
-    ),
-  );
-
-  static BoxDecoration _card(double radius) => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(width: .7, color: _line),
-    boxShadow: const [_shadow],
-  );
+  Widget _message(String text, {(String, VoidCallback)? action}) =>
+      ListMessage(prefix: 'audit', text: text, action: action);
 }

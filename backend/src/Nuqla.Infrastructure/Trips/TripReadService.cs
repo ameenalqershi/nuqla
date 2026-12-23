@@ -77,11 +77,21 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
 
     // Bounded collection read with stable booked-at/id ordering. Each page
     // projects its facts in one SQL statement; no per-trip locks after identity.
+    public Task<TripPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,
+        string? status,DateTimeOffset? from,DateTimeOffset? to,Guid? cityId,Guid? categoryId,
+        Guid? paymentMethodId,Guid? riderId,Guid? captainId,CancellationToken ct)=>
+        ListAsync(actor,cursor,limit,status,from,to,cityId,categoryId,paymentMethodId,riderId,captainId,null,ct);
+
+    /// <summary>As above; <paramref name="text"/>, for staff, finds a trip by the start of its reference,
+    /// the name or phone of its rider or captain, or the name of its pickup or destination.</summary>
     public async Task<TripPage> ListAsync(AuthenticatedActor actor,string? cursor,int limit,
         string? status,DateTimeOffset? from,DateTimeOffset? to,Guid? cityId,Guid? categoryId,
-        Guid? paymentMethodId,Guid? riderId,Guid? captainId,CancellationToken ct)
+        Guid? paymentMethodId,Guid? riderId,Guid? captainId,string? text,CancellationToken ct)
     {
         Validate(actor,actor.Id);
+        text=string.IsNullOrWhiteSpace(text)?null:text.Trim();
+        if(text is {Length:>80})throw AppFault.Invalid("نص البحث طويل");
+        if(text is not null&&actor.Role is "rider" or "captain")throw AppFault.Invalid("معايير البحث غير صالحة");
         if(limit is <1 or >100 || from>to || new[]{cityId,categoryId,paymentMethodId,riderId,captainId}.Any(x=>x==Guid.Empty))
             throw AppFault.Invalid("معايير البحث غير صالحة");
         TripLifecycleStatus? state=status switch
@@ -129,6 +139,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         if(paymentMethodId is {} method)query=query.Where(t=>t.PaymentMethodId==method);
         if(riderId is {} riderFilter)query=query.Where(t=>t.RiderId==riderFilter);
         if(captainId is {} captainFilter)query=query.Where(t=>t.CaptainId==captainFilter);
+        if(text is not null)query=Matching(query,text);
         var authz=new PostgresResourceAuthorization(db,clock);
         if(anchor is {} previous)
         {
@@ -166,6 +177,27 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
         items=await PaidAsync(items,ct);
         CheckSession(session);
         return new(items,rows.Count>limit?rows[limit-1].trip.Id.ToString("N"):null);
+    }
+
+    /// <summary>The trips whose reference starts with the typed letters (as the apps show it, with or without
+    /// «#NU-»), or whose rider, captain, pickup or destination has the typed words in its name, or whose
+    /// rider or captain has the typed digits in their phone.</summary>
+    private IQueryable<TripLifecycle> Matching(IQueryable<TripLifecycle> trips,string text)
+    {
+        var pattern="%"+text.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_")+"%";
+        var bare=text.TrimStart('#').Trim();
+        if(bare.StartsWith("NU-",StringComparison.OrdinalIgnoreCase))bare=bare[3..];
+        bare=bare.Replace("-","").ToLowerInvariant();
+        var reference=bare.Length>=4&&bare.All(char.IsAsciiHexDigit)?bare:"none";
+        var digits=new string(text.Where(char.IsAsciiDigit).ToArray());
+        var phone=digits.Length>=6&&text.All(c=>char.IsAsciiDigit(c)||c is '+' or ' ' or '-')?"%"+digits+"%":"none";
+        var people=db.Set<UserAccount>().AsNoTracking()
+            .Where(u=>EF.Functions.ILike(u.FullName,pattern,"\\")||EF.Functions.Like(u.Phone,phone)).Select(u=>u.Id);
+        var places=db.Set<FareQuotePresentation>().AsNoTracking()
+            .Where(p=>EF.Functions.ILike(p.PickupLabel,pattern,"\\")||EF.Functions.ILike(p.DestinationLabel,pattern,"\\"))
+            .Select(p=>p.QuoteId);
+        return trips.Where(t=>t.Id.ToString().Replace("-","").StartsWith(reference)||people.Contains(t.RiderId)||
+            t.CaptainId!=null&&people.Contains(t.CaptainId.Value)||places.Contains(t.QuoteId));
     }
 
     // A receipt is a distinct protected resource operation. It attests to

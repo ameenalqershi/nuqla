@@ -16,6 +16,7 @@ import '../staff_completion_controller.dart';
 import '../trip_history_controller.dart';
 import '../trip_text.dart';
 import 'operator_cancellation.dart';
+import 'trips_browser.dart';
 
 /// All trips on the original control 3, one of them on 4 and 40, and its
 /// events on 69. On 40 the original «متابعة الإجراء» confirms a quoted
@@ -52,6 +53,7 @@ final class ControlTripScreens extends ScreenFeature {
     'control-03-fig-19:2214': 3,
     'control-03-fig-19:2216': 4,
   };
+
   /// The three drawn choices above the list, and the state each one shows.
   static const _chips = {
     'control-03-all': ('كل الرحلات', 20.0, null),
@@ -81,7 +83,9 @@ final class ControlTripScreens extends ScreenFeature {
   @override
   Widget? value(String key, Text original) => key.startsWith('control-trip-chip-')
       ? original
-      : key.startsWith('control-trip-') ? slotText(original, _text(key)) : null;
+      : key.startsWith('control-trip-')
+      ? slotText(original, _text(key))
+      : null;
 
   String _text(String key) {
     final t = trips?.selected;
@@ -122,19 +126,45 @@ final class ControlTripScreens extends ScreenFeature {
   }
 
   @override
-  IconData? rowIcon(String key) => !key.startsWith('control-trip-icon-')
-      ? null
-      : switch (_rowAt(rowOf(key))?.status) {
-          null => null,
-          'searching' => Icons.schedule,
-          'completed' => Icons.check_circle_outline,
-          'cancelled' || 'noShow' => Icons.cancel_outlined,
-          _ => subjectIcons['trip'],
-        };
+  IconData? rowIcon(String key) => !key.startsWith('control-trip-icon-') ? null : _icon(_rowAt(rowOf(key)));
+
+  /// The icon that fits the state of a trip.
+  IconData? _icon(Trip? trip) => switch (trip?.status) {
+    null => null,
+    'searching' => Icons.schedule,
+    'completed' => Icons.check_circle_outline,
+    'cancelled' || 'noShow' => Icons.cancel_outlined,
+    _ => subjectIcons['trip'],
+  };
+
+  /// Staff who may read the trips see all of them on 3, under the drawn filter button and choices.
+  @override
+  List<Widget> extras(BuildContext context, int screen) => screen != 3 || trips?.canList != true
+      ? const []
+      : [
+          Positioned(
+            top: 158,
+            left: 0,
+            width: 390,
+            height: 664,
+            child: TripsBrowser(
+              trips: trips!,
+              rowKeys: [
+                for (final MapEntry(:key, :value) in _rows.entries)
+                  if (value >= 0) key,
+              ],
+              title: _title,
+              icon: _icon,
+              onOpen: _open,
+            ),
+          ),
+        ];
 
   String _rowText(String key) {
     final index = int.tryParse(key.split('-').last) ?? -1, trip = _rowAt(index), x = trips;
     final title = key.startsWith('control-trip-row-');
+    // A role that may read the trips sees every one in the list above; the drawn rows stay blank beneath.
+    if (x?.canList == true) return '';
     if (trip != null) return title ? _title(trip) : '${trip.pickup.label} ← ${trip.destination.label}';
     if (index != 0) return '';
     if (!title) return x?.busy != true && x?.error != null ? '${x!.error!} اضغط هنا للمحاولة.' : '';
@@ -175,17 +205,17 @@ final class ControlTripScreens extends ScreenFeature {
     final x = trips, number = screen.number, selected = x?.busy == true ? null : x?.selected;
     if (!_screens.contains(number)) return shown;
     if (number == 3) {
+      // The rows of the list answer for themselves; the filter button and the drawn choices stay.
+      if (x?.canList != true)
+        return [
+          for (final a in shown)
+            if (a.target == null) a,
+        ];
       return [
         for (final a in shown)
-          if (a.target == null || a.target == 62 && x?.canList == true)
-            a
-          else if (_rowAt(_rows[a.id] ?? -1) case final trip? when x!.canDetail && !x.busy)
-            ScreenAction(a.id, _title(trip), a.rect, 4, visible: a.visible)
-          else if (_rows[a.id] == 0 && x?.error != null && x?.busy != true)
-            ScreenAction(a.id, 'تعذر تحميل الرحلات، اضغط للمحاولة', a.rect, 3, visible: a.visible),
-        if (x?.canList == true)
-          for (final MapEntry(:key, value: (label, left, _)) in _chips.entries)
-            ScreenAction(key, label, Rect.fromLTWH(left, 120, 105, 32), 3),
+          if (a.target == null || a.target == 62) a,
+        for (final MapEntry(:key, value: (label, left, _)) in _chips.entries)
+          ScreenAction(key, label, Rect.fromLTWH(left, 120, 105, 32), 3),
       ];
     }
     if (selected == null || number == 62 || number == 69)
@@ -231,7 +261,8 @@ final class ControlTripScreens extends ScreenFeature {
     if (a.id == _proceed && quoted) {
       return x!.canConfirm(trip) ? ScreenAction(a.id, cancellation!.proceedText(trip), a.rect, a.target) : null;
     }
-    if (a.id == _proceed && completion?.eligible(trip) == true) return ScreenAction(a.id, _completeText, a.rect, a.target);
+    if (a.id == _proceed && completion?.eligible(trip) == true)
+      return ScreenAction(a.id, _completeText, a.rect, a.target);
     return a.target == 69 || a.id == 'control-40-fig-19:2222' && safety ? a : null;
   }
 
@@ -242,7 +273,6 @@ final class ControlTripScreens extends ScreenFeature {
 
   @override
   bool hasBelow(int screen) => switch (screen) {
-    3 => trips?.hasNext == true,
     69 => _eventOffset + 5 < (trips?.selected?.timeline.length ?? 0),
     _ => false,
   };
@@ -251,11 +281,8 @@ final class ControlTripScreens extends ScreenFeature {
   Future<bool> swipe(BuildContext c, int screen, double velocity) async {
     if (screen != 3 && screen != 69) return false;
     final x = trips;
-    if (x == null || velocity.abs() < 100 || !shell.here(c)) return true;
-    if (screen == 3) {
-      await (velocity < 0 ? x.next() : x.previous());
-      return true;
-    }
+    // The list on 3 scrolls by itself.
+    if (screen == 3 || x == null || velocity.abs() < 100 || !shell.here(c)) return true;
     final count = x.selected?.timeline.length ?? 0;
     if (velocity < 0 && _eventOffset + 5 < count) _eventOffset += 5;
     if (velocity > 0) _eventOffset = (_eventOffset - 5).clamp(0, count);
@@ -282,13 +309,6 @@ final class ControlTripScreens extends ScreenFeature {
         if (again && x.error == null && shell.here(c)) shell.notice(c, 'حُدّثت قائمة الرحلات');
         return true;
       }
-      final index = _rows[action.id] ?? -1, row = _rowAt(index), x = trips!;
-      if (row == null && index == 0 && x.error != null && !x.busy) {
-        await x.load(x.filter.copy());
-        if (x.error != null && shell.here(c)) shell.notice(c, x.error!);
-        return true;
-      }
-      if (row != null && action.label == _title(row)) await _open(c, row);
     } else if (trip == null || screen != 4 && screen != 40) {
       return true;
     } else if (screen == 40 && action.id == _cancelRow) {
@@ -308,11 +328,16 @@ final class ControlTripScreens extends ScreenFeature {
   Future<void> _complete(BuildContext c, Trip trip) async {
     final x = completion!;
     if (!x.canComplete(trip) || !shell.here(c)) return;
-    final answer = await confirmChange(c, _completeLabel, [
-      'الرحلة ${tripReference(trip.referenceNumber)}',
-      'الأجرة المقدّرة عند الحجز ${moneyText(trip.quote.amount)}',
-      'تُقبل فقط إذا تعطّل عدّاد الرحلة أو انقطع موقع الكابتن، ويبقى تحصيل النقد على الكابتن.',
-    ], [('complete', 'إنهاء الرحلة')]);
+    final answer = await confirmChange(
+      c,
+      _completeLabel,
+      [
+        'الرحلة ${tripReference(trip.referenceNumber)}',
+        'الأجرة المقدّرة عند الحجز ${moneyText(trip.quote.amount)}',
+        'تُقبل فقط إذا تعطّل عدّاد الرحلة أو انقطع موقع الكابتن، ويبقى تحصيل النقد على الكابتن.',
+      ],
+      [('complete', 'إنهاء الرحلة')],
+    );
     if (answer != 'complete' || !shell.here(c) || trips?.selected?.version != trip.version) return;
     final done = await x.complete(trip);
     if (!shell.here(c)) return;
@@ -322,7 +347,8 @@ final class ControlTripScreens extends ScreenFeature {
 
   Future<void> _open(BuildContext c, Trip row) async {
     final h = trips;
-    if (h == null || !h.canDetail || h.busy || !shell.here(c)) return;
+    if (h == null || h.busy || !shell.here(c)) return;
+    if (!h.canDetail) return shell.notice(c, 'تفاصيل الرحلات خارج صلاحياتك');
     if (!await h.select(row)) {
       if (shell.here(c)) shell.notice(c, h.error ?? 'الرحلة غير متاحة');
       return;
@@ -332,8 +358,9 @@ final class ControlTripScreens extends ScreenFeature {
       await Navigator.of(c).pushNamed('/screen/4');
     } finally {
       if (!shell.disposed) {
+        // Back on the list where it was left, with what changed meanwhile.
         h.clearSelection();
-        await h.load();
+        await h.fresh();
       }
     }
   }

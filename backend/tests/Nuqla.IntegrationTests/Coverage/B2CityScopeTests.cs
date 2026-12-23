@@ -151,6 +151,28 @@ public sealed class B2CityScopeTests
     }
 
     [PostgresFact]
+    public async Task Staff_find_trips_by_reference_person_phone_and_place_within_their_scope()
+    {
+        await using var w=await BWorld.CreateAsync("b2tripsearch");
+        var c=await B2Cities.CreateAsync(w);
+        string Find(string text)=>"/api/v1/trips?limit=100&query="+Uri.EscapeDataString(text);
+        B2Cities.Sees(await c.Ok("owner","GET",Find("other RIDER")),[c.Trip2],[c.Trip1],"rider name");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("Other captain")),[c.Trip2],[c.Trip1],"captain name");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("Test")),[c.Trip1],[c.Trip2],"both names of trip 1");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("#NU-"+c.Trip2.ToString("N")[..8].ToUpperInvariant())),[c.Trip2],[c.Trip1],"reference as shown");
+        B2Cities.Sees(await c.Ok("owner","GET",Find(c.Trip1.ToString("N")[..6])),[c.Trip1],[c.Trip2],"reference start");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("destin")),[c.Trip1,c.Trip2],[],"place");
+        var phone=new string(w.People["rider2"].Phone.Where(char.IsAsciiDigit).ToArray());
+        B2Cities.Sees(await c.Ok("owner","GET",Find(phone[^7..])),[c.Trip2],[c.Trip1],"rider phone");
+        // Search narrows the scope, never widens it, and works with the other filters.
+        B2Cities.Sees(await c.Ok("ctl","GET",Find("Other rider")),[],[c.Trip2],"another city's rider");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("Test")+"&status=completed"),[],[c.Trip1,c.Trip2],"with a status");
+        B2Cities.Sees(await c.Ok("owner","GET",Find("100%_\\")),[],[c.Trip1,c.Trip2],"wildcards are letters");
+        var (status,_)=await w.Send("owner","GET",Find(new string('a',81)));
+        Assert.Equal(400,status);
+    }
+
+    [PostgresFact]
     public async Task Riders_of_another_city_are_neither_listed_read_nor_suspended()
     {
         await using var w=await BWorld.CreateAsync("b2riders");

@@ -840,13 +840,13 @@ void main() {
    called++;
    expect(r.method, "GET");
    expect(r.url.path, "/api/v1/trips");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","status":"fixture value","from":"2026-12-13T01:00:00.000Z","to":"2026-12-13T01:00:00.000Z","cityId":"12345678-1234-4234-8234-123456789abc","categoryId":"12345678-1234-4234-8234-123456789abc","paymentMethodId":"12345678-1234-4234-8234-123456789abc","riderId":"12345678-1234-4234-8234-123456789abc","captainId":"12345678-1234-4234-8234-123456789abc"});
+   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","status":"fixture value","from":"2026-12-13T01:00:00.000Z","to":"2026-12-13T01:00:00.000Z","cityId":"12345678-1234-4234-8234-123456789abc","categoryId":"12345678-1234-4234-8234-123456789abc","paymentMethodId":"12345678-1234-4234-8234-123456789abc","riderId":"12345678-1234-4234-8234-123456789abc","captainId":"12345678-1234-4234-8234-123456789abc","query":"fixture value"});
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.body, isEmpty);
    return http.Response(jsonEncode(full("TripPage")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listTrips(cursor: "fixture value", limit: 1, status: "fixture value", from: DateTime.parse("2026-12-13T01:00:00.000Z"), to: DateTime.parse("2026-12-13T01:00:00.000Z"), cityId: "12345678-1234-4234-8234-123456789abc", categoryId: "12345678-1234-4234-8234-123456789abc", paymentMethodId: "12345678-1234-4234-8234-123456789abc", riderId: "12345678-1234-4234-8234-123456789abc", captainId: "12345678-1234-4234-8234-123456789abc");
+  final result=await client.listTrips(cursor: "fixture value", limit: 1, status: "fixture value", from: DateTime.parse("2026-12-13T01:00:00.000Z"), to: DateTime.parse("2026-12-13T01:00:00.000Z"), cityId: "12345678-1234-4234-8234-123456789abc", categoryId: "12345678-1234-4234-8234-123456789abc", paymentMethodId: "12345678-1234-4234-8234-123456789abc", riderId: "12345678-1234-4234-8234-123456789abc", captainId: "12345678-1234-4234-8234-123456789abc", query: "fixture value");
   expect(result.toJson(),full("TripPage"));
   expect(called,1);
  });

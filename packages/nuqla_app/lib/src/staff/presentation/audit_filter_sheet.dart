@@ -1,19 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../shared/app_clock.dart';
 import '../../shared/yemen_time.dart';
+import '../../shared/live_list.dart';
 import '../audit_log_controller.dart';
 
-/// The text of the audit list and its sheet, in the original fonts.
-TextStyle auditStyle(double size, FontWeight weight, Color color) => TextStyle(
-  fontFamily: 'Tajawal',
-  fontFamilyFallback: const ['NuqlaSymbols'],
-  fontSize: size,
-  fontWeight: weight,
-  color: color,
-  height: 1.22,
-);
-
-const _ink = Color(0xFF0B1B3B), _muted = Color(0xFF607586), _teal = Color(0xFF00B59E), _dark = Color(0xFF006F79);
+const _ink = listInk, _muted = listMuted, _teal = listTeal, _dark = listDark;
 
 /// The period in words, with its days when they were chosen.
 String auditPeriodText(AuditQuery q) => q.period != AuditPeriod.range || q.from == null || q.to == null
@@ -58,7 +49,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
 
   Widget _chip(String label, bool on, VoidCallback tap, String key) => FilterChip(
     key: ValueKey(key),
-    label: Text(label, style: auditStyle(13, FontWeight.w700, on ? Colors.white : _ink)),
+    label: Text(label, style: listStyle(13, FontWeight.w700, on ? Colors.white : _ink)),
     selected: on,
     showCheckmark: false,
     selectedColor: _teal,
@@ -70,7 +61,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
 
   Widget _heading(String text) => Padding(
     padding: const EdgeInsets.only(top: 14, bottom: 8),
-    child: Text(text, style: auditStyle(15, FontWeight.w700, _ink)),
+    child: Text(text, style: listStyle(15, FontWeight.w700, _ink)),
   );
 
   @override
@@ -82,7 +73,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('تصفية السجل', style: auditStyle(20, FontWeight.w700, _ink)),
+            Text('تصفية السجل', style: listStyle(20, FontWeight.w700, _ink)),
             _heading('نوع العملية'),
             Wrap(
               spacing: 8,
@@ -124,7 +115,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: () => Navigator.pop(context, _q),
-                    child: Text('عرض النتائج', style: auditStyle(16, FontWeight.w700, Colors.white)),
+                    child: Text('عرض النتائج', style: listStyle(16, FontWeight.w700, Colors.white)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -132,7 +123,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
                   key: const ValueKey('audit-filter-reset'),
                   onPressed: _q.narrowed ? () => setState(() => _q = _q.cleared) : null,
                   style: TextButton.styleFrom(minimumSize: const Size(0, 52)),
-                  child: Text('مسح الكل', style: auditStyle(15, FontWeight.w700, _q.narrowed ? _dark : _muted)),
+                  child: Text('مسح الكل', style: listStyle(15, FontWeight.w700, _q.narrowed ? _dark : _muted)),
                 ),
               ],
             ),

@@ -28,11 +28,11 @@ public static class TripReadEndpoints
     {
         app.MapGet("/api/v1/trips",async(HttpContext c,TripReadService service,string? cursor,int? limit,
             string? status,DateTimeOffset? from,DateTimeOffset? to,Guid? cityId,Guid? categoryId,
-            Guid? paymentMethodId,Guid? riderId,Guid? captainId,CancellationToken ct)=>
+            Guid? paymentMethodId,Guid? riderId,Guid? captainId,string? query,CancellationToken ct)=>
         {
             c.Response.Headers.CacheControl="no-store";
             return Results.Ok(await service.ListAsync(Actor(c),cursor,limit??25,status,from,to,cityId,categoryId,
-                paymentMethodId,riderId,captainId,ct));
+                paymentMethodId,riderId,captainId,query,ct));
         }).ForOperation("listTrips");
     }
 

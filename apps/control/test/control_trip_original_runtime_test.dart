@@ -53,7 +53,7 @@ void main(){
       transport:MockClient((r)async{
         expect(r.method,'GET');expect(r.headers['authorization'],'Bearer access-token-verified');
         if(r.url.path=='/api/v1/trips'){
-          lists++;expect(r.url.queryParameters['limit'],'5');
+          lists++;expect(r.url.queryParameters['limit'],'25');
           return jsonResponse(TripPage(items:[trip]).toJson());
         }
         if(r.url.path=='/api/v1/trips/$tripId'){
@@ -73,7 +73,7 @@ void main(){
     await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
     expect(lists,1);expect(find.text('#NU-1048 • جارية'),findsNothing);
     // The design drew another icon beside each sample row; a live row has the one of its status.
-    expect(tester.widget<Icon>(find.descendant(of:find.byWidgetPredicate((w)=>w is DesignIconSlot&&w.binding=='control-trip-icon-0'),matching:find.byType(Icon))).icon,Icons.directions_car_outlined);
+    expect(tester.widget<Icon>(find.descendant(of:find.byKey(const ValueKey('control-03-fig-19:2208')),matching:find.byType(Icon)).first).icon,Icons.directions_car_outlined);
     expect(find.byKey(const ValueKey('control-03-fig-19:2210')),findsNothing);
     await tapKey(tester,'control-03-fig-19:2208');
     await ready(tester,find.byKey(const ValueKey('screen-4')));
@@ -139,9 +139,9 @@ void main(){
     addTearDown(deps.dispose);
     await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:3,dependencies:deps));
     await ready(tester,find.text('تعذر تحميل الرحلات'));
-    expect(find.text('تعذّر الاتصال. تحقق من الإنترنت وأعد المحاولة. اضغط هنا للمحاولة.'),findsOneWidget);
+    expect(find.text('تعذّر الاتصال. تحقق من الإنترنت وأعد المحاولة.'),findsOneWidget);
     offline=false;
-    await tapKey(tester,'control-03-fig-19:2208');
+    await tapKey(tester,'trips-message-action');
     await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
     expect(asked,2);
     expect(tester.takeException(),isNull);

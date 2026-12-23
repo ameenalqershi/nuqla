@@ -309,7 +309,7 @@ final class NuqlaClient {
     final result = await _send('POST', '/api/v1/trips', authenticated: true, body: body.toJson(), headers: {"Idempotency-Key": idempotencyKey});
     return Trip.fromJson(result!);
   }
-  Future<TripPage> listTrips({String? cursor, int? limit, String? status, DateTime? from, DateTime? to, String? cityId, String? categoryId, String? paymentMethodId, String? riderId, String? captainId}) async {
+  Future<TripPage> listTrips({String? cursor, int? limit, String? status, DateTime? from, DateTime? to, String? cityId, String? categoryId, String? paymentMethodId, String? riderId, String? captainId, String? query}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
     if (status != null) WireValidator.requireParameter({"type":"string"}, status, "status");
@@ -320,7 +320,8 @@ final class NuqlaClient {
     if (paymentMethodId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, paymentMethodId, "paymentMethodId");
     if (riderId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, riderId, "riderId");
     if (captainId != null) WireValidator.requireParameter({"type":"string","format":"uuid"}, captainId, "captainId");
-    final result = await _send('GET', '/api/v1/trips', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (status != null) "status": status.toString(), if (from != null) "from": from.toUtc().toIso8601String(), if (to != null) "to": to.toUtc().toIso8601String(), if (cityId != null) "cityId": cityId.toString(), if (categoryId != null) "categoryId": categoryId.toString(), if (paymentMethodId != null) "paymentMethodId": paymentMethodId.toString(), if (riderId != null) "riderId": riderId.toString(), if (captainId != null) "captainId": captainId.toString()});
+    if (query != null) WireValidator.requireParameter({"type":"string"}, query, "query");
+    final result = await _send('GET', '/api/v1/trips', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (status != null) "status": status.toString(), if (from != null) "from": from.toUtc().toIso8601String(), if (to != null) "to": to.toUtc().toIso8601String(), if (cityId != null) "cityId": cityId.toString(), if (categoryId != null) "categoryId": categoryId.toString(), if (paymentMethodId != null) "paymentMethodId": paymentMethodId.toString(), if (riderId != null) "riderId": riderId.toString(), if (captainId != null) "captainId": captainId.toString(), if (query != null) "query": query.toString()});
     return TripPage.fromJson(result!);
   }
   Future<Trip> getTrip({required String id}) async {
