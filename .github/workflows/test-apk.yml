@@ -14,7 +14,8 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: test-builds
+  # A trial from another branch never stops the build that the testers wait for.
+  group: test-builds-${{ github.event_name == 'workflow_dispatch' && github.ref || 'refs/heads/main' }}
   cancel-in-progress: true
 env:
   SOURCE: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -79,7 +80,9 @@ jobs:
           sed -i '/^org.gradle.jvmargs=/d' android/gradle.properties
           echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError' >> android/gradle.properties
           # Each build numbers above the last, so App Tester installs it as an update.
-          flutter build apk --release --target-platform android-arm,android-arm64 \
+          # 64-bit ARM only: the processor of today's phones. The names of the code, which only read a
+          # crash report, stay here instead of on every phone.
+          flutter build apk --release --target-platform android-arm64 --split-debug-info="$RUNNER_TEMP/symbols" \
             --build-number=$((100 + ${{ github.run_number }})) --dart-define-from-file="$RUNNER_TEMP/defines.json"
           mv build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/nuqla-${{ matrix.app }}.apk"
       - uses: actions/upload-artifact@v4
@@ -87,6 +90,11 @@ jobs:
           name: nuqla-${{ matrix.app }}
           path: ${{ runner.temp }}/nuqla-${{ matrix.app }}.apk
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-${{ matrix.app }}
+          path: ${{ runner.temp }}/symbols
+          retention-days: 90
   server:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
@@ -135,6 +143,16 @@ jobs:
             "$tools/apksigner" verify --verbose "$f" | head -n 6
             "$tools/aapt2" dump badging "$f" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)"
           done
+      - name: Size and processors
+        # A library or a setting that makes the download grow again stops here, before the testers.
+        run: |
+          for f in apks/*.apk; do
+            size="$(stat -c %s "$f")"
+            echo "== $f: $((size / 1000000)) MB"
+            unzip -lv "$f" | sort -k3 -n -r | awk 'NR <= 12 { print $3, $1, $NF }'
+            if unzip -l "$f" | grep -E ' lib/' | grep -v ' lib/arm64-v8a/'; then echo "::error::$f carries another processor"; exit 1; fi
+            if [ "$size" -gt 20000000 ]; then echo "::error::$f is larger than 20 MB"; exit 1; fi
+          done
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -151,6 +169,7 @@ jobs:
   distribute:
     # Only what Android installed reaches the testers' phones.
     needs: install
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

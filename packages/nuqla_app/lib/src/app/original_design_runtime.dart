@@ -18,6 +18,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
       'captain' => CaptainComposition(dependencies, notifyListeners),
       _ => ControlComposition(dependencies, notifyListeners),
     };
+    _app.shell.stack = pages;
     addListener(_tellOfMore);
   }
 

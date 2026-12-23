@@ -13,6 +13,13 @@ val upload: Properties? = rootProject.file("key.properties").takeIf { it.exists(
     Properties().apply { FileInputStream(file).use { stream -> load(stream) } }
 }
 
+// Flutter's names of the processors, and Android's.
+val processors = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+
 android {
     namespace = "com.nuqla.nuqla_captain"
     compileSdk = flutter.compileSdkVersion
@@ -34,6 +41,26 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["NUQLA_MAPS_KEY"] = providers.environmentVariable("NUQLA_CAPTAIN_MAPS_KEY").orElse("").get()
+        // The libraries of the plugins follow the processors this build is for; without this they
+        // carry every processor, also those the app itself was not built for.
+        providers.gradleProperty("target-platform").orNull?.let { targets ->
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(targets.split(",").map { processors.getValue(it) })
+            }
+        }
+    }
+
+    // The languages of the app and of the phone's own dialogs, not the eighty that the libraries bring.
+    androidResources {
+        localeFilters += listOf("ar", "en")
+    }
+
+    // Compressed in the file, so the download is about half; the phone unpacks them when it installs.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     signingConfigs {

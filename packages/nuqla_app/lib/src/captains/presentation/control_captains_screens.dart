@@ -42,6 +42,9 @@ final class ControlCaptainsScreens extends ScreenFeature {
   final bool Function()? showsStatement;
   bool _suspendedList = false;
 
+  /// The original control 67 lists the suspended captains now.
+  bool get showsSuspended => _suspendedList && captains?.filtered != true;
+
   static const _screens = [6, 7, 8, 67, 68];
   static const _rows = {
     'control-67-fig-32:2938': 0,

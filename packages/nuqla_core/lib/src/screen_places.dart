@@ -39,6 +39,11 @@ Rect placed(String role, int screen, Rect rect) {
   return place.isFor(rect) ? place.to : rect.shift(place.to.topLeft - place.from.topLeft);
 }
 
+// The line that says what a list covers stands closer to its title, and leaves room for the path of the screens.
+// It ends where the title does, beside the button that goes back.
+const _scope = ScreenPlace(Rect.fromLTWH(20, 90, 350, 16), Rect.fromLTWH(-28, 85, 350, 16));
+const _reportScope = ScreenPlace(Rect.fromLTWH(20, 91, 350, 16), Rect.fromLTWH(-28, 85, 350, 16));
+
 const _places = <String, List<ScreenPlace>>{
   // Two labels covered the wordmark.
   'rider 2': [
@@ -63,14 +68,18 @@ const _places = <String, List<ScreenPlace>>{
   // Two buttons covered the title of the row.
   'captain 8': [ScreenPlace(Rect.fromLTWH(20, 686, 350, 65), Rect.fromLTWH(20, 732, 350, 65))],
   // The filter covered "all trips".
-  'control 3': [ScreenPlace(Rect.fromLTWH(20, 83, 92, 40), Rect.fromLTWH(20, 48, 92, 40))],
+  'control 3': [ScreenPlace(Rect.fromLTWH(20, 83, 92, 40), Rect.fromLTWH(20, 48, 92, 40)), _scope],
+  'control 5': [_scope],
   // A small loose button for the other answer to the same question.
   'control 8': [ScreenPlace(Rect.fromLTWH(20, 680, 160, 40), Rect.fromLTWH(20, 692, 350, 48), danger: true)],
-  // Three buttons were pressed between the title and the first row.
+  // Three buttons were pressed between the title and the first row, where the path of the screens is too.
   'control 26': [
-    ScreenPlace(Rect.fromLTWH(20, 83, 305, 30), Rect.fromLTWH(20, 92, 305, 30)),
-    ScreenPlace(Rect.fromLTWH(20, 114, 350, 676), Rect.fromLTWH(20, 133, 350, 676)),
+    ScreenPlace(Rect.fromLTWH(20, 83, 305, 30), Rect.fromLTWH(20, 103, 305, 30)),
+    ScreenPlace(Rect.fromLTWH(20, 114, 350, 676), Rect.fromLTWH(20, 137, 350, 676)),
   ],
   // The same button twice, one under the other.
-  'control 27': [ScreenPlace(Rect.fromLTWH(20, 700, 165, 40), Rect.fromLTWH(20, 636, 350, 65), drawn: false)],
+  'control 27': [ScreenPlace(Rect.fromLTWH(20, 700, 165, 40), Rect.fromLTWH(20, 636, 350, 65), drawn: false), _scope],
+  'control 29': [_scope],
+  'control 45': [_reportScope],
+  'control 46': [_reportScope],
 };
