@@ -281,6 +281,17 @@ final class ZoneScreens extends ScreenFeature {
       shell.notice(c, 'أدخل اسم المنطقة ومدينتها');
       return;
     }
+    if (name.characters.length < 2) {
+      shell.notice(c, 'اسم المنطقة قصير. اكتب حرفين على الأقل');
+      shell.fields.focus('zone-name');
+      return;
+    }
+    final zones = (desk.entries ?? const <ZoneEntry>[]).map((e) => e.zone).whereType<Zone>();
+    if (stored?.name.trim() != name && zones.any((z) => z.cityId == _city && z.name.trim() == name)) {
+      shell.notice(c, 'توجد منطقة بهذا الاسم في المدينة. اختر اسمًا آخر');
+      shell.fields.focus('zone-name');
+      return;
+    }
     while (true) {
       if (_polygon.isEmpty && !await _boundary(c, still)) return;
       if (!c.mounted) return;

@@ -143,6 +143,19 @@ void main(){
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('original 07 tells the whole vehicle, and a captain without one says so',(tester)async{
+    reply=(r)async=>jsonResponse(CaptainPage(items:[captain(1),captain(2,vehicle:false)]).toJson());
+    await open(tester);
+    await tapKey(tester,'control-06-fig-32:2820');
+    await ready(tester,find.text('كابتن رقم 1'));
+    await tapKey(tester,'control-67-fig-32:2938');
+    await ready(tester,find.byKey(const ValueKey('screen-7')));
+    await tapKey(tester,'control-07-fig-19:2240');
+    await ready(tester,find.text('Toyota Yaris 2020 • لوحة PL-1 • أبيض • 4 مقاعد'));
+    expect(find.byKey(const ValueKey('screen-7')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('without the captain list the filter and suspended accounts say why',(tester)async{
     for(final key in ['control-06-fig-32:2818','control-06-fig-19:2234']){
       await open(tester,session:const ['cap-01.listCaptainDocuments']);

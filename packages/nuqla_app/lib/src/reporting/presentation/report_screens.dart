@@ -109,7 +109,7 @@ final class ReportScreens extends ScreenFeature {
         ..format = null;
     }
     // Captain ratings are part of the captains report.
-    if (screen == 6 && t == 27) {
+    if ((screen == 6 || screen == 7) && t == 27) {
       shell.go(c, 71);
       return true;
     }
