@@ -123,10 +123,27 @@ void main(){
     await ready(tester,find.text('مشرف عدن'));
     await tapKey(tester,'control-23-fig-19:2348');
     await ready(tester,find.text('سالم أحمد'));await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ValueKey('staff-menu-${id(5)}')));await tester.pumpAndSettle();
-    await tester.tap(find.text('إيقاف الحساب'));
+    Future<void> menu(String item)async{
+      await tester.tap(find.byKey(ValueKey('staff-menu-${id(5)}')));await tester.pumpAndSettle();
+      await tester.tap(find.text(item));await tester.pumpAndSettle();
+    }
+    // The same role and the same city change nothing and say so.
+    await menu('تغيير الدور');
+    await tester.tap(find.text('مشرف عدن').last);await tester.pumpAndSettle();
+    expect(find.text('سالم أحمد يعمل بهذا الدور أصلًا'),findsOneWidget);
+    await menu('تغيير المدينة');
+    await tester.tap(find.text('عدن').last);await tester.pumpAndSettle();
+    expect(find.text('سالم أحمد يعمل في عدن أصلًا'),findsOneWidget);
+    expect(writes,isEmpty);
+    // Stopping a colleague is asked once more, and stepping back sends nothing.
+    await menu('إيقاف الحساب');
+    await tester.tap(find.text('تراجع'));await tester.pumpAndSettle();
+    expect(writes,isEmpty);
+    await menu('إيقاف الحساب');
+    await tester.tap(find.byKey(const ValueKey('staff-stop-confirm')));
     await ready(tester,find.textContaining('موقوف'));
     expect(jsonDecode(writes.single.body),containsPair('active',false));
+    expect(find.text('أُوقف حساب سالم أحمد'),findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
