@@ -298,6 +298,27 @@ public sealed class StaffAccessHttpTests
             Assert.Equal(2, rest.Items.Count(i => i.Action == "document.approve"));
             var role = await Ok<AuditDetail>(Send(HttpMethod.Get, "/audit/" + rest.Items.Single(i => i.Action == "role.update").Id, control));
             Assert.Contains("cap-01.reviewCaptain", role.NewValue); Assert.DoesNotContain("cap-01.reviewCaptain", role.PreviousValue);
+            // Search and filters narrow the same newest-first list, page by page.
+            async Task<AuditEventPage> Audit(string q) => await Ok<AuditEventPage>(Send(HttpMethod.Get, "/audit?limit=100&" + q, control));
+            Assert.Equal(["captain.approve", "captain.reactivate", "captain.suspend", "captain.suspend"],
+                (await Audit("kinds=captain")).Items.Select(i => i.Action).Order(StringComparer.Ordinal));
+            Assert.All((await Audit("kinds=captain,document")).Items, i => Assert.Matches("^(captain|document)\\.", i.Action));
+            Assert.All((await Audit("query=city%20REV")).Items, i => Assert.Equal("City reviewer", i.ActorDisplayName));
+            Assert.Equal(3, (await Audit("query=city%20REV")).Items.Count);
+            Assert.Equal("role.update", Assert.Single((await Audit("query=" + Uri.EscapeDataString("صلاحيات") + "&queryActions=role.update")).Items).Action);
+            Assert.Empty((await Audit("query=" + Uri.EscapeDataString("صلاحيات"))).Items);
+            Assert.Equal(approval.Id, Assert.Single((await Audit("query=" + approval.Id.ToString("N")[..8])).Items).Id);
+            Assert.Contains((await Audit("query=reactivate")).Items, i => i.Action == "captain.reactivate");
+            Assert.Empty((await Audit("from=" + Uri.EscapeDataString(clock.Now.AddMinutes(1).ToString("O")))).Items);
+            Assert.Equal(first.Items.Select(i => i.Id), (await Audit("from=" + Uri.EscapeDataString(clock.Now.AddMinutes(-3).ToString("O")))).Items.Select(i => i.Id));
+            var staffOnly = await Ok<AuditEventPage>(Send(HttpMethod.Get, "/audit?limit=1&kinds=staff", control));
+            var staffNext = await Ok<AuditEventPage>(Send(HttpMethod.Get, "/audit?limit=100&kinds=staff&cursor=" + staffOnly.NextCursor, control));
+            Assert.Equal(3, staffOnly.Items.Concat(staffNext.Items).Select(i => i.Id).Distinct().Count());
+            Assert.All(staffNext.Items, i => Assert.StartsWith("staff.", i.Action, StringComparison.Ordinal));
+            await Refused(400, Send(HttpMethod.Get, "/audit?kinds=captain.approve", control));
+            await Refused(400, Send(HttpMethod.Get, "/audit?kinds=" + Uri.EscapeDataString("x;drop"), control));
+            await Refused(400, Send(HttpMethod.Get, "/audit?query=" + new string('a', 81), control));
+            await Refused(400, Send(HttpMethod.Get, "/audit?from=" + Uri.EscapeDataString(clock.Now.ToString("O")) + "&to=" + Uri.EscapeDataString(clock.Now.AddDays(-1).ToString("O")), control));
             await Refused(404, Send(HttpMethod.Get, "/audit/" + Guid.NewGuid(), control));
             var off = await Ok<Staff>(Send(HttpMethod.Put, $"/staff/{created.Id}", control, input with { CityId = elsewhere, Active = false }, reset.Version));
             Assert.False(off.Active);

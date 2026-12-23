@@ -616,10 +616,15 @@ final class NuqlaClient {
     final result = await _send('PUT', '/api/v1/settings/${Uri.encodeComponent(key)}', authenticated: true, body: body.toJson(), headers: {"If-Match": ifMatch});
     return Setting.fromJson(result!);
   }
-  Future<AuditEventPage> listAudit({String? cursor, int? limit}) async {
+  Future<AuditEventPage> listAudit({String? cursor, int? limit, String? query, String? queryActions, String? kinds, DateTime? from, DateTime? to}) async {
     if (cursor != null) WireValidator.requireParameter({"type":"string"}, cursor, "cursor");
     if (limit != null) WireValidator.requireParameter({"type":"integer","minimum":1,"maximum":100,"default":25}, limit, "limit");
-    final result = await _send('GET', '/api/v1/audit', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString()});
+    if (query != null) WireValidator.requireParameter({"type":"string"}, query, "query");
+    if (queryActions != null) WireValidator.requireParameter({"type":"string"}, queryActions, "queryActions");
+    if (kinds != null) WireValidator.requireParameter({"type":"string"}, kinds, "kinds");
+    if (from != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, from.toUtc().toIso8601String(), "from");
+    if (to != null) WireValidator.requireParameter({"type":"string","format":"date-time"}, to.toUtc().toIso8601String(), "to");
+    final result = await _send('GET', '/api/v1/audit', authenticated: true, query: {if (cursor != null) "cursor": cursor.toString(), if (limit != null) "limit": limit.toString(), if (query != null) "query": query.toString(), if (queryActions != null) "queryActions": queryActions.toString(), if (kinds != null) "kinds": kinds.toString(), if (from != null) "from": from.toUtc().toIso8601String(), if (to != null) "to": to.toUtc().toIso8601String()});
     return AuditEventPage.fromJson(result!);
   }
   Future<SystemStatus> systemStatus() async {

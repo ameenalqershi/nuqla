@@ -148,11 +148,17 @@ void main() {
     await tester.seeScreen(control, 24);
     await answered(tester, control, 'GET', '/audit');
     await tester.see(control, control.containing('إدارة الخادم •'));
-    final first = control.key('control-24-fig-32:2870');
-    final title = control.shown.split(' | ')[control.shown.split(' | ').indexOf('سجل التدقيق') + 1];
+    // The whole log is a list of rows drawn as the original rows; the first is the newest event.
+    final first = find
+        .descendant(
+          of: control.key('audit-list'),
+          matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('audit-row-')),
+        )
+        .first;
     expect(first.evaluate(), isNotEmpty);
+    final title = tester.widget<Text>(find.descendant(of: first, matching: find.byType(Text)).first).data!;
     final from = control.seen.length;
-    await tester.touch(control, 'control-24-fig-32:2870');
+    await tester.touchOn(control, first);
     await tester.seeScreen(control, 75);
     await tester.until(() => control.seen.skip(from).any((e) => RegExp(r'/audit/[0-9a-f-]{36}$').hasMatch(e.path) && e.status == 200),
         'the event', on: control);
@@ -165,7 +171,7 @@ void main() {
     expect(control.containing('قبل:\n—').evaluate(), isNotEmpty, reason: control.shown);
     await tester.touchOn(control, control.text('إغلاق'));
     await tester.until(() => control.containing('بعد:').evaluate().isEmpty, 'the dialog to close', on: control);
-    // Back to the log, read again from the server.
+    // Back to the log as it was left, asking the server for anything newer.
     final back = control.seen.length;
     await tester.touch(control, 'control-75-fig-32:2964');
     await tester.seeScreen(control, 24);

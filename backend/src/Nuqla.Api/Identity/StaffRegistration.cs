@@ -32,8 +32,9 @@ public static class StaffRegistration
         app.MapPut("/api/v1/staff/roles/{id:guid}",async(Guid id,HttpContext c,JsonElement body,StaffService s,CancellationToken ct)=>
             Private(c,await s.UpdateRoleAsync(CaptainDocumentRegistration.Actor(c),id,RequestContracts.Decode<StaffRoleInput>(body),c.Version(),ct)))
             .ForOperation("updateStaffRole");
-        app.MapGet("/api/v1/audit",async(HttpContext c,AuditReadService s,string? cursor,int? limit,CancellationToken ct)=>
-            Private(c,await s.ListAsync(CaptainDocumentRegistration.Actor(c),cursor,limit??25,ct))).ForOperation("listAudit");
+        app.MapGet("/api/v1/audit",async(HttpContext c,AuditReadService s,string? cursor,int? limit,string? query,string? queryActions,string? kinds,
+                DateTimeOffset? from,DateTimeOffset? to,CancellationToken ct)=>
+            Private(c,await s.ListAsync(CaptainDocumentRegistration.Actor(c),cursor,limit??25,new(query,queryActions,kinds,from,to),ct))).ForOperation("listAudit");
         app.MapGet("/api/v1/audit/{id:guid}",async(Guid id,HttpContext c,AuditReadService s,CancellationToken ct)=>
             Private(c,await s.GetAsync(CaptainDocumentRegistration.Actor(c),id,ct))).ForOperation("getAuditDetail");
         app.MapPost("/api/v1/captains/{id:guid}/account-actions",async(Guid id,HttpContext c,JsonElement body,CaptainAccountService s,CancellationToken ct)=>

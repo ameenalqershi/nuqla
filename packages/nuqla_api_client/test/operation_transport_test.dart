@@ -1716,13 +1716,13 @@ void main() {
    called++;
    expect(r.method, "GET");
    expect(r.url.path, "/api/v1/audit");
-   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1"});
+   expect(r.url.queryParameters, {"cursor":"fixture value","limit":"1","query":"fixture value","queryActions":"fixture value","kinds":"fixture value","from":"2026-12-13T01:00:00.000Z","to":"2026-12-13T01:00:00.000Z"});
    expect(r.headers['Authorization'], 'Bearer fixture-token');
    expect(r.body, isEmpty);
    return http.Response(jsonEncode(full("AuditEventPage")), 200, headers: {'content-type':'application/json'});
   });
   final client=NuqlaClient(baseUri: Uri.parse('https://example.invalid'), transport: transport, accessToken: () async => 'fixture-token');
-  final result=await client.listAudit(cursor: "fixture value", limit: 1);
+  final result=await client.listAudit(cursor: "fixture value", limit: 1, query: "fixture value", queryActions: "fixture value", kinds: "fixture value", from: DateTime.parse("2026-12-13T01:00:00.000Z"), to: DateTime.parse("2026-12-13T01:00:00.000Z"));
   expect(result.toJson(),full("AuditEventPage"));
   expect(called,1);
  });

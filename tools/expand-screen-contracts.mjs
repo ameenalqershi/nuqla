@@ -45,6 +45,8 @@ export function expandScreenContracts({dto,schemas,paths,ops,add,schema}) {
  req('reviewDocument','DocumentDecision');
  res('getRider','RiderAdminSummary');
  params('listRiders',[['cityId','uuid'],['status','str'],['query','str']]);
+ // The audit log is searched by who acted, the action or a reference, and narrowed by action kind and period.
+ params('listAudit',[['query','str'],['queryActions','str'],['kinds','str'],['from','time'],['to','time']]);
  params('listTickets',[['status','str']]);
  params('listCaptains',[['cityId','uuid'],['availability','str'],['status','str'],['categoryId','uuid'],['documentStatus','str'],['query','str']]);
  A('CUS-02','rider|captain|control','get','/cities','listCities',null,'City',pg);
