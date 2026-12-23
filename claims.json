@@ -774,14 +774,6 @@
         "docs/quality/manual-screen-testing.ar.md"
       ],
       "claimedAt": "2026-12-23T01:43:23.480Z"
-    },
-    {
-      "issue": 145,
-      "agent": "nuqla-claude-audit-browse-20261223",
-      "paths": [
-        "backend/src/Nuqla.Infrastructure/Identity/AuditReadService.cs"
-      ],
-      "claimedAt": "2026-12-23T19:03:01.683Z"
     }
   ]
 }
