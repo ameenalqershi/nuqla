@@ -143,6 +143,17 @@ void main(){
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('without the captain list the filter and suspended accounts say why',(tester)async{
+    for(final key in ['control-06-fig-32:2818','control-06-fig-19:2234']){
+      await open(tester,session:const ['cap-01.listCaptainDocuments']);
+      await tapKey(tester,key);
+      await ready(tester,find.textContaining('خارج صلاحياتك'));
+      expect(find.byKey(const ValueKey('screen-50')),findsOneWidget);
+      expect(reads,isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('missing grants, refusals and mislabelled captains show no personal data',(tester)async{
     reply=(r)async=>problem(403,'forbidden','غير مخول');
     await open(tester,session:const ['cap-01.listCaptainDocuments']);

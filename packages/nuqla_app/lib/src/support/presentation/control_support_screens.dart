@@ -87,6 +87,10 @@ final class ControlSupportScreens extends SupportScreens {
   }
 
   Future<void> _list(BuildContext c, String id) async {
+    if (!desk.may('listTickets')) {
+      shell.denied(c, 'تذاكر الدعم خارج صلاحياتك');
+      return;
+    }
     if (id == 'control-19-fig-19:2324') {
       await desk.load(closed: !desk.closedList, of: desk.requester);
       if (desk.error != null) failed(c, '');

@@ -96,4 +96,25 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('without the ticket list a press on the closed tickets says why',(tester)async{
+    final asked=<String>[];
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final deps=AppDependencies(role:'control',enableSupport:true,baseUri:Uri.parse('https://api.test'),
+      vault:MemoryVault()..value=controlSession(const ['eng-02.getSupportSummary']),
+      transport:MockClient((r)async{
+        asked.add(r.url.path);
+        return jsonResponse(SupportSummary(closedThisWeek:2).toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:26,dependencies:deps));
+    await until(tester,screen(26));
+    await tapKey(tester,'control-26-local-11-19-125-83');await until(tester,screen(19));
+    await until(tester,find.text('التذاكر غير متاحة'));
+    await tapKey(tester,'control-19-fig-19:2324');
+    await until(tester,find.textContaining('تذاكر الدعم خارج صلاحياتك'));
+    expect(asked.where((p)=>p.endsWith('/tickets')),isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
