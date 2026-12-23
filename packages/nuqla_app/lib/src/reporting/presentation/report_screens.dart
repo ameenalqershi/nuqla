@@ -59,7 +59,7 @@ final class ReportScreens extends ScreenFeature {
     return switch (key) {
       'report-filter-period' => reportPeriods[s?.days ?? 30]!,
       'report-filter-city' => s?.city?.name ?? _everyCity,
-      'report-filter-category' => 'كل الأنواع',
+      'report-filter-category' => s?.exportKind == null || s!.exportKind == 'trips' ? 'كل الأنواع' : 'لا ينطبق على هذا التقرير',
       'report-filter-formats' => 'PDF • CSV',
       'report-filter-format' => s?.format?.toUpperCase() ?? 'عرض على الشاشة',
       _ when export?.running == true => 'جارٍ إنشاء الملف…',
@@ -118,7 +118,10 @@ final class ReportScreens extends ScreenFeature {
       return true;
     }
     if (screen != 36 || t == null && !action.id.startsWith('control-36-report-')) return null;
-    if (export!.running) return true;
+    if (export!.running) {
+      shell.notice(c, 'جارٍ إنشاء الملف. انتظر حتى يجهز ثم غيّر الاختيار.');
+      return true;
+    }
     switch (action.id) {
       case 'control-36-report-format':
         if (!await _chooseFormat(c, s)) return true;

@@ -93,7 +93,10 @@ final class ControlSupportScreens extends SupportScreens {
       return;
     }
     final shown = desk.window(rowCount), index = _tickets[id] ?? rowCount;
-    if (index >= shown.length) return;
+    if (index >= shown.length) {
+      shell.notice(c, shown.isEmpty ? 'لا توجد تذاكر في هذه القائمة' : 'لا توجد تذكرة أخرى في هذه القائمة');
+      return;
+    }
     if (!await desk.open(shown[index].id)) return failed(c, 'تعذر فتح التذكرة');
     if (shell.here(c)) shell.go(c, 41);
   }

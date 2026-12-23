@@ -68,6 +68,9 @@ void main(){
     await tapKey(tester,'control-19-fig-19:2324');
     await until(tester,find.text('T-0005 • مغلقة'));
     expect(lists.last,contains('status=closed'));
+    // The closed list has one ticket, so the second row answers instead of staying silent.
+    await tapKey(tester,'control-19-fig-19:2320');
+    await until(tester,find.text('لا توجد تذكرة أخرى في هذه القائمة'));
     await tapKey(tester,'control-19-fig-19:2324');
     await until(tester,find.text('T-0001 • عاجلة'));
     await tapKey(tester,'control-19-fig-19:2318');await until(tester,screen(41));

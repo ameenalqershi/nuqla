@@ -21,7 +21,7 @@ void main(){
   late List<http.Request> writes;
   late List<Document> rows;
   late int opens;
-  var loseReply=false,paged=false,offline=false;
+  var loseReply=false,paged=false,offline=false,captainStatus='pending';
   Vehicle? vehicle;
   Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered,List<String> kinds=const ['id','license']})async{
     writes=[];opens=0;loseReply=false;vehicle=registered;
@@ -50,7 +50,7 @@ void main(){
           if(path.startsWith('/api/v1/attachments/')){opens++;return jsonResponse(AttachmentAccess(url:'https://files.test/read?sig=1',
             expiresAt:DateTime.now().toUtc().add(const Duration(minutes:2))).toJson());}
           if(path=='/api/v1/captains/${id(1)}'){
-            final row=captain(1,status:'pending',availability:'offline').toJson();
+            final row=captain(1,status:captainStatus,availability:'offline').toJson();
             if(vehicle!=null)row['vehicle']=vehicle!.toJson();
             return jsonResponse({'captain':row});
           }
@@ -131,6 +131,27 @@ void main(){
     await view(tester,0);
     expect(find.text('فُتحت ملفات هذه الصفحة'),findsOneWidget);
     expect(writes,isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('approving a captain whose documents were all approved before says so and writes nothing',(tester)async{
+    captainStatus='approved';addTearDown(()=>captainStatus='pending');
+    await open(tester);
+    rows=[document(1,'id',status:'approved'),document(2,'license',status:'approved')];
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.text('الكابتن ووثائقه معتمدة من قبل، ولا شيء ينتظر الاعتماد'));
+    expect(find.byKey(const ValueKey('screen-49')),findsNothing);
+    expect(writes,isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a suspended captain keeps the suspension: documents are approved, the account is not asked for',(tester)async{
+    captainStatus='suspended';addTearDown(()=>captainStatus='pending');
+    await open(tester);
+    await view(tester,0);await view(tester,1);
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.text('اعتُمدت الوثائق، والحساب موقوف فيُعاد تفعيله من «إدارة الحساب»'));
+    expect(writes.map((r)=>r.url.path),['/api/v1/documents/${id(1)}/decision','/api/v1/documents/${id(2)}/decision']);
     await tester.pumpWidget(const SizedBox());
   });
 

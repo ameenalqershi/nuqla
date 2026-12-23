@@ -207,6 +207,10 @@ final class ServiceSettingsScreens extends ScreenFeature {
   }
 
   Future<bool> _send(BuildContext c, Setting s, String value) async {
+    if (s.pendingValue == null && (value == s.value || settingText(s.key, value) == settingText(s.key, s.value))) {
+      shell.notice(c, 'القيمة الجديدة مطابقة للحالية، فلا شيء يُحفظ');
+      return true;
+    }
     final second =
         s.key.startsWith('collection.') ||
         s.key == 'captain.weekly_goal' ||

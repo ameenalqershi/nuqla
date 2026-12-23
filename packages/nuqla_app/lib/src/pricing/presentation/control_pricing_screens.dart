@@ -128,7 +128,8 @@ final class ControlPricingScreens extends ScreenFeature {
           : 'سعر البداية ${moneyText(rule.baseFare)}';
     }
     if (const ['control-pricing-waiting', 'control-pricing-peak', 'control-pricing-commission'].contains(key)) {
-      final rows = [for (var i = 0; i < 3; i++) pricing.ruleAt(i)];
+      // A category whose next rule starts later still shows the values it will use.
+      final rows = [for (var i = 0; i < 3; i++) pricing.ruleAt(i) ?? pricing.latestAt(i)];
       if (rows.any((r) => r == null)) return key == 'control-pricing-commission' ? 'تعديل عمولة المنصة' : 'غير متاح';
       String one(Iterable<String> values) => values.toSet().length == 1 ? values.first : 'حسب الفئة';
       return one(

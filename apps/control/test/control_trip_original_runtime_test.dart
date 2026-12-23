@@ -121,6 +121,29 @@ void main(){
       await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
     }
     expect(asked,[null,'inProgress','searching',null]);
+    // The choice already shown reads the list again and says so.
+    await tapKey(tester,'control-03-all');
+    await ready(tester,find.text('حُدّثت قائمة الرحلات'));
+    expect(asked,[null,'inProgress','searching',null,null]);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a list that did not load says why, and its row asks again',(tester)async{
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    var offline=true,asked=0;
+    final deps=AppDependencies(role:'control',enableControlTripRead:true,
+      baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession(permissions),
+      transport:MockClient((r)async{asked++;if(offline)throw http.ClientException('offline');return jsonResponse(TripPage(items:[actualTrip()]).toJson());}));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:3,dependencies:deps));
+    await ready(tester,find.text('تعذر تحميل الرحلات'));
+    expect(find.text('تعذّر الاتصال. تحقق من الإنترنت وأعد المحاولة. اضغط هنا للمحاولة.'),findsOneWidget);
+    offline=false;
+    await tapKey(tester,'control-03-fig-19:2208');
+    await ready(tester,find.text('NU-ACTUAL • الكابتن في الطريق'));
+    expect(asked,2);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

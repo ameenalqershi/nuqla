@@ -136,7 +136,8 @@ final class ControlTripScreens extends ScreenFeature {
     final index = int.tryParse(key.split('-').last) ?? -1, trip = _rowAt(index), x = trips;
     final title = key.startsWith('control-trip-row-');
     if (trip != null) return title ? _title(trip) : '${trip.pickup.label} ← ${trip.destination.label}';
-    if (!title || index != 0) return '';
+    if (index != 0) return '';
+    if (!title) return x?.busy != true && x?.error != null ? '${x!.error!} اضغط هنا للمحاولة.' : '';
     if (x?.busy == true) return 'جارٍ تحميل الرحلات';
     if (x?.error != null) return 'تعذر تحميل الرحلات';
     return x?.canList == true ? 'لا توجد رحلات' : 'الرحلات غير متاحة';
@@ -179,7 +180,9 @@ final class ControlTripScreens extends ScreenFeature {
           if (a.target == null || a.target == 62 && x?.canList == true)
             a
           else if (_rowAt(_rows[a.id] ?? -1) case final trip? when x!.canDetail && !x.busy)
-            ScreenAction(a.id, _title(trip), a.rect, 4, visible: a.visible),
+            ScreenAction(a.id, _title(trip), a.rect, 4, visible: a.visible)
+          else if (_rows[a.id] == 0 && x?.error != null && x?.busy != true)
+            ScreenAction(a.id, 'تعذر تحميل الرحلات، اضغط للمحاولة', a.rect, 3, visible: a.visible),
         if (x?.canList == true)
           for (final MapEntry(:key, value: (label, left, _)) in _chips.entries)
             ScreenAction(key, label, Rect.fromLTWH(left, 120, 105, 32), 3),
@@ -273,10 +276,18 @@ final class ControlTripScreens extends ScreenFeature {
     if (screen == 3) {
       if (_chips[action.id] case (_, _, final state)) {
         final x = trips!;
-        if (!x.busy) await x.load(x.filter.copy()..status = state);
+        if (x.busy) return true;
+        final again = x.filter.status == state;
+        await x.load(x.filter.copy()..status = state);
+        if (again && x.error == null && shell.here(c)) shell.notice(c, 'حُدّثت قائمة الرحلات');
         return true;
       }
-      final row = _rowAt(_rows[action.id] ?? -1);
+      final index = _rows[action.id] ?? -1, row = _rowAt(index), x = trips!;
+      if (row == null && index == 0 && x.error != null && !x.busy) {
+        await x.load(x.filter.copy());
+        if (x.error != null && shell.here(c)) shell.notice(c, x.error!);
+        return true;
+      }
       if (row != null && action.label == _title(row)) await _open(c, row);
     } else if (trip == null || screen != 4 && screen != 40) {
       return true;
