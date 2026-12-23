@@ -86,12 +86,12 @@ final class NoticeScreens extends ScreenFeature {
       shell.notice(c, 'اختر المدينة أولًا');
       return true;
     }
-    if (x.busy) return true;
+    if (await shell.occupied(c, x, () => x.busy)) return true;
     if (screen == 60) {
       final done = await x.review(shell.field('notice-title').text);
       if (!c.mounted || !shell.here(c)) return true;
       if (!done) {
-        if (x.error != null) shell.notice(c, x.error!);
+        shell.notice(c, x.error ?? 'تعذر تجهيز الإشعار. حاول مرة أخرى');
         return true;
       }
       if (x.preview!.recipientCount == 0) {
@@ -105,8 +105,8 @@ final class NoticeScreens extends ScreenFeature {
     if (!c.mounted || !shell.here(c)) return true;
     if (done) {
       shell.go(c, 49);
-    } else if (x.error != null) {
-      shell.notice(c, x.error!);
+    } else {
+      shell.notice(c, x.error ?? 'تعذر إرسال الإشعار');
     }
     return true;
   }

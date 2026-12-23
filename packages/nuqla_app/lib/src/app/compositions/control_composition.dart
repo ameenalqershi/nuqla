@@ -139,7 +139,13 @@ final class ControlComposition extends AppComposition {
   List<ScreenFeature> _reports(ReportSelection? selection) {
     final export = selection == null
         ? null
-        : ReportExport(shell, selection, interval: dependencies.documentScanInterval, save: dependencies.saveFile);
+        : ReportExport(
+            shell,
+            selection,
+            interval: dependencies.documentScanInterval,
+            save: dependencies.saveFile,
+            pdfPages: dependencies.pdfPages,
+          );
     return [
       DashboardScreens(shell, selection, opensAlerts: dependencies.enableSupport),
       if (selection != null) ForecastScreens(shell, selection),

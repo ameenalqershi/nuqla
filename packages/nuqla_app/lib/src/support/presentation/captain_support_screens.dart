@@ -45,7 +45,7 @@ final class CaptainSupportScreens extends SupportScreens {
       return false;
     }
     if (!const [17, 27, 35, 46].contains(screen)) return null;
-    if (desk.busy || await draft(c, action.id)) return true;
+    if (await shell.occupied(c, desk, () => desk.busy) || await draft(c, action.id)) return true;
     switch (screen) {
       case 17 when t == 27:
         begin(null);

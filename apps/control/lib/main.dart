@@ -8,7 +8,7 @@ import 'report_file.dart';
 void main() => runApp(const bool.fromEnvironment('NUQLA_REVIEW_MODE')
     ? const NuqlaApp(reviewMode: true)
     : NuqlaRuntimeApp(role: 'control', screens: nuqlaScreens, start: 38, home: 1,
-        dependencies: AppDependencies(role: 'control', saveFile: shareFile)));
+        dependencies: AppDependencies(role: 'control', saveFile: shareFile, pdfPages: pdfPages)));
 
 class NuqlaApp extends StatelessWidget {
   const NuqlaApp({

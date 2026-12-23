@@ -57,7 +57,7 @@ final class RiderSupportScreens extends SupportScreens {
     if (t == null) return null;
     if (t == 41) return false;
     if (!const [41, 54, 59].contains(screen)) return null;
-    if (desk.busy || await draft(c, action.id)) return true;
+    if (await shell.occupied(c, desk, () => desk.busy) || await draft(c, action.id)) return true;
     if (action.id.startsWith('support-row-')) {
       await _open(c, int.parse(action.id.split('-').last));
       return true;

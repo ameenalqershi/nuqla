@@ -99,7 +99,7 @@ final class RefundScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
     if (a.target == null) return null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     return switch (screen) {
       17 => _openRefund(c, a),
       34 => _editRequest(c, a.id),

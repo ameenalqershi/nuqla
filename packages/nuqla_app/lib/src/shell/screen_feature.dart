@@ -42,6 +42,9 @@ abstract class ScreenFeature {
   /// True when the press was handled here, false to open the original target.
   FutureOr<bool?> activate(BuildContext context, int screen, ScreenAction action) => null;
 
+  /// Why a drawn row or button does nothing now, when this feature knows.
+  String? unavailable(int screen, ScreenAction action) => null;
+
   bool longPress(BuildContext context, int screen, ScreenAction action) => false;
 
   /// True when moving up on the screen would bring rows that do not fit on it.

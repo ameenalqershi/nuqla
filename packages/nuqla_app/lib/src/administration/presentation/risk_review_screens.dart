@@ -69,7 +69,7 @@ final class RiskReviewScreens extends ScreenFeature {
 
     if (screen == 20 && a.target == 42) {
       if (!desk.canList) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
-      if (desk.busy) return true;
+      if (await shell.occupied(c, desk, () => desk.busy)) return true;
       final done = await desk.load();
       if (gone()) return true;
       if (!done) return say(desk.error ?? 'المراجعات غير متاحة');
@@ -89,7 +89,7 @@ final class RiskReviewScreens extends ScreenFeature {
     }
     if (screen != 42 || a.target != 63) return null;
     final r = desk.selected;
-    if (r == null || desk.busy) return true;
+    if (r == null || await shell.occupied(c, desk, () => desk.busy)) return true;
     if (r.status != 'pending')
       return say('${_state(r)}. اتُخذ القرار ${r.decidedAt == null ? '' : paymentDay(r.decidedAt!)}');
     if (!desk.canDecide) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');

@@ -76,7 +76,7 @@ final class PrivacyScreens extends ScreenFeature {
     final x = privacy;
     if (shell.role == 'rider' && action.target == 52 && (screen == 10 || screen == 13)) return false;
     if (shell.role == 'rider' && screen == 52 && action.target != null) {
-      if (x.busy) return true;
+      if (await shell.occupied(c, x, () => x.busy)) return true;
       if (action.id == 'privacy-reason') {
         final value = await chooseFrom(c, 'سبب الحذف', [
           ('', 'أفضّل عدم الذكر'),

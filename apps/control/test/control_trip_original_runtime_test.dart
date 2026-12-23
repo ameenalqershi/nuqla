@@ -85,6 +85,11 @@ void main(){
     await ready(tester,find.byKey(const ValueKey('screen-40')));
     expect(details,2);
     expect(find.byKey(const ValueKey('control-40-fig-19:2220')),findsNothing);
+    // What this trip or this role does not allow is no button, and a press on it says why.
+    for(final (y,why) in [(152.0,'إعادة التعيين خارج صلاحياتك أو لا تناسب طريقة الدفع'),(228.0,'الاتصال بالطرفين: الإجراء غير متاح'),(304.0,'إلغاء الرحلات خارج صلاحياتك')]){
+      await tester.tapAt(Offset(195,y));await tester.pumpAndSettle();
+      expect(find.text(why),findsOneWidget);
+    }
     await tapKey(tester,'control-40-fig-32:2848');
     await ready(tester,find.byKey(const ValueKey('screen-69')));
     expect(details,3);expect(find.text('تم الحجز'),findsOneWidget);

@@ -69,7 +69,7 @@ final class TransferScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
     if (screen == 7) return a.target == 53 ? false : null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (a.target == null) return false;
     return screen == 53 ? _review(c) : _send(c);
   }

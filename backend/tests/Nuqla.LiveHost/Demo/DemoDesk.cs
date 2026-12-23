@@ -47,7 +47,7 @@ internal sealed partial class DemoStory
         await ReportsAsync(day);
     }
 
-    private static readonly (string Subject, string Category, string Words, string Answer)[] RiderAsks =
+    internal static readonly (string Subject, string Category, string Words, string Answer)[] RiderAsks =
     [
         ("نسيت حقيبتي في السيارة", "trip", "نسيت حقيبة سوداء في المقعد الخلفي", "تواصلنا مع الكابتن والحقيبة معه، وسيتصل بك لتسليمها"),
         ("خُصم المبلغ مرتين", "payment", "دفعت من المحفظة ثم طلب الكابتن نقدًا", "راجعنا العملية وسنعيد المبلغ إلى محفظتك"),

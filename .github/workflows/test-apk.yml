@@ -51,6 +51,8 @@ jobs:
           app = os.environ["APP"]
           values = json.load(open(f"infra/apps/{app}.example.json", encoding="utf-8"))
           values["NUQLA_API_URL"] = os.environ["API_URL"]
+          # The test server plays the payment company itself, so its screens work here before a real one is chosen.
+          values["NUQLA_PAYMENTS"] = True
           firebase = {"rider": os.environ["FIREBASE_RIDER"], "captain": os.environ["FIREBASE_CAPTAIN"]}.get(app)
           if firebase:
               values.update(json.loads(firebase))
@@ -97,6 +99,8 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Build the test server
+        env:
+          API_URL: ${{ secrets.NUQLA_TEST_API_URL }}
         run: |
           dotnet build backend/tests/Nuqla.LiveHost --configuration Release --verbosity quiet --nologo
           out="$RUNNER_TEMP/nuqla-demo-server"
@@ -104,6 +108,8 @@ jobs:
           cp -a backend/tests/Nuqla.LiveHost/bin/Release/net10.0/. "$out/"
           cp tools/demo.sh "$out/demo.sh"
           echo "$SOURCE" > "$out/DEPLOYED"
+          # The address the apps are built for: the server hands out files and reports there.
+          echo "$API_URL" > "$out/PUBLIC_URL"
       - uses: actions/upload-artifact@v4
         with:
           name: nuqla-demo-server

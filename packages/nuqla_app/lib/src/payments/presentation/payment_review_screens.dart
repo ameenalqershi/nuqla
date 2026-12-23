@@ -55,7 +55,7 @@ final class PaymentReviewScreens extends ScreenFeature {
       action.target == null || _review == null ? null : _confirm(c);
 
   Future<bool> _confirm(BuildContext c) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final review = _review!;
     final done = await review.run();
     if (!c.mounted || !shell.here(c)) return true;

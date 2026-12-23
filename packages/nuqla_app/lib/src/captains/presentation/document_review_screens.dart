@@ -7,6 +7,7 @@ import '../../shell/slot_text.dart';
 import '../captain_text.dart';
 import '../control_captains_controller.dart';
 import '../document_review_controller.dart';
+import 'document_viewer.dart';
 
 /// Opening and deciding on a captain's documents on the original control 8 and 57.
 final class DocumentReviewScreens extends ScreenFeature {
@@ -19,6 +20,7 @@ final class DocumentReviewScreens extends ScreenFeature {
   final DocumentReviewController? review;
   final Map<String, String> kinds;
 
+  static const _all = 'control-08-document-all';
   static const _reviewRowTops = [115.0, 191.0, 267.0];
 
   String _name(Document d) => kinds[d.kind] ?? d.kind;
@@ -60,8 +62,9 @@ final class DocumentReviewScreens extends ScreenFeature {
     return [
       ...shown,
       for (final (i, d) in captains!.documents.take(_reviewRowTops.length).indexed)
-        if (d.file != null && r.canOpen)
-          ScreenAction('control-08-document-$i', _name(d), Rect.fromLTWH(20, _reviewRowTops[i], 350, 65), 8),
+        ScreenAction('control-08-document-$i', _name(d), Rect.fromLTWH(20, _reviewRowTops[i], 350, 65), 8),
+      if (captains!.documents.isNotEmpty)
+        const ScreenAction(_all, 'التحقق من الصور', Rect.fromLTWH(20, 343, 350, 65), 8),
     ];
   }
 
@@ -83,7 +86,7 @@ final class DocumentReviewScreens extends ScreenFeature {
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final r = review, t = action.target;
     if (r == null || screen != 8 && screen != 57 || t == null) return null;
-    if (r.busy) return true;
+    if (await shell.occupied(c, r, () => r.busy)) return true;
     if (screen == 57) {
       await _reject(c, r);
     } else if (t == 49) {
@@ -98,49 +101,44 @@ final class DocumentReviewScreens extends ScreenFeature {
             ? 'افتح ملف الوثيقة المراد رفضها أولًا'
             : 'لا توجد وثيقة بانتظار القرار',
       );
+    } else if (action.id == _all) {
+      await _openAll(c, r);
     } else {
       final rows = captains!.documents, index = int.tryParse(action.id.split('-').last) ?? -1;
-      if (index >= 0 && index < rows.length && action.label == _name(rows[index])) await _open(c, r, rows[index]);
+      if (index >= 0 && index < rows.length && action.label == _name(rows[index])) {
+        if (r.canOpen) {
+          final all = await r.all() ?? rows;
+          final first = all.indexWhere((d) => d.id == rows[index].id);
+          if (shell.here(c)) await (first < 0 ? _open(c, r, rows, index) : _open(c, r, all, first));
+        } else {
+          shell.denied(c, 'عرض ملفات الوثائق خارج صلاحياتك');
+        }
+      }
     }
     return true;
   }
 
-  Future<void> _open(BuildContext c, DocumentReviewController r, Document d) async {
-    final bytes = await r.open(d);
-    if (!shell.here(c)) return;
-    if (bytes == null) {
-      shell.notice(c, r.error ?? 'الملف غير متاح');
+  Future<void> _open(BuildContext c, DocumentReviewController r, List<Document> rows, int first) => showDialog<void>(
+    context: c,
+    builder: (_) => Dialog.fullscreen(
+      child: DocumentViewer(r, rows, first: first, captain: captains?.selected, kinds: kinds),
+    ),
+  );
+
+  /// Every file of the captain in one viewer, from the first one that still waits.
+  Future<void> _openAll(BuildContext c, DocumentReviewController r) async {
+    if (!r.canOpen) {
+      shell.denied(c, 'عرض ملفات الوثائق خارج صلاحياتك');
       return;
     }
-    await showDialog<void>(
-      context: c,
-      builder: (dialog) => Dialog(
-        key: const ValueKey('document-file-viewer'),
-        insetPadding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: InteractiveViewer(
-                maxScale: 6,
-                child: Image.memory(
-                  bytes,
-                  fit: BoxFit.contain,
-                  semanticLabel: kinds[d.kind],
-                  errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(24), child: Text('تعذر عرض الصورة')),
-                ),
-              ),
-            ),
-            if (r.nationalNumber != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: SelectableText('الرقم الوطني المُدخل: ${r.nationalNumber}', textDirection: TextDirection.rtl),
-              ),
-            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إغلاق')),
-          ],
-        ),
-      ),
-    );
+    final rows = await r.all();
+    if (!shell.here(c)) return;
+    if (rows == null || rows.isEmpty) {
+      shell.notice(c, r.error ?? 'لا توجد وثائق مرفوعة');
+      return;
+    }
+    final waiting = rows.indexWhere((d) => d.status == 'pending' && !r.opened(d));
+    await _open(c, r, rows, waiting < 0 ? 0 : waiting);
   }
 
   Future<void> _approve(BuildContext c, DocumentReviewController r) async {

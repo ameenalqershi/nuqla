@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'src/button_names.dart';
@@ -29,6 +30,10 @@ abstract class DesignRuntime extends ChangeNotifier {
   final pages = RouteObserver<PageRoute<void>>();
   void longPress(BuildContext context, int screen, ScreenAction action) {}
   void swipe(BuildContext context, int screen, double velocity) {}
+
+  /// A row or button that the design draws was pressed while it does nothing.
+  /// [shown] is what it says now, from top to bottom.
+  void unavailable(BuildContext context, int screen, ScreenAction action, List<String> shown) {}
   List<ScreenAction> actions(ScreenSpec screen) => screen.actions;
 }
 
@@ -250,6 +255,7 @@ class NuqlaNavigationApp extends StatelessWidget {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
+      datePickerTheme: const DatePickerThemeData(backgroundColor: Colors.white),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
         showDragHandle: true,
@@ -548,6 +554,33 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
     ),
   );
 
+  final _design = GlobalKey();
+
+  /// What the design draws as a button and no feature offers now.
+  Iterable<ScreenAction> _quiet(List<ScreenAction> actions) => widget.runtime == null
+      ? const []
+      : screen.actions.where((x) => x.target != null && !actions.any((a) => a.id == x.id || _shown(a).overlaps(_shown(x))));
+
+  /// The live texts inside [area], from top to bottom.
+  List<String> _textsIn(Rect area) {
+    final design = _design.currentContext?.findRenderObject();
+    if (design is! RenderBox) return const [];
+    final found = <(double, String)>[];
+    void visit(RenderObject child) {
+      if (child is RenderParagraph && child.hasSize) {
+        final at = MatrixUtils.transformRect(child.getTransformTo(design), Offset.zero & child.size);
+        final text = child.text.toPlainText(includePlaceholders: false).trim();
+        // A letter or a word: icons are glyphs of their own fonts.
+        if (area.contains(at.center) && RegExp(r'[\p{L}\p{N}]{2}', unicode: true).hasMatch(text)) found.add((at.top, text));
+      }
+      child.visitChildren(visit);
+    }
+
+    design.visitChildren(visit);
+    found.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, text) in found) text];
+  }
+
   double _dragged = 0;
 
   /// A slow drag and a screen reader's scroll both end without speed, so the
@@ -596,6 +629,7 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
                             runtime: widget.runtime!,
                             slots: _slots,
                             child: ScreenFinish(
+                              key: _design,
                               role: widget.role,
                               screen: screen.number,
                               touchable: [for (final x in actions) _shown(x)],
@@ -603,6 +637,20 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
                             ),
                           ),
                   ),
+                  for (final action in _quiet(actions))
+                    Positioned.fromRect(
+                      rect: _shown(action),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: () => widget.runtime!.unavailable(
+                          context,
+                          screen.number,
+                          action,
+                          _textsIn(_shown(action)),
+                        ),
+                      ),
+                    ),
                   for (final action in actions)
                     Positioned.fromRect(
                       rect: _shown(action),

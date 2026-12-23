@@ -87,7 +87,7 @@ final class RiderPromotionScreens extends ScreenFeature {
   }
 
   Future<bool> _offers(BuildContext c) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (!desk.loaded && !await desk.loadOffers()) {
       if (c.mounted && shell.here(c)) shell.notice(c, desk.error ?? 'العروض غير متاحة');
       return true;

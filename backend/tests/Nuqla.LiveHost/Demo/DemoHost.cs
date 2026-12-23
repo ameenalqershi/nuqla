@@ -138,7 +138,22 @@ internal static class DemoHost
             settings["Push__Enabled"] = "true"; settings["Push__FirebaseServiceAccountFile"] = firebase;
             real.UnionWith(["oauth2.googleapis.com", "fcm.googleapis.com"]);
         }
-        await using var outside = await OutsideWorld.StartAsync(new() { Known = DemoWorld.Known, Folder = Path.Combine(folder, "files"), Real = real });
+        // The key in the source signs nothing that a phone can reach.
+        settings["Storage__SecretAccessKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        // The address the phones use. Files, reports and shared links live there too, or no phone could open them.
+        var address = DemoFiles.PublicAddress();
+        if (address is not null)
+        {
+            settings["Storage__Endpoint"] = settings["Reporting__PublicOrigin"] = address.GetLeftPart(UriPartial.Authority);
+            settings["Safety__ShareUrl"] = new Uri(address, "/share").AbsoluteUri;
+            settings["Promotions__InviteUrl"] = new Uri(address, "/invite/").AbsoluteUri;
+        }
+        await using var data = NpgsqlDataSource.Create(connection);
+        await using var outside = await OutsideWorld.StartAsync(new()
+        {
+            Known = DemoWorld.Known, Folder = Path.Combine(folder, "files"), Real = real,
+            Storage = new Uri(settings["Storage__Endpoint"]).Host, Picture = new DemoPapers(data).Picture,
+        });
         settings["ConnectionStrings__Nuqla"] = connection; settings["AllowedHosts"] = "*";
         settings["MalwareScanner__Port"] = outside.ScannerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var (key, value) in settings) Environment.SetEnvironmentVariable(key, value);
@@ -149,14 +164,13 @@ internal static class DemoHost
         await using var api = new Api(outside, null);
         if (everywhere) api.UseKestrel(k => k.ListenAnyIP(port)); else api.UseKestrel(port);
         api.StartServer();
-        await using var data = NpgsqlDataSource.Create(connection);
         using var client = api.CreateDefaultClient();
         using var wire = new HttpClient(new OutsideWorld.Wire(outside));
         var engine = new DemoEngine(client, wire, outside, data, null, DateTimeOffset.MaxValue);
         var people = JsonSerializer.Deserialize<DemoPeople>(await File.ReadAllTextAsync(Path.Combine(folder, "people.json")))!;
         new DemoLife(engine, people).Start();
         await File.WriteAllTextAsync(Path.Combine(folder, "messages.txt"), outside.Address + "/sms/");
-        Console.WriteLine($"Demo API: {api.ClientOptions.BaseAddress}\nMessages: {outside.Address}/sms/+967...");
+        Console.WriteLine($"Demo API: {api.ClientOptions.BaseAddress} for {address?.AbsoluteUri ?? "this computer only"}\nMessages: {outside.Address}/sms/+967...");
         var stop = new TaskCompletionSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.TrySetResult(); };
         using var term = System.Runtime.InteropServices.PosixSignalRegistration.Create(
@@ -214,6 +228,7 @@ internal static class DemoHost
             {
                 services.Configure<LoggerFilterOptions>(log => { log.Rules.Clear(); log.MinLevel = clock is null ? LogLevel.Warning : LogLevel.Error; });
                 services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => new OutsideWorld.Wire(outside)));
+                if (clock is null) services.AddSingleton<IStartupFilter>(new DemoFiles(outside));
                 if (clock is not null) services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
                 // The owner's test server only: one known sign-in code (see DemoFixedCode).
                 if (clock is null && Environment.GetEnvironmentVariable("NUQLA_DEMO_FIXED_CODE") is { } fixedCode)

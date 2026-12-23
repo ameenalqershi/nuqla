@@ -146,6 +146,44 @@ final class ScreenShell {
     }
   }
 
+  /// The presses being answered now, the current one included.
+  int _presses = 0;
+  Future<bool> pressed(Future<bool> Function() answer) async {
+    _presses++;
+    try {
+      return await answer();
+    } finally {
+      _presses--;
+    }
+  }
+
+  /// For a press that needs [work] while it is [busy]. What the screen loads by
+  /// itself is waited for, so the press is not lost; work that another press
+  /// started is not repeated. True when this press must do nothing.
+  Future<bool> occupied(BuildContext context, Listenable work, bool Function() busy) async {
+    if (!busy()) return false;
+    if (_presses > 1) return true;
+    final slow = Timer(const Duration(milliseconds: 600), () {
+      if (here(context)) notice(context, 'جارٍ التحميل، لحظة من فضلك');
+    });
+    await whenIdle(work, busy);
+    slow.cancel();
+    if (!context.mounted || !here(context)) return true;
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    if (busy()) notice(context, 'الاتصال بطيء. أعد المحاولة بعد قليل.');
+    return busy();
+  }
+
+  /// A drawn button that is none now was pressed: says [why], or else what the row itself [shown]s.
+  void explain(BuildContext context, String? why, List<String> shown) {
+    // An empty row of a list is not a button, and says nothing.
+    if (shown.isEmpty || !here(context)) return;
+    final (title, state) = (shown.first, shown.skip(1).join(' '));
+    notice(context, why ?? (state.isNotEmpty ? '$title: $state' : _telling.hasMatch(title) ? title : '$title: غير متاح الآن'));
+  }
+
+  static final _telling = RegExp('^(جارٍ|تعذر|لا |لم )');
+
   /// Staff pressed something their role does not allow: the original control 50
   /// says so and shows the role. Always true, so a press can answer with it.
   bool denied(BuildContext context, String text) {

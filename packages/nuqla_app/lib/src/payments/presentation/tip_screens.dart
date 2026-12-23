@@ -69,7 +69,7 @@ final class TipScreens extends ScreenFeature {
     if (screen == 7) return a.target == 25 ? false : null;
     if (screen == 56) return a.id == 'epay-tip' ? _tipNow(c) : null;
     if (a.target == null && !_tips.contains(a.id)) return desk.busy;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     return _choose(c, a.id);
   }
 

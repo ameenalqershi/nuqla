@@ -96,7 +96,7 @@ final class DispatchRulesScreens extends ScreenFeature {
   /// False opens the original screen that changes the rules.
   Future<bool> _mayOpen(BuildContext c) async {
     final x = rules;
-    if (x.busy) return true;
+    if (await shell.occupied(c, x, () => x.busy)) return true;
     if (x.rule == null) {
       await x.load();
       if (x.rule == null && shell.here(c)) shell.notice(c, x.error ?? 'ليست لديك صلاحية عرض قواعد التوزيع');

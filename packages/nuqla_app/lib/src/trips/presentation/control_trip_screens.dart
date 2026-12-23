@@ -198,6 +198,27 @@ final class ControlTripScreens extends ScreenFeature {
     return [for (final a in shown) ?_manage(a, selected)];
   }
 
+  @override
+  String? unavailable(int screen, ScreenAction action) {
+    final t = trips?.selected, x = cancellation?.controller;
+    if (screen != 40 || t == null) return null;
+    if (trips!.busy || x?.busy == true) return 'جارٍ التحميل، لحظة من فضلك';
+    if (const ['completed', 'cancelled', 'noShow'].contains(t.status)) return 'انتهت هذه الرحلة، فلا يمكن تغييرها';
+    if (action.target == 5) {
+      if (x?.quoteFor(t) != null) return 'أكمل الإلغاء أو ارجع قبل إعادة التعيين';
+      return const ['assigned', 'arriving'].contains(t.status)
+          ? 'إعادة التعيين خارج صلاحياتك أو لا تناسب طريقة الدفع'
+          : t.status == 'searching'
+          ? 'لم يُسند كابتن بعد، فلا حاجة لإعادة التعيين'
+          : 'وصل الكابتن إلى الراكب، فلا يمكن استبداله';
+    }
+    if (action.id == _cancelRow) {
+      if (t.status == 'inProgress') return 'بدأت الرحلة، ولا تُلغى بعد البدء';
+      return x?.permitted == true ? 'لا تُلغى من هنا رحلة مدفوعة إلكترونيًا' : 'إلغاء الرحلات خارج صلاحياتك';
+    }
+    return action.id == _proceed ? 'اختر أولًا إعادة التعيين أو الإلغاء من القائمة' : null;
+  }
+
   /// One action of the original 40, or null when this trip does not allow it.
   ScreenAction? _manage(ScreenAction a, Trip trip) {
     final x = cancellation?.controller, quoted = x?.quoteFor(trip) != null;

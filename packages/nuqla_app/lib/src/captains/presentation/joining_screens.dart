@@ -140,7 +140,7 @@ final class JoiningScreens extends ScreenFeature {
 
   Future<bool> _continue(BuildContext c, int screen, ScreenAction action) async {
     final x = joining;
-    if (x.busy) return true;
+    if (await shell.occupied(c, x, () => x.busy)) return true;
     if (x.captain == null) {
       shell.notice(c, x.error ?? 'تعذر تحميل بياناتك');
       unawaited(_open(c, screen));

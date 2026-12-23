@@ -36,6 +36,26 @@ internal sealed class DemoCaptain(DemoEngine engine, string phone, string name, 
             accuracyMeters = 8.0, headingDegrees = 90.0, speedMetersPerSecond = Math.Round(speed, 1), sequence = Sequence,
         });
     }
+    /// <summary>The papers of the person, as the joining screens send them.</summary>
+    public async Task IdentityAsync(int n, DateTimeOffset identityUntil, DateTimeOffset licenseUntil) => await Post("captains/me/identity", new
+    {
+        nationalNumber = $"010{n:00000000}", identityUploadId = await UploadAsync("captains/me/documents/upload", "identity", n * 10),
+        drivingLicenseUploadId = await UploadAsync("captains/me/documents/upload", "identity", n * 10 + 1), identityExpiresAt = identityUntil, drivingLicenseExpiresAt = licenseUntil,
+    });
+
+    /// <summary>The car and its two papers.</summary>
+    public async Task VehicleAsync(int n, Func<DateTimeOffset> until)
+    {
+        var car = DemoWorld.Cars.Where(c => c.Category == Category).ElementAt(n % (Category == 0 ? 4 : 3));
+        await Put("captains/me/vehicle", new
+        {
+            categoryId = DemoWorld.Categories[Category].Id, make = car.Make, model = car.Model, plate = $"{1 + n % 9}-{10000 + n * 73 % 89999}", color = DemoWorld.Colors[n % 6],
+            seats = DemoWorld.Categories[Category].Seats, manufactureYear = 2012 + n % 13,
+        }, 1);
+        foreach (var kind in new[] { "vehicle_registration", "vehicle_insurance" })
+            await Post("captains/me/documents", new { kind, uploadId = await UploadAsync("captains/me/documents/upload", "vehicleDocument", n * 10 + kind.Length), expiresAt = until() });
+    }
+
     public async Task AvailableAsync(object state) => await Put("captains/me/availability", state, (long)(await Get("captains/me"))["version"]!);
 }
 
@@ -158,20 +178,9 @@ internal sealed partial class DemoStory(DemoEngine engine, DemoSize size, (strin
         if (late && n % 30 == 5) { captain.State = "سجّل ولم يرفع وثائقه"; return; }
         await engine.After(120);
         var soon = n % 15 == 2 ? Papers(3, 12) : Papers(90, 900);
-        await captain.Post("captains/me/identity", new
-        {
-            nationalNumber = $"010{n:00000000}", identityUploadId = await captain.UploadAsync("captains/me/documents/upload", "identity", n * 10),
-            drivingLicenseUploadId = await captain.UploadAsync("captains/me/documents/upload", "identity", n * 10 + 1), identityExpiresAt = Papers(200, 2000), drivingLicenseExpiresAt = soon,
-        });
+        await captain.IdentityAsync(n, Papers(200, 2000), soon);
         if (late && n % 30 == 11) { captain.State = "ينقصه تسجيل المركبة"; return; }
-        var car = DemoWorld.Cars.Where(c => c.Category == captain.Category).ElementAt(n % (captain.Category == 0 ? 4 : 3));
-        await captain.Put("captains/me/vehicle", new
-        {
-            categoryId = DemoWorld.Categories[captain.Category].Id, make = car.Make, model = car.Model, plate = $"{1 + n % 9}-{10000 + n * 73 % 89999}", color = DemoWorld.Colors[n % 6],
-            seats = DemoWorld.Categories[captain.Category].Seats, manufactureYear = 2012 + n % 13,
-        }, 1);
-        foreach (var kind in new[] { "vehicle_registration", "vehicle_insurance" })
-            await captain.Post("captains/me/documents", new { kind, uploadId = await captain.UploadAsync("captains/me/documents/upload", "vehicleDocument", n * 10 + kind.Length), expiresAt = Papers(60, 700) });
+        await captain.VehicleAsync(n, () => Papers(60, 700));
         captain.State = "ينتظر المراجعة";
         if (late && n % 30 == 17) return;
         // The review: some cars and captains are refused, some papers come back once.
