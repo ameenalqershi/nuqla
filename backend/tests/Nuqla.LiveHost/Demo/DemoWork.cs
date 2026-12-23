@@ -133,13 +133,13 @@ internal sealed class DemoWork(DemoEngine engine, DemoPeople people)
         var rider = Rider(city);
         var from = engine.Pick(city.Places); var to = engine.Pick(city.Places.Where(p => p != from).ToArray());
         async Task<JsonNode> Find(Place place) => (await rider.Post("locations/search", new { query = place.Name }))["items"]!.AsArray()[0]!.DeepClone();
-        var (pickup, destination) = (await Find(from), await Find(to));
         try
         {
+            var (pickup, destination) = (await Find(from), await Find(to));
             var quote = (await rider.Post("fare-quotes/options", new { pickup, destination }))["quotes"]!.AsArray().FirstOrDefault(q => (bool)q!["available"]!);
             if (quote is null) return;
             await rider.Post("trips", new JsonObject { ["quoteId"] = (Guid)quote["id"]!, ["paymentMethodId"] = Cash, ["pickup"] = pickup.DeepClone(), ["destination"] = destination.DeepClone() });
         }
-        catch (DemoFault e) when (e.Status is 400 or 404 or 409) { } // a rider without a name, no car is near, or this rider already has a trip
+        catch (DemoFault e) when (e.Status is 400 or 403 or 404 or 409) { } // a rider without a name or suspended by staff, no car is near, or this rider already has a trip
     }
 }
