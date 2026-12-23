@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../administration/setting_text.dart' show settingNames;
 import 'package:flutter/foundation.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
@@ -102,15 +103,19 @@ final class AuditLogController extends ChangeNotifier {
     await _read(_listing,_next);
   }
 
-  Future<void> _read(int listing,String? cursor)async{
-    final session=_session!,q=query;
+  Future<AuditEventPage> _page(Session session,String? cursor){
+    final q=query,text=q.text.trim(),named=auditActionsNamed(text);
     final (from,to)=q.span(appClock.now());
+    return client(session).listAudit(cursor:cursor,limit:pageSize,
+      query:text.isEmpty?null:text,queryActions:named.isEmpty?null:named.join(','),
+      kinds:q.kinds.isEmpty?null:[for(final i in q.kinds.toList()..sort())...auditKinds[i].$2].join(','),from:from,to:to);
+  }
+
+  Future<void> _read(int listing,String? cursor)async{
+    final session=_session!;
     bool current()=>!_disposed&&listing==_listing&&identical(session,auth.session);
     try{
-      final text=q.text.trim(),named=auditActionsNamed(text);
-      final page=await client(session).listAudit(cursor:cursor,limit:pageSize,
-        query:text.isEmpty?null:text,queryActions:named.isEmpty?null:named.join(','),
-        kinds:q.kinds.isEmpty?null:[for(final i in q.kinds.toList()..sort())...auditKinds[i].$2].join(','),from:from,to:to);
+      final page=await _page(session,cursor);
       if(!current())return;
       final seen={for(final r in _rows)r.id};
       _rows=List.unmodifiable([..._rows,...page.items.where((r)=>seen.add(r.id))]);
@@ -119,6 +124,24 @@ final class AuditLogController extends ChangeNotifier {
     // The server shows the audit only to staff over every city, whatever else the role allows.
     catch(e){if(current())listError=e is ApiException&&e.statusCode==403?'سجل التدقيق متاح لمن يدير كل المدن فقط':errorMessage(e);}
     finally{if(current()){loading=false;notifyListeners();}}
+  }
+
+  /// Puts the events recorded since the list was read above its rows, and keeps every row already read.
+  /// When more arrived than one page holds, the list is read again from the newest.
+  Future<void> fresh()async{
+    if(!canList||loading||!loaded||_rows.isEmpty)return;
+    final listing=_listing,session=_session!;
+    try{
+      final page=await _page(session,null);
+      if(_disposed||listing!=_listing||loading||!identical(session,auth.session))return;
+      final known={for(final r in _rows)r.id};
+      final added=page.items.takeWhile((r)=>!known.contains(r.id)).toList();
+      if(added.isEmpty)return;
+      if(added.length==page.items.length){unawaited(load());return;}
+      _rows=List.unmodifiable([...added,..._rows]);notifyListeners();
+    }
+    // The rows already read stay as they were; the next visit asks again.
+    catch(_){}
   }
 
   void select(AuditEvent event){_selected=event;_detail=null;notifyListeners();}

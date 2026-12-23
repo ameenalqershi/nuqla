@@ -109,11 +109,18 @@ void main(){
     await tapKey(tester,'control-75-value-after');
     await ready(tester,find.textContaining('a.one, b.two, c.three'));
     await tester.tap(find.text('إغلاق'));await tester.pumpAndSettle();
-    await tapKey(tester,'control-75-fig-32:2964');
-    await ready(tester,find.byKey(const ValueKey('screen-24')));
-    // Back on the list, it is where it was and is not read again.
-    expect(find.byKey(ValueKey('audit-row-${log[55].id}')),findsOneWidget);
-    expect(audits(reads).length,3);
+    // Someone acts while the event is open.
+    final opened=log[55].id,newer=AuditEvent(id:'0061${id(1).substring(4)}',actorId:id(9),action:'zone.create',resourceType:'x',
+      occurredAt:DateTime.utc(2026,1,4),correlationId:'c61',actorDisplayName:'سالم ناصر');
+    log.insert(0,newer);addTearDown(()=>log.remove(newer));
+    await press(tester,'control-75-fig-32:2964');
+    expect(find.byKey(const ValueKey('screen-24')),findsOneWidget);
+    // Back on the list, the newer event comes in above, and the rows in view stay where they were.
+    expect(audits(reads).length,4);expect(audits(reads).last,'/audit?limit=25');
+    expect(find.byKey(ValueKey('audit-row-$opened')),findsOneWidget);
+    expect(find.text('نهاية السجل • 61 حدثًا'),findsOneWidget);
+    await tester.drag(list,const Offset(0,6000));await settle(tester);
+    expect(find.byKey(ValueKey('audit-row-${newer.id}')),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

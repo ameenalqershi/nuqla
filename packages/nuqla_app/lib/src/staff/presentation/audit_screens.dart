@@ -100,6 +100,12 @@ final class AuditScreens extends ScreenFeature {
     if (screen == 75) unawaited(_read(context, audit.open));
   }
 
+  /// Back on the list: the events recorded meanwhile come in above the rows, which stay in place.
+  @override
+  void resume(BuildContext context, int screen) {
+    if (screen == 24) unawaited(audit.fresh());
+  }
+
   Future<void> _read(BuildContext c, Future<void> Function() read) async {
     await read();
     if (audit.error != null && shell.here(c)) shell.notice(c, audit.error!);

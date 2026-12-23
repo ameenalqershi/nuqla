@@ -27,10 +27,24 @@ class _AuditBrowserState extends State<AuditBrowser> {
 
   AuditLogController get audit => widget.audit;
 
+  /// The newest row shown, to keep the rows in view where they are when newer ones arrive above.
+  String? _firstId;
+  static const _rowExtent = 76.0;
+
   @override
   void initState() {
     super.initState();
+    _firstId = audit.rows.isEmpty ? null : audit.rows.first.id;
     _scroll.addListener(_nearEnd);
+    audit.addListener(_moved);
+  }
+
+  void _moved() {
+    final rows = audit.rows, was = _firstId;
+    _firstId = rows.isEmpty ? null : rows.first.id;
+    if (was == null || _firstId == was || !_scroll.hasClients || _scroll.offset <= 0) return;
+    final above = rows.indexWhere((r) => r.id == was);
+    if (above > 0) _scroll.jumpTo(_scroll.offset + above * _rowExtent);
   }
 
   /// Reads the next page while the last rows are still a little below the screen.
@@ -42,6 +56,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
 
   @override
   void dispose() {
+    audit.removeListener(_moved);
     _typing?.cancel();
     _search.dispose();
     _scroll.dispose();

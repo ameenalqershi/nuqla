@@ -171,12 +171,12 @@ void main() {
     expect(control.containing('قبل:\n—').evaluate(), isNotEmpty, reason: control.shown);
     await tester.touchOn(control, control.text('إغلاق'));
     await tester.until(() => control.containing('بعد:').evaluate().isEmpty, 'the dialog to close', on: control);
-    // Back to the log as it was left: the same rows, not read again.
+    // Back to the log as it was left, asking the server for anything newer.
     final back = control.seen.length;
     await tester.touch(control, 'control-75-fig-32:2964');
     await tester.seeScreen(control, 24);
+    await answered(tester, control, 'GET', '/audit', from: back);
     await tester.see(control, control.text(title));
-    expect(control.seen.skip(back).where((e) => e.path.endsWith('/audit')), isEmpty);
   }, skip: skip != null, timeout: long);
 
   testWidgets('system settings open the service status, and the security policy', (tester) async {
