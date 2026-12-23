@@ -107,6 +107,24 @@ void main() {
     await ready(tester, find.text('خصم 300 ر.ي لأول رحلة • نشط'));
   });
 
+  testWidgets('a code already used is refused before the city and the review', (tester) async {
+    offers = [offer(1, 'NUQLA20')];
+    await open(tester);
+    await toOffers(tester);
+    await ready(tester, find.text('NUQLA20'));
+    await tapKey(tester, 'control-18-fig-19:2316');
+    await ready(tester, screen(32));
+    await type(tester, 'promo-code', ' nuqla20 ');
+    await type(tester, 'promo-value', '10');
+    await tapKey(tester, 'promo-end');
+    await tester.tap(find.text('OK').evaluate().isEmpty ? find.byType(TextButton).last : find.text('OK')); await settle(tester);
+    await tapKey(tester, 'control-32-fig-32:2882');
+    await ready(tester, find.text('رمز العرض مستخدم بالفعل. اختر رمزًا آخر'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('offers are paged by three, and one is stopped or edited with its version', (tester) async {
     offers = [offer(0, 'AAA'), offer(1, 'BBB', enabled: false), offer(2, 'CCC', days: -1), offer(3, 'DDD', version: 4)];
     await open(tester);

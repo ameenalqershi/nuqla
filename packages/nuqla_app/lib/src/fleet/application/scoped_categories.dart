@@ -37,6 +37,9 @@ final class ScopedCategories {
 
   bool select(String id) => _categories.select(id);
 
+  /// Every category that was read, for checks such as a repeated name.
+  List<VehicleCategory> get all => gate.open ? _categories.items : const [];
+
   Future<void> load() async {
     reset();
     if (!gate.open || !_categories.canList) return;

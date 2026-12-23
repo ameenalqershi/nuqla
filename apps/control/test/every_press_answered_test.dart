@@ -26,7 +26,6 @@ const unanswered = <String, String>{
   'control-filter-status': 'Answered when the filter is opened from a list, which hands it what to filter.',
   'control-74-fig-32:2962': 'Electronic payments are off in the release settings until a real provider is chosen.',
   'control-07-fig-19:2240': 'The vehicle is shown on the row itself; there is no vehicle page for one captain.',
-  'control-07-fig-19:2242': 'The rating is shown on the row itself; the API has no rating history for one captain.',
   'control-07-fig-19:2246': 'Answered once a captain is chosen from a list.',
   'control-07-fig-19:2248': 'Answered once a captain is chosen from a list.',
   'control-16-fig-19:2294': 'Electronic payments are off in the release settings until a real provider is chosen.',

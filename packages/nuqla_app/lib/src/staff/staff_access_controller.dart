@@ -31,6 +31,9 @@ final class StaffAccessController extends ChangeNotifier {
   bool _disposed=false,busy=false,loaded=false;
   int _generation=0;
   String? error,_createKey,_createBody;
+  /// What the last change of a member did, shown where it was asked.
+  String? note;
+  void tell(String text){note=text;error=null;notifyListeners();}
   List<StaffRole> _roles=const [];
   List<Staff> _members=const [];
   List<City> _cities=const [];
@@ -149,7 +152,7 @@ final class StaffAccessController extends ChangeNotifier {
     if(!live||busy)return false;
     final generation=++_generation,session=_session!;
     bool current()=>live&&generation==_generation;
-    busy=true;error=null;notifyListeners();
+    busy=true;error=null;note=null;notifyListeners();
     try{await work(client(session),current);return current();}
     catch(e){
       if(current())error=e is FormatException&&RegExp('[؀-ۿ]').hasMatch(e.message)?e.message:errorMessage(e);

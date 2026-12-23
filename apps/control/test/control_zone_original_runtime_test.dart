@@ -116,6 +116,13 @@ void main() {
     await tapKey(tester, save);
     await ready(tester, find.text('أدخل اسم المنطقة ومدينتها'));
     expect(find.byType(AlertDialog), findsNothing);
+    await tester.enterText(input('zone-name'), 'ذ');
+    await tapKey(tester, save);
+    await ready(tester, find.text('اسم المنطقة قصير. اكتب حرفين على الأقل'));
+    await tester.enterText(input('zone-name'), ' منطقة 1 ');
+    await tapKey(tester, save);
+    await ready(tester, find.text('توجد منطقة بهذا الاسم في المدينة. اختر اسمًا آخر'));
+    expect(find.byType(AlertDialog), findsNothing);
     await tester.enterText(input('zone-name'), 'ذمار');
     Future<void> paste(String text) async {
       await tapKey(tester, save); await ready(tester, find.byKey(const ValueKey('change-value')));

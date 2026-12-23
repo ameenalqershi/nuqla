@@ -219,9 +219,13 @@ final class CategoryScreens extends ScreenFeature {
         seats = scaledNumber('${shell.field('category-seats').text}.0', 1),
         needs = shell.text('category-requirements');
     if (name.isEmpty || seats == null || seats < 10) {
-      shell.notice(c, 'أدخل اسم الفئة وعدد الركاب');
+      shell.notice(c, name.isEmpty ? 'أدخل اسم الفئة' : 'أدخل عدد الركاب رقمًا صحيحًا من 1 إلى 14');
       return;
     }
+    if (name.characters.length < 2) return shell.notice(c, 'اسم الفئة قصير. اكتب حرفين على الأقل');
+    if (seats > 140) return shell.notice(c, 'عدد الركاب من 1 إلى 14');
+    final others = categories.all.where((o) => o.id != item.id);
+    if (others.any((o) => o.name.trim() == name)) return shell.notice(c, 'توجد فئة بهذا الاسم. اختر اسمًا آخر');
     final input = VehicleCategoryInput(
       name: name,
       seats: seats ~/ 10,

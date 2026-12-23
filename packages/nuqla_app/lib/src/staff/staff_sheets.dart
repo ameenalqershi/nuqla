@@ -34,6 +34,7 @@ class StaffRoleSheet extends StatelessWidget {
         title:const Text('صلاحيات الدور'),onTap:()=>Navigator.pop(context,true)),
       if(x.busy)const LinearProgressIndicator(),
       if(x.error!=null)Padding(padding:const EdgeInsets.all(16),child:Text(x.error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
+      if(x.note!=null&&x.error==null)Padding(padding:const EdgeInsets.all(16),child:Text(x.note!,key:const ValueKey('staff-note'),style:TextStyle(color:Theme.of(context).colorScheme.primary))),
       for(final m in members)ListTile(key:ValueKey('staff-${m.id}'),leading:Icon(m.active?Icons.person_outline:Icons.block),
         title:Text(m.name),subtitle:Text('${m.username}\n${x.cityName(m)} • ${m.active?'نشط':'موقوف'}'),isThreeLine:true,
         trailing:owner||x.isSelf(m)||!x.canUpdate?null:PopupMenuButton<String>(key:ValueKey('staff-menu-${m.id}'),tooltip:'إدارة حساب ${m.name}',enabled:!x.busy,
@@ -47,13 +48,26 @@ class StaffRoleSheet extends StatelessWidget {
   });
   Future<void> _act(BuildContext c,Staff m,String action)async{
     switch(action){
-      case 'active':await x.update(m,active:!m.active);
+      case 'active':
+        if(m.active){
+          final sure=await showDialog<bool>(context:c,builder:(d)=>AlertDialog(
+            content:Text('سيتوقف دخول ${m.name} فورًا حتى يُعاد تفعيل حسابه.'),actions:[
+              TextButton(onPressed:()=>Navigator.pop(d,false),child:const Text('تراجع')),
+              FilledButton(key:const ValueKey('staff-stop-confirm'),onPressed:()=>Navigator.pop(d,true),child:const Text('إيقاف الحساب')),
+            ]));
+          if(sure!=true)return;
+        }
+        if(await x.update(m,active:!m.active)!=null)x.tell(m.active?'أُوقف حساب ${m.name}':'أُعيد تفعيل حساب ${m.name}');
       case 'role':
         final next=await chooseFrom(c,'الدور',[for(final r in x.roles)if(!x.isOwner(r))(r,r.name)]);
-        if(next!=null)await x.update(m,role:next);
+        if(next==null)return;
+        if(next.id==m.roleId)return x.tell('${m.name} يعمل بهذا الدور أصلًا');
+        if(await x.update(m,role:next)!=null)x.tell('صار ${m.name} ${next.name}');
       case 'city':
         final next=await chooseFrom(c,'المدينة',[for(final v in x.cities)(v,v.name)]);
-        if(next!=null)await x.update(m,city:next);
+        if(next==null)return;
+        if(next.id==m.cityId)return x.tell('${m.name} يعمل في ${next.name} أصلًا');
+        if(await x.update(m,city:next)!=null)x.tell('نُقل ${m.name} إلى ${next.name}');
       case 'reset':
         final sure=await showDialog<bool>(context:c,builder:(d)=>AlertDialog(
           content:Text('سيتوقف دخول ${m.name} الحالي فورًا حتى يستخدم الرمز الجديد.'),actions:[

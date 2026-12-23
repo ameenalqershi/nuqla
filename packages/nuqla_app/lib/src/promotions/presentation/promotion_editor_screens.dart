@@ -143,6 +143,8 @@ final class PromotionEditorScreens extends ScreenFeature {
     final limitText = shell.field('promo-max').text.trim(), limit = scaledNumber(limitText, 2);
     final wrong = !RegExp(r'^[A-Z0-9]{3,24}$').hasMatch(code)
         ? 'اكتب رمزًا من 3 إلى 24 حرفًا إنجليزيًا أو رقمًا'
+        : desk.offers.any((o) => o.id != _editing?.id && o.code.toUpperCase() == code)
+        ? 'رمز العرض مستخدم بالفعل. اختر رمزًا آخر'
         : amount == null || amount < 1 || _percentage && amount > 10000
         ? _percentage
               ? 'اكتب نسبة خصم بين 0.01 و100'

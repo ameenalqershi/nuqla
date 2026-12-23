@@ -61,7 +61,20 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     await tester.enterText(input('category-seats'), '0');
     await tapKey(tester, save);
+    expect(find.text('أدخل عدد الركاب رقمًا صحيحًا من 1 إلى 14'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+    for (final (field, typed, told) in [
+      ('category-seats', '99', 'عدد الركاب من 1 إلى 14'),
+      ('category-name', 'ف', 'اسم الفئة قصير. اكتب حرفين على الأقل'),
+      ('category-name', 'فئة 2', 'توجد فئة بهذا الاسم. اختر اسمًا آخر'),
+    ]) {
+      await tester.enterText(input(field), typed);
+      await tapKey(tester, save);
+      await ready(tester, find.text(told));
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.enterText(input('category-seats'), '4');
+    }
+    await tester.enterText(input('category-name'), 'فئة 1');
     await tester.enterText(input('category-seats'), '٦');
     await tester.enterText(input('category-requirements'), 'مكيف يعمل');
     await tapKey(tester, 'control-59-status');

@@ -238,7 +238,7 @@ final class ControlCaptainsScreens extends ScreenFeature {
     if (x == null) return null;
     // The live map and the dashboard open the lists, not one captain.
     if (screen == 2 && t == 67 || screen == 1 && t == 8) {
-      if (!x.canList) return null;
+      if (!x.canList) return shell.denied(c, 'قائمة الكباتن خارج صلاحياتك');
       _suspendedList = false;
       shell.go(c, t == 67 ? 67 : 68);
       return true;
@@ -252,8 +252,16 @@ final class ControlCaptainsScreens extends ScreenFeature {
     if (screen == 6 && t == 39) return shell.denied(c, 'الحسابات الموقوفة خارج صلاحياتك');
     if (t == null || screen == 6 && t == 68) return false;
     final selected = x.selected;
+    if (screen == 7 && selected != null) {
+      if (t == 11) return _vehicle(c, selected);
+      if (t == 8 && !x.canReadDocuments) return shell.denied(c, 'وثائق الكباتن خارج صلاحياتك');
+      if (t == 39 && account?.mayChange('captain') != true) return shell.denied(c, 'إدارة حسابات الكباتن خارج صلاحياتك');
+    }
     if (screen == 7 && t == 39 && selected != null && account?.mayChange('captain') == true) {
-      if (!const {'approved', 'pending', 'suspended'}.contains(selected.status)) return true;
+      if (!const {'approved', 'pending', 'suspended'}.contains(selected.status)) {
+        shell.notice(c, 'حالة هذا الحساب لا تسمح بتغييرها الآن');
+        return true;
+      }
       account!.begin(selected);
       shell.field('control-account-notes').clear();
       return false;
@@ -265,6 +273,18 @@ final class ControlCaptainsScreens extends ScreenFeature {
     if (screen == 7 && t == 8 && selected != null && x.canReadDocuments) return false;
     if (screen != 8) return null;
     shell.notice(c, 'قرار الوثائق يتطلب عرض الملف، وهو غير متاح بعد');
+    return true;
+  }
+
+  /// The vehicle row of the original 07 says all that is known about the captain's vehicle.
+  bool _vehicle(BuildContext c, Captain captain) {
+    final v = captain.vehicle;
+    shell.notice(
+      c,
+      v == null
+          ? 'لا توجد مركبة مسجلة لهذا الكابتن'
+          : '${v.make} ${v.model} ${v.manufactureYear} • لوحة ${v.plate} • ${v.color} • ${v.seats} مقاعد',
+    );
     return true;
   }
 }
