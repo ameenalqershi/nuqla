@@ -769,7 +769,9 @@
       "agent": "nuqla-claude-control-path-20261223",
       "paths": [
         "apps/captain/android/app/build.gradle.kts",
-        "apps/rider/android/app/build.gradle.kts"
+        "apps/control/test/path_test.dart",
+        "apps/rider/android/app/build.gradle.kts",
+        "docs/quality/manual-screen-testing.ar.md"
       ],
       "claimedAt": "2026-12-23T01:43:23.480Z"
     }
