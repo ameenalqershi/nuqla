@@ -70,7 +70,7 @@ final class ControlSupportScreens extends SupportScreens {
     if (t == null) return null;
     if (screen == 26 && t == 19) return false;
     if (!const [19, 41, 64].contains(screen)) return null;
-    if (desk.busy || await draft(c, action.id)) return true;
+    if (await shell.occupied(c, desk, () => desk.busy) || await draft(c, action.id)) return true;
     switch (screen) {
       case 19:
         await _list(c, action.id);
@@ -136,6 +136,7 @@ final class ControlSupportScreens extends SupportScreens {
     if (!shell.here(c)) return;
     if (!done) return failed(c, 'تعذر حفظ التذكرة');
     shell.field('support-message').clear();
-    Navigator.of(c).pop();
+    final navigator = Navigator.of(c)..pop();
+    shell.notice(navigator.context, message.isEmpty ? 'حُفظت التذكرة' : 'أُرسل ردك إلى العميل');
   }
 }

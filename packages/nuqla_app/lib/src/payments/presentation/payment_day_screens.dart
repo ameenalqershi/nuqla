@@ -85,7 +85,7 @@ final class PaymentDayScreens extends ScreenFeature {
 
     const denied = 'هذا الإجراء خارج صلاحياتك';
     if (screen == 28) return desk.may('pay-02.getPaymentOperationsSummary') ? false : shell.denied(c, denied);
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (t == 17) return desk.canRefund ? false : shell.denied(c, denied);
     if (t == 42) return _failed(c);
     if (a.id == 'control-16-fig-19:2298') return say('النقد يُطابق مع تسويات الكباتن');

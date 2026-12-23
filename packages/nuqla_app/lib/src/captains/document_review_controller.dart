@@ -85,13 +85,8 @@ final class DocumentReviewController extends ChangeNotifier {
     final captain=_captainId;
     if(busy||captain==null||!canDecide)return ApprovalResult.failed;
     return await _run<ApprovalResult>((api,current)async{
-      final rows=<Document>[];
-      String? cursor;
-      do{
-        final page=await api.listCaptainDocuments(id:captain,cursor:cursor,limit:100);
-        if(!current())return null;
-        rows.addAll(page.items);cursor=page.nextCursor;
-      }while(cursor!=null&&rows.length<500);
+      final rows=await _documents(api,captain,current);
+      if(rows==null)return null;
       if(rows.isEmpty)throw const FormatException('لا توجد وثائق لاعتمادها');
       if(rows.any((d)=>d.status!='pending'&&d.status!='approved'))
         throw const FormatException('توجد وثيقة مرفوضة أو منتهية، يلزم رفع بديل لها أولًا');
@@ -125,6 +120,24 @@ final class DocumentReviewController extends ChangeNotifier {
       if(result.id!=captain||result.status!='approved')throw const FormatException('Invalid captain decision');
       return ApprovalResult.captain;
     })??ApprovalResult.failed;
+  }
+
+  /// Every document of the captain, not only those on the screen.
+  Future<List<Document>?> all()async{
+    final captain=_captainId;
+    if(captain==null||!canOpen||!_may(const ['cap-01.listCaptainDocuments']))return null;
+    return _run((api,current)=>_documents(api,captain,current));
+  }
+
+  static Future<List<Document>?> _documents(NuqlaClient api,String captain,bool Function() current)async{
+    final rows=<Document>[];
+    String? cursor;
+    do{
+      final page=await api.listCaptainDocuments(id:captain,cursor:cursor,limit:100);
+      if(!current())return null;
+      rows.addAll(page.items);cursor=page.nextCursor;
+    }while(cursor!=null&&rows.length<500);
+    return rows;
   }
 
   Future<void> _decide(NuqlaClient api,Document d,DocumentDecision decision,String expected)async{

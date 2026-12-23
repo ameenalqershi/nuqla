@@ -102,7 +102,7 @@ final class PromotionEditorScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     if (action.target == null) return null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     await switch (action.id) {
       'promo-kind' => _chooseKind(c),
       'promo-end' => _chooseEnd(c),

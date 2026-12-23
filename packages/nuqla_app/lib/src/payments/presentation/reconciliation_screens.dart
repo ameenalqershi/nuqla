@@ -42,7 +42,7 @@ final class ReconciliationScreens extends ScreenFeature {
     if (a.target == null) return null;
     // Without this permission the finance board explains the difference instead.
     if (screen == 15) return a.target == 43 && desk.canMatch ? choose(c, null) : null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     bool say(String text) {
       if (c.mounted && shell.here(c)) shell.notice(c, text);
       return true;
@@ -67,7 +67,7 @@ final class ReconciliationScreens extends ScreenFeature {
 
   /// Opens one match, of every provider or only of [provider].
   Future<bool> choose(BuildContext c, String? provider) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final all = await desk.matches();
     if (!c.mounted || !shell.here(c)) return true;
     final rows = [

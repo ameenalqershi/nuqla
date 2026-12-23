@@ -109,6 +109,9 @@ final class DashboardScreens extends ScreenFeature {
     }
     if (action.id != 'design-dashboard-refresh') return null;
     await _load(c);
+    // A failure has already said so; the same figures again must not look like a dead button.
+    if (c.mounted && shell.here(c) && selection!.reporting.overviewError('getDashboard') == null)
+      shell.notice(c, 'حُدّثت لوحة العمليات');
     return true;
   }
 

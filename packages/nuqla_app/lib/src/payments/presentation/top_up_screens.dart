@@ -115,7 +115,7 @@ final class TopUpScreens extends ScreenFeature {
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
     if (screen == 7) return a.target == 17 ? false : null;
     if (a.target == null && !_gates.contains(a.id)) return desk.busy;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     return switch (screen) {
       17 => _ask(c, a.id),
       18 => desk.quote == null,

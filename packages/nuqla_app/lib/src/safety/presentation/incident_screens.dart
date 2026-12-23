@@ -129,7 +129,7 @@ final class IncidentScreens extends ScreenFeature {
 
   /// The counters of the safety centre open the reports they count.
   Future<bool> _chooseIncident(BuildContext c, String button, int to) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (to == 42) {
       shell.notice(c, 'الكشف عن العمليات المشبوهة غير متاح بعد');
       return true;

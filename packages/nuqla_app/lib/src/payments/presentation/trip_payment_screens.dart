@@ -100,7 +100,7 @@ final class TripPaymentScreens extends ScreenFeature {
       desk.trip = null;
       return false;
     }
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     switch (_method) {
       case 'wallet':
         final due = desk.trip!.due;

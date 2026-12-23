@@ -29,6 +29,8 @@ final class PaymentGatewayScreens extends ScreenFeature {
             ? 'متوقفة'
             : g.status == 'available'
             ? 'متاحة'
+            : g.status == 'degraded'
+            ? 'متاحة، ونسبة نجاحها منخفضة'
             : 'غير متاحة',
       'epay-switch-mode' =>
         g == null
@@ -59,7 +61,7 @@ final class PaymentGatewayScreens extends ScreenFeature {
     }
 
     if (screen == 25) return desk.canGate ? _choose(c) : shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final g = desk.gate;
     if (g == null) return true;
     if (!desk.may('pay-02.updatePaymentProvider')) return shell.denied(c, 'هذا الإجراء خارج صلاحياتك');
@@ -84,7 +86,7 @@ final class PaymentGatewayScreens extends ScreenFeature {
   }
 
   Future<bool> _choose(BuildContext c) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final rows = await desk.gates();
     if (!c.mounted || !shell.here(c)) return true;
     if (rows == null || rows.isEmpty) {

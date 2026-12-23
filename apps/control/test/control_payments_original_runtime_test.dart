@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,8 +21,9 @@ void main() {
   late List<http.Request> sent;
   late List<Refund> refunds;
   late String me, decided;
+  Completer<void>? slow;
 
-  /// Lets the figures of a screen arrive; a press while they load is ignored.
+  /// Lets the figures of a screen arrive.
   Future<void> settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
     await tester.pumpAndSettle();
@@ -60,7 +62,7 @@ void main() {
           case 'payments': return jsonResponse(PaymentIntentPage(items: [
             PaymentIntent(id: id(4), reference: 'TX-4', amount: yer(1000), status: 'succeeded', updatedAt: at, version: 1, providerName: 'جوالي (تجريبي)', kind: 'fare', tripId: id(3), refunded: yer(200)),
             PaymentIntent(id: id(5), reference: 'TX-5', amount: yer(5000), status: 'succeeded', updatedAt: at, version: 1, providerName: 'جوالي (تجريبي)', kind: 'topUp')]).toJson());
-          case 'withdrawals': return jsonResponse(WithdrawalPage(items: [Withdrawal(id: id(8), amount: yer(10000), status: 'pending', version: 1, referenceNumber: 'W-8', captainName: 'سامي علي', providerName: 'جيب (تجريبي)', maskedAccount: '•••• 567')]).toJson());
+          case 'withdrawals': await slow?.future; return jsonResponse(WithdrawalPage(items: [Withdrawal(id: id(8), amount: yer(10000), status: 'pending', version: 1, referenceNumber: 'W-8', captainName: 'سامي علي', providerName: 'جيب (تجريبي)', maskedAccount: '•••• 567')]).toJson());
           case 'reconciliations': return jsonResponse(ReconciliationPage(items: [match]).toJson());
           case 'payment-providers': return jsonResponse(PaymentProviderStatusPage(items: [gate]).toJson());
         }
@@ -149,6 +151,20 @@ void main() {
     await tapKey(tester, 'change-switch'); await ready(tester, find.text('متوقفة'));
     expect(jsonDecode(sent.single.body), {'enabled': false, 'mode': 'sandbox'});
     await close(tester);
+  });
+
+  testWidgets('a press while the screen still loads says so and is answered when it can be', (tester) async {
+    slow = Completer<void>(); addTearDown(() => slow = null);
+    await open(tester, home: 15);
+    await tapKey(tester, 'control-15-fig-19:2292');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700))); await tester.pumpAndSettle();
+    expect(find.text('جارٍ التحميل، لحظة من فضلك'), findsOneWidget);
+    expect(find.textContaining('سامي علي'), findsNothing);
+    slow!.complete();
+    await ready(tester, find.textContaining('سامي علي'));
+    await settle(tester);
+    expect(find.text('جارٍ التحميل، لحظة من فضلك'), findsNothing);
+    expect(sent, isEmpty);
   });
 
   testWidgets('without the permission nothing opens and nothing is read', (tester) async {

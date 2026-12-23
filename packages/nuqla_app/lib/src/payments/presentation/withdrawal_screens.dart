@@ -52,7 +52,7 @@ final class WithdrawalScreens extends ScreenFeature {
   }
 
   Future<bool> _choose(BuildContext c) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final done = await desk.loadWithdrawals();
     if (!c.mounted || !shell.here(c)) return true;
     if (!done) {

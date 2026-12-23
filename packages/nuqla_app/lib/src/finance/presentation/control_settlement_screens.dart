@@ -98,7 +98,7 @@ final class ControlSettlementScreens extends ScreenFeature {
         if (!desk.canList) return denied('ليست لديك صلاحية عرض التسويات');
         return _choose(c, action.id == 'control-15-fig-19:2288' ? 'paid' : 'unpaid');
       case (70, 33):
-        if (desk.busy) return true;
+        if (await shell.occupied(c, desk, () => desk.busy)) return true;
         if (desk.rows.isEmpty) return denied('لا توجد تسوية مطلوبة من هذا الكابتن');
         final row = desk.rows.length == 1
             ? desk.rows.single
@@ -117,7 +117,7 @@ final class ControlSettlementScreens extends ScreenFeature {
       '${s.captainName ?? 'كابتن دون اسم'} • ${settlementPeriod(s)} • ${settlementOwed(s, own: false)} • ${settlementState(s)}';
 
   Future<bool> _choose(BuildContext c, String status) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     var done = await desk.load(status);
     while (c.mounted && shell.here(c)) {
       if (!done) {
@@ -210,7 +210,7 @@ final class ControlSettlementScreens extends ScreenFeature {
   }
 
   Future<bool> _confirm(BuildContext c) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final (_, _, send, title, note) = _review!;
     final done = await send();
     if (!c.mounted || !shell.here(c)) return true;

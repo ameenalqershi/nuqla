@@ -103,7 +103,7 @@ final class ControlPromotionScreens extends ScreenFeature {
   }
 
   Future<bool> _open(BuildContext c, ScreenAction action) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     final index = _rows[action.id];
     if (index == null) {
       if (!desk.canCreate) {

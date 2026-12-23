@@ -111,7 +111,7 @@ final class StaffScreens extends ScreenFeature {
     final t = action.target;
     if (screen == 26 && t == 23) return false;
     if (t == null || !const [23, 35, 44].contains(screen)) return null;
-    if (staff.busy) return true;
+    if (await shell.occupied(c, staff, () => staff.busy)) return true;
     return switch (screen) {
       23 => _openRole(c, action),
       44 => _editRole(c, action),

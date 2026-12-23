@@ -21,7 +21,7 @@ void main(){
   late List<http.Request> writes;
   late List<Document> rows;
   late int opens;
-  var loseReply=false,paged=false;
+  var loseReply=false,paged=false,offline=false;
   Vehicle? vehicle;
   Future<void> open(WidgetTester tester,{List<String> session=grants,Vehicle? registered,List<String> kinds=const ['id','license']})async{
     writes=[];opens=0;loseReply=false;vehicle=registered;
@@ -34,6 +34,7 @@ void main(){
       baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=controlSession(session),
       transport:MockClient((r)async{
         if(r.url.host=='files.test'){
+          if(offline)throw http.ClientException('offline');
           expect(r.headers.containsKey('authorization'),isFalse);
           return http.Response.bytes(photo,200);
         }
@@ -82,7 +83,8 @@ void main(){
     await ready(tester,find.text('الهوية الشخصية'));
   }
   Future<void> view(WidgetTester tester,int index)async{
-    await tapKey(tester,'control-08-document-$index');
+    // The viewer turns a wheel until the file is there, so nothing settles before it.
+    await tester.tap(find.byKey(ValueKey('control-08-document-$index')));
     await ready(tester,find.byKey(const ValueKey('document-file-viewer')));
     await tester.tap(find.text('إغلاق'));await tester.pumpAndSettle();
   }
@@ -174,9 +176,43 @@ void main(){
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the photo check walks through every file, beside what the account says',(tester)async{
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('control-08-document-all')));
+    await ready(tester,find.byKey(const ValueKey('document-file-viewer')));
+    expect(find.text('1 من 2'),findsOneWidget);
+    expect(find.text('كابتن رقم 1'),findsOneWidget);
+    await tester.tap(find.text('التالية'));
+    await tester.pump();
+    await ready(tester,find.byKey(const ValueKey('document-file-viewer')));
+    expect(find.text('2 من 2'),findsOneWidget);
+    await tester.tap(find.text('إغلاق'));await tester.pumpAndSettle();
+    expect(opens,2);
+    // Both files were opened there, so the decision is allowed.
+    await tapKey(tester,'control-08-fig-32:2828');
+    await ready(tester,find.byKey(const ValueKey('screen-49')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a file that does not open says so and can be asked for again',(tester)async{
+    await open(tester);
+    offline=true;addTearDown(()=>offline=false);
+    await tester.tap(find.byKey(const ValueKey('control-08-document-0')));
+    await ready(tester,find.text('إعادة المحاولة'));
+    expect(find.byKey(const ValueKey('document-file-viewer')),findsNothing);
+    offline=false;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await ready(tester,find.byKey(const ValueKey('document-file-viewer')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('without file access there is no viewer and no decision',(tester)async{
     await open(tester,session:grants.take(2).toList());
-    expect(find.byKey(const ValueKey('control-08-document-0')),findsNothing);
+    for(final press in const ['control-08-document-0','control-08-document-all']){
+      await tapKey(tester,press);
+      await ready(tester,find.textContaining('عرض ملفات الوثائق خارج صلاحياتك'));
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();await tester.pumpAndSettle();
+    }
     await tapKey(tester,'control-08-fig-32:2828');
     await ready(tester,find.textContaining('اعتماد الوثائق خارج صلاحياتك'));
     expect(opens,0);expect(writes,isEmpty);

@@ -84,6 +84,7 @@ void main(){
     await tapKey(tester,'control-64-fig-32:2932');
     await until(tester,screen(41));
     await until(tester,find.text('مغلقة'));
+    expect(find.text('أُرسل ردك إلى العميل'),findsOneWidget);
     expect(find.text('تم الحل'),findsOneWidget);expect(find.text('لم تُسند بعد'),findsOneWidget);
     expect(sent.single.headers['if-match'],'"1"');
     expect(jsonDecode(sent.single.body),{'status':'closed','message':'تم الحل'});

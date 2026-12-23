@@ -88,7 +88,10 @@ final class OriginalDesignRuntime extends DesignRuntime {
   }
 
   @override
-  Future<bool> activate(BuildContext context, int screen, ScreenAction action) async {
+  Future<bool> activate(BuildContext context, int screen, ScreenAction action) =>
+      _app.shell.pressed(() => _answer(context, screen, action));
+
+  Future<bool> _answer(BuildContext context, int screen, ScreenAction action) async {
     final shell = _app.shell;
     if (shell.auth.restoring || shell.auth.busy || shell.locked) return true;
     // What an earlier press said is over: it would cover the buttons and the next answer.
@@ -112,6 +115,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
     if (_app.opens(action.target)) return false;
     shell.notice(context, 'هذه العملية غير متاحة بعد');
     return true;
+  }
+
+  @override
+  void unavailable(BuildContext context, int screen, ScreenAction action, List<String> shown) {
+    if (!_app.shell.auth.busy) _app.shell.explain(context, _first((x) => x.unavailable(screen, action)), shown);
   }
 
   @override

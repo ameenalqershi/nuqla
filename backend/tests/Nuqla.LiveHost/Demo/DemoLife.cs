@@ -15,6 +15,8 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
                 var captain = new DemoCaptain(engine, login.Phone, login.Name, city, 0);
                 engine.Start(engine.Now.AddSeconds(engine.Roll(0, 20)), "captain", () => WaitAsync(captain));
             }
+        new DemoWork(engine, people).Start();
+        new DemoColleague(engine, people).Start();
         engine.Start(engine.Now.AddSeconds(5), "faults", async () =>
         {
             var shown = 0;
@@ -36,7 +38,7 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
         if ((string)me["availability"]! is "busy")
         {
             // The demo was stopped during this trip: go on from where the car stood.
-            var open = await engine.Query("SELECT t.\"Id\",l.\"Latitude\",l.\"Longitude\" FROM trips.trips t JOIN geography.captain_locations l ON l.\"CaptainId\"=t.\"CaptainId\" WHERE t.\"CaptainId\"=$1 AND t.\"Status\" IN ('Accepted','Arrived','InProgress') LIMIT 1", id);
+            var open = await engine.Query("SELECT t.\"Id\",l.\"Latitude\",l.\"Longitude\" FROM trips.trips t JOIN geography.captain_locations l ON l.\"CaptainId\"=t.\"CaptainId\" WHERE t.\"CaptainId\"=$1 AND t.\"Status\" IN ('Assigned','Arriving','Arrived','InProgress') LIMIT 1", id);
             if (open.Count == 0) return;
             captain.At = ((double)open[0][1]!, (double)open[0][2]!);
             captain.Sequence = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -73,7 +75,7 @@ internal sealed class DemoLife(DemoEngine engine, DemoPeople people)
     {
         var trip = await captain.Get($"trips/{id}");
         var (from, to) = (Point(trip["pickup"]!), Point(trip["destination"]!)); var start = captain.At;
-        if ((string)trip["status"]! == "accepted")
+        if ((string)trip["status"]! is "assigned" or "arriving")
         {
             for (var step = 1; step <= 9; step++) { await engine.After(4); await captain.MoveAsync(DemoStreets.Along(start, from, step / 9.0), 9); }
             trip = await captain.Post($"trips/{id}/actions", new { action = "arrive" }, (long)(await captain.Get($"trips/{id}"))["version"]!);

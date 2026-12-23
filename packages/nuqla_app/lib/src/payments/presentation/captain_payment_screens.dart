@@ -146,7 +146,7 @@ final class CaptainPaymentScreens extends ScreenFeature {
       return true;
     }
     if (screen == 41 && t == 17) return null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (screen == 51 && _rows.contains(a.id)) {
       final row = _row(_rows.indexOf(a.id));
       if (row == null) return true;

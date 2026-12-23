@@ -66,7 +66,7 @@ final class PaymentResultScreens extends ScreenFeature {
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     if (a.target == null) return false;
     switch (screen) {
       case 43:

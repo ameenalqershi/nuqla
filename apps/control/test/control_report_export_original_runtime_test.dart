@@ -11,6 +11,8 @@ import 'original_runtime_test.dart' show MemoryVault, jsonResponse, tapKey;
 import 'control_trip_original_runtime_test.dart' show controlSession, ready;
 
 const job = 'd1000000-1111-4111-8111-222222222222';
+const csv = '\uFEFF"المعرّف","البيان","الأجرة (ر.ي)","الرحلات (عدد)"\n'
+    'a1,"سامي ""أبو علي"", صنعاء",1686.53,3\na2,خالد,2300,\n';
 Finder screen(int n) => find.byKey(ValueKey('screen-$n'));
 
 void main() {
@@ -18,13 +20,14 @@ void main() {
   late List<(String, String, String)> saved;
   late String outcome;
 
-  Future<void> open(WidgetTester tester, {bool allowed = true, bool canSave = true}) async {
+  Future<void> open(WidgetTester tester, {bool allowed = true, bool canSave = true, Widget Function(Uint8List)? pages}) async {
     sent = []; saved = []; outcome = 'ready';
     var polls = 0;
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final deps = AppDependencies(role: 'control', enableReportingDashboard: true, enableSupport: false, baseUri: Uri.parse('https://api.test'),
       documentScanInterval: const Duration(milliseconds: 5),
+      pdfPages: pages,
       saveFile: !canSave ? null : (name, type, bytes) async { saved.add((name, type, utf8.decode(bytes))); return true; },
       vault: MemoryVault()..value = controlSession(['adm-01.getTripReport', if (allowed) ...['adm-01.createExport', 'adm-01.getExport']]),
       transport: MockClient((r) async {
@@ -47,7 +50,7 @@ void main() {
             return http.Response.bytes(utf8.encode('%PDF-1.7 %%EOF'), 200, headers: {'content-type': 'application/pdf', 'content-disposition': 'attachment; filename=r.pdf',
               'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff'});
           }
-          final bytes = Uint8List.fromList(utf8.encode('"المعرّف","البيان"\n'));
+          final bytes = Uint8List.fromList(utf8.encode(csv));
           return http.Response.bytes(bytes, 200, headers: {'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename=r.csv',
             'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff'});
         }
@@ -80,10 +83,17 @@ void main() {
     expect(create.headers['Idempotency-Key'], isNotEmpty);
     expect(saved, isEmpty);
     await tapKey(tester, 'control-53-fig-32:2906');
-    for (var i = 0; i < 20 && saved.isEmpty; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10))); await tester.pump();
-    }
-    expect(saved.single, ('nuqla-captains-report-${job.replaceAll('-', '')}.csv', 'text/csv', '"المعرّف","البيان"\n'));
+    // The file opens inside the app, with exactly its rows, and is shared from there.
+    await ready(tester, find.byKey(const ValueKey('report-viewer')));
+    expect(find.text('تقرير الكباتن'), findsOneWidget);
+    expect(find.text('آخر 7 أيام • كل المدن'), findsOneWidget);
+    expect(find.text('سامي "أبو علي", صنعاء'), findsOneWidget);
+    expect(find.text('1,686.53 ر.ي'), findsOneWidget);
+    expect(find.text('3,986.53 ر.ي'), findsOneWidget);
+    expect(saved, isEmpty);
+    await tester.tap(find.text('حفظ الملف أو مشاركته')); await tester.pumpAndSettle();
+    expect(saved.single, ('nuqla-captains-report-${job.replaceAll('-', '')}.csv', 'text/csv', csv.substring(1)));
+    await tester.tap(find.byTooltip('إغلاق')); await tester.pumpAndSettle();
     await tapKey(tester, 'control-53-fig-32:2908'); await ready(tester, screen(22));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -123,6 +133,19 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10))); await tester.pump();
     }
     expect((saved.single.$1.endsWith('.pdf'), saved.single.$2), (true, 'application/pdf'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a PDF report shows its pages inside the app', (tester) async {
+    await open(tester, pages: (bytes) => Text('صفحات ${bytes.length}'));
+    await choose(tester, 'control-22-fig-32:2862', 'تقرير الكباتن'); await ready(tester, screen(36));
+    await choose(tester, 'control-36-report-format', 'ملف PDF للطباعة والمشاركة');
+    await tapKey(tester, 'control-36-fig-32:2886'); await ready(tester, screen(53));
+    await tapKey(tester, 'control-53-fig-32:2906');
+    await ready(tester, find.text('صفحات 14'));
+    expect(saved, isEmpty);
+    await tester.tap(find.text('حفظ الملف أو مشاركته')); await tester.pumpAndSettle();
+    expect(saved.single.$2, 'application/pdf');
     await tester.pumpWidget(const SizedBox());
   });
 

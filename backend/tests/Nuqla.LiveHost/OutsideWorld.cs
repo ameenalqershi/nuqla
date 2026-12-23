@@ -29,6 +29,10 @@ public sealed class OutsideWorld : IAsyncDisposable
     public IReadOnlyList<(string Id, string Name, string Address, double Lat, double Lng)> Known { get; init; } = Wire.Known;
     /// <summary>Where uploaded files are kept; without it they live as long as this program.</summary>
     public string? Folder { get; init; }
+    /// <summary>The host of the signed addresses. A served demo uses its own public one, so the phones reach the files.</summary>
+    public string Storage { get; init; } = StorageHost;
+    /// <summary>A better picture for a stored file, given its key. Set by the served demo.</summary>
+    public Func<string, byte[]?>? Picture { get; set; }
     /// <summary>Hosts answered by the real companies instead of this world: a served demo given the owner's keys.
     /// Never set by the tests.</summary>
     public IReadOnlySet<string> Real { get; init; } = new HashSet<string>();
@@ -86,7 +90,7 @@ public sealed class OutsideWorld : IAsyncDisposable
         if (web is not null) await web.DisposeAsync();
     }
 
-    private (HttpStatusCode, byte[], string) Store(string method, string path, string query, byte[] body, string type, string? checksum)
+    internal (HttpStatusCode Status, byte[] Bytes, string Type) Store(string method, string path, string query, byte[] body, string type, string? checksum)
     {
         // A signed address is the only credential storage accepts.
         if (!query.Contains("X-Amz-Signature=", StringComparison.Ordinal)) return (HttpStatusCode.Forbidden, [], "");
@@ -98,6 +102,7 @@ public sealed class OutsideWorld : IAsyncDisposable
                 if (Folder is not null) File.WriteAllBytes(Kept(path), [.. System.Text.Encoding.UTF8.GetBytes(type + "\n"), .. body]);
                 return (HttpStatusCode.OK, [], "");
             case "GET":
+                if (Picture?.Invoke(path) is { } picture) return (HttpStatusCode.OK, picture, "image/png");
                 if (files.TryGetValue(path, out var file)) return (HttpStatusCode.OK, file.Bytes, file.Type);
                 if (Folder is null || !File.Exists(Kept(path))) return (HttpStatusCode.NotFound, [], "");
                 var kept = File.ReadAllBytes(Kept(path));
@@ -157,7 +162,7 @@ public sealed class OutsideWorld : IAsyncDisposable
                     var form = HttpUtility.ParseQueryString(System.Text.Encoding.UTF8.GetString(body));
                     world.messages[form["To"]!] = form["Body"]!;
                     return new(HttpStatusCode.Created) { Content = new StringContent("{}") };
-                case StorageHost:
+                case var host when host == world.Storage:
                     var checksum = request.Headers.TryGetValues("x-amz-checksum-sha256", out var sums) ? sums.First() : null;
                     var (status, bytes, type) = world.Store(request.Method.Method, url.AbsolutePath, url.Query, body,
                         request.Content?.Headers.ContentType?.ToString() ?? "", checksum);

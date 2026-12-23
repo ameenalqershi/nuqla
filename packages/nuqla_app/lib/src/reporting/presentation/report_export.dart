@@ -5,15 +5,17 @@ import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/choice_sheet.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
+import '../data/report_artifact_transport.dart';
 import '../report_text.dart';
 import 'report_selection.dart';
+import 'report_viewer.dart';
 
 typedef ReportFileSaver = Future<bool> Function(String name, String contentType, Uint8List bytes);
 
 /// Making a file of a report: chosen on the original control 22, asked for on
 /// 36, and finished on 52 or 53.
 final class ReportExport extends ScreenFeature {
-  ReportExport(this.shell, this.selection, {required this.interval, this.save});
+  ReportExport(this.shell, this.selection, {required this.interval, this.save, this.pdfPages});
 
   final ScreenShell shell;
   final ReportSelection selection;
@@ -23,6 +25,9 @@ final class ReportExport extends ScreenFeature {
 
   /// Null where files cannot be opened.
   final ReportFileSaver? save;
+
+  /// Null where PDF pages cannot be drawn; the phone then opens the file itself.
+  final PdfPages? pdfPages;
   bool running = false;
 
   /// 52 returned to 36 to ask for the same file at once.
@@ -116,11 +121,28 @@ final class ReportExport extends ScreenFeature {
     final reporting = selection.reporting, file = await reporting.downloadExport();
     if (!shell.here(c)) return;
     if (file == null) return shell.notice(c, reporting.exportError ?? 'انتهت صلاحية الملف. صدّر التقرير من جديد.');
+    final pdf = file.contentType == 'application/pdf';
+    if (pdf && pdfPages == null) return _share(c, file);
+    await Navigator.of(c).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (page) => ReportViewer(
+          title: reportNames[selection.exportKind] ?? 'التقرير',
+          scope: '${reportPeriods[selection.days] ?? 'آخر ${selection.days} يومًا'} • ${selection.city?.name ?? 'كل المدن'}',
+          bytes: file.bytes,
+          pages: pdf ? pdfPages : null,
+          share: () => _share(page, file),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext c, ReportDownloadPayload file) async {
     final saved = await save!(
       'nuqla-${selection.exportKind ?? 'report'}-${file.fileName}',
       file.contentType,
       file.bytes,
     );
-    if (!saved && shell.here(c)) shell.notice(c, 'تعذر فتح الملف على هذا الجهاز');
+    if (!saved && c.mounted) shell.notice(c, 'تعذر فتح الملف على هذا الجهاز');
   }
 }

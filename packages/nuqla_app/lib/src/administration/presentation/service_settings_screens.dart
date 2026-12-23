@@ -31,7 +31,7 @@ final class ServiceSettingsScreens extends ScreenFeature {
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction a) async {
     if (screen != 25 || a.target != 14 || !desk.canSee) return null;
-    if (desk.busy) return true;
+    if (await shell.occupied(c, desk, () => desk.busy)) return true;
     bool gone() => !c.mounted || !shell.here(c);
     final done = await desk.load();
     if (gone()) return true;
