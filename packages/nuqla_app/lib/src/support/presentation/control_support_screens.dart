@@ -139,6 +139,7 @@ final class ControlSupportScreens extends SupportScreens {
   Future<void> _save(BuildContext c) async {
     final message = shell.text('support-message');
     if (desk.editStatus == 'closed' && message.isEmpty) return shell.notice(c, 'اكتب للعميل سبب الإغلاق أو الحل');
+    if (desk.unchanged(message)) return shell.notice(c, 'لا جديد لحفظه. غيّر الحالة أو المسؤول، أو اكتب ردًا');
     final done = await desk.save(message);
     if (!shell.here(c)) return;
     if (!done) return failed(c, 'تعذر حفظ التذكرة');

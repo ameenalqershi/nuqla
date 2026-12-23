@@ -143,6 +143,13 @@ final class SupportDesk extends ChangeNotifier {
     begin(null);
     return open(id);
   }
+  /// True when saving now would leave the ticket exactly as it is.
+  bool unchanged(String message){
+    final t=ticket;
+    if(t==null||message.isNotEmpty)return false;
+    final staff=switch(editStatus){'open'=>null,'closed'=>t.assignedStaffId,_=>staffId};
+    return editStatus==t.status&&staff==t.assignedStaffId;
+  }
   Future<bool> save(String message)async{
     final t=ticket;
     if(busy||t==null)return false;

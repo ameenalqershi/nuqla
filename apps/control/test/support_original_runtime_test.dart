@@ -97,6 +97,34 @@ void main(){
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('saving a ticket that would stay the same sends nothing and says so',(tester)async{
+    final sent=<http.Request>[];
+    final session=controlSession(operations);
+    final mine=ticket(1,status:'inProgress',staff:session.actorId);
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final deps=AppDependencies(role:'control',enableSupport:true,baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session,
+      transport:MockClient((r)async{
+        final path=r.url.path.replaceFirst('/api/v1','');
+        if(r.method=='PUT')sent.add(r);
+        if(path=='/tickets/summary')return jsonResponse(SupportSummary(closedThisWeek:0).toJson());
+        if(path=='/tickets')return jsonResponse(TicketPage(items:[mine]).toJson());
+        return jsonResponse(mine.toJson());
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'control',screens:nuqlaScreens,start:38,home:26,dependencies:deps));
+    await until(tester,screen(26));
+    await tapKey(tester,'control-26-local-11-19-125-83');await until(tester,screen(19));
+    await until(tester,find.textContaining('T-0001'));
+    await tapKey(tester,'control-19-fig-19:2318');await until(tester,screen(41));
+    await tapKey(tester,'control-41-fig-32:2966');await until(tester,screen(64));
+    await tapKey(tester,'control-64-fig-32:2932');
+    await until(tester,find.text('لا جديد لحفظه. غيّر الحالة أو المسؤول، أو اكتب ردًا'));
+    expect(screen(64),findsOneWidget);
+    expect(sent,isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('without the ticket list a press on the closed tickets says why',(tester)async{
     final asked=<String>[];
     await tester.binding.setSurfaceSize(const Size(390,844));
