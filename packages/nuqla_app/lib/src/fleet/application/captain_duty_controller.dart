@@ -89,6 +89,15 @@ final class CaptainDutyController extends ChangeNotifier {
     } catch (e) {
       if (live && generation == _epoch) {
         _data = null; error = errorMessage(e);
+        // A refusal the server gave changed nothing there: show the state it holds, with the
+        // reason, rather than an unknown state.
+        if (e is ApiException && const {400, 403, 409, 412, 422}.contains(e.statusCode)) {
+          try {
+            final held = await api.getCaptain();
+            if (live && generation == _epoch && held.id == _session!.actorId && held.version >= 1 &&
+                ['offline','online','break','busy'].contains(held.availability)) { _data = held; }
+          } catch (_) { /* the state stays unknown */ }
+        }
       }
       return false;
     } finally {

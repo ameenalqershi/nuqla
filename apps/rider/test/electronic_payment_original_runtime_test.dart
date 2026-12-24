@@ -103,7 +103,7 @@ void main() {
     await tapKey(tester, 'rider-07-fig-19:2014');
     await until(tester, find.text('جوالي (تجريبي)'));
     await tapKey(tester, 'rider-17-fig-19:2024');
-    await until(tester, find.text('اكتب المبلغ بالريال دون كسور'));
+    await until(tester, find.text('اكتب المبلغ'));
     expect(sent, isEmpty);
     await tester.enterText(input('epay-top-amount'), '٥٠٠٠');
     await tester.pumpAndSettle(); // shot 17

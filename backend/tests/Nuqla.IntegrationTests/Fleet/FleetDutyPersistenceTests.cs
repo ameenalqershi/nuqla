@@ -539,6 +539,17 @@ public sealed class FleetDutyPersistenceTests
                 Assert.Null(snapshot.VehicleId);
                 Assert.Null(snapshot.LastHeartbeat);
             }
+            // A refused start says what is missing, not only that it is not allowed.
+            foreach (var (approved, said) in new[] { (true, "مركبتك موقوفة عن العمل؛ تواصل مع الدعم"),
+                (false, "لم يُعتمد حسابك بعد؛ تبدأ العمل بعد اكتمال مراجعة وثائقك") })
+            {
+                authority.Approved = approved;
+                await using var db = Open(connection);
+                var service = new FleetDutyService(new EfFleetDutyStore(db), new CatalogEligibilitySource(new EfFleetCatalogStore(db), authority), new TestWork(db), clock);
+                var refused = await Assert.ThrowsAsync<AppFault>(() => service.SetAvailabilityAsync(
+                    new AuthenticatedActor(captain, Guid.NewGuid(), "captain", []), new Availability("online"), 9, ct));
+                Assert.Equal((403, "forbidden", said), (refused.Status, refused.Code, refused.Message));
+            }
         }
         finally
         {

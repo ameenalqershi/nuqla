@@ -57,7 +57,9 @@ void main() {
     await tapKey(tester,'captain-01-fig-19:2118');
     expect(find.byKey(const ValueKey('screen-1')),findsOneWidget);
     expect(writes,['"4"','"5"']);
-    expect(find.text('متاح الآن'),findsNothing);
+    // The refused change is read again: the screen shows the state the server holds, not an unknown one.
+    expect(find.text('متاح الآن'),findsOneWidget);
+    expect(find.text('الحالة غير متاحة'),findsNothing);
     await tapKey(tester,'captain-01-fig-19:2118');
     expect(find.byKey(const ValueKey('screen-21')),findsOneWidget);
     expect(writes,['"4"','"5"','"6"']);
@@ -154,4 +156,39 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('original C21 says why work cannot start and keeps the state the server holds', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390,844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var reads=0;
+    const reason='سجّل مركبتك أولًا وانتظر اعتمادها لتبدأ العمل';
+    final deps=AppDependencies(role:'captain',enableCashCycle:true,baseUri:Uri.parse('https://api.test'),vault:MemoryVault()..value=session(),
+      transport:MockClient((r) async {
+        if(r.url.path=='/api/v1/captains/me') { reads++; return jsonResponse(Captain(id:actor,fullName:'كابتن فعلي',
+          phone:'+967777123456',status:'approved',availability:'offline',version:4).toJson()); }
+        expect(r.url.path,'/api/v1/captains/me/availability');
+        return http.Response.bytes(utf8.encode(jsonEncode({'type':'about:blank','title':reason,'status':403,'code':'forbidden',
+          'traceId':'t'})),403,headers:{'content-type':'application/problem+json'});
+      }));
+    addTearDown(deps.dispose);
+    await tester.pumpWidget(NuqlaRuntimeApp(role:'captain',screens:nuqlaScreens,start:44,home:1,dependencies:deps));
+    for(var i=0;i<60 && find.byKey(const ValueKey('screen-21')).evaluate().isEmpty;i++) {
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump(const Duration(milliseconds:20));
+    }
+    await tester.pumpAndSettle();
+    final before=reads;
+    await tapKey(tester,'captain-21-fig-19:2120');
+    for(var i=0;i<20 && find.text(reason).evaluate().isEmpty;i++) {
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump(const Duration(milliseconds:20));
+    }
+    expect(find.byKey(const ValueKey('screen-21')),findsOneWidget);
+    expect(find.text(reason),findsOneWidget);
+    expect(reads,greaterThan(before));
+    expect(find.text('غير متصل'),findsOneWidget);
+    expect(find.text('الحالة غير متاحة'),findsNothing);
+    expect(find.text('تعذر التحقق من حالة الكابتن'),findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

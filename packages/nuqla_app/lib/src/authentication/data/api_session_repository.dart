@@ -86,6 +86,24 @@ final class ApiSessionRepository implements SessionRepository {
       rethrow;
     } finally { if (identical(_refreshing, pending)) _refreshing = null; }
   }
+  String? _refusedToken;
+  /// The server refused [token] although it has not expired here: the session was ended
+  /// there. Renew it once; when that is refused too, the person is signed out here as well.
+  Future<void> refused(String token) async {
+    final session = _session;
+    if (session == null || session.accessToken != token || _refusedToken == token) return;
+    _refusedToken = token;
+    final generation = _generation;
+    final pending = _refreshing ??= _publicApi.refreshSession(body: RefreshRequest(refreshToken: session.refreshToken))
+        .then((value) => _save(value, generation));
+    try { await pending; }
+    on ApiException catch (error) {
+      if (error.statusCode == 401 && identical(_session, session)) { _session = null; await _vault.clear(); _changes.add(null); }
+    } on Object {
+      // The server could not be asked; the next request tries again.
+      if (_refusedToken == token) _refusedToken = null;
+    } finally { if (identical(_refreshing, pending)) _refreshing = null; }
+  }
   @override
   Future<void> logout() async {
     try { if (_session != null) await api.logout(); }

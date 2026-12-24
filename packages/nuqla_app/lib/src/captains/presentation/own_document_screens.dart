@@ -163,7 +163,9 @@ final class OwnDocumentScreens extends ScreenFeature {
     } else if (id == 'captain-34-image') {
       if (await picker.image(c) case final image?) x.setImage(image);
     } else if (!x.canSubmit) {
-      shell.notice(c, 'اختر تاريخ الانتهاء وأرفق صورة الوثيقة');
+      // Name only what is still missing.
+      shell.notice(c, x.expiry == null && !x.hasImage ? 'اختر تاريخ الانتهاء وأرفق صورة الوثيقة'
+          : x.expiry == null ? 'اختر تاريخ انتهاء الوثيقة' : x.hasImage ? 'انتظر حتى ينتهي الإرسال الجاري' : 'أرفق صورة الوثيقة');
     } else {
       final done = await x.submit();
       if (!shell.here(c)) return;

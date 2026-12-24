@@ -80,10 +80,13 @@ final class TripHistoryScreens extends ScreenFeature {
       'history-reference' => 'الرحلة ${tripReference(t.referenceNumber)}',
       'history-pickup' => t.pickup.label,
       'history-destination' => t.destination.label,
-      'history-measurement' => measuredText(t),
+      // A trip that did not run has nothing measured or earned; "unavailable" would read as a failure.
+      'history-measurement' => t.status != 'completed' && t.actualDistanceMeters == null ? '—' : measuredText(t),
       'history-fare' => t.finalFare == null ? '—' : moneyText(t.finalFare!),
       'history-commission' || 'history-net' =>
-        t.status == 'completed' && captainMoney != null
+        t.status != 'completed'
+            ? '—'
+            : captainMoney != null
             ? captainMoney!(key.replaceFirst('history', 'captain-trip'), t.id)
             : 'غير متاح',
       'history-report' => !reports ? 'الخدمة غير متاحة' : 'الإبلاغ عن مشكلة',

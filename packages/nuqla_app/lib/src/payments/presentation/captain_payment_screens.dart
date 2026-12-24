@@ -188,7 +188,7 @@ final class CaptainPaymentScreens extends ScreenFeature {
     final amount = readRials(shell.field('epay-out-amount').text),
         phone = desk.account == null ? yemenPhone(shell.field('epay-out-phone').text) : null;
     if (amount == null) {
-      shell.notice(c, 'اكتب المبلغ بالريال دون كسور');
+      shell.notice(c, rialsProblem(shell.field('epay-out-amount').text));
       return true;
     }
     if (desk.balance != null && amount.minorUnits > desk.balance!.minorUnits) {

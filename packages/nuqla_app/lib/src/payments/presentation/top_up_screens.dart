@@ -141,7 +141,7 @@ final class TopUpScreens extends ScreenFeature {
     }
     final amount = readRials(shell.field('epay-top-amount').text);
     if (amount == null) {
-      say('اكتب المبلغ بالريال دون كسور');
+      say(rialsProblem(shell.field('epay-top-amount').text));
       return true;
     }
     if (!await desk.ask(amount)) return failed('تعذر حساب المبلغ');
