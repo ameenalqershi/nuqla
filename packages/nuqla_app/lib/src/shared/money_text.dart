@@ -36,4 +36,13 @@ Money? readRials(String typed) {
   return rials > 0 ? Money(minorUnits: rials * 100, currency: 'YER') : null;
 }
 
+/// Why [typed] is not an amount [readRials] takes, in words that name what to fix.
+String rialsProblem(String typed) {
+  final t = typed.replaceAll(RegExp(r'[,٬\s]'), '');
+  if (t.isEmpty) return 'اكتب المبلغ';
+  if (RegExp(r'[.٫]').hasMatch(t)) return 'اكتب المبلغ بالريال دون كسور';
+  if (RegExp(r'^[0-9٠-٩]+$').hasMatch(t)) return t.length > 9 ? 'المبلغ أكبر من المسموح' : 'اكتب مبلغًا أكبر من صفر';
+  return 'اكتب المبلغ بالأرقام فقط';
+}
+
 bool validMoney(Money? m) => m == null || m.currency == 'YER' && m.minorUnits >= 0;

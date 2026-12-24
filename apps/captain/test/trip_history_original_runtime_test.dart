@@ -9,13 +9,13 @@ import 'dispatch_original_runtime_test.dart' show DispatchFixture,tripId;
 import 'trip_recovery_original_runtime_test.dart' show MemoryCashJournal,MemoryCommandJournal,waitFor;
 
 void main(){
-  for(final withMoney in [false,true])testWidgets('C12 history and original C30 show owned fare and measurements ${withMoney?'with the stored commission':'without inventing commission'}',
+  for(final (withMoney,ran) in [(false,true),(true,true),(true,false)])testWidgets('C12 history and original C30 show owned fare and measurements ${!ran?'as a dash for a trip that did not run':withMoney?'with the stored commission':'without inventing commission'}',
       (tester)async{
     await tester.binding.setSurfaceSize(const Size(390,844));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final f=DispatchFixture()..collected=true;
-    final trip=Trip.fromJson(f.trip('completed',6).toJson()
-      ..['actualDistanceMeters']=2340..['actualDurationSeconds']=121);
+    final trip=ran?Trip.fromJson(f.trip('completed',6).toJson()
+      ..['actualDistanceMeters']=2340..['actualDurationSeconds']=121):Trip.fromJson(f.trip('noShow',6).toJson()..remove('finalFare'));
     var pages=0,reads=0;
     final deps=AppDependencies(role:'captain',enableCashCycle:true,enableTripRecovery:true,
       enableTripHistory:true,enableSettlements:withMoney,enableSupport:withMoney,documentImages:({required bool camera})async=>null,cashConfirmationJournal:MemoryCashJournal(),captainCommandJournal:MemoryCommandJournal(),
@@ -31,7 +31,7 @@ void main(){
           reads++;return jsonResponse(trip.toJson());
         }
         if(r.url.path=='/api/v1/trips/$tripId/financial-summary'){
-          expect(withMoney,isTrue);
+          expect((withMoney,ran),(true,true));
           Money yer(int n)=>Money(minorUnits:n,currency:'YER');
           return jsonResponse(TripFinancialSummary(tripId:tripId,fare:yer(125000),commission:yer(15000),netEarnings:yer(110000),
             cashCollected:yer(0),distanceMeters:2340,durationSeconds:121).toJson());
@@ -47,7 +47,15 @@ void main(){
     expect(find.text('رحلة #1048'),findsNothing);
     await tapKey(tester,'captain-12-fig-19:2164');
     await waitFor(tester,()=>find.byKey(const ValueKey('screen-30')).evaluate().isNotEmpty);
-    expect(reads,1);expect(find.text('2.3 كم • 3 دقائق'),findsOneWidget);
+    expect(reads,1);
+    if(!ran){
+      // Nothing was measured or earned: a dash, not "unavailable", which reads as a failure.
+      expect(find.text('غير متاح'),findsNothing);
+      expect(find.text('—'),findsNWidgets(4));
+      await tester.pumpWidget(const SizedBox());
+      return;
+    }
+    expect(find.text('2.3 كم • 3 دقائق'),findsOneWidget);
     expect(find.text('YER 150'),findsNothing);expect(find.text('YER 1,100'),findsNothing);
     if(withMoney)await waitFor(tester,()=>find.text('1,100 ر.ي').evaluate().isNotEmpty);
     expect(find.text('150 ر.ي'),withMoney?findsOneWidget:findsNothing);

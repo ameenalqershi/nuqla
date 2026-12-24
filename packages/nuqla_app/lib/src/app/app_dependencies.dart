@@ -6,6 +6,7 @@ import 'package:nuqla_api_client/nuqla_api_client.dart';
 import '../authentication/application/auth_controller.dart';
 import '../authentication/data/api_session_repository.dart';
 import '../authentication/data/secure_session_vault.dart';
+import '../authentication/data/session_guard_client.dart';
 import '../authentication/domain/session_vault.dart';
 import '../maps/key_free_maps.dart';
 import '../network/connection_watch.dart';
@@ -110,8 +111,10 @@ final class AppDependencies {
     final uri = baseUri ?? Uri.parse(const String.fromEnvironment('NUQLA_API_URL', defaultValue: 'http://localhost:3000'));
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
-    _transport = connection = ConnectionWatch(TimeoutClient(transport ?? http.Client()));
-    _repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
+    late final ApiSessionRepository repository;
+    _transport = SessionGuardClient(connection = ConnectionWatch(TimeoutClient(transport ?? http.Client())),
+        (token) => repository.refused(token));
+    _repository = repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
     if(pushTokens!=null){
       if(!const {'rider','captain'}.contains(role))throw ArgumentError('Push requires a rider or captain');

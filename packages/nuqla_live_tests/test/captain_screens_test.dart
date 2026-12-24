@@ -350,8 +350,9 @@ void main() {
     await answers(tester, captain, 'GET', '/trips/');
     await tester.settled([captain]);
     expect(captain.text('الرحلة غير متاحة').evaluate(), isEmpty);
-    // A trip that ended without a ride carries no commission.
-    await tester.see(captain, captain.text('غير متاح'));
+    // A trip that ended without a ride carries no commission: a dash, not "unavailable".
+    await tester.see(captain, captain.text('—'));
+    expect(captain.text('غير متاح').evaluate(), isEmpty);
     await tester.touch(captain, 'captain-30-fig-19:2206');
     await tester.seeScreen(captain, 27);
     // The report already has its subject, a trip, and still needs its details.

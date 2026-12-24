@@ -197,7 +197,7 @@ final class DutyScreens extends ScreenFeature {
       needsLocation: automatic,
       entry: 43,
     );
-    if (c.mounted && shell.here(c) && _shift.duty?.data == null) await _shift.loadDuty(c, 47);
+    if (c.mounted && shell.here(c) && _shift.duty?.data?.availability != 'break') await _shift.loadDuty(c, 47);
   }
 
   @override

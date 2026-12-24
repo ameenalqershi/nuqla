@@ -39,7 +39,7 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
                     var current = await eligibility.GetAsync(actor.Id, ct);
                     if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
                         vehicle.CaptainId != actor.Id || vehicle.Approval != VehicleApproval.Approved)
-                        throw AppFault.Forbidden();
+                        throw NotReady(current?.CaptainApproved == true, current?.Vehicle?.CaptainId == actor.Id ? current.Vehicle : null);
                     duty.GoOnline(version, true, vehicle, now);
                     break;
                 case "break":
@@ -58,6 +58,14 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
             }
         }, ct, staged);
     }
+
+    /// Says what still keeps the captain from starting work, rather than a bare refusal.
+    private static AppFault NotReady(bool approved, FleetVehicle? vehicle) => new(403, "forbidden",
+        !approved ? "لم يُعتمد حسابك بعد؛ تبدأ العمل بعد اكتمال مراجعة وثائقك"
+        : vehicle is null ? "سجّل مركبتك أولًا وانتظر اعتمادها لتبدأ العمل"
+        : vehicle.Approval == VehicleApproval.Pending ? "مركبتك قيد المراجعة؛ تبدأ العمل بعد اعتمادها"
+        : vehicle.Approval == VehicleApproval.Rejected ? "رُفضت مركبتك؛ عدّل بياناتها وأعد إرسالها لتبدأ العمل"
+        : "مركبتك موقوفة عن العمل؛ تواصل مع الدعم");
 
     public Task<DutySnapshot> SetHomewardAsync(AuthenticatedActor actor, HomewardMode request,
         long version, CancellationToken ct) => HomewardAsync(actor, request, version, false, ct);

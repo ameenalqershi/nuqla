@@ -90,7 +90,7 @@ final class TransferScreens extends ScreenFeature {
       return true;
     }
     if (amount == null) {
-      say('اكتب المبلغ بالريال دون كسور');
+      say(rialsProblem(shell.field('epay-send-amount').text));
       return true;
     }
     if (!await desk.askTransfer(phone, amount, note.isEmpty ? null : note)) return failed('تعذر مراجعة التحويل');

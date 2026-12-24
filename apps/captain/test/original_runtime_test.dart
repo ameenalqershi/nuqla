@@ -189,6 +189,12 @@ void main() {
             .text,
         'اسم الكابتن',
       );
+      // Saving what is already stored sends nothing and says so.
+      final before = requests.length;
+      await tapKey(tester, 'captain-45-fig-32:2752');
+      expect(find.text('لم تتغير أي قيمة'), findsOneWidget);
+      expect(requests.length, before);
+      expect(find.byKey(const ValueKey('screen-45')), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('design-field-name')),
         'اسم الكابتن المحدث',

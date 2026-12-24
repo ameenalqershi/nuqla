@@ -132,6 +132,12 @@ final class ProfileScreens extends ScreenFeature {
       shell.notice(c, 'رقم الطوارئ لشخص آخر غيرك');
       return;
     }
+    final known = profile.profile!;
+    if (shell.text('name').trim() == known.fullName.trim() && (email.isEmpty ? null : email) == known.email &&
+        normalized == known.emergencyPhone) {
+      shell.notice(c, 'لم تتغير أي قيمة');
+      return;
+    }
     if (await profile.save(shell.text('name'), email.isEmpty ? null : email, normalized) && shell.live(c, epoch)) {
       shell.notice(c, 'تم حفظ البيانات');
       shell.go(c, target, replace: true);

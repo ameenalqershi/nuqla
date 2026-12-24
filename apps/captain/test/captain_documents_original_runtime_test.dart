@@ -105,6 +105,13 @@ void main(){
     await tapKey(tester,'captain-34-fig-19:2200');
     expect(find.text('اختر تاريخ الانتهاء وأرفق صورة الوثيقة'),findsOneWidget);
     expect(sent.length,before);
+    // With the photo chosen, only the date is asked for.
+    await tapKey(tester,'captain-34-image');
+    await tester.tap(find.byKey(const ValueKey('document-image-gallery')));
+    await settle(tester,find.text('تم اختيار الصورة'));
+    await tapKey(tester,'captain-34-fig-19:2200');
+    expect(find.text('اختر تاريخ انتهاء الوثيقة'),findsOneWidget);
+    expect(sent.length,before);
     await fill(tester);
     loseSubmitReply=true;
     await tapKey(tester,'captain-34-fig-19:2200');
