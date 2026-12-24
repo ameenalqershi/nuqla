@@ -774,6 +774,16 @@
         "docs/quality/manual-screen-testing.ar.md"
       ],
       "claimedAt": "2026-12-23T01:43:23.480Z"
+    },
+    {
+      "issue": 149,
+      "agent": "nuqla-claude-captain-pass-20261224",
+      "paths": [
+        "apps/captain/test/original_runtime_test.dart",
+        "packages/nuqla_app/test/rials_problem_test.dart",
+        "packages/nuqla_app/test/session_ended_by_server_test.dart"
+      ],
+      "claimedAt": "2026-12-24T23:01:49.037Z"
     }
   ]
 }
