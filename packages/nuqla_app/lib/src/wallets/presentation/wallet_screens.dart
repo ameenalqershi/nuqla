@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/money_text.dart';
+import '../../shared/yemen_time.dart';
+import '../../shell/row_icons.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
@@ -58,9 +61,12 @@ final class WalletScreens extends ScreenFeature {
     }
     final entry = controller.entries[index];
     if (parts[1] == 'amount') {
-      return '${entry.direction == 'credit' ? '+' : '−'} ${moneyText(entry.amount)}';
+      return _signed(entry);
     }
-    return switch (entry.kind) {
+    return _kind(entry);
+  }
+
+  static String _kind(LedgerEntry entry) => switch (entry.kind) {
       'funding' => 'شحن مؤكد',
       'transfer' => 'تحويل الرصيد',
       'hold' => 'حجز الرصيد',
@@ -68,8 +74,36 @@ final class WalletScreens extends ScreenFeature {
       'payment' => 'دفع رحلة',
       'earning' => 'أرباح رحلة',
       'refund' => 'استرداد',
-      _ => '',
+      _ => 'حركة رصيد',
     };
+
+  static String _signed(LedgerEntry entry) => '${entry.direction == 'credit' ? '+' : '−'} ${moneyText(entry.amount)}';
+
+  LedgerEntry? _entry(int row) => wallet.canRead && row >= 0 && row < wallet.entries.length ? wallet.entries[row] : null;
+
+  @override
+  IconData? rowIcon(String key) => !key.startsWith('wallet-icon-')
+      ? null
+      : switch (_entry(rowOf(key))?.kind) {
+          'payment' || 'earning' => subjectIcons['trip'],
+          'transfer' => Icons.swap_horiz,
+          'refund' || 'release' => Icons.undo,
+          'hold' => Icons.lock_outline,
+          _ => subjectIcons['payment'],
+        };
+
+  /// A movement is one line on its card. Pressing it adds when it happened and its number.
+  @override
+  String? unavailable(int screen, ScreenAction action) {
+    if (screen != _history) return null;
+    final entry = _entry(((action.rect.top - 115) / 76).round());
+    if (entry == null) return null;
+    return [
+      _kind(entry),
+      _signed(entry),
+      auditTime(entry.occurredAt),
+      if (entry.referenceNumber case final number? when number.isNotEmpty) number,
+    ].join(' • ');
   }
 
   /// Preview transaction cards must never open a sample receipt or trip.

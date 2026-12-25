@@ -83,15 +83,20 @@ final class TipScreens extends ScreenFeature {
 
     final row = _tips.indexOf(button);
     if (row >= 0) {
-      if (desk.preferences != null) {
-        _tip = tipShares[row];
-        desk.tell();
-      }
+      if (desk.preferences == null) return failed('تعذر تحميل الإكرامية المحفوظة');
+      _tip = tipShares[row];
+      desk.tell();
       return false;
     }
-    if (!await desk.saveTip(_tip ?? desk.preferences?.autoTipBasisPoints ?? 0)) return failed('تعذر حفظ الإكرامية');
+    final saved = desk.preferences?.autoTipBasisPoints ?? 0, share = _tip ?? saved;
+    if (desk.preferences == null) return failed('تعذر تحميل الإكرامية المحفوظة');
+    if (share == saved) {
+      say('لم تتغير أي قيمة');
+      return true;
+    }
+    if (!await desk.saveTip(share)) return failed('تعذر حفظ الإكرامية');
     if (gone()) return true;
-    say(_tip == 0 ? 'أُوقفت الإكرامية التلقائية' : 'تُضاف الإكرامية عند دفع الرحلة إلكترونيًا');
+    say(share == 0 ? 'أُوقفت الإكرامية التلقائية' : 'تُضاف الإكرامية عند دفع الرحلة إلكترونيًا');
     Navigator.of(c).pop();
     return true;
   }

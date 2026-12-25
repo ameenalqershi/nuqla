@@ -46,6 +46,9 @@ final class _MapGestures extends ScaleGestureRecognizer {
 
 final class _StreetMapState extends State<StreetMap> with TickerProviderStateMixin {
   static const _nearest = 2.4, _farthest = .02, _street = .7;
+
+  /// A trip across a wide city still fits a small picture, further than a hand may zoom out.
+  static const _whole = .008;
   static const _returns = Duration(seconds: 12), _settles = Duration(milliseconds: 350);
 
   late final _glide = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -146,7 +149,7 @@ final class _StreetMapState extends State<StreetMap> with TickerProviderStateMix
     }
     final scale = math
         .min(math.max(free.width, 40) / math.max(box.width, 1), math.max(free.height, 40) / math.max(box.height, 1))
-        .clamp(_farthest, widget.scene.closest ?? _street);
+        .clamp(_whole, widget.scene.closest ?? _street);
     return MapView(box.center - (free.center - _size.center(Offset.zero)) / scale, scale);
   }
 

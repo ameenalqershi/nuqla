@@ -14,11 +14,12 @@ class TicketConversation extends StatefulWidget {
 }
 class _TicketConversationState extends State<TicketConversation> {
   final _reply=TextEditingController();
+  bool _missing=false;
   @override
   void dispose(){_reply.dispose();super.dispose();}
   Future<void> _send(Ticket t)async{
     final body=_reply.text.trim();
-    if(body.isEmpty)return;
+    if(body.isEmpty){setState(()=>_missing=true);return;}
     if(await widget.desk.reply(t.id,body)&&mounted)_reply.clear();
   }
   Future<void> _open(Attachment a)async{
@@ -53,7 +54,8 @@ class _TicketConversationState extends State<TicketConversation> {
           if(widget.canReply&&t!=null)t.status=='closed'?const Text('التذكرة مغلقة. افتح طلبًا جديدًا إذا احتجت المساعدة.'):
             Row(children:[
               Expanded(child:TextField(key:const ValueKey('ticket-reply'),controller:_reply,minLines:1,maxLines:4,maxLength:2000,
-                decoration:const InputDecoration(hintText:'اكتب ردك',counterText:''))),
+                onChanged:(_){if(_missing)setState(()=>_missing=false);},
+                decoration:InputDecoration(hintText:'اكتب ردك',counterText:'',errorText:_missing?'اكتب ردك أولًا':null))),
               IconButton(key:const ValueKey('ticket-send'),onPressed:desk.busy?null:()=>_send(t),tooltip:'إرسال',icon:const Icon(Icons.send)),
             ]),
         ])))));

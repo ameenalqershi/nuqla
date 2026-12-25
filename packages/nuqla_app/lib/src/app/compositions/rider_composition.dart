@@ -51,6 +51,7 @@ import '../../trips/presentation/trip_poller.dart';
 import '../../trips/presentation/trip_tracking_screens.dart';
 import '../../trips/rider_cash_booking_controller.dart';
 import '../../trips/trip_history_controller.dart';
+import '../../trips/trip_text.dart' show endedTripStatuses;
 import '../../trips/trip_rating_controller.dart';
 import '../../trips/viewed_trip.dart';
 import '../../wallets/presentation/wallet_screens.dart';
@@ -140,6 +141,30 @@ final class RiderComposition extends AppComposition {
       rebook: rebook,
     );
 
+    final earlier = TripHistoryScreens(
+      shell,
+      viewed,
+      ratings: ratings,
+      paysOnline: d.enablePayments,
+      reports: support != null,
+      rebook: rebook,
+    );
+    final subjects = <String, NoticeSubject>{
+      if (history != null)
+        'trip': (
+          label: 'عرض الرحلة',
+          open: (c, notice) async {
+            final running = journey.trackedTrip;
+            running?.id == notice.resourceId && !endedTripStatuses.contains(running!.status)
+                ? shell.go(c, journey.screen!)
+                : await earlier.openId(c, notice.resourceId!);
+          },
+        ),
+      if (support != null) 'ticket': (label: 'عرض التذكرة', open: (c, notice) => support.openId(c, notice.resourceId!)),
+      if (d.enablePayments) 'payment': (label: 'عرض المحفظة', open: (c, _) async => shell.go(c, 7)),
+      if (promotions != null) 'promotion': (label: 'عرض القسائم', open: (c, _) async => shell.go(c, 27)),
+    };
+
     return [
       if (d.streetMap) MapScreens(shell, {'rider-history-map-09': () => tripScene(viewed.trip)}),
       SignInScreens(shell, d.api),
@@ -149,23 +174,21 @@ final class RiderComposition extends AppComposition {
       ?safety,
       ?support,
       WalletScreens(shell, wallet, payable: d.enablePayments),
-      InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
-      ratings,
-      TripHistoryScreens(
+      InboxScreens(
         shell,
-        viewed,
-        ratings: ratings,
-        paysOnline: d.enablePayments,
-        reports: support != null,
-        rebook: rebook,
+        shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)),
+        gate,
+        subjects: subjects,
       ),
+      ratings,
+      earlier,
       SignOutScreens(shell),
       ..._departure(journey, places, promotions, profiles),
       profiles,
       PreferenceScreens(shell, PreferencesRepository(d.api)),
       CashMethodScreens(shell, booking),
       cancellation,
-      ReceiptScreens(viewed),
+      ReceiptScreens(shell, viewed, openLink: d.openLink),
       trips,
       ?tracking,
       if (d.tripPollInterval case final interval?)

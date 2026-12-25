@@ -122,8 +122,11 @@ final class RatingScreens extends ScreenFeature {
     if (ok) {
       shell.notice(c, 'تم إرسال التقييم');
       _leave(c);
-    } else
+    } else {
       shell.notice(c, ratings.error ?? 'تعذر إرسال التقييم');
+      // The server already holds a rating of this trip, so nothing is left to send.
+      if (ratings.settled) _leave(c);
+    }
   }
 
   @override

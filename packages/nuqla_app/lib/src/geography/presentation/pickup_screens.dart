@@ -92,8 +92,15 @@ final class PickupScreens extends ScreenFeature {
     _clearMap();
   }
 
+  /// The point confirmed a moment ago, while a trip can still start from it.
+  Address? get _confirmed => switch (shell.auth.session) {
+    final session? => device?.confirmed(session),
+    null => null,
+  };
+
   @override
   Widget? value(String key, Text original) {
+    if (key == 'current-location') return _confirmed == null ? null : slotText(original, _confirmed!.label);
     if (!key.startsWith('pickup-') || device != null && key.startsWith('pickup-settings-')) return null;
     final text = slotText(original, _text(key)), candidate = device?.candidate;
     // The full address stays readable even when the original title slot is
@@ -221,6 +228,7 @@ final class PickupScreens extends ScreenFeature {
     if (!identical(_session, shell.auth.session)) {
       device.clear();
       shell.notice(c, 'أعد تحديد نقطة الانطلاق');
+      _session = shell.auth.session;
       return;
     }
     final displayed = device.candidate;
@@ -234,13 +242,19 @@ final class PickupScreens extends ScreenFeature {
       shell.notice(c, 'تعذر تأكيد الموقع');
       return;
     }
-    final destination = _destination;
+    final destination = _destination, session = _session;
     _forget();
     if (destination == null) {
       shell.go(c, 3, replace: true);
-    } else {
-      await onDestination(c, destination);
+      return;
     }
+    await onDestination(c, destination);
+    // No offer opened: the point can still be moved, or confirmed once more.
+    if (!shell.here(c) || !identical(session, shell.auth.session)) return;
+    _destination = destination;
+    _session = session;
+    if (showsMap) _anchor = displayed.point;
+    shell.redraw();
   }
 
   Future<void> _capture(BuildContext c) async {

@@ -217,7 +217,10 @@ final class FareScreens extends ScreenFeature {
     } else if (slots!.selectScreen(t)) {
       shell.go(c, t, replace: true);
     } else {
-      shell.notice(c, 'العرض غير متاح أو انتهت صلاحيته');
+      shell.notice(
+        c,
+        slots!.notOffered(t) ? 'هذه الفئة غير متاحة لرحلتك الآن' : 'انتهت صلاحية العرض. اضغط «تأكيد الحجز» لتجديد الأسعار',
+      );
     }
     return true;
   }
@@ -238,6 +241,7 @@ final class FareScreens extends ScreenFeature {
       final quote = slots!.quoteForScreen(screen), pickup = _pickup, destination = _destination;
       if (quote == null || pickup == null || destination == null) {
         shell.notice(c, 'انتهت صلاحية العرض');
+        if (destination != null) await load(c, destination, replace: true);
         return;
       }
       if (!booking.cashConfirmed) {

@@ -31,6 +31,21 @@ final class RiderSupportScreens extends SupportScreens {
     ],
   };
 
+  /// Only a row with a ticket is a button, and it is announced as that ticket.
+  @override
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) {
+    final all = super.actions(screen, shown);
+    if (screen.number != 59) return all;
+    final tickets = desk.window(rowCount);
+    return [
+      for (final a in all)
+        if (!a.id.startsWith('support-row-'))
+          a
+        else if (int.parse(a.id.split('-').last) case final row when row < tickets.length)
+          ScreenAction(a.id, tickets[row].subject, a.rect, a.target, visible: a.visible),
+    ];
+  }
+
   @override
   void enter(BuildContext context, int screen) {
     if (screen == 59) unawaited(_load(context));
@@ -93,8 +108,11 @@ final class RiderSupportScreens extends SupportScreens {
 
   Future<void> _open(BuildContext c, int index) async {
     final shown = desk.window(rowCount);
-    if (index >= shown.length) return;
-    if (!await desk.open(shown[index].id)) return failed(c, 'تعذر فتح التذكرة');
+    if (index < shown.length) await openId(c, shown[index].id);
+  }
+
+  Future<void> openId(BuildContext c, String id) async {
+    if (!await desk.open(id)) return failed(c, 'تعذر فتح التذكرة');
     if (!shell.here(c)) return;
     desk.begin(null);
     await conversation(c, reply: true);

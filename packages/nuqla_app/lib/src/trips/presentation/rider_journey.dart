@@ -48,6 +48,7 @@ final class RiderJourney implements TrackedJourney {
   bool returnToRunning(BuildContext c) {
     final trip = booking?.trip;
     if (trip == null || endedTripStatuses.contains(trip.status)) return false;
+    shell.notice(c, 'رحلتك الحالية لم تنته بعد. تحجز غيرها بعد انتهائها');
     if (screen case final next?) shell.go(c, next, replace: true);
     return true;
   }

@@ -294,7 +294,7 @@ class RiderScreen21 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 134,
-                child: Container(
+                child: DesignIconSlot("saved-icon-0", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -433,7 +433,7 @@ class RiderScreen21 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:saved-icon-0
               ),
               Positioned(
                 left: 20,
@@ -565,7 +565,7 @@ class RiderScreen21 extends StatelessWidget {
               Positioned(
                 left: 329,
                 top: 210,
-                child: Container(
+                child: DesignIconSlot("saved-icon-1", child: Container(
                   width: 22,
                   height: 22,
                   clipBehavior: Clip.antiAlias,
@@ -729,7 +729,7 @@ class RiderScreen21 extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
+                )), // NUQLA_ICON_SLOT:saved-icon-1
               ),
               Positioned(
                 left: 20,

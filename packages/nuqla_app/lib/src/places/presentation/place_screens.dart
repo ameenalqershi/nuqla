@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shell/row_icons.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
 import '../../shell/slot_text.dart';
@@ -55,12 +56,8 @@ final class PlaceScreens extends ScreenFeature {
       for (final a in shown)
         if (a.target != 14 && a.target != 15) a,
       for (var i = 0; i < 2; i++)
-        ScreenAction(
-          'design-saved-$i',
-          _saved(i)?.label ?? 'مكان غير محفوظ',
-          Rect.fromLTWH(20, 115.0 + 76 * i, 350, 65),
-          null,
-        ),
+        if (_saved(i) case final place?)
+          ScreenAction('design-saved-$i', place.label, Rect.fromLTWH(20, 115.0 + 76 * i, 350, 65), null),
     ],
     _ => shown,
   };
@@ -113,7 +110,7 @@ final class PlaceScreens extends ScreenFeature {
           'home' => 14,
           'work' => 15,
           _ => 16,
-        }, place);
+        }, place, 'لحذف المكان اضغط عليه مطولًا في القائمة');
       return true;
     }
     if (_editors.contains(screen)) {
@@ -183,7 +180,7 @@ final class PlaceScreens extends ScreenFeature {
     }
   }
 
-  void _edit(BuildContext c, int screen, SavedPlace? previous) {
+  void _edit(BuildContext c, int screen, SavedPlace? previous, [String? hint]) {
     draft.previous = previous;
     draft.editor = screen;
     draft.kind =
@@ -204,6 +201,7 @@ final class PlaceScreens extends ScreenFeature {
     shell.field('query').clear();
     shell.redraw();
     shell.go(c, screen);
+    if (hint != null) shell.notice(c, hint);
   }
 
   Future<void> _save(BuildContext c) async {
@@ -215,6 +213,11 @@ final class PlaceScreens extends ScreenFeature {
     }
     if (shell.text('place-label').isEmpty || draft.kind == null) {
       shell.notice(c, 'أدخل اسم المكان');
+      return;
+    }
+    final before = draft.previous;
+    if (before != null && before.label == shell.text('place-label') && _same(before.address, draft.address!)) {
+      shell.notice(c, 'لم تتغير أي قيمة');
       return;
     }
     final epoch = shell.epoch;
@@ -231,6 +234,18 @@ final class PlaceScreens extends ScreenFeature {
     shell.notice(c, 'تم حفظ المكان');
     shell.go(c, 21, replace: true);
   }
+
+  static bool _same(Address a, Address b) =>
+      a.id == b.id && a.point.latitude == b.point.latitude && a.point.longitude == b.point.longitude;
+
+  @override
+  IconData? rowIcon(String key) => !key.startsWith('saved-icon-')
+      ? null
+      : switch (_saved(rowOf(key))?.kind) {
+          'home' => Icons.home_outlined,
+          'work' => Icons.work_outline,
+          _ => Icons.location_on_outlined,
+        };
 
   Future<void> _delete(BuildContext c, SavedPlace p) async {
     final yes = await showDialog<bool>(

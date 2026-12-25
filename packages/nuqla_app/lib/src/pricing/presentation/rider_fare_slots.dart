@@ -35,6 +35,9 @@ final class RiderFareSlots {
     return matches.length == 1 ? matches.single : null;
   }
 
+  /// The category has no offer for this trip; an offer that only ended is not that.
+  bool notOffered(int screen) => !controller.priced(_categories[screen] ?? '');
+
   int? get firstAvailableScreen {
     for (final screen in _categories.keys) {
       if (quoteForScreen(screen) != null) return screen;
