@@ -784,6 +784,17 @@
         "packages/nuqla_app/test/session_ended_by_server_test.dart"
       ],
       "claimedAt": "2026-12-24T23:01:49.037Z"
+    },
+    {
+      "issue": 151,
+      "agent": "nuqla-claude-rider-pass-20261225",
+      "paths": [
+        "apps/rider/lib/features/design/generated/screen_21.dart",
+        "apps/rider/test/clear_answers_original_runtime_test.dart",
+        "packages/nuqla_app/test/street_map_test.dart",
+        "packages/nuqla_live_tests/test/rider_screens_test.dart"
+      ],
+      "claimedAt": "2026-12-25T21:37:02.577Z"
     }
   ]
 }
