@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/change_confirmation.dart';
 import '../../shared/error_message.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -55,6 +56,10 @@ final class PreferenceScreens extends ScreenFeature {
         Rect.fromLTWH(20, rider ? 449 : 191, 350, 65),
         null,
       ),
+      if (rider) ...const [
+        ScreenAction('design-app-settings', 'إعدادات التطبيق', Rect.fromLTWH(20, 297, 350, 65), null),
+        ScreenAction('design-about', 'حول نُقلة', Rect.fromLTWH(20, 601, 350, 65), null),
+      ],
     ];
   }
 
@@ -68,6 +73,24 @@ final class PreferenceScreens extends ScreenFeature {
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
+    if (action.id == 'design-app-settings') {
+      shell.notice(c, 'إعدادات التطبيق هي اللغة والإشعارات في السطرين التاليين');
+      return true;
+    }
+    if (action.id == 'design-about') {
+      await confirmChange(
+        c,
+        'حول نُقلة',
+        const [
+          'نُقلة تطبيق لطلب الرحلات في اليمن. ترى السعر قبل الحجز، وتدفع نقدًا أو إلكترونيًا بعد الرحلة.',
+          'تتابع وصول الكابتن على الخريطة، ولا تبدأ الرحلة إلا برمز تعطيه له.',
+          'للمساعدة افتح «الدعم» من القائمة.',
+        ],
+        const [],
+        cancel: 'إغلاق',
+      );
+      return true;
+    }
     if (action.id != 'design-language' && action.id != 'design-push') return null;
     await _change(c, language: action.id == 'design-language');
     return true;
@@ -87,8 +110,9 @@ final class PreferenceScreens extends ScreenFeature {
   }
 
   Future<void> _change(BuildContext c, {required bool language}) async {
+    if (_preferences == null && !shell.locked) await _load(c);
     final now = _preferences;
-    if (now == null || shell.locked) return;
+    if (now == null || shell.locked || !c.mounted) return;
     final epoch = shell.epoch;
     shell.locked = true;
     shell.redraw();
@@ -96,7 +120,14 @@ final class PreferenceScreens extends ScreenFeature {
       final stored = await (language ? repository.switchLanguage(now) : repository.switchPush(now));
       if (c.mounted && shell.live(c, epoch)) {
         _preferences = stored;
-        shell.notice(c, 'تم حفظ التفضيلات');
+        shell.notice(
+          c,
+          language
+              ? 'تصلك الرسائل والإشعارات ${stored.language == 'ar' ? 'بالعربية' : 'بالإنجليزية'}. شاشات التطبيق بالعربية'
+              : stored.pushEnabled
+              ? 'الإشعارات مفعلة الآن'
+              : 'أُوقفت الإشعارات. تجدها في قائمة الإشعارات متى فتحت التطبيق',
+        );
       }
     } catch (e) {
       if (c.mounted && shell.live(c, epoch)) shell.notice(c, errorMessage(e));

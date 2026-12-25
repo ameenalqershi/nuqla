@@ -29,6 +29,8 @@ final class TripRatingController extends ChangeNotifier {
       identical(_session,auth.session)&&_session!.role==role;
   Trip? get trip=>live?_trip:null;
   bool get locked=>_pending!=null;
+  /// The trip in front has its rating, from here or from another phone.
+  bool get settled=>trip!=null&&_submitted.contains(trip!.id);
   bool get canSubmit=>live&&trip!=null&&!busy&&!_submitted.contains(trip!.id)&&
       (locked||score>=1&&score<=5);
   List<ReceivedRating> get rows=>live?List.unmodifiable(_rows):const [];
@@ -76,7 +78,7 @@ final class TripRatingController extends ChangeNotifier {
         // exists or the original request differs. Never generate another key.
         if(e is ApiException&&e.statusCode==409){
           _submitted.add(t.id);_pending=null;
-          error='تعذر إرسال التقييم؛ قد يكون مسجلاً مسبقًا';
+          error='سبق أن قيّمت هذه الرحلة';
         }
       }
       return false;

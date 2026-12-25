@@ -216,7 +216,7 @@ void main() {
     await tester.settled([captain]);
     await tester.touch(captain, 'design-push');
     await answers(tester, captain, 'PUT', '/me/preferences');
-    await tester.see(captain, captain.text('تم حفظ التفضيلات'));
+    await tester.see(captain, captain.containing('أُوقفت الإشعارات'));
 
     await reopen(tester, c: 19);
     await answers(tester, captain, 'GET', '/notifications');

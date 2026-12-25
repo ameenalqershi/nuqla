@@ -45,6 +45,7 @@ final class TripPaymentScreens extends ScreenFeature {
 
   @override
   Widget? value(String key, Text original) => switch (key) {
+    'cash-payment-description' when desk.trip != null => fittedText(original, 'الدفع للكابتن${_mark('cash')}'),
     'cash-payment-wallet' => fittedText(original, _walletText),
     'cash-payment-provider' => fittedText(
       original,

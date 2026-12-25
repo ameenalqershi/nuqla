@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../shared/change_confirmation.dart';
+import '../../shared/yemen_time.dart';
 import '../../shell/row_icons.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
@@ -9,9 +12,12 @@ import '../../shell/slot_text.dart';
 import '../application/notice_inbox_controller.dart';
 import 'notice_inbox_slots.dart';
 
+/// What a notice is about: the name of the answer that opens it, and how it opens.
+typedef NoticeSubject = ({String label, Future<void> Function(BuildContext, Notice) open});
+
 /// Notices on the original rider 58 and captain 19.
 final class InboxScreens extends ScreenFeature {
-  InboxScreens(this.shell, this.inbox, this.gate) : _slots = NoticeInboxSlots(inbox, role: shell.role) {
+  InboxScreens(this.shell, this.inbox, this.gate, {this.subjects = const {}}) : _slots = NoticeInboxSlots(inbox, role: shell.role) {
     inbox.suspendSession();
     gate.follow((session) {
       _offset = 0;
@@ -25,6 +31,9 @@ final class InboxScreens extends ScreenFeature {
   final NoticeInboxController inbox;
   final SessionGate gate;
   final NoticeInboxSlots _slots;
+
+  /// By the kind of the thing a notice names, or by the kind of the notice when it names none.
+  final Map<String, NoticeSubject> subjects;
   int _offset = 0;
 
   static const _entries = {
@@ -90,11 +99,23 @@ final class InboxScreens extends ScreenFeature {
   Future<void> _read(BuildContext c, ScreenAction action) async {
     final item = _slots.noticeForAction(action.id, offset: _offset), session = gate.session;
     if (!gate.open || item == null || action.label != item.title || !_front(c)) return;
-    final done = await inbox.markRead(item.id);
+    final reading = item.readAt == null ? inbox.markRead(item.id) : Future.value(true),
+        // An offer is over in seconds: the trip it named belongs to someone else by now.
+        subject = item.kind == 'trip.offer' ? null : subjects[item.resourceKind ?? item.kind];
+    // A row holds one line of the text; the whole of it is read here.
+    final answer = await confirmChange(
+      c,
+      item.title,
+      [item.body, auditTime(item.createdAt)],
+      [if (subject != null) ('open', subject.label)],
+      cancel: 'إغلاق',
+    );
+    final done = await reading;
     if (!gate.open || !identical(session, gate.session) || !c.mounted || !_front(c)) return;
-    _offset = 0;
+    if (_offset >= inbox.items.length) _offset = 0;
     shell.redraw();
     if (!done && inbox.error != null) shell.notice(c, inbox.error!);
+    if (answer != null) await subject!.open(c, item);
   }
 
   @override

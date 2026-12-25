@@ -62,6 +62,9 @@ void main() {
           body = Wallet(id: actor, available: yer(0), held: yer(0), version: 1, updatedAt: now).toJson();
         } else if (path == '/api/v1/wallet/entries') {
           body = const LedgerEntryPage(items: []).toJson();
+        } else if (path == '/api/v1/notifications') {
+          body = NoticePage(items: [Notice(id: rows.first.id, title: 'تسوية جاهزة للسداد', body: 'اعتُمدت تسوية أسبوعك.', kind: 'settlement',
+            createdAt: now, readAt: now, resourceId: rows.first.id, resourceKind: 'settlement')]).toJson();
         } else if (path == '/api/v1/settlements') {
           body = SettlementPage(items: rows).toJson();
         } else if (path.startsWith('/api/v1/settlements/')) {
@@ -174,5 +177,19 @@ void main() {
     await until(tester, find.text('التسويات غير متاحة'));
     expect(find.textContaining('\u2066#A00000\u2069'), findsNothing);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the notice of a settlement leads to the settlements', (tester) async {
+    rows = [settlement(1, 'approved')];
+    await open(tester);
+    Navigator.of(tester.element(screen(9))).pushNamed('/screen/19');
+    await until(tester, find.text('تسوية جاهزة للسداد'));
+    await press(tester, 'captain-19-local-1-51-20-115');
+    await until(tester, find.text('عرض التسويات'));
+    await tester.tap(find.text('عرض التسويات'));
+    await until(tester, screen(14));
+    expect(find.textContaining('تسوية '), findsWidgets);
+    expect(sent.where((x) => x.startsWith('POST')), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

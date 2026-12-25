@@ -176,6 +176,10 @@ void main() {
     await tapKey(tester, 'rider-55-local-1-7-20-754'); await until(tester, find.text('تم التحويل'));
     expect(find.byKey(const ValueKey('screen-7')), findsOneWidget);
     await tapKey(tester, 'rider-07-fig-32:2552'); await until(tester, find.text('محددة'));
+    // The saved share is sent only when another one was chosen.
+    final before = sent.length;
+    await tapKey(tester, 'rider-25-fig-32:2554'); await until(tester, find.text('لم تتغير أي قيمة'));
+    expect(sent, hasLength(before)); expect(find.byKey(const ValueKey('screen-25')), findsOneWidget);
     await tapKey(tester, 'rider-25-local-4-None-20-267');
     await tester.pumpAndSettle(); // shot 25
     await tapKey(tester, 'rider-25-fig-32:2554'); await until(tester, find.byKey(const ValueKey('screen-7')));

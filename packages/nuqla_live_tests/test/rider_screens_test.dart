@@ -120,7 +120,7 @@ void main() {
     await tester.answered(rider, 'GET', '/me/preferences');
     await tester.see(rider, rider.text('العربية'));
     await tester.touch(rider, 'design-language');
-    await tester.see(rider, rider.text('تم حفظ التفضيلات'));
+    await tester.see(rider, rider.containing('بالإنجليزية'));
     await tester.answered(rider, 'PUT', '/me/preferences');
     await tester.see(rider, rider.text('English'));
 
@@ -345,12 +345,10 @@ void main() {
     await tester.passes(const Duration(minutes: 6));
     final before = rider.seen.length;
     await tester.touch(rider, 'rider-05-fig-19:2066');
-    await tester.until(() => rider.containing('صلاحية').evaluate().isNotEmpty ||
-        rider.seen.skip(before).any((e) => e.method == 'POST' && e.path.endsWith('/trips') && e.status >= 400),
-        'the expired offer to be refused', on: rider);
-    if (!rider.seen.skip(before).any((e) => e.method == 'POST' && e.path.endsWith('/trips') && e.status >= 400)) {
-      tester.refusedHere(rider, 'an expired offer');
-    }
+    // The press on the offer is what was refused; its pickup is as old, so the map opens to confirm it again.
+    await tester.seeRefused(rider, 'انتهت صلاحية العرض. أكّد نقطة الانطلاق', from: rider.pressedOn);
+    await tester.seeScreen(rider, 20);
+    expect(rider.seen.skip(before).where((e) => e.method == 'POST' && e.path.endsWith('/trips')), isEmpty);
     expect(rider.screen(32).evaluate(), isEmpty);
     expect(captain.screen(2).evaluate(), isEmpty);
 
@@ -493,6 +491,9 @@ void main() {
     await tester.settled([rider]);
     await tester.touch(rider, 'rider-58-fig-32:2614');
     await tester.answered(rider, 'POST', '/read');
+    // The whole text is read in place, whatever the notice is about.
+    await tester.touchOn(rider, rider.text('إغلاق'));
+    await tester.seeScreen(rider, 58);
   }, skip: skip != null, timeout: long);
 
   testWidgets('a deletion code that is short or wrong does not delete the account', (tester) async {

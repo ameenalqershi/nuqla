@@ -19,7 +19,7 @@ final class CashMethodScreens extends ScreenFeature {
     final cash = booking?.cash;
     return slotText(original, switch (key) {
       'cash-payment-name' => cash?.label ?? 'النقد غير متاح',
-      'cash-payment-description' => cash == null ? 'تعذر التحقق من طريقة الدفع' : 'الدفع للكابتن',
+      'cash-payment-description' => cash == null ? 'تعذر التحقق من طريقة الدفع' : 'الدفع للكابتن • محددة',
       _ => 'غير متاح',
     });
   }

@@ -562,7 +562,7 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
   /// What the design draws as a button and no feature offers now.
   Iterable<ScreenAction> _quiet(List<ScreenAction> actions) => widget.runtime == null
       ? const []
-      : screen.actions.where((x) => x.target != null && !actions.any((a) => a.id == x.id || _shown(a).overlaps(_shown(x))));
+      : screen.actions.where((x) => (x.target != null || x.notice != null) && !actions.any((a) => a.id == x.id || _shown(a).overlaps(_shown(x))));
 
   /// The live texts inside [area], from top to bottom.
   List<String> _textsIn(Rect area) {

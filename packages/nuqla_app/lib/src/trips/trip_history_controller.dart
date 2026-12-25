@@ -147,16 +147,19 @@ final class TripHistoryController extends ChangeNotifier {
       if(_current(g)){busy=false;listing=false;notifyListeners();}
     }
   }
-  Future<bool> select(Trip row)async{
-    if(!canList||!canDetail||busy||!_rows.any((item)=>identical(item,row)))return false;
+  Future<bool> select(Trip row)async=>canList&&_rows.any((item)=>identical(item,row))&&await _select(row.id,row);
+  /// Opens a trip that is not on the page in view, such as the one a notice names.
+  Future<bool> selectId(String id)=>_select(id,null);
+  Future<bool> _select(String id,Trip? row)async{
+    if(!canDetail||busy)return false;
     final g=++_generation,session=_session!;
     busy=true;error=null;_selected=null;_receipt=null;notifyListeners();
     try{
-      final trip=await client(session).getTrip(id:row.id);
+      final trip=await client(session).getTrip(id:id);
       if(!_current(g))return false;
       _validate(trip);
-      if(trip.id!=row.id||trip.version<row.version||trip.quote.id!=row.quote.id||
-          !samePayment(trip,row))
+      if(trip.id!=id||row!=null&&(trip.version<row.version||trip.quote.id!=row.quote.id||
+          !samePayment(trip,row)))
         throw const FormatException('Trip changed identity');
       _selected=trip;
       return true;

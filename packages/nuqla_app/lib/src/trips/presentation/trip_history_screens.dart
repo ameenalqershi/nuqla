@@ -138,6 +138,14 @@ final class TripHistoryScreens extends ScreenFeature {
   }
 
   @override
+  String? unavailable(int screen, ScreenAction action) =>
+      _rider && screen == 9 && action.target == 56 && endedTripStatuses.contains(viewed.trip?.status)
+      ? viewed.trip!.status == 'completed'
+            ? 'تصدر الفاتورة بعد تأكيد الدفع'
+            : 'لا فاتورة لرحلة لم تتم'
+      : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == _list) unawaited(_load(context));
   }
@@ -201,10 +209,15 @@ final class TripHistoryScreens extends ScreenFeature {
     return true;
   }
 
-  Future<void> _open(BuildContext c, Trip row) async {
+  Future<void> _open(BuildContext c, Trip row) => _show(c, () => _history!.select(row));
+
+  /// Opens the trip that a notice names.
+  Future<void> openId(BuildContext c, String id) => _show(c, () => _history!.selectId(id));
+
+  Future<void> _show(BuildContext c, Future<bool> Function() select) async {
     final history = _history!;
     if (history.busy || viewed.fromHistory || !shell.here(c)) return;
-    if (!await history.select(row)) {
+    if (!await select()) {
       if (shell.here(c)) shell.notice(c, history.error ?? 'تعذر تحميل الرحلة');
       return;
     }

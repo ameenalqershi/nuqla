@@ -33,6 +33,8 @@ const iconSlots = new Map([
   ["apps/control/lib/features/design/generated/screen_19.dart",[["support-icon-0",134],["support-icon-1",210],["support-icon-2",286]]],
   ["apps/control/lib/features/design/generated/screen_24.dart",[["control-audit-icon-0",134],["control-audit-icon-1",210],["control-audit-icon-2",286],["control-audit-icon-3",362]]],
   ["apps/captain/lib/features/design/generated/screen_19.dart",[["inbox-captain-icon-0",134],["inbox-captain-icon-1",210],["inbox-captain-icon-2",286]]],
+  ["apps/rider/lib/features/design/generated/screen_21.dart",[["saved-icon-0",134],["saved-icon-1",210]]],
+  ["apps/rider/lib/features/design/generated/screen_24.dart",[["wallet-icon-0",134],["wallet-icon-1",210],["wallet-icon-2",286],["wallet-icon-3",362]]],
 ]);
 function canonical(source, file) {
   for (const [id,top] of iconSlots.get(file) ?? []) {

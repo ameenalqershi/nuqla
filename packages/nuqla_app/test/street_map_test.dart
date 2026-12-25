@@ -98,6 +98,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('both ends of a trip across the city fit a small picture with their names', (tester) async {
+    final from = sanaa, to = at(15.2750, 44.1950);
+    await tester.runAsync(() async => await StreetData.around(from));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: Center(
+          child: SizedBox(
+            width: 350,
+            height: 190,
+            child: StreetMap(scene: MapScene(pickup: from, destination: to, from: 'ميدان التحرير', to: 'بيت بوس')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((x) => x.painter)
+        .whereType<StreetPainter>()
+        .single;
+    const size = Size(350, 190);
+    // The head of a pin stands 42 above its point, and its name takes 28 below.
+    expect(painter.view.toScreen(painter.data.at(from), size).dy, greaterThanOrEqualTo(42));
+    expect(painter.view.toScreen(painter.data.at(to), size).dy, lessThanOrEqualTo(190 - 27));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('a scene is drawn again only when something on it changed', () {
     MapScene scene({String to = 'أ', GeoPoint? car}) => MapScene(pickup: sanaa, to: to, car: car);
     expect(scene().same(scene()), isTrue);

@@ -49,6 +49,7 @@ import '../../shell/connection_screens.dart';
 import '../../trips/presentation/trip_poller.dart';
 import '../../trips/presentation/trip_tracking_screens.dart';
 import '../../trips/trip_history_controller.dart';
+import '../../trips/trip_text.dart' show endedTripStatuses;
 import '../../trips/trip_rating_controller.dart';
 import '../../trips/viewed_trip.dart';
 import '../../wallets/presentation/wallet_screens.dart';
@@ -135,6 +136,33 @@ final class CaptainComposition extends AppComposition {
         ? shell.watch(CaptainJoiningController(auth, client, d.privateFiles, scanInterval: d.documentScanInterval))
         : null;
 
+    final earlier = TripHistoryScreens(
+      shell,
+      viewed,
+      ratings: ratings,
+      reports: support != null,
+      captainMoney: insight?.tripMoney,
+      onOpened: (trip) {
+        if (trip.status == 'completed') insight?.loadTrip(trip.id, again: true);
+      },
+    );
+    final subjects = <String, NoticeSubject>{
+      if (history != null)
+        'trip': (
+          label: 'عرض الرحلة',
+          open: (c, notice) async {
+            final running = shift.trackedTrip;
+            running?.id == notice.resourceId && !endedTripStatuses.contains(running!.status)
+                ? shell.go(c, shift.tripScreen!)
+                : await earlier.openId(c, notice.resourceId!);
+          },
+        ),
+      if (support != null) 'ticket': (label: 'عرض التذكرة', open: (c, notice) => support.openId(c, notice.resourceId!)),
+      if (d.enableSettlements) 'settlement': (label: 'عرض التسويات', open: (c, _) async => shell.go(c, 14)),
+      if (d.enablePayments) 'payment': (label: 'عرض طلبات السحب', open: (c, _) async => shell.go(c, 51)),
+      if (d.enableCaptainDocuments) 'captain': (label: 'عرض الوثائق', open: (c, _) async => shell.go(c, 16)),
+    };
+
     return [
       if (d.streetMap)
         MapScreens(shell, {
@@ -178,18 +206,14 @@ final class CaptainComposition extends AppComposition {
           joining: () => joining?.captain != null && joining!.captain!.status != 'approved',
         ),
       WalletScreens(shell, wallet),
-      InboxScreens(shell, shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)), gate),
-      ratings,
-      TripHistoryScreens(
+      InboxScreens(
         shell,
-        viewed,
-        ratings: ratings,
-        reports: support != null,
-        captainMoney: insight?.tripMoney,
-        onOpened: (trip) {
-          if (trip.status == 'completed') insight?.loadTrip(trip.id, again: true);
-        },
+        shell.watch(NoticeInboxController(d.api, sessionChanges: d.sessionChanges)),
+        gate,
+        subjects: subjects,
       ),
+      ratings,
+      earlier,
       SignOutScreens(shell),
       PreferenceScreens(shell, PreferencesRepository(d.api)),
       offers,

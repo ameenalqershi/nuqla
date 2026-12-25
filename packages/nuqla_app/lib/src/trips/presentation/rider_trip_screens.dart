@@ -199,7 +199,9 @@ final class RiderTripScreens extends ScreenFeature {
     final refreshed = await booking.refresh();
     if (!shell.here(c)) return;
     if (refreshed) {
-      if (!journey.follow(c, screen)) await tracking?.load(c, screen);
+      if (journey.follow(c, screen)) return;
+      await tracking?.load(c, screen);
+      if (c.mounted && shell.here(c)) shell.notice(c, 'لا جديد: ${_text('trip-status')}');
       return;
     }
     tracking?.clear();

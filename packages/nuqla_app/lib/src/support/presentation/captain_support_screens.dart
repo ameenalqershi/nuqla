@@ -77,7 +77,10 @@ final class CaptainSupportScreens extends SupportScreens {
     final id = tickets.length == 1
         ? tickets.single.id
         : await chooseFrom(c, 'تذاكري', [for (final t in tickets) (t.id, '${t.subject} • ${supportStatus(t)}')]);
-    if (id == null) return;
+    if (id != null && shell.here(c)) await openId(c, id);
+  }
+
+  Future<void> openId(BuildContext c, String id) async {
     if (!await desk.open(id)) return failed(c, 'تعذر فتح التذكرة');
     if (shell.here(c)) shell.go(c, 35);
   }

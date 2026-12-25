@@ -65,13 +65,19 @@ final class RiderPromotionScreens extends ScreenFeature {
     _ => '—',
   };
 
+  /// The settings draw an invitation to enter a code, so it opens the entry.
   @override
-  Set<int>? get pressScreens => const {8, 19, 27, 28, 31, 40, 58};
+  List<ScreenAction> actions(ScreenSpec screen, List<ScreenAction> shown) => screen.number != 10
+      ? shown
+      : [...shown, const ScreenAction('promo-settings-entry', 'أدخل كود خصم', Rect.fromLTWH(20, 112, 350, 90), 19)];
+
+  @override
+  Set<int>? get pressScreens => const {8, 10, 19, 27, 28, 31, 40, 58};
 
   @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     switch ((screen, action.target)) {
-      case (8 || 31 || 58, 27) || (8 || 27, 28) || (27 || 40, 19):
+      case (8 || 31 || 58, 27) || (8 || 27, 28) || (10 || 27 || 40, 19):
         return false;
       case (27, 40):
         return _offers(c);

@@ -67,6 +67,8 @@ final class FareOptionsController extends ChangeNotifier {
       _quotes.where((q) => q.available && q.expiresAt.isAfter(now)),
     );
   }
+  /// Whether the last answer priced this category at all, even if the price has ended since.
+  bool priced(String categoryId) => _sessionUsable && _quotes.any((q) => q.available && q.categoryId.toLowerCase() == categoryId);
   FareQuote? get selected {
     for (final quote in quotes) {
       if (quote.id == _selectedId) return quote;
