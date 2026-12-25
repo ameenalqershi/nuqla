@@ -497,11 +497,13 @@ extension Hands on WidgetTester {
       until(() => what.evaluate().isNotEmpty, what.describeMatch(Plurality.many), on: phone, within: within);
 
   /// The app refuses what was typed or chosen, and says so: a wrong case the test asked for on purpose.
-  Future<void> seeRefused(Phone phone, String message) async {
+  ///
+  /// [from] is the page whose button was refused, when the refusal opened another page.
+  Future<void> seeRefused(Phone phone, String message, {String? from}) async {
     await see(phone, phone.containing(message));
     Coverage.during(this);
     final on = phone.open;
-    if (on.isNotEmpty) Coverage.refusal(phone, Coverage.name(phone, on.last), message);
+    if (from != null || on.isNotEmpty) Coverage.refusal(phone, from ?? Coverage.name(phone, on.last), message);
   }
 
   /// The test has just checked, its own way, that the app refused a wrong input on the page it is on.

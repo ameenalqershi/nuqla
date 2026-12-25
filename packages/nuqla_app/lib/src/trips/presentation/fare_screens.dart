@@ -240,7 +240,9 @@ final class FareScreens extends ScreenFeature {
       // Read after the question: an offer may expire while the name is written.
       final quote = slots!.quoteForScreen(screen), pickup = _pickup, destination = _destination;
       if (quote == null || pickup == null || destination == null) {
-        shell.notice(c, 'انتهت صلاحية العرض');
+        // An old pickup is confirmed again on the map before new prices are asked for.
+        final session = shell.auth.session, moved = device != null && (session == null || device!.confirmed(session) == null);
+        shell.notice(c, moved ? 'انتهت صلاحية العرض. أكّد نقطة الانطلاق لتجديد الأسعار' : 'انتهت صلاحية العرض، ونجدد الأسعار الآن');
         if (destination != null) await load(c, destination, replace: true);
         return;
       }

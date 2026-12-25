@@ -345,12 +345,10 @@ void main() {
     await tester.passes(const Duration(minutes: 6));
     final before = rider.seen.length;
     await tester.touch(rider, 'rider-05-fig-19:2066');
-    await tester.until(() => rider.containing('صلاحية').evaluate().isNotEmpty ||
-        rider.seen.skip(before).any((e) => e.method == 'POST' && e.path.endsWith('/trips') && e.status >= 400),
-        'the expired offer to be refused', on: rider);
-    if (!rider.seen.skip(before).any((e) => e.method == 'POST' && e.path.endsWith('/trips') && e.status >= 400)) {
-      tester.refusedHere(rider, 'an expired offer');
-    }
+    // The press on the offer is what was refused; its pickup is as old, so the map opens to confirm it again.
+    await tester.seeRefused(rider, 'انتهت صلاحية العرض. أكّد نقطة الانطلاق', from: rider.pressedOn);
+    await tester.seeScreen(rider, 20);
+    expect(rider.seen.skip(before).where((e) => e.method == 'POST' && e.path.endsWith('/trips')), isEmpty);
     expect(rider.screen(32).evaluate(), isEmpty);
     expect(captain.screen(2).evaluate(), isEmpty);
 
