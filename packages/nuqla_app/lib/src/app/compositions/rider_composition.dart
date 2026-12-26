@@ -167,7 +167,7 @@ final class RiderComposition extends AppComposition {
 
     return [
       if (d.streetMap) MapScreens(shell, {'rider-history-map-09': () => tripScene(viewed.trip)}),
-      SignInScreens(shell, d.api),
+      SignInScreens(shell, d.api, dial: d.dial),
       if (d.enablePayments) ..._payments(viewed),
       if (promotions != null) RiderPromotionScreens(shell, promotions, openLink: d.openLink),
       if (d.enableAccountPrivacy) PrivacyScreens(shell, shell.watch(AccountPrivacy(auth, client)), profiles, wallet),

@@ -251,7 +251,22 @@ public sealed class StaffAccessHttpTests
             for (var attempt = 0; attempt < 2; attempt++)
                 Assert.Equal("suspended", (await Ok<Captain>(Send(HttpMethod.Post, account, control, suspend, current, command))).Status);
             await Refused(401, Send(HttpMethod.Get, "/captains/me", own));
-            await Refused(403, SignIn());
+            // Signed out, they cannot read the support number any other way: the refusal gives the one in force.
+            async Task<string?> Suspended()
+            {
+                using var response = await SignIn();
+                Assert.Equal(403, (int)response.StatusCode);
+                clock.Now = clock.Now.AddSeconds(61);
+                using var problem = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return problem.RootElement.GetProperty("title").GetString();
+            }
+            async Task Number(long version, string value)
+            { await using var db = Context(); db.Add(new Nuqla.Domain.Administration.SettingRevision("support.phone", version, value, owner.Id, clock.Now)); await db.SaveChangesAsync(); }
+            Assert.Equal("حسابك موقوف. تواصل مع الدعم على الرقم \u2066+9671000000\u2069", await Suspended());
+            await Number(2, "+967770000001");
+            Assert.Equal("حسابك موقوف. تواصل مع الدعم على الرقم \u2066+967770000001\u2069", await Suspended());
+            await Number(3, "");
+            Assert.Equal("حسابك موقوف. تواصل مع الدعم", await Suspended());
             Assert.Equal(captain.Id, Assert.Single((await Ok<CaptainPage>(Send(HttpMethod.Get, "/captains?status=suspended", control))).Items).Id);
             Assert.Equal("approved", (await Ok<Captain>(Send(HttpMethod.Post, account, control, new AccountAction("reactivate", "review_completed"), await Version()))).Status);
             // A temporary suspension ends by itself at the next sign-in, not before.
