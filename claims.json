@@ -795,6 +795,14 @@
         "packages/nuqla_live_tests/test/rider_screens_test.dart"
       ],
       "claimedAt": "2026-12-25T21:37:02.577Z"
+    },
+    {
+      "issue": 153,
+      "agent": "nuqla-claude-support-number-20261226",
+      "paths": [
+        "apps/captain/test/sign_in_flow_test.dart"
+      ],
+      "claimedAt": "2026-12-26T15:02:07.314Z"
     }
   ]
 }
