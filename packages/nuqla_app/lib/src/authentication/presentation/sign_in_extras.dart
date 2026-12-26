@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/app_clock.dart';
-
-const _ink = Color(0xFF0B1B3B), _quiet = Color(0xFF607586), _teal = Color(0xFF006F79);
-const _family = 'Tajawal';
 
 /// Shows or hides what was typed in a password field.
 class RevealButton extends StatelessWidget {
@@ -15,7 +13,11 @@ class RevealButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: shown ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
     onPressed: () => onChanged(!shown),
-    icon: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 22, color: _teal),
+    icon: Icon(
+      shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+      size: 22,
+      color: Glass.of(context).accent,
+    ),
   );
 }
 
@@ -33,12 +35,7 @@ class ExtraField extends StatelessWidget {
       Container(
         height: 75,
         padding: const EdgeInsets.fromLTRB(17, 17, 17, 0),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E9ED)),
-          boxShadow: const [BoxShadow(color: Color(0x140A263D), blurRadius: 12, offset: Offset(0, 4))],
-        ),
+        decoration: GlassBox(Glass.of(context), kind: GlassKind.field, radius: 17),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -47,13 +44,7 @@ class ExtraField extends StatelessWidget {
               child: Text(
                 label,
                 textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  color: _quiet,
-                  fontSize: 13,
-                  fontFamily: _family,
-                  fontWeight: FontWeight.w500,
-                  height: 1.22,
-                ),
+                style: Glass.of(context).words(13, color: Glass.of(context).quiet),
               ),
             ),
             SizedBox(
@@ -63,13 +54,7 @@ class ExtraField extends StatelessWidget {
                   '',
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 18,
-                    fontFamily: _family,
-                    fontWeight: FontWeight.w700,
-                    height: 1.22,
-                  ),
+                  style: TextStyle(fontSize: 18),
                 ),
               ),
             ),
@@ -89,13 +74,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     textDirection: TextDirection.rtl,
-    style: const TextStyle(
-      color: _quiet,
-      fontSize: 13,
-      fontFamily: _family,
-      fontWeight: FontWeight.w500,
-      height: 1.4,
-    ),
+    style: Glass.of(context).words(13, color: Glass.of(context).quiet),
   );
 }
 
@@ -140,15 +119,11 @@ class _CodeSentState extends State<CodeSent> {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             minimumSize: const Size(48, 48),
-            foregroundColor: _teal,
-            disabledForegroundColor: _quiet,
-            textStyle: const TextStyle(fontFamily: _family, fontSize: 15, fontWeight: FontWeight.w700),
+            disabledForegroundColor: Glass.of(context).quiet,
           ),
           onPressed: left > 0 ? null : widget.onResend,
           child: Text(
-            left > 0
-                ? 'إعادة إرسال الرمز بعد ${left ~/ 60}:${'${left % 60}'.padLeft(2, '0')}'
-                : 'إعادة إرسال الرمز',
+            left > 0 ? 'إعادة إرسال الرمز بعد ${left ~/ 60}:${'${left % 60}'.padLeft(2, '0')}' : 'إعادة إرسال الرمز',
             textDirection: TextDirection.rtl,
           ),
         ),

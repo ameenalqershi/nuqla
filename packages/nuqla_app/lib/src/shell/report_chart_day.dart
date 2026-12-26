@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../shared/arabic_count.dart';
 
 /// One day of the original chart: its letter, and above it the measured bar in the
-/// exact place, width, colour and radius of the sample bar, which it covers.
+/// place of the sample bar.
 class ReportChartDay extends StatelessWidget {
   const ReportChartDay({super.key, required this.index, required this.days, required this.label, this.describe});
   final String Function(int)? describe;
@@ -14,31 +15,36 @@ class ReportChartDay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = Glass.of(context);
     final week = days.length > 7 ? days.sublist(days.length - 7) : days;
     final day = index < week.length ? week[index] : null;
     final most = week.fold(0, (m, d) => d.$2 > m ? d.$2 : m);
     return Semantics(
-      label: day == null ? null : '${day.$1.day}/${day.$1.month}: ${describe?.call(day.$2) ?? countedText(day.$2, 'رحلة')}',
+      label: day == null
+          ? null
+          : '${day.$1.day}/${day.$1.month}: ${describe?.call(day.$2) ?? countedText(day.$2, 'رحلة')}',
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned(
-            // One pixel wider than the sample bar, whose soft edge would show.
-            left: -1,
-            right: -1,
+            left: 0,
+            right: 0,
             top: -12 - _height,
-            height: _height + 2,
-            child: Container(
-              color: Colors.white,
-              padding: const EdgeInsets.all(1),
+            height: _height + 1,
+            // The sample bars of the design are left out where measured ones stand.
+            child: MeasuredBar(
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: Container(
                   key: ValueKey('report-bar-$index'),
                   height: day == null || most == 0 ? 0 : _height * day.$2 / most,
-                  decoration: BoxDecoration(
-                    color: day != null && day.$2 == most ? const Color(0xFF00B59E) : const Color(0xFFA7E5DD),
-                    borderRadius: BorderRadius.circular(7),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: glass.bar(best: day != null && day.$2 == most),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(8), bottom: Radius.circular(3)),
+                    ),
+                    child: const SizedBox.expand(),
                   ),
                 ),
               ),

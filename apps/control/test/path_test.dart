@@ -9,6 +9,7 @@ import 'package:nuqla_app/nuqla_app.dart';
 // ignore: implementation_imports
 import 'package:nuqla_app/src/shell/path_screens.dart';
 import 'package:nuqla_control/navigation_registry.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 // ignore: implementation_imports
 import 'package:nuqla_core/src/screen_finish.dart';
 // ignore: implementation_imports
@@ -20,11 +21,19 @@ import 'original_runtime_test.dart' show MemoryVault;
 void main() {
   // What fits a line depends on the real letters.
   setUpAll(() async {
-    final font = FontLoader('Tajawal');
-    for (final file in Directory('assets/fonts').listSync().whereType<File>()) {
-      if (file.path.contains('Tajawal')) font.addFont(file.readAsBytes().then((x) => x.buffer.asByteData()));
+    for (final (family, folder, name) in [
+      ('Tajawal', 'assets/fonts', 'Tajawal'),
+      (Glass.text, '../../packages/nuqla_core/fonts', 'NuqlaText'),
+      (Glass.display, '../../packages/nuqla_core/fonts', 'Alexandria'),
+    ]) {
+      final font = FontLoader(family);
+      for (final file in Directory(folder).listSync().whereType<File>()) {
+        if (file.path.contains(name) && file.path.endsWith('.ttf')) {
+          font.addFont(file.readAsBytes().then((x) => x.buffer.asByteData()));
+        }
+      }
+      await font.load();
     }
-    await font.load();
   });
 
   Finder screen(int n) => find.byKey(ValueKey('screen-$n'));

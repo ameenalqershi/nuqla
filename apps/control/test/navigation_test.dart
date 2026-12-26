@@ -80,6 +80,8 @@ void main() {
         240,
         scrollable: find.byType(Scrollable).last,
       );
+      // The last step of the scroll has to be laid out before the row can be pressed.
+      await tester.pumpAndSettle();
       await tester.tap(item);
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('screen-$id')), findsOneWidget);

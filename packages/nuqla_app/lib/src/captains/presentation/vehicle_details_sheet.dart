@@ -26,7 +26,7 @@ class _SheetState extends State<VehicleDetailsSheet> {
     textDirection: TextDirection.rtl,
     child: SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -38,6 +38,7 @@ class _SheetState extends State<VehicleDetailsSheet> {
                 subtitle: Text('عدد المقاعد: ${c.seats}'),
                 onTap: () => setState(() => _category = c),
               ),
+            const SizedBox(height: 10),
             TextField(
               key: const ValueKey('vehicle-color'),
               controller: _color,
@@ -47,6 +48,7 @@ class _SheetState extends State<VehicleDetailsSheet> {
             ),
             FilledButton(
               key: const ValueKey('vehicle-details-save'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: _category == null || _color.text.trim().isEmpty
                   ? null
                   : () => Navigator.pop(context, (_category!, _color.text.trim())),

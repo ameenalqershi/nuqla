@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../shared/numbers.dart';
 
 /// The field that follows [key] in a form whose fields are [keys] from top to bottom.
@@ -59,47 +60,52 @@ final class ScreenFields {
     /// What Enter does in the last field of a form.
     VoidCallback? onDone,
     List<String>? autofill,
-  }) => TextField(
-    key: ValueKey('design-field-$key'),
-    controller: controller(key),
-    focusNode: node(key),
-    enabled: enabled && !_blocked(),
-    autofocus: autofocus,
-    obscureText: secret && !revealed(key),
-    // A keyboard must not learn a password, shown or not.
-    enableSuggestions: !secret,
-    autocorrect: !secret,
-    autofillHints: autofill,
-    maxLines: 1,
-    keyboardType: keyboard,
-    textInputAction: onSearch != null
-        ? TextInputAction.search
-        : next != null
-        ? TextInputAction.next
-        : TextInputAction.done,
-    // A phone number keeps its plus sign in front, on the side the design writes on.
-    textDirection: keyboard == TextInputType.phone ? TextDirection.ltr : original.textDirection,
-    textAlign: keyboard == TextInputType.phone ? TextAlign.right : original.textAlign ?? TextAlign.start,
-    style: original.style,
-    cursorHeight: 18,
-    inputFormatters: [
-      // An Arabic keyboard writes its own digits; the service reads 0 to 9.
-      if (digits || keyboard == TextInputType.number || keyboard == TextInputType.phone) _latin,
-      if (digits) FilteringTextInputFormatter.digitsOnly,
-      if (length != null) LengthLimitingTextInputFormatter(length),
-    ],
-    decoration: InputDecoration.collapsed(
-      hintText: hint ?? '',
-      hintTextDirection: keyboard == TextInputType.phone ? TextDirection.ltr : original.textDirection,
-      hintStyle: original.style?.copyWith(color: const Color(0xFF607586)),
+  }) => Builder(
+    builder: (context) => TextField(
+      key: ValueKey('design-field-$key'),
+      controller: controller(key),
+      focusNode: node(key),
+      enabled: enabled && !_blocked(),
+      autofocus: autofocus,
+      obscureText: secret && !revealed(key),
+      // A keyboard must not learn a password, shown or not.
+      enableSuggestions: !secret,
+      autocorrect: !secret,
+      autofillHints: autofill,
+      maxLines: 1,
+      keyboardType: keyboard,
+      textInputAction: onSearch != null
+          ? TextInputAction.search
+          : next != null
+          ? TextInputAction.next
+          : TextInputAction.done,
+      // A phone number keeps its plus sign in front, on the side the design writes on.
+      textDirection: keyboard == TextInputType.phone ? TextDirection.ltr : original.textDirection,
+      textAlign: keyboard == TextInputType.phone ? TextAlign.right : original.textAlign ?? TextAlign.start,
+      style: Glass.of(context).words(_size(original), strong: true),
+      cursorHeight: 18,
+      inputFormatters: [
+        // An Arabic keyboard writes its own digits; the service reads 0 to 9.
+        if (digits || keyboard == TextInputType.number || keyboard == TextInputType.phone) _latin,
+        if (digits) FilteringTextInputFormatter.digitsOnly,
+        if (length != null) LengthLimitingTextInputFormatter(length),
+      ],
+      decoration: InputDecoration.collapsed(
+        hintText: hint ?? '',
+        hintTextDirection: keyboard == TextInputType.phone ? TextDirection.ltr : original.textDirection,
+        hintStyle: Glass.of(context).words(_size(original), color: Glass.of(context).quiet),
+      ),
+      onChanged: onChanged,
+      onSubmitted: switch (onSearch ?? onDone) {
+        final act? => (_) => act(),
+        _ when next != null => (_) => focus(next),
+        _ => null,
+      },
     ),
-    onChanged: onChanged,
-    onSubmitted: switch (onSearch ?? onDone) {
-      final act? => (_) => act(),
-      _ when next != null => (_) => focus(next),
-      _ => null,
-    },
   );
+
+  /// The letters of the app stand wider than the ones of the design.
+  static double _size(Text original) => (original.style?.fontSize ?? 18) * .9;
 
   void dispose() {
     for (final node in _nodes.values) {

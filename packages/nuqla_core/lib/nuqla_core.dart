@@ -4,10 +4,17 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'src/button_names.dart';
+import 'src/glass.dart';
+import 'src/glass_paint.dart';
+import 'src/glass_theme.dart';
+import 'src/glass_widgets.dart';
 import 'src/screen_finish.dart';
 import 'src/screen_places.dart';
 import 'src/screen_stack.dart';
 
+export 'src/glass.dart';
+export 'src/glass_paint.dart';
+export 'src/glass_widgets.dart';
 export 'src/screen_stack.dart';
 
 /// Runtime adapter for the original generated design, not a replacement screen.
@@ -119,8 +126,11 @@ class DesignMapSlot extends StatelessWidget {
   final String binding;
   final Container child;
   @override
-  Widget build(BuildContext context) =>
-      _DesignScope.of(context)?.mapSlot(context, binding, child) ?? child;
+  Widget build(BuildContext context) {
+    final live = _DesignScope.of(context)?.mapSlot(context, binding, child) ?? child;
+    // A live map has the colours of the app already.
+    return identical(live, child) ? child : AsDrawn(child: live);
+  }
 }
 
 /// The icon drawn beside a row of a list. The design drew each one for its
@@ -134,7 +144,7 @@ class DesignIconSlot extends StatelessWidget {
     final icon = _DesignScope.of(context)?.rowIcon(binding);
     return icon == null
         ? child
-        : Icon(icon, size: 22, color: const Color(0xFF006F79));
+        : Icon(icon, size: 22, color: Glass.of(context).accent);
   }
 }
 
@@ -236,39 +246,7 @@ class NuqlaNavigationApp extends StatelessWidget {
     locale: const Locale('ar'),
     supportedLocales: const [Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(
-      fontFamily: 'Tajawal',
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00B59E)),
-      splashFactory: InkRipple.splashFactory,
-      // What the design does not draw itself: messages, questions and choices, in its colours and corners.
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        // Above the main button that most screens keep at the bottom.
-        insetPadding: const EdgeInsets.fromLTRB(16, 5, 16, 100),
-        backgroundColor: const Color(0xFF0B1B3B),
-        contentTextStyle: const TextStyle(
-          fontFamily: 'Tajawal',
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: Colors.white,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      ),
-      datePickerTheme: const DatePickerThemeData(backgroundColor: Colors.white),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.white,
-        showDragHandle: true,
-        dragHandleColor: Color(0xFFB8C7D1),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-      ),
-    ),
+    theme: glassTheme(Glass.forRole(role)),
     builder: (_, child) =>
         Directionality(textDirection: TextDirection.rtl, child: child!),
     navigatorObservers: [?runtime?.pages],
@@ -447,7 +425,7 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
   /// The design leaves its top 40 points to the phone's status bar, so a page with live data starts behind it.
   Widget _build(BuildContext context) {
     final live = widget.runtime != null;
-    final darkTop = _darkTop.contains('${widget.role} ${screen.number}');
+    final darkTop = live ? Glass.of(context).dark || _darkTop.contains('${widget.role} ${screen.number}') : widget.role == 'control' && screen.number == 1;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (darkTop ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
           .copyWith(statusBarColor: Colors.transparent),
@@ -532,8 +510,8 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
       borderRadius: BorderRadius.circular(
         min(16, action.rect.shortestSide / 2),
       ),
-      splashColor: const Color(0x2900B59E),
-      highlightColor: const Color(0x140B1B3B),
+      splashColor: Glass.of(context).accent.withValues(alpha: .16),
+      highlightColor: Glass.of(context).ink.withValues(alpha: .06),
       onTap: () => _activate(context, action),
       onLongPress: widget.runtime == null
           ? null
@@ -549,7 +527,7 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: _selected[action.selection] == action.id
-                    ? Border.all(color: const Color(0xFF00B59E), width: 2)
+                    ? Border.all(color: Glass.of(context).accent, width: 2)
                     : null,
               ),
               child: const SizedBox.expand(),
@@ -599,10 +577,10 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
     List<ScreenAction> actions, {
     required bool top,
     required Alignment alignment,
-  }) => Scaffold(
+  }) => _behind(Scaffold(
     resizeToAvoidBottomInset: widget.runtime != null,
     key: ValueKey('screen-${screen.number}'),
-    backgroundColor: const Color(0xFFF4F8FA),
+    backgroundColor: widget.runtime == null ? const Color(0xFFF4F8FA) : Colors.transparent,
     body: SafeArea(
       top: top,
       child: _fitted(
@@ -706,13 +684,16 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
         ),
       ),
     ),
-  );
+  ));
+
+  /// A live page stands on the coloured glass backdrop; preview keeps the page as it was drawn.
+  Widget _behind(Widget page) => widget.runtime == null ? page : GlassBackdrop(child: page);
 }
 
 /// Screens whose top is dark, where the phone's clock has to be light.
-const _darkTop = {'rider 1', 'control 1'};
+const _darkTop = {'rider 1', 'rider 8'};
 
-/// A control that the design has no drawing for: its label on mint, or a round
+/// A control that the design has no drawing for: its label on tinted glass, or a round
 /// button where there is no room for a label.
 class _ShownAction extends StatelessWidget {
   const _ShownAction({required this.label, this.icon});
@@ -720,45 +701,32 @@ class _ShownAction extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => icon == null
-      ? DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xFFE6FAF7),
-            borderRadius: BorderRadius.circular(14),
+  Widget build(BuildContext context) {
+    final glass = Glass.of(context);
+    if (icon != null) return CustomPaint(painter: _RoundButton(icon!, glass));
+    return Covers(
+      child: DecoratedBox(
+        decoration: GlassBox(glass, kind: GlassKind.tint, radius: 15),
+        child: Center(
+          // The button around it already carries the name.
+          child: Text(
+            label,
+            semanticsLabel: '',
+            textAlign: TextAlign.center,
+            style: glass.words(13.5, strong: true, color: glass.accent),
           ),
-          child: Center(
-            child: Padding(
-              // Tajawal's letters stand above the middle of their line.
-              padding: const EdgeInsets.only(top: 4),
-              // The button around it already carries the name.
-              child: Text(
-                label,
-                semanticsLabel: '',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF006F79),
-                ),
-              ),
-            ),
-          ),
-        )
-      : CustomPaint(painter: _RoundButton(icon!));
+        ),
+      ),
+    );
+  }
 }
 
 class _RoundButton extends CustomPainter {
-  const _RoundButton(this.icon);
+  const _RoundButton(this.icon, this.glass);
   final IconData icon;
+  final Glass glass;
   @override
-  void paint(Canvas canvas, Size size) => paintRoundButton(
-    canvas,
-    size.center(Offset.zero),
-    size.width / 2,
-    icon,
-    24,
-  );
+  void paint(Canvas canvas, Size size) => glass.paintRound(canvas, size.center(Offset.zero), size.width / 2, icon, 23);
   @override
-  bool shouldRepaint(_RoundButton old) => old.icon != icon;
+  bool shouldRepaint(_RoundButton old) => old.icon != icon || old.glass != glass;
 }

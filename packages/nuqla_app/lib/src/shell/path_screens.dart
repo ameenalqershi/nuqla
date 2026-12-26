@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../shared/choice_sheet.dart';
 import 'screen_feature.dart';
 import 'screen_shell.dart';
@@ -52,7 +53,8 @@ final class PathScreens extends ScreenFeature {
     }
     return [
       for (final (index, number) in numbers.indexed)
-        if (_names[number] case final name?) (number == 67 && showsSuspended() ? 'الحسابات الموقوفة' : name, pages[index]),
+        if (_names[number] case final name?)
+          (number == 67 && showsSuspended() ? 'الحسابات الموقوفة' : name, pages[index]),
     ];
   }
 
@@ -176,14 +178,8 @@ class PathLine extends StatelessWidget {
   final ValueChanged<int> onStep;
   final VoidCallback onHidden;
 
-  static const _step = TextStyle(
-    fontFamily: 'Tajawal',
-    fontSize: 12.5,
-    height: 1.2,
-    fontWeight: FontWeight.w500,
-    color: Color(0xFF006F79),
-  );
-  static final _current = _step.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF0B1B3B));
+  static TextStyle _step(Glass glass) => glass.words(12.3, color: glass.accent);
+  static TextStyle _current(Glass glass) => glass.words(12.3, strong: true, color: glass.quiet);
   static const _arrow = 16.0, _home = 18.0;
 
   double _width(BuildContext context, String text, TextStyle style) {
@@ -200,11 +196,13 @@ class PathLine extends StatelessWidget {
 
   /// How many steps after the first one do not fit in [room].
   int _hidden(BuildContext context, double room) {
+    final glass = Glass.of(context);
     final widths = [
       for (final (index, name) in names.indexed)
-        _width(context, name, index == names.length - 1 ? _current : _step) + (index == 0 ? _home : _arrow),
+        _width(context, name, index == names.length - 1 ? _current(glass) : _step(glass)) +
+            (index == 0 ? _home : _arrow),
     ];
-    final dots = _width(context, '•••', _step) + _arrow;
+    final dots = _width(context, '•••', _step(glass)) + _arrow;
     var hidden = 0, all = widths.reduce((a, b) => a + b);
     while (hidden < names.length - 2 && all + (hidden == 0 ? 0 : dots) > room) {
       all -= widths[++hidden];
@@ -215,6 +213,7 @@ class PathLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, area) {
+      final glass = Glass.of(context);
       final hidden = _hidden(context, area.maxWidth), last = names.length - 1;
       return Semantics(
         container: true,
@@ -222,18 +221,18 @@ class PathLine extends StatelessWidget {
         label: 'مسار الشاشات',
         child: Row(
           children: [
-            _link(names.first, 'العودة إلى ${names.first}', () => onStep(0), icon: Icons.home_outlined),
-            if (hidden > 0) ...[_next, _link('•••', 'عرض المسار كاملًا', onHidden)],
+            _link(glass, names.first, 'العودة إلى ${names.first}', () => onStep(0), icon: Icons.home_outlined),
+            if (hidden > 0) ...[_next, _link(glass, '•••', 'عرض المسار كاملًا', onHidden)],
             for (var index = hidden + 1; index < last; index++) ...[
               _next,
-              _link(names[index], 'العودة إلى ${names[index]}', () => onStep(index)),
+              _link(glass, names[index], 'العودة إلى ${names[index]}', () => onStep(index)),
             ],
             _next,
             Flexible(
               child: Semantics(
                 label: '${names.last}، الشاشة الحالية',
                 excludeSemantics: true,
-                child: _text(names.last, _current),
+                child: _text(names.last, _current(glass)),
               ),
             ),
           ],
@@ -242,24 +241,22 @@ class PathLine extends StatelessWidget {
     },
   );
 
-  static const _next = ExcludeSemantics(
-    child: Icon(Icons.chevron_right, size: _arrow, color: Color(0xFF8A9BB0)),
-  );
-
-  // Tajawal's letters stand above the middle of their line.
-  static Widget _text(String text, TextStyle style) => Padding(
-    padding: const EdgeInsets.only(top: 3),
+  static final _next = ExcludeSemantics(
     child: Builder(
-      builder: (context) => RichText(
-        text: TextSpan(text: text, style: style),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      builder: (context) => Icon(Icons.chevron_right_rounded, size: _arrow, color: Glass.of(context).faint),
     ),
   );
 
-  Widget _link(String text, String label, VoidCallback onTap, {IconData? icon}) => Semantics(
+  static Widget _text(String text, TextStyle style) => Builder(
+    builder: (context) => RichText(
+      text: TextSpan(text: text, style: style),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  Widget _link(Glass glass, String text, String label, VoidCallback onTap, {IconData? icon}) => Semantics(
     button: true,
     label: label,
     excludeSemantics: true,
@@ -275,9 +272,9 @@ class PathLine extends StatelessWidget {
             if (icon != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 4),
-                child: Icon(icon, size: 14, color: const Color(0xFF006F79)),
+                child: Icon(icon, size: 14, color: glass.accent),
               ),
-            _text(text, _step),
+            _text(text, _step(glass)),
           ],
         ),
       ),

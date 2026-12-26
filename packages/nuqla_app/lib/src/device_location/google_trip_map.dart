@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 
 /// Only the already-authorized map presentation crosses the native bridge.
 /// The actual route geometry is not inferred from two endpoints.
@@ -37,9 +38,11 @@ final class TripMapFrame {
   };
 }
 
-Widget unavailableTripMap(String message)=>ColoredBox(color:const Color(0xFFE8EDF0),
-  child:Center(child:Text(message,textDirection:TextDirection.rtl,
-    style:const TextStyle(fontFamily:'Tajawal',fontSize:15,color:Color(0xFF607586)))));
+Widget unavailableTripMap(String message)=>Builder(builder:(context){
+  final glass=Glass.of(context);
+  return ColoredBox(color:glass.map.land,child:Center(child:Text(message,
+    textDirection:TextDirection.rtl,style:glass.words(14.5,color:glass.quiet))));
+});
 
 /// Reuse the platform view while the same current trip's route updates.
 /// Native independently expires every frame, including when Dart stalls.

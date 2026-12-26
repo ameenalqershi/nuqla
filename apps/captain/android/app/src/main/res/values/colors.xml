@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What stands behind every screen of this app, so that it does not open with a flash of white or black. -->
+    <color name="nuqla_ground">#08191F</color>
+</resources>

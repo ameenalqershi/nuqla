@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/app_clock.dart';
 import '../../shared/yemen_time.dart';
-import '../../shared/live_list.dart';
 import '../audit_log_controller.dart';
-
-const _ink = listInk, _muted = listMuted, _teal = listTeal, _dark = listDark;
 
 /// The period in words, with its days when they were chosen.
 String auditPeriodText(AuditQuery q) => q.period != AuditPeriod.range || q.from == null || q.to == null
@@ -18,7 +16,6 @@ Future<AuditQuery?> chooseAuditFilter(BuildContext context, AuditQuery current) 
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  backgroundColor: Colors.white,
   builder: (_) => _AuditFilterSheet(current),
 );
 
@@ -31,6 +28,7 @@ class _AuditFilterSheet extends StatefulWidget {
 
 class _AuditFilterSheetState extends State<_AuditFilterSheet> {
   late var _q = widget.current;
+  Glass get _glass => Glass.of(context);
 
   Future<void> _range() async {
     final today = yemenTime(appClock.now());
@@ -49,19 +47,16 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
 
   Widget _chip(String label, bool on, VoidCallback tap, String key) => FilterChip(
     key: ValueKey(key),
-    label: Text(label, style: listStyle(13, FontWeight.w700, on ? Colors.white : _ink)),
+    label: Text(label, style: _glass.words(13, strong: true, color: on ? _glass.onAccent : _glass.ink)),
     selected: on,
     showCheckmark: false,
-    selectedColor: _teal,
-    backgroundColor: const Color(0xFFF4F8FA),
-    side: BorderSide(color: on ? _teal : const Color(0xFFE0E9ED)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    side: BorderSide(color: on ? _glass.accent : _glass.line),
     onSelected: (_) => tap(),
   );
 
   Widget _heading(String text) => Padding(
     padding: const EdgeInsets.only(top: 14, bottom: 8),
-    child: Text(text, style: listStyle(15, FontWeight.w700, _ink)),
+    child: Text(text, style: _glass.words(14.5, strong: true)),
   );
 
   @override
@@ -73,7 +68,7 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('تصفية السجل', style: listStyle(20, FontWeight.w700, _ink)),
+            Text('تصفية السجل', style: _glass.title(18)),
             _heading('نوع العملية'),
             Wrap(
               spacing: 8,
@@ -109,13 +104,9 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('audit-filter-apply'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _teal,
-                      minimumSize: const Size(0, 52),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
                     onPressed: () => Navigator.pop(context, _q),
-                    child: Text('عرض النتائج', style: listStyle(16, FontWeight.w700, Colors.white)),
+                    child: const Text('عرض النتائج'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -123,7 +114,10 @@ class _AuditFilterSheetState extends State<_AuditFilterSheet> {
                   key: const ValueKey('audit-filter-reset'),
                   onPressed: _q.narrowed ? () => setState(() => _q = _q.cleared) : null,
                   style: TextButton.styleFrom(minimumSize: const Size(0, 52)),
-                  child: Text('مسح الكل', style: listStyle(15, FontWeight.w700, _q.narrowed ? _dark : _muted)),
+                  child: Text(
+                    'مسح الكل',
+                    style: _glass.words(14.5, strong: true, color: _q.narrowed ? _glass.accent : _glass.faint),
+                  ),
                 ),
               ],
             ),
