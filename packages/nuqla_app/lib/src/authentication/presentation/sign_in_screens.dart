@@ -7,6 +7,7 @@ import '../../shared/person_details.dart';
 import '../../shared/phone_number.dart';
 import '../../shell/screen_feature.dart';
 import '../../shell/screen_shell.dart';
+import '../../support/presentation/support_call.dart';
 import 'sign_in_extras.dart';
 import 'staff_activation_dialog.dart';
 
@@ -15,11 +16,14 @@ import 'staff_activation_dialog.dart';
 /// While nobody is signed in this feature answers every press, so no other
 /// feature ever runs without a session.
 final class SignInScreens extends ScreenFeature {
-  SignInScreens(this.shell, this.api, {this.registersCaptains = false});
+  SignInScreens(this.shell, this.api, {this.registersCaptains = false, this.dial});
 
   final ScreenShell shell;
   final NuqlaClient api;
   final bool registersCaptains;
+  final Future<bool> Function(String)? dial;
+
+  static final _supportNumber = RegExp(r'\+[0-9]{7,15}');
 
   /// Staff gave their email and password, and the authenticator is asked for as well.
   bool _asksCode = false;
@@ -328,6 +332,18 @@ final class SignInScreens extends ScreenFeature {
     if (shell.auth.codeRejected) shell.fields.forget('otp');
     // Screen 49 is about the code. A stopped account or a lost connection is told as it is.
     if (shell.role == 'rider' && shell.auth.codeRejected) return shell.go(c, 49);
+    // A stopped account cannot open the support screens: the number the server gives stays until it is closed.
+    if (_supportNumber.firstMatch(shell.auth.error ?? '')?[0] case final phone?) {
+      return offerSupportCall(
+        c,
+        shell,
+        title: 'حسابك موقوف',
+        reason: 'لمعرفة السبب أو إعادة تفعيل حسابك، تواصل مع الدعم على هذا الرقم:',
+        contact: phone,
+        phone: phone,
+        dial: dial,
+      );
+    }
     _ask(c, 'otp', shell.auth.error ?? 'رمز غير صحيح');
   }
 

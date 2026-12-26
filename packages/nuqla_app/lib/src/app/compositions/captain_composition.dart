@@ -175,7 +175,7 @@ final class CaptainComposition extends AppComposition {
           },
           'captain-demand-map-10': () => zonesScene(zones?.demand?.zones, self: shift.gps?.measured),
         }),
-      SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration),
+      SignInScreens(shell, d.api, registersCaptains: d.enableCaptainRegistration, dial: d.dial),
       if (d.enablePayments) CaptainPaymentScreens(shell, shell.watch(CaptainMoney(auth, client))),
       if (d.enableSettlements) CaptainSettlementScreens(shell, shell.watch(SettlementDesk(auth, client))),
       if (d.enablePromotions) CaptainGoalScreens(shell, shell.watch(PromotionDesk(auth, client))),

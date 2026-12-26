@@ -1,11 +1,14 @@
+using Nuqla.Application.Administration;
 using Nuqla.Application.Common;
+using Nuqla.Application.Support;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Identity;
 using System.Text.RegularExpressions;
 namespace Nuqla.Application.Identity;
 
 public sealed class OtpService(IIdentityRepository repository, ISecretService secrets, IOtpSender sender,
-    SessionService sessions, IUnitOfWork work, TimeProvider clock)
+    SessionService sessions, IUnitOfWork work, TimeProvider clock,
+    IServiceSettings? settings = null, SupportInformationOptions? support = null)
 {
     public async Task<OtpChallenge> RequestAsync(OtpRequest request, CancellationToken ct)
     {
@@ -47,11 +50,19 @@ public sealed class OtpService(IIdentityRepository repository, ISecretService se
         if (account.Status != "active")
         {
             await tx.CommitAsync(ct);
-            throw account.Status == "suspended" ? new AppFault(403, "forbidden", "حسابك موقوف. تواصل مع الدعم") : AppFault.Forbidden();
+            throw account.Status == "suspended" ? await SuspendedAsync(ct) : AppFault.Forbidden();
         }
         var result = sessions.Create(account);
         await tx.CommitAsync(ct);
         return result;
+    }
+    /// Whoever is refused here cannot open the support screens, so the refusal itself carries the number.
+    /// The code has already proved that they own the account.
+    private async Task<AppFault> SuspendedAsync(CancellationToken ct)
+    {
+        var phone = await settings.PhoneAsync(support?.Phone, ct);
+        return new(403, "forbidden", phone is null ? "حسابك موقوف. تواصل مع الدعم"
+            : $"حسابك موقوف. تواصل مع الدعم على الرقم \u2066{phone}\u2069");
     }
     private static AppFault Invalid() => new(400, "verification_invalid", "رمز التحقق غير صحيح أو انتهت صلاحيته");
 }

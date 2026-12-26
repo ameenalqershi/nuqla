@@ -12,6 +12,7 @@ import '../../shared/list_filter.dart';
 import '../support_desk.dart';
 import '../ticket_conversation.dart';
 import 'message_editor.dart';
+import 'support_call.dart';
 
 /// What the support screens of the three apps share: one open ticket, one
 /// draft with its choices, and the conversation.
@@ -128,24 +129,7 @@ abstract class SupportScreens extends ScreenFeature {
       shell.notice(c, 'رقم الدعم غير متاح الآن. افتح تذكرة وسنرد عليك.');
       return;
     }
-    final dial = this.dial,
-        call = await showDialog<bool>(
-          context: c,
-          builder: (d) => AlertDialog(
-            title: const Text('الاتصال بالدعم'),
-            content: SelectableText(text, textDirection: TextDirection.ltr),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('إغلاق')),
-              if (phone != null && this.dial != null)
-                FilledButton(
-                  key: const ValueKey('support-call'),
-                  onPressed: () => Navigator.pop(d, true),
-                  child: const Text('اتصال'),
-                ),
-            ],
-          ),
-        );
-    if (call == true && !await dial!(phone!) && shell.here(c)) shell.notice(c, 'تعذر فتح الاتصال. اطلب الرقم $phone');
+    await offerSupportCall(c, shell, contact: text, phone: phone, dial: dial);
   }
 
   Future<void> _write(BuildContext c) async {
