@@ -687,7 +687,17 @@ class _ScreenViewState extends State<_ScreenView> with RouteAware {
   ));
 
   /// A live page stands on the coloured glass backdrop; preview keeps the page as it was drawn.
-  Widget _behind(Widget page) => widget.runtime == null ? page : GlassBackdrop(child: page);
+  Widget _behind(Widget page) => widget.runtime == null
+      ? page
+      : widget.role == 'rider' && screen.number == 1
+      // The welcome is all accent, also beside the page on a short phone.
+      ? Builder(
+          builder: (context) => DecoratedBox(
+            decoration: BoxDecoration(gradient: Glass.of(context).hero),
+            child: page,
+          ),
+        )
+      : GlassBackdrop(child: page);
 }
 
 /// Screens whose top is dark, where the phone's clock has to be light.
