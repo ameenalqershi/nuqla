@@ -803,6 +803,44 @@
         "apps/captain/test/sign_in_flow_test.dart"
       ],
       "claimedAt": "2026-12-26T15:02:07.314Z"
+    },
+    {
+      "issue": 155,
+      "agent": "nuqla-claude-premium-glass-20261227",
+      "paths": [
+        "AGENTS.md",
+        "apps/captain/android/app/src/main/res/drawable-v21/launch_background.xml",
+        "apps/captain/android/app/src/main/res/drawable/launch_background.xml",
+        "apps/captain/android/app/src/main/res/values-night/styles.xml",
+        "apps/captain/android/app/src/main/res/values/colors.xml",
+        "apps/captain/android/app/src/main/res/values/styles.xml",
+        "apps/control/android/app/src/main/res/drawable-v21/launch_background.xml",
+        "apps/control/android/app/src/main/res/drawable/launch_background.xml",
+        "apps/control/android/app/src/main/res/values-night/styles.xml",
+        "apps/control/android/app/src/main/res/values/colors.xml",
+        "apps/control/android/app/src/main/res/values/styles.xml",
+        "apps/control/test/navigation_test.dart",
+        "apps/rider/android/app/src/main/res/drawable-v21/launch_background.xml",
+        "apps/rider/android/app/src/main/res/drawable/launch_background.xml",
+        "apps/rider/android/app/src/main/res/values-night/styles.xml",
+        "apps/rider/android/app/src/main/res/values/colors.xml",
+        "apps/rider/android/app/src/main/res/values/styles.xml",
+        "packages/nuqla_app/android_maps/com/nuqla/maps/GlassMap.kt",
+        "packages/nuqla_app/android_maps/com/nuqla/maps/PickupMapFactory.kt",
+        "packages/nuqla_app/android_maps/com/nuqla/maps/TripMapFactory.kt",
+        "packages/nuqla_app/lib/src/device_location/google_trip_map.dart",
+        "packages/nuqla_app/lib/src/shared/live_list.dart",
+        "packages/nuqla_core/fonts/Alexandria-Bold.ttf",
+        "packages/nuqla_core/fonts/Alexandria-OFL.txt",
+        "packages/nuqla_core/fonts/Alexandria-SemiBold.ttf",
+        "packages/nuqla_core/fonts/NuqlaText-Medium.ttf",
+        "packages/nuqla_core/fonts/NuqlaText-OFL.txt",
+        "packages/nuqla_core/fonts/NuqlaText-SemiBold.ttf",
+        "packages/nuqla_core/pubspec.yaml",
+        "packages/nuqla_live_tests/test/screen_finish_test.dart",
+        "packages/nuqla_live_tests/test/support/live.dart"
+      ],
+      "claimedAt": "2026-12-26T22:20:42.591Z"
     }
   ]
 }
