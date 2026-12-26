@@ -8,3 +8,20 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+flutter:
+  uses-material-design: true
+  fonts:
+    # Titles, amounts and buttons.
+    - family: Alexandria
+      fonts:
+        - asset: fonts/Alexandria-SemiBold.ttf
+          weight: 600
+        - asset: fonts/Alexandria-Bold.ttf
+          weight: 700
+    # Everything that is read: a small copy of IBM Plex Sans Arabic, under a name of its own as its licence asks.
+    - family: NuqlaText
+      fonts:
+        - asset: fonts/NuqlaText-Medium.ttf
+          weight: 500
+        - asset: fonts/NuqlaText-SemiBold.ttf
+          weight: 600

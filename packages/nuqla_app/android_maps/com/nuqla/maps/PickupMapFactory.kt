@@ -38,7 +38,8 @@ class PickupMapFactory(private val activity: FlutterActivity, private val messen
 
 private class PickupMapView(private val activity: FlutterActivity, messenger: BinaryMessenger,
     viewId: Int, args: Any?) : PlatformView, DefaultLifecycleObserver {
-    private val root = FrameLayout(activity).apply { setBackgroundColor(0xFFE8EDF0.toInt()) }
+    private val look = GlassMap(activity)
+    private val root = FrameLayout(activity).apply { setBackgroundColor(look.ground) }
     private val channel = MethodChannel(messenger,"nuqla/pickup-map/$viewId")
     private val handler = Handler(Looper.getMainLooper())
     private var native: MapView? = null
@@ -94,6 +95,7 @@ private class PickupMapView(private val activity: FlutterActivity, messenger: Bi
             view.getMapAsync { google ->
                 if(disposed||native!==view)return@getMapAsync
                 map=google
+                look.dress(google)
                 val density=activity.resources.displayMetrics.density
                 google.setPadding(0,(190*density).toInt(),0,(150*density).toInt())
                 google.uiSettings.isMapToolbarEnabled=false
@@ -140,7 +142,7 @@ private class PickupMapView(private val activity: FlutterActivity, messenger: Bi
     private fun message(text: String){
         root.removeAllViews()
         root.addView(TextView(activity).apply {
-            this.text=text;textSize=14f;setTextColor(0xFF607586.toInt())
+            this.text=text;textSize=14f;setTextColor(look.words)
             gravity=Gravity.CENTER;textDirection=View.TEXT_DIRECTION_RTL
         },FrameLayout.LayoutParams(-1,-1))
     }

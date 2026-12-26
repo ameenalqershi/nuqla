@@ -71,18 +71,108 @@ void main() {
     });
   }
 
-  test('only flat raised surfaces get a shadow', () {
-    BoxDecoration box(Color color, {List<BoxShadow>? shadow}) =>
-        BoxDecoration(color: color, borderRadius: BorderRadius.circular(16), boxShadow: shadow);
-    const card = Size(350, 65);
-    expect(shadowFor(box(Colors.white), card)!.color, const Color(0x140A263D));
-    expect(shadowFor(box(Colors.white), const Size(390, 339))!.offset.dy, lessThan(0), reason: 'a sheet rises upward');
-    expect(shadowFor(box(const Color(0xFF00B59E)), const Size(350, 56)), isNotNull);
-    expect(shadowFor(box(const Color(0xFF00B59E)), const Size(34, 80)), isNull, reason: 'a chart bar');
-    expect(shadowFor(box(Colors.white, shadow: const [BoxShadow()]), card), isNull, reason: 'the design has its own');
-    expect(shadowFor(box(Colors.white.withValues(alpha: 0)), card), isNull);
-    expect(shadowFor(box(const Color(0xFFF4F8FA)), size), isNull, reason: 'the page itself');
-    expect(shadowFor(const BoxDecoration(color: Colors.white), card), isNull);
+  test('every colour of letters can be read on every ground of its app', () {
+    double light(Color c) => c.computeLuminance();
+    double contrast(Color a, Color b) {
+      final (one, two) = (light(Color.alphaBlend(a, b)), light(b));
+      return (one > two ? one + .05 : two + .05) / (one > two ? two + .05 : one + .05);
+    }
+
+    for (final role in apps.keys) {
+      final glass = Glass.forRole(role);
+      for (final (name, letters) in [('ink', glass.ink), ('quiet', glass.quiet), ('accent', glass.accent)]) {
+        expect(contrast(letters, glass.solid), greaterThan(4.5), reason: '$role $name');
+        expect(contrast(letters, glass.map.land), greaterThan(4.5), reason: '$role $name on the map');
+      }
+      for (final (name, letters) in [('warn', glass.warn), ('bad', glass.bad)]) {
+        expect(contrast(letters, glass.solid), greaterThan(4.5), reason: '$role $name');
+      }
+      for (final colour in [...glass.glow.colors, ...glass.hero.colors]) {
+        expect(contrast(glass.onAccent, colour), greaterThan(4.5), reason: '$role main button $colour');
+      }
+    }
+  });
+
+  testWidgets('what changes after the screen was drawn is drawn again', (tester) async {
+    await tester.runAsync(loadFonts);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final key = GlobalKey(), words = ValueNotifier('1'), map = ValueNotifier(Colors.black);
+    Widget word(double left, Color color) => Positioned(
+      left: left,
+      top: 12,
+      child: SizedBox(
+        width: 200,
+        height: 24,
+        child: ValueListenableBuilder(
+          valueListenable: words,
+          builder: (_, now, _) => Text(
+            now,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(fontFamily: 'Tajawal', fontSize: 18, color: color),
+          ),
+        ),
+      ),
+    );
+    Widget surface(double top, Color color) => Positioned(
+      left: 20,
+      top: top,
+      child: Container(
+        width: 350,
+        height: 56,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        child: Stack(children: [word(75, color == Colors.white ? Colors.black : Colors.white)]),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: ScreenFinish(
+            role: 'rider',
+            screen: 3,
+            child: Container(
+              width: 390,
+              height: 844,
+              decoration: BoxDecoration(color: const Color(0xFFF4F8FA), borderRadius: BorderRadius.circular(30)),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: AsDrawn(
+                      child: ValueListenableBuilder(
+                        valueListenable: map,
+                        builder: (_, now, _) => Container(width: 390, height: 200, color: now),
+                      ),
+                    ),
+                  ),
+                  surface(300, const Color(0xFF00B59E)),
+                  surface(400, Colors.white),
+                  Positioned(left: 0, top: 500, child: SizedBox(width: 390, height: 50, child: Stack(children: [word(75, Colors.black)]))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<ByteData> now() async => (await tester.runAsync(() async {
+      final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      return bytes!;
+    }))!;
+    final before = await now();
+    words.value = '88888888';
+    await tester.pump();
+    final after = await now();
+    for (final top in [300.0, 400.0, 500.0]) {
+      expect(same(before, after, Rect.fromLTWH(20, top, 350, 50)), isFalse, reason: '$top');
+    }
+    map.value = Colors.red;
+    await tester.pump();
+    expect((await now()).getUint32((100 * 390 + 100) * 4), isNot(0x000000FF));
   });
 
   testWidgets('a press is seen under the finger and does what it did', (tester) async {
@@ -235,7 +325,7 @@ void main() {
       final opens = await page(tester, [...page0, row('رحلة')], touchable: [card]);
       expect(pixel(opens, 44, 331), 0x000000FF);
       final informs = await page(tester, [...page0, row('رحلة')], touchable: []);
-      expect(pixel(informs, 44, 331), 0xFFFFFFFF);
+            expect(pixel(informs, 44, 331) & 0xFF, lessThan(200), reason: 'only clear glass is there');
     });
 
     testWidgets('each row keeps its own icon when another row is empty or only tells something', (tester) async {
@@ -266,11 +356,23 @@ void main() {
         await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons)))).load();
       });
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      // Where the letters and lines of an icon are; the glass under them shines a little differently in each card.
+      bool alike(ByteData a, ByteData b, Rect area) {
+        bool drawn(ByteData image, int x, int y) => (pixel(image, x, y) >> 24) < 120;
+        var others = 0;
+        for (var y = area.top.round(); y < area.bottom; y++) {
+          for (var x = area.left.round(); x < area.right; x++) {
+            if (drawn(a, x, y) != drawn(b, x, y)) others++;
+          }
+        }
+        return others < 12;
+      }
+
       final full = await three('حسابي', '•');
-      expect(same(full, await three('', ''), tile(196)), isTrue, reason: 'the second row keeps its icon');
+      expect(alike(full, await three('', ''), tile(196)), isTrue, reason: 'the second row keeps its icon');
       final message = await three('تعذر التحميل', '');
-      expect(same(full, message, tile(196)), isTrue);
-      expect(same(full, message, tile(120)), isFalse, reason: 'a message has an icon of its own');
+      expect(alike(full, message, tile(196)), isTrue);
+      expect(alike(full, message, tile(120)), isFalse, reason: 'a message has an icon of its own');
       expect(same(message, await three('', ''), tile(120)), isFalse);
       expect(same(full, await three('حسابي', '•', const Color(0xFFD64545)), tile(196)), isFalse, reason: 'a status');
     });

@@ -427,6 +427,10 @@ Future<void> loadFonts() async {
       ByteData.sublistView(await File('../../apps/rider/assets/fonts/$name.ttf').readAsBytes());
   await (FontLoader('Tajawal')..addFont(file('Tajawal-Medium'))..addFont(file('Tajawal-Bold'))).load();
   await (FontLoader('NuqlaSymbols')..addFont(file('NuqlaSymbols'))).load();
+  Future<ByteData> own(String name) async =>
+      ByteData.sublistView(await File('../nuqla_core/fonts/$name.ttf').readAsBytes());
+  await (FontLoader(Glass.text)..addFont(own('NuqlaText-Medium'))..addFont(own('NuqlaText-SemiBold'))).load();
+  await (FontLoader(Glass.display)..addFont(own('Alexandria-SemiBold'))..addFont(own('Alexandria-Bold'))).load();
 }
 
 /// What a person does with a phone, waiting for the server as a person would.

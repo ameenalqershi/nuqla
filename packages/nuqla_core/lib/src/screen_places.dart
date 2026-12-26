@@ -18,7 +18,10 @@ class ScreenPlace {
   final bool drawn;
 
   bool holds(Rect rect) =>
-      rect.left >= from.left - .5 && rect.top >= from.top - .5 && rect.right <= from.right + .5 && rect.bottom <= from.bottom + .5;
+      rect.left >= from.left - .5 &&
+      rect.top >= from.top - .5 &&
+      rect.right <= from.right + .5 &&
+      rect.bottom <= from.bottom + .5;
   bool isFor(Rect rect) => holds(rect) && (rect.width - from.width).abs() < 1 && (rect.height - from.height).abs() < 1;
 
   /// True when the control is drawn anew rather than only moved.

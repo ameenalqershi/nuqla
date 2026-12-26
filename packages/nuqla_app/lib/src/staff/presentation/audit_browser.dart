@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shell/row_icons.dart';
 import '../audit_log_controller.dart';
 import '../../shared/live_list.dart';
@@ -94,8 +95,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
-    child: ColoredBox(
-      color: listPage,
+    child: Covers(
       child: ListenableBuilder(
         listenable: audit,
         builder: (context, _) => Column(
@@ -108,6 +108,8 @@ class _AuditBrowserState extends State<AuditBrowser> {
       ),
     ),
   );
+
+  Glass get _glass => Glass.of(context);
 
   Widget _bar() => SizedBox(
     height: 52,
@@ -134,16 +136,16 @@ class _AuditBrowserState extends State<AuditBrowser> {
           label: audit.query.narrowed ? 'تصفية السجل، ${audit.query.count} مفعلة' : 'تصفية السجل',
           child: InkWell(
             key: const ValueKey('audit-filter'),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(17),
             onTap: _filter,
             child: Container(
               width: 52,
               height: 52,
-              decoration: listCard(14),
+              decoration: GlassBox(_glass, kind: GlassKind.field, radius: 17),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  const Icon(Icons.tune, color: listDark, size: 22),
+                  Icon(Icons.tune_rounded, color: _glass.accent, size: 22),
                   if (audit.query.narrowed)
                     Positioned(
                       top: 7,
@@ -152,8 +154,11 @@ class _AuditBrowserState extends State<AuditBrowser> {
                         width: 17,
                         height: 17,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: listTeal, shape: BoxShape.circle),
-                        child: Text('${audit.query.count}', style: listStyle(11, FontWeight.w700, Colors.white)),
+                        decoration: BoxDecoration(color: _glass.accent, shape: BoxShape.circle),
+                        child: Text(
+                          '${audit.query.count}',
+                          style: _glass.words(11, strong: true, color: _glass.onAccent),
+                        ),
                       ),
                     ),
                 ],
@@ -181,7 +186,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
               key: const ValueKey('audit-summary'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: listStyle(12, FontWeight.w500, listMuted),
+              style: _glass.words(12.5, color: _glass.quiet),
             ),
           ),
           TextButton(
@@ -191,7 +196,7 @@ class _AuditBrowserState extends State<AuditBrowser> {
               minimumSize: const Size(0, 28),
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-            child: Text('مسح التصفية', style: listStyle(12, FontWeight.w700, listDark)),
+            child: Text('مسح التصفية', style: _glass.words(12.5, strong: true, color: _glass.accent)),
           ),
         ],
       ),
@@ -201,7 +206,6 @@ class _AuditBrowserState extends State<AuditBrowser> {
   Widget _list() {
     final rows = audit.rows;
     return RefreshIndicator(
-      color: listTeal,
       onRefresh: () => audit.load(),
       child: ListView.builder(
         key: const ValueKey('audit-list'),

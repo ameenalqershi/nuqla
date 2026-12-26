@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/copy_text.dart';
 import '../captain_text.dart';
 import '../document_review_controller.dart';
@@ -21,7 +22,7 @@ class DocumentViewer extends StatefulWidget {
 }
 
 class _DocumentViewerState extends State<DocumentViewer> {
-  static const _ink = Color(0xFF071A38), _teal = Color(0xFF006E75);
+  Glass get _glass => Glass.of(context);
   late int _index = widget.first;
   late Future<Uint8List?> _file = _read();
 
@@ -61,37 +62,40 @@ class _DocumentViewerState extends State<DocumentViewer> {
       final loading = file.connectionState != ConnectionState.done, many = widget.documents.length > 1;
       return Directionality(
         textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: const Color(0xFFF4F8FA),
-          appBar: AppBar(
-            backgroundColor: _teal,
-            foregroundColor: Colors.white,
-            automaticallyImplyLeading: false,
-            title: Text(widget.kinds[_document.kind] ?? _document.kind),
-            actions: [
-              if (many)
-                Center(
-                  child: Text('${_index + 1} من ${widget.documents.length}', style: const TextStyle(color: Colors.white)),
+        child: GlassBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              title: Text(widget.kinds[_document.kind] ?? _document.kind),
+              actions: [
+                if (many)
+                  Center(
+                    child: Text(
+                      '${_index + 1} من ${widget.documents.length}',
+                      style: _glass.words(13.5, color: _glass.quiet),
+                    ),
+                  ),
+                const SizedBox(width: 16),
+              ],
+            ),
+            body: Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: loading
+                        ? const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [CircularProgressIndicator(), SizedBox(height: 16), Text('جارٍ فتح الوثيقة')],
+                          )
+                        : file.data == null
+                        ? _failed()
+                        : _image(file.data!),
+                  ),
                 ),
-              const SizedBox(width: 16),
-            ],
-          ),
-          body: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: loading
-                      ? const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [CircularProgressIndicator(), SizedBox(height: 16), Text('جارٍ فتح الوثيقة')],
-                        )
-                      : file.data == null
-                      ? _failed()
-                      : _image(file.data!),
-                ),
-              ),
-              _details(loading: loading),
-            ],
+                _details(loading: loading),
+              ],
+            ),
           ),
         ),
       );
@@ -119,7 +123,7 @@ class _DocumentViewerState extends State<DocumentViewer> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.broken_image_outlined, size: 48, color: _teal),
+        Icon(Icons.broken_image_outlined, size: 48, color: _glass.accent),
         const SizedBox(height: 12),
         Text(
           _document.file == null ? 'لا يوجد ملف محفوظ لهذه الوثيقة' : widget.review.error ?? 'الملف غير متاح',
@@ -134,8 +138,11 @@ class _DocumentViewerState extends State<DocumentViewer> {
   );
 
   Widget _details({required bool loading}) => Material(
-    color: Colors.white,
-    elevation: 8,
+    color: _glass.solid,
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+      side: BorderSide(color: _glass.edge),
+    ),
     child: SafeArea(
       top: false,
       child: Padding(
@@ -151,18 +158,18 @@ class _DocumentViewerState extends State<DocumentViewer> {
                   children: [
                     SizedBox(
                       width: 116,
-                      child: Text(name, style: const TextStyle(color: Color(0xFF5B6B80))),
+                      child: Text(name, style: _glass.words(13.5, color: _glass.quiet)),
                     ),
-                    Expanded(
-                      child: Text(
-                        value,
-                        style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
-                      ),
-                    ),
+                    Expanded(child: Text(value, style: _glass.words(14, strong: true))),
                     if (name == 'الرقم الوطني')
                       InkWell(
                         onTap: () => copyText(value),
-                        child: const Icon(Icons.copy_outlined, size: 20, color: _teal, semanticLabel: 'نسخ الرقم الوطني'),
+                        child: Icon(
+                          Icons.copy_outlined,
+                          size: 20,
+                          color: _glass.accent,
+                          semanticLabel: 'نسخ الرقم الوطني',
+                        ),
                       ),
                   ],
                 ),

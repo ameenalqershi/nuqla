@@ -42,7 +42,8 @@ private data class RouteFrame(val points: List<LatLng>, val captain: LatLng,
 
 private class TripMapView(private val activity: FlutterActivity, messenger: BinaryMessenger,
     viewId: Int, args: Any?) : PlatformView, DefaultLifecycleObserver {
-    private val root = FrameLayout(activity).apply { setBackgroundColor(0xFFE8EDF0.toInt()) }
+    private val look = GlassMap(activity)
+    private val root = FrameLayout(activity).apply { setBackgroundColor(look.ground) }
     private val handler = Handler(Looper.getMainLooper())
     private val channel = MethodChannel(messenger, "nuqla/trip-map/$viewId")
     private var view: MapView? = null
@@ -112,7 +113,7 @@ private class TripMapView(private val activity: FlutterActivity, messenger: Bina
         root.addView(TextView(activity).apply {
             text = message
             textSize = 14f
-            setTextColor(0xFF607586.toInt())
+            setTextColor(look.words)
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL
         }, FrameLayout.LayoutParams(-1,-1))
@@ -138,6 +139,7 @@ private class TripMapView(private val activity: FlutterActivity, messenger: Bina
                 native.getMapAsync { google ->
                     if (disposed || view !== native) return@getMapAsync
                     map = google
+                    look.dress(google)
                     google.uiSettings.isMapToolbarEnabled = false
                     google.uiSettings.isMyLocationButtonEnabled = false
                     google.uiSettings.isCompassEnabled = false
@@ -162,7 +164,7 @@ private class TripMapView(private val activity: FlutterActivity, messenger: Bina
             google.setPadding(0, (current.top*density).toInt(), 0, (current.bottom*density).toInt())
             google.clear()
             google.addPolyline(PolylineOptions().addAll(current.points)
-                .color(0xFF00B59E.toInt()).width(5f*density))
+                .color(look.route).width(5f*density))
             google.addMarker(MarkerOptions().position(current.captain).title("الكابتن")
                 .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_CYAN)))
             google.addMarker(MarkerOptions().position(current.target).title("الوجهة الحالية")

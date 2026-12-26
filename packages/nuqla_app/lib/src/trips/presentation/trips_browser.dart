@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import '../../shared/list_filter.dart';
 import '../../shared/live_list.dart';
 import '../trip_history_controller.dart';
@@ -95,8 +96,7 @@ class _TripsBrowserState extends State<TripsBrowser> {
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
-    child: ColoredBox(
-      color: listPage,
+    child: Covers(
       child: ListenableBuilder(
         listenable: trips,
         builder: (context, _) => Column(
@@ -132,7 +132,6 @@ class _TripsBrowserState extends State<TripsBrowser> {
   Widget _list() {
     final rows = trips.rows;
     return RefreshIndicator(
-      color: listTeal,
       onRefresh: () => trips.load(trips.filter.copy()),
       child: ListView.builder(
         key: const ValueKey('trips-list'),

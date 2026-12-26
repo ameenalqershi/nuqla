@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart';
 import 'street_data.dart';
 import 'street_painter.dart';
 
@@ -220,13 +221,13 @@ final class _StreetMapState extends State<StreetMap> with TickerProviderStateMix
           child: Padding(
             padding: EdgeInsets.only(bottom: widget.padding.bottom + 18),
             child: DecoratedBox(
-              decoration: BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(12)),
+              decoration: GlassBox(Glass.of(context), kind: GlassKind.pane, radius: 13),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 child: Text(
                   widget.note!,
                   textDirection: TextDirection.rtl,
-                  style: const TextStyle(fontFamily: 'Tajawal', fontSize: 12, color: Color(0xFF607586)),
+                  style: Glass.of(context).words(12.3, color: Glass.of(context).quiet),
                 ),
               ),
             ),
@@ -242,7 +243,7 @@ final class _StreetMapState extends State<StreetMap> with TickerProviderStateMix
         if (!_byHand) _from = _to = null;
       }
       if (data == null || _size.isEmpty || widget.scene.points.isEmpty) {
-        return const ColoredBox(color: StreetPainter.land, child: SizedBox.expand());
+        return ColoredBox(color: Glass.of(context).map.land, child: const SizedBox.expand());
       }
       return Listener(
         onPointerSignal: (event) {
@@ -262,9 +263,7 @@ final class _StreetMapState extends State<StreetMap> with TickerProviderStateMix
             if (!_moved) _hold();
             _moved = true;
             final scale = (_startScale * d.scale).clamp(_farthest, _nearest);
-            setState(
-              () => _to = MapView(_startFocus - (d.localFocalPoint - _size.center(Offset.zero)) / scale, scale),
-            );
+            setState(() => _to = MapView(_startFocus - (d.localFocalPoint - _size.center(Offset.zero)) / scale, scale));
           },
           end: () {
             if (_moved) _release();
@@ -274,6 +273,7 @@ final class _StreetMapState extends State<StreetMap> with TickerProviderStateMix
             child: CustomPaint(
               size: Size.infinite,
               painter: StreetPainter(
+                glass: Glass.of(context),
                 data: data,
                 scene: widget.scene,
                 view: _view,
