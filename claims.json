@@ -803,6 +803,15 @@
         "apps/captain/test/sign_in_flow_test.dart"
       ],
       "claimedAt": "2026-12-26T15:02:07.314Z"
+    },
+    {
+      "issue": 157,
+      "agent": "nuqla-claude-apps-together-20261229",
+      "paths": [
+        "packages/nuqla_app/lib/src/network/last_answers.dart",
+        "packages/nuqla_core/pubspec.lock"
+      ],
+      "claimedAt": "2026-12-28T23:00:22.064Z"
     }
   ]
 }
