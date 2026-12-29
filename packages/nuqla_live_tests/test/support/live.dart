@@ -151,7 +151,7 @@ final class _Network extends http.BaseClient {
     }
     // The apps are given the public HTTPS address, as when they are released; here it leads to the test server.
     if (url.origin != _public.origin) throw StateError('Unexpected address: ${url.host}');
-    if (phone.offline) throw http.ClientException('No network', url);
+    if (phone.offline || phone._closed) throw http.ClientException('No network', url);
     if (phone.hearsNothingOf case final part? when request.method == 'GET' && url.path.contains(part)) {
       throw http.ClientException('The read was lost', url);
     }
@@ -257,6 +257,7 @@ final class Phone {
 
   /// The app that was closed to open this one.
   final Phone? _before;
+  bool _closed = false;
   final String role;
   final Set<String> switchedOn;
   final GlobalKey _key;
@@ -511,6 +512,10 @@ extension Hands on WidgetTester {
     for (var calm = 0; closing.isNotEmpty && calm < 2;) {
       await pump(const Duration(milliseconds: 30));
       calm = closing.any((p) => p.waiting) ? 0 : calm + 1;
+    }
+    // What it was about to ask never leaves it, although its last page is still being taken away.
+    for (final p in closing) {
+      p._closed = true;
     }
     await binding.setSurfaceSize(Size(390.0 * phones.length, 844));
     await pumpWidget(Directionality(
