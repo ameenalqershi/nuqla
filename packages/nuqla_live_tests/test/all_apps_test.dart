@@ -329,9 +329,9 @@ void main() {
     await tester.seeScreen(control, 48);
     await tester.touch(control, 'control-48-fig-32:2890');
     await tester.seeScreen(control, 55);
-    await tester.touch(captain, 'captain-21-fig-19:2120');
-    await tester.until(() => captain.seen.any((e) => e.status == 401 || e.status == 403), 'the refusal', on: captain);
-    expect(captain.screen(1).evaluate(), isEmpty);
+    // The captain presses nothing: the open app notices, goes back to its door and says so.
+    await tester.seeScreen(captain, 44);
+    await tester.see(captain, captain.containing('انتهت جلستك'));
   }, skip: skip != null, timeout: long);
 
   testWidgets('a rider deletes the account with the code that was sent', (tester) async {

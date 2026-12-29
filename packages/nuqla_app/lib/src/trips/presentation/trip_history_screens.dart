@@ -146,6 +146,9 @@ final class TripHistoryScreens extends ScreenFeature {
       : null;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == _list && _history?.atTop == true ? _history!.load() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == _list) unawaited(_load(context));
   }

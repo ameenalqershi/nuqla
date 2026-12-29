@@ -41,6 +41,14 @@ final class RiderDirectory extends ChangeNotifier {
     await _read(null);
   }
 
+  /// Nobody moved down the list, so reading it again keeps its place.
+  bool get atTop => canList && !busy && _back.isEmpty;
+
+  /// Reads the customer in front again.
+  Future<void> again() async {
+    if (selected case final shown? when !busy) await open(shown.profile.id);
+  }
+
   bool get hasNext => !busy && _next != null;
   Future<void> next() async {
     final from = _cursor, to = _next;

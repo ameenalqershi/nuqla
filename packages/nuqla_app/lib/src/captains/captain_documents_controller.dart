@@ -41,6 +41,8 @@ final class CaptainDocumentsController extends ChangeNotifier {
   /// Every paper is in and at least one still waits for a decision.
   bool get allSent=>loaded&&kinds.keys.every((k)=>const {'pending','approved'}.contains(documentFor(k)?.status))&&
       kinds.keys.any((k)=>documentFor(k)?.status=='pending');
+  /// Nobody decides until the captain sends another copy.
+  bool get needsNewCopy=>loaded&&kinds.keys.any((k)=>const {'expired','rejected'}.contains(documentFor(k)?.status));
   Document? get current=>_kind==null?null:documentFor(_kind!);
 
   void choose(String kind){

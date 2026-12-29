@@ -20,6 +20,7 @@ using Nuqla.Domain.Fleet;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Pricing;
+using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Identity;
 using Nuqla.Infrastructure.Persistence;
@@ -57,6 +58,7 @@ public sealed class CategoryApprovalHttpTests
             return vehicle;
         }
         var small = Car(4); var large = Car(6); var waiting = Car(6, false);
+        UserAccount[] drivers = [.. new[] { small, large, waiting }.Select(v => new UserAccount(v.CaptainId, IdentityTestHost.Phone(), "captain", clock.Now))];
         try
         {
             await using (var db = Context())
@@ -64,6 +66,7 @@ public sealed class CategoryApprovalHttpTests
                 await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
                 await DatabaseMigrator.MigrateAsync(db);
                 db.AddRange(owner, second, third, reader, category, small, large, waiting);
+                db.AddRange(drivers.AsEnumerable<object>());
                 await StaffProvisioning.EnsureAsync(db, owner, "owner@example.test", OperationAuthorization.AllControlPermissions(), clock.Now, default);
                 await db.SaveChangesAsync();
                 var role = (await db.Set<StaffRoleRecord>().SingleAsync(r => r.Position == 1)).Id;
@@ -171,9 +174,30 @@ public sealed class CategoryApprovalHttpTests
             }
             Assert.Equal((VehicleApproval.Approved, 6L), await Eligible(large));
 
+            // A pause and the return are told to the captains who can work again, and to nobody else.
+            async Task<string[]> Told(RegisteredVehicle vehicle)
+            {
+                await using var db = Context();
+                return [.. await db.Set<RecipientNotice>().Where(n => n.RecipientId == vehicle.CaptainId).OrderBy(n => n.CreatedAt).ThenBy(n => n.Kind)
+                    .Select(n => n.Kind).ToListAsync()];
+            }
+            Assert.Equal(["category.review"], await Told(small));
+            Assert.Equal(["category.review"], await Told(large));
+            clock.Now += TimeSpan.FromMinutes(1);
+            await Ok<Approval>(Send(HttpMethod.Post, request, owner, clean with { Enabled = false }, 4));
+            await Ok<VehicleCategory>(Send(HttpMethod.Put, path, second, clean with { Enabled = false }, 4));
+            Assert.Equal((VehicleApproval.Disabled, 7L), await Eligible(large));
+            clock.Now += TimeSpan.FromMinutes(1);
+            await Ok<Approval>(Send(HttpMethod.Post, request, owner, clean, 5));
+            await Ok<VehicleCategory>(Send(HttpMethod.Put, path, second, clean, 5));
+            Assert.Equal((VehicleApproval.Approved, 8L), await Eligible(large));
+            Assert.Equal(["category.review", "category.paused", "category.resumed"], await Told(large));
+            Assert.Equal(["category.review"], await Told(small));
+            Assert.Empty(await Told(waiting));
+
             // Not while a trip looks for a captain.
             var stricter = wider with { VehicleRequirements = "Air conditioning" };
-            await Ok<Approval>(Send(HttpMethod.Post, request, owner, stricter, 4));
+            await Ok<Approval>(Send(HttpMethod.Post, request, owner, stricter, 6));
             var trip = Guid.NewGuid(); var zone = Guid.NewGuid(); var rider = new UserAccount(Guid.NewGuid(), IdentityTestHost.Phone(), "rider", clock.Now);
             await using (var db = Context())
             {
@@ -188,12 +212,12 @@ public sealed class CategoryApprovalHttpTests
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
             }
-            await Refused(409, Send(HttpMethod.Put, path, second, stricter, 4));
-            Assert.Equal((VehicleApproval.Approved, 6L), await Eligible(large));
+            await Refused(409, Send(HttpMethod.Put, path, second, stricter, 6));
+            Assert.Equal((VehicleApproval.Approved, 8L), await Eligible(large));
             Assert.NotNull((await Read(second)).PendingChange);
             await using (var db = Context())
             {
-                Assert.Equal(["category.propose", "category.propose", "category.propose", "category.propose", "category.update", "category.update", "category.update"],
+                Assert.Equal([.. Enumerable.Repeat("category.propose", 6), .. Enumerable.Repeat("category.update", 5)],
                     (await db.Set<AuditEntry>().Where(a => a.ResourceType == "category").Select(a => a.Action).ToListAsync()).Order(StringComparer.Ordinal));
             }
             await app.StopAsync();

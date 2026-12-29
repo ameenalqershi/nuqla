@@ -540,7 +540,7 @@ public sealed class FleetDutyPersistenceTests
                 Assert.Null(snapshot.LastHeartbeat);
             }
             // A refused start says what is missing, not only that it is not allowed.
-            foreach (var (approved, said) in new[] { (true, "مركبتك موقوفة عن العمل؛ تواصل مع الدعم"),
+            foreach (var (approved, said) in new[] { (true, "فئة مركبتك متوقفة الآن أو تغيرت شروطها؛ سنخبرك عند عودتها، ويمكنك التواصل مع الدعم"),
                 (false, "لم يُعتمد حسابك بعد؛ تبدأ العمل بعد اكتمال مراجعة وثائقك") })
             {
                 authority.Approved = approved;

@@ -24,6 +24,9 @@ final class CaptainSettlementScreens extends ScreenFeature {
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 14 ? desk.loadAll() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen != 14) return;
     _offset = 0;

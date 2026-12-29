@@ -267,6 +267,14 @@ final class ControlTripScreens extends ScreenFeature {
   }
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    3 => trips?.fresh(),
+    // A cancellation being confirmed belongs to the trip exactly as it was read.
+    4 || 40 || 69 when cancellation?.open != true && completion?.busy != true => trips?.refreshSelected(),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 3) unawaited(trips?.load(handoff.takeTrips()));
   }

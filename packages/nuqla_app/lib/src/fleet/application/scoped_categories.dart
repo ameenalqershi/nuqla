@@ -10,6 +10,7 @@ final class ScopedCategories {
     _categories.suspendSession();
     gate.follow((session) {
       _forget();
+      _names = const [];
       // Cancel the old subscription before the completed session is admitted.
       _categories.suspendSession();
       if (session != null) _categories.resumeSession(session);
@@ -23,6 +24,10 @@ final class ScopedCategories {
   int _generation = 0;
   bool _complete = false;
   bool loading = false;
+  List<String?> _names = const [];
+
+  /// What a category is called now; the drawn name while that is not known.
+  String nameAt(int index) => _names.elementAtOrNull(index) ?? const ['اقتصادي', 'تاكسي', 'عائلي'][index];
 
   void _forget() {
     ++_generation;
@@ -59,6 +64,7 @@ final class ScopedCategories {
     } finally {
       if (generation == _generation) {
         loading = false;
+        if (_complete) _names = [for (var i = 0; i < 3; i++) at(i)?.name];
         redraw();
       }
     }

@@ -47,6 +47,9 @@ final class RiderSupportScreens extends SupportScreens {
   }
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 59 && desk.atTop ? desk.fresh() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 59) unawaited(_load(context));
   }

@@ -71,7 +71,7 @@ final class DutyScreens extends ScreenFeature {
             : data == null
             ? 'تعذر التحقق من حالة الكابتن'
             : captainNotApproved(data.status) != null && data.availability != 'online'
-            ? switch (data.status) { 'pending' => 'الحساب قيد المراجعة', 'rejected' => 'الحساب غير معتمد', _ => 'الحساب موقوف' }
+            ? switch (data.status) { 'pending' when _shift.needsNewCopy => 'ارفع نسخة سارية من وثيقتك', 'pending' => 'الحساب قيد المراجعة', 'rejected' => 'الحساب غير معتمد', _ => 'الحساب موقوف' }
             : data.availability == 'online'
             ? 'أنت متصل'
             : data.availability == 'busy'
@@ -100,6 +100,13 @@ final class DutyScreens extends ScreenFeature {
           const ScreenAction('break-minutes', 'المدة', Rect.fromLTWH(20, 126, 350, 75), 47),
           const ScreenAction('break-resume', 'استئناف العمل', Rect.fromLTWH(20, 217, 350, 75), 47),
         ];
+
+  @override
+  Future<void>? refresh(BuildContext context, int screen) {
+    if (!const [1, 21].contains(screen) || _shift.duty == null || _shift.changing) return null;
+    if (_shift.recovery.running || _shift.trackedTrip != null || _shift.unresolved) return null;
+    return _shift.loadDuty(context, screen);
+  }
 
   @override
   void enter(BuildContext context, int screen) {

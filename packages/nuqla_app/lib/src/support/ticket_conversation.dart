@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'support_desk.dart';
@@ -6,7 +7,9 @@ import '../shared/yemen_time.dart';
 /// Every message of the open ticket. Riders also answer from here, because the
 /// original rider design has a ticket list but no detail screen.
 class TicketConversation extends StatefulWidget {
-  const TicketConversation(this.desk,{super.key,this.canReply=false});
+  const TicketConversation(this.desk,{super.key,this.canReply=false,this.refresh});
+  /// How often an answer of the other side is looked for while this is open; null never.
+  final Duration? refresh;
   final SupportDesk desk;
   final bool canReply;
   @override
@@ -15,8 +18,14 @@ class TicketConversation extends StatefulWidget {
 class _TicketConversationState extends State<TicketConversation> {
   final _reply=TextEditingController();
   bool _missing=false;
+  Timer? _timer;
   @override
-  void dispose(){_reply.dispose();super.dispose();}
+  void initState(){
+    super.initState();
+    if(widget.refresh case final every?)_timer=Timer.periodic(every,(_)=>unawaited(widget.desk.again()));
+  }
+  @override
+  void dispose(){_timer?.cancel();_reply.dispose();super.dispose();}
   Future<void> _send(Ticket t)async{
     final body=_reply.text.trim();
     if(body.isEmpty){setState(()=>_missing=true);return;}

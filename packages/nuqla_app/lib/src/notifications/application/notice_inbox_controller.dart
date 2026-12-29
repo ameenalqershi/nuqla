@@ -47,6 +47,8 @@ final class NoticeInboxController extends ChangeNotifier {
   int _generation = 0;
 
   List<Notice> get items => List.unmodifiable(_items);
+  /// Older notices were read below the first page.
+  bool get wentOn => _usedCursors.isNotEmpty;
   bool get hasMore => _cursor != null;
   bool get empty => loaded && !busy && error == null && _items.isEmpty;
 

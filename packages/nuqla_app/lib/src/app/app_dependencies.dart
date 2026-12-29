@@ -10,6 +10,7 @@ import '../authentication/data/session_guard_client.dart';
 import '../authentication/domain/session_vault.dart';
 import '../maps/key_free_maps.dart';
 import '../network/connection_watch.dart';
+import '../network/last_answers.dart';
 import '../network/timeout_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -40,7 +41,7 @@ final class RiderFareQualification {
 }
 
 final class AppDependencies {
-  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = const bool.fromEnvironment('NUQLA_REPORTS'), this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), TripMapBuilder? tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), PickupMapBuilder? pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons, this.enableControlCancellation=const bool.fromEnvironment('NUQLA_CONTROL_CANCELLATION'), Map<String,String>? operatorCancellationReasons, this.enableControlCaptains=const bool.fromEnvironment('NUQLA_CONTROL_CAPTAINS'), Map<String,String>? documentKindLabels, this.enableDocumentReview=const bool.fromEnvironment('NUQLA_CONTROL_DOCUMENT_REVIEW'), this.enableCaptainDocuments=const bool.fromEnvironment('NUQLA_CAPTAIN_DOCUMENTS'), this.enableCaptainRegistration=const bool.fromEnvironment('NUQLA_CAPTAIN_REGISTRATION'), this.enableStaffAccess=const bool.fromEnvironment('NUQLA_CONTROL_STAFF'), this.enableSupport=const bool.fromEnvironment('NUQLA_SUPPORT'), this.dial, this.enableSafety=const bool.fromEnvironment('NUQLA_SAFETY'), this.enableAccountPrivacy=const bool.fromEnvironment('NUQLA_ACCOUNT_PRIVACY'), this.enableHomeward=const bool.fromEnvironment('NUQLA_CAPTAIN_HOMEWARD'), this.enableSystemMonitoring=const bool.fromEnvironment('NUQLA_CONTROL_SYSTEM'), this.enableDispatchRules=const bool.fromEnvironment('NUQLA_CONTROL_DISPATCH_RULES'), this.enableSettlements=const bool.fromEnvironment('NUQLA_SETTLEMENTS'),this.enablePromotions=const bool.fromEnvironment('NUQLA_PROMOTIONS'), this.enableZones=const bool.fromEnvironment('NUQLA_ZONES'), this.enableNotices = const bool.fromEnvironment('NUQLA_NOTICES'), this.enablePayments = const bool.fromEnvironment('NUQLA_PAYMENTS'), this.enableServiceSettings = const bool.fromEnvironment('NUQLA_SERVICE_SETTINGS'), this.enableRiskReviews = const bool.fromEnvironment('NUQLA_RISK_REVIEWS'), this.paymentPollInterval = const Duration(seconds: 3), this.enableControlRiders=const bool.fromEnvironment('NUQLA_CONTROL_RIDERS'), this.safetyAlertInterval=const Duration(seconds:30), this.openLink, this.saveFile, this.pdfPages, Map<String,String>? suspensionReasons, Map<String,String>? documentRejectionReasons, Set<String>? vehicleDocumentKinds, this.documentImages, this.pushTokens, this.documentScanInterval=const Duration(seconds:2), this.streetMap=const bool.fromEnvironment('NUQLA_STREET_MAP')}) :
+  AppDependencies({required String role, Uri? baseUri, http.Client? transport, SessionVault? vault, this.enableReportingDashboard = const bool.fromEnvironment('NUQLA_REPORTS'), this.enableCashEarnings = const bool.fromEnvironment('NUQLA_CASH_EARNINGS'), RiderFareQualification? riderFareQualification, this.enableCashCycle = const bool.fromEnvironment('NUQLA_CASH_CYCLE'), ControlPricingScope? controlPricingScope, DeviceLocationSource? captainLocationSource, CaptainLocationPolicy? captainLocationPolicy, this.enableTripRecovery = const bool.fromEnvironment('NUQLA_TRIP_RECOVERY'), BookingJournal? bookingJournal, CancellationJournal? cancellationJournal, CashConfirmationJournal? cashConfirmationJournal, Duration? tripPollInterval, CaptainCommandJournal? captainCommandJournal, DeviceLocationSource? riderLocationSource, RiderPickupPolicy? riderPickupPolicy, this.enableTripTracking=const bool.fromEnvironment('NUQLA_TRIP_TRACKING'), this.enableGoogleTripMap=const bool.fromEnvironment('NUQLA_GOOGLE_TRIP_MAP'), TripMapBuilder? tripMapBuilder, this.enableGooglePickupMap=const bool.fromEnvironment('NUQLA_GOOGLE_PICKUP_MAP'), PickupMapBuilder? pickupMapBuilder, this.enableTripHistory=const bool.fromEnvironment('NUQLA_TRIP_HISTORY'), this.enableTripRatings=const bool.fromEnvironment('NUQLA_TRIP_RATINGS'), this.enableReportedNoShow=const bool.fromEnvironment('NUQLA_REPORTED_NO_SHOW'), this.enableControlTripRead=const bool.fromEnvironment('NUQLA_CONTROL_TRIP_READ'), this.enableControlReassignment=const bool.fromEnvironment('NUQLA_CONTROL_REASSIGNMENT'), Map<String,String>? reassignmentReasons, this.enableControlCancellation=const bool.fromEnvironment('NUQLA_CONTROL_CANCELLATION'), Map<String,String>? operatorCancellationReasons, this.enableControlCaptains=const bool.fromEnvironment('NUQLA_CONTROL_CAPTAINS'), Map<String,String>? documentKindLabels, this.enableDocumentReview=const bool.fromEnvironment('NUQLA_CONTROL_DOCUMENT_REVIEW'), this.enableCaptainDocuments=const bool.fromEnvironment('NUQLA_CAPTAIN_DOCUMENTS'), this.enableCaptainRegistration=const bool.fromEnvironment('NUQLA_CAPTAIN_REGISTRATION'), this.enableStaffAccess=const bool.fromEnvironment('NUQLA_CONTROL_STAFF'), this.enableSupport=const bool.fromEnvironment('NUQLA_SUPPORT'), this.dial, this.enableSafety=const bool.fromEnvironment('NUQLA_SAFETY'), this.enableAccountPrivacy=const bool.fromEnvironment('NUQLA_ACCOUNT_PRIVACY'), this.enableHomeward=const bool.fromEnvironment('NUQLA_CAPTAIN_HOMEWARD'), this.enableSystemMonitoring=const bool.fromEnvironment('NUQLA_CONTROL_SYSTEM'), this.enableDispatchRules=const bool.fromEnvironment('NUQLA_CONTROL_DISPATCH_RULES'), this.enableSettlements=const bool.fromEnvironment('NUQLA_SETTLEMENTS'),this.enablePromotions=const bool.fromEnvironment('NUQLA_PROMOTIONS'), this.enableZones=const bool.fromEnvironment('NUQLA_ZONES'), this.enableNotices = const bool.fromEnvironment('NUQLA_NOTICES'), this.enablePayments = const bool.fromEnvironment('NUQLA_PAYMENTS'), this.enableServiceSettings = const bool.fromEnvironment('NUQLA_SERVICE_SETTINGS'), this.enableRiskReviews = const bool.fromEnvironment('NUQLA_RISK_REVIEWS'), this.paymentPollInterval = const Duration(seconds: 3), this.enableControlRiders=const bool.fromEnvironment('NUQLA_CONTROL_RIDERS'), this.safetyAlertInterval=const Duration(seconds:30), this.openLink, this.saveFile, this.pdfPages, Map<String,String>? suspensionReasons, Map<String,String>? documentRejectionReasons, Set<String>? vehicleDocumentKinds, this.documentImages, this.pushTokens, this.documentScanInterval=const Duration(seconds:2), this.streetMap=const bool.fromEnvironment('NUQLA_STREET_MAP'), this.refreshInterval}) :
     controlPricingScope = controlPricingScope ?? ControlPricingScope.fromEnvironment() {
     final pollSeconds=const int.fromEnvironment('NUQLA_TRIP_POLL_SECONDS');
     final poll=tripPollInterval??(pollSeconds==0||role=='control'?null:Duration(seconds:pollSeconds));
@@ -112,10 +113,11 @@ final class AppDependencies {
     final local = ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host);
     if (uri.scheme != 'https' && !local) throw ArgumentError('The API must use HTTPS outside local development');
     late final ApiSessionRepository repository;
-    _transport = SessionGuardClient(connection = ConnectionWatch(TimeoutClient(transport ?? http.Client())),
+    _transport = SessionGuardClient(_answers = LastAnswers(connection = ConnectionWatch(TimeoutClient(transport ?? http.Client()))),
         (token) => repository.refused(token));
     _repository = repository = ApiSessionRepository(baseUri: uri, transport: _transport, role: role, vault: vault ?? SecureSessionVault(role));
     api = _repository.api; auth = AuthController(_repository);
+    _reader = auth.session?.actorId; auth.addListener(_readerChanged);
     if(pushTokens!=null){
       if(!const {'rider','captain'}.contains(role))throw ArgumentError('Push requires a rider or captain');
       _push=PushRegistrationController(auth,sessionApi,pushTokens!);
@@ -235,6 +237,9 @@ final class AppDependencies {
   /// Returns the chosen photo, or null when the user backs out.
   final Future<Uint8List?> Function({required bool camera})? documentImages;
   final Duration documentScanInterval;
+  /// How often an open screen reads again what other people may have changed; null leaves it as it was opened.
+  final Duration? refreshInterval;
+  static const everydayRefresh=Duration(seconds:20);
   final PushTokenSource? pushTokens;
   PushRegistrationController? _push;
   late final PrivateFileTransfer privateFiles=PrivateFileTransfer(_transport);
@@ -269,8 +274,17 @@ final class AppDependencies {
     final token = await _repository.accessToken();
     return !auth.busy && identical(auth.session,session) ? token : null;
   }
+  /// Asks for the rights the server holds now; a failure waits for the next renewal.
+  Future<void> renewSession() => _repository.renew().then((_) {}, onError: (_) {});
   Stream<Session?> get sessionChanges => _repository.changes;
   late final http.Client _transport;
+  late final LastAnswers _answers;
+  String? _reader;
+  void _readerChanged() {
+    if (_reader == auth.session?.actorId) return;
+    _reader = auth.session?.actorId;
+    _answers.forget();
+  }
   late final ConnectionWatch connection;
   late final ApiSessionRepository _repository;
   late final NuqlaClient api;

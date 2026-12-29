@@ -77,6 +77,13 @@ final class ApiSessionRepository implements SessionRepository {
     final session = _session;
     if (session == null) return null;
     if (session.expiresAt.isAfter(_now().toUtc().add(const Duration(seconds: 30)))) return session.accessToken;
+    return _renew(session);
+  }
+  /// The server says that what this person may do has changed: the session that says so is asked for now.
+  Future<void> renew() async {
+    if (_session case final session?) await _renew(session);
+  }
+  Future<String?> _renew(Session session) async {
     final generation = _generation;
     final pending = _refreshing ??= _publicApi.refreshSession(body: RefreshRequest(refreshToken: session.refreshToken))
         .then((value) => _save(value, generation));

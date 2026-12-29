@@ -39,6 +39,13 @@ final class ControlSupportScreens extends SupportScreens {
   static const _tickets = {'control-19-fig-19:2318': 0, 'control-19-fig-19:2320': 1, 'control-19-fig-19:2322': 2};
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    19 when desk.atTop => desk.fresh(),
+    41 => desk.again(),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 19) unawaited(_load(context));
   }

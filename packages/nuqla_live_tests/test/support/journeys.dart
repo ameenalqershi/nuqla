@@ -50,15 +50,23 @@ extension Journeys on WidgetTester {
     await touch(captain, 'document-image-gallery');
   }
 
-  Future<void> _accept(Phone captain) async {
+  /// [later] picks the middle of the next month, instead of the first day the calendar offers.
+  Future<void> accepts(Phone captain, {bool later = false}) async {
     await see(captain, captain.type(DatePickerDialog));
+    if (later) {
+      await touchOn(captain, find.descendant(of: captain.type(DatePickerDialog), matching: find.byIcon(Icons.chevron_right)));
+      final day = captain.text('15');
+      await until(() => day.evaluate().length + captain.text('١٥').evaluate().length == 1, 'the next month', on: captain);
+      await touchOn(captain, day.evaluate().isEmpty ? captain.text('١٥') : day);
+    }
     final ok = captain.text('OK');
     await touchOn(captain, ok.evaluate().isEmpty ? captain.text('حسنًا') : ok);
     await until(() => captain.type(DatePickerDialog).evaluate().isEmpty, 'the calendar to close', on: captain);
   }
 
-  /// Screens 23, 24, 25, 16 and 34: name, identity, vehicle and its papers.
-  Future<String> captainJoins(Phone captain, {required String name, String category = 'اقتصادي'}) async {
+  /// Screens 23, 24, 25, 16 and 34: name, identity, vehicle and its papers. They end next month,
+  /// except the licence when it [endsTomorrow].
+  Future<String> captainJoins(Phone captain, {required String name, String category = 'اقتصادي', bool endsTomorrow = false}) async {
     final phone = await captainSignsIn(captain);
     await see(captain, captain.text('+967$phone'));
     await write(captain, 'captain-join-name', name);
@@ -67,7 +75,7 @@ extension Journeys on WidgetTester {
     await write(captain, 'captain-join-number', digits(11));
     for (final (i, button) in ['captain-24-identity', 'captain-24-license'].indexed) {
       await _photo(captain, button);
-      await _accept(captain);
+      await accepts(captain, later: !endsTomorrow || i == 0);
       await until(() => captain.containing('تم الاختيار').evaluate().length == i + 1, 'the photo', on: captain);
     }
     await touch(captain, 'captain-24-fig-19:2192');
@@ -87,7 +95,7 @@ extension Journeys on WidgetTester {
       await touch(captain, paper);
       await seeScreen(captain, 34);
       await touch(captain, 'captain-34-expiry');
-      await _accept(captain);
+      await accepts(captain, later: true);
       await _photo(captain, 'captain-34-image');
       await see(captain, captain.text('تم اختيار الصورة'));
       await touch(captain, 'captain-34-fig-19:2200');
@@ -97,7 +105,8 @@ extension Journeys on WidgetTester {
   }
 
   /// Screens 26, 6, 68 and 8: every file is opened, then papers, vehicle and captain are approved.
-  Future<void> ownerApproves(Phone control, String name) async {
+  /// With [decide] false it stops before the last press.
+  Future<void> ownerApproves(Phone control, String name, {bool decide = true}) async {
     await touch(control, 'control-01-fig-19:2431');
     await touch(control, 'control-26-fig-19:2368');
     await touch(control, 'control-06-fig-32:2822');
@@ -118,6 +127,7 @@ extension Journeys on WidgetTester {
     await swipeUp(control);
     await until(() => control.key('control-08-document-1').evaluate().isEmpty, 'the second page', on: control);
     await read(0);
+    if (!decide) return;
     await touch(control, 'control-08-fig-32:2828');
     await seeScreen(control, 49, within: const Duration(seconds: 40));
   }
@@ -132,7 +142,21 @@ extension Journeys on WidgetTester {
   }
 
   /// Screens 2, 29, 20, 4 and 22: from where the phone stands, in cash.
-  Future<void> riderBooks(Phone rider, {String to = 'باب اليمن', String? newName}) async {
+  Future<void> riderBooks(Phone rider, {String to = 'باب اليمن', String? newName, bool paysAsBefore = false}) async {
+    await riderPrices(rider, to: to, paysAsBefore: paysAsBefore);
+    await touch(rider, 'rider-04-fig-19:2058');
+    if (newName != null) {
+      // A new rider has no name yet: the app asks for it here, and then books.
+      await see(rider, rider.text('ما اسمك؟'));
+      await enterText(rider.key('change-value'), newName);
+      await touch(rider, 'change-next');
+    }
+    await seeScreen(rider, 32);
+  }
+
+  /// The same screens up to the last press, which books. An app that stayed open since the last booking
+  /// [paysAsBefore] and does not ask for the way to pay.
+  Future<void> riderPrices(Phone rider, {String to = 'باب اليمن', bool paysAsBefore = false}) async {
     await touch(rider, 'rider-02-fig-19:1982');
     await write(rider, 'query', to);
     await touch(rider, 'design-search-submit');
@@ -143,18 +167,11 @@ extension Journeys on WidgetTester {
     await see(rider, rider.containing('الزبيري'));
     await touch(rider, 'rider-20-fig-19:2038');
     await seeScreen(rider, 4);
+    if (paysAsBefore) return;
     await touch(rider, 'rider-04-fig-19:2058');
     await seeScreen(rider, 22);
     await touch(rider, 'rider-22-local-4-None-20-754');
     await seeScreen(rider, 4);
-    await touch(rider, 'rider-04-fig-19:2058');
-    if (newName != null) {
-      // A new rider has no name yet: the app asks for it here, and then books.
-      await see(rider, rider.text('ما اسمك؟'));
-      await enterText(rider.key('change-value'), newName);
-      await touch(rider, 'change-next');
-    }
-    await seeScreen(rider, 32);
   }
 
   /// A choice in a sheet, which may be longer than the phone.

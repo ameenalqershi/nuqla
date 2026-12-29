@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_app/src/authentication/application/auth_controller.dart';
 import 'package:nuqla_app/src/authentication/data/api_session_repository.dart';
 import 'package:nuqla_app/src/authentication/domain/session_vault.dart';
 import 'package:nuqla_app/src/network/timeout_client.dart';
@@ -72,6 +73,49 @@ void main() {
     await repository.accessToken();
     await Future<void>.delayed(Duration.zero);
     expect(announced.single?.permissions, ['extra']);
+  });
+
+  test('new rights are fetched while the token still runs, and signing out alone is not an ending by the server', () async {
+    late final ApiSessionRepository repository;
+    final asked = <String>[];
+    repository = ApiSessionRepository(baseUri: Uri.parse('https://api.test'), role: 'captain',
+      vault: _Vault(session('first', start)), now: () => start,
+      transport: MockClient((r) async {
+        asked.add(r.url.path);
+        return r.url.path.endsWith('/logout')
+            ? http.Response('', 204)
+            : http.Response(jsonEncode(session('second', start, permissions: ['extra']).toJson()), 200);
+      }));
+    addTearDown(repository.dispose);
+    final auth = AuthController(repository);
+    addTearDown(auth.dispose);
+    await repository.renew();
+    expect(asked, isEmpty, reason: 'nobody is signed in yet');
+    await auth.restore();
+    await repository.renew();
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.session?.permissions, ['extra']);
+    expect(auth.endedByServer, isFalse);
+    await auth.logout();
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.session, isNull);
+    expect(auth.endedByServer, isFalse);
+  });
+
+  test('the sign-in screen knows that the server ended the session', () async {
+    final repository = ApiSessionRepository(baseUri: Uri.parse('https://api.test'), role: 'captain',
+      vault: _Vault(session('first', start)), now: () => start,
+      transport: MockClient((r) async => http.Response(
+        jsonEncode({'type': 'about:blank', 'title': 'x', 'status': 401, 'code': 'invalid_or_expired_token', 'traceId': 't'}), 401,
+        headers: {'content-type': 'application/problem+json'})));
+    addTearDown(repository.dispose);
+    final auth = AuthController(repository);
+    addTearDown(auth.dispose);
+    await auth.restore();
+    await repository.refused('first');
+    await Future<void>.delayed(Duration.zero);
+    expect(auth.session, isNull);
+    expect(auth.endedByServer, isTrue);
   });
 
   test('opening the app without a network keeps the stored session instead of asking to sign in again', () async {

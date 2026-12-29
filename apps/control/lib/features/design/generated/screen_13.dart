@@ -188,8 +188,8 @@ class ControlScreen13 extends StatelessWidget {
                         child: SizedBox(
                           width: 246,
                           height: 21,
-                          child: Text(
-                            "اقتصادي",
+                          child: DesignText(
+                            "control-pricing-name-0", "اقتصادي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -557,8 +557,8 @@ class ControlScreen13 extends StatelessWidget {
                         child: SizedBox(
                           width: 246,
                           height: 21,
-                          child: Text(
-                            "تاكسي",
+                          child: DesignText(
+                            "control-pricing-name-1", "تاكسي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -926,8 +926,8 @@ class ControlScreen13 extends StatelessWidget {
                         child: SizedBox(
                           width: 246,
                           height: 21,
-                          child: Text(
-                            "عائلي",
+                          child: DesignText(
+                            "control-pricing-name-2", "عائلي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

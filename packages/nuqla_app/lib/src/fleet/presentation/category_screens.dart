@@ -115,6 +115,10 @@ final class CategoryScreens extends ScreenFeature {
   };
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) =>
+      screen == 11 ? Future.wait([fleet.loadVehicles(), categories.load()]) : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 11) {
       unawaited(fleet.loadVehicles());

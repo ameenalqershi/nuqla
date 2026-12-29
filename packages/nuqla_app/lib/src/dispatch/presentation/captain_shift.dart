@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import '../../captains/captain_documents_controller.dart';
 import '../../device_location/captain_location_publisher.dart';
 import '../../shell/screen_shell.dart';
 import '../../trips/presentation/journey_recovery.dart';
@@ -11,7 +12,7 @@ import '../../fleet/application/captain_duty_controller.dart';
 /// What the captain's working day shares between its screens: availability,
 /// the current offer or trip, and the location that both depend on.
 final class CaptainShift implements TrackedJourney {
-  CaptainShift(this.shell, {this.duty, this.dispatch, this.gps, required bool recovers}) {
+  CaptainShift(this.shell, {this.duty, this.dispatch, this.gps, this.documents, required bool recovers}) {
     recovery = JourneyRecovery(
       shell,
       required: () => recovers && dispatch?.recoveryRequired == true,
@@ -35,6 +36,12 @@ final class CaptainShift implements TrackedJourney {
   final CaptainDispatchController? dispatch;
   final CaptainLocationPublisher? gps;
   late final JourneyRecovery recovery;
+
+  /// The captain's papers; null where the app does not send them.
+  final CaptainDocumentsController? documents;
+
+  /// The account waits for the captain, not for the staff.
+  bool get needsNewCopy => duty?.data?.status == 'pending' && documents?.needsNewCopy == true;
 
   /// True while availability is being changed; nothing else may change it.
   bool changing = false;
@@ -97,6 +104,7 @@ final class CaptainShift implements TrackedJourney {
     // The app was closed while the captain was working: without a position the
     // server soon stops offering trips, although the screen says "online".
     if (duty.data?.availability == 'online') unawaited(gps?.authorize());
+    if (duty.data?.status == 'pending') unawaited(documents?.load());
     final entry = switch (duty.data?.availability) {
       'offline' when screen != 47 => 21,
       'online' => 1,
@@ -110,7 +118,13 @@ final class CaptainShift implements TrackedJourney {
     // Only an approved account may work; the others are told why, and nothing is sent.
     final why = online ? captainNotApproved(duty?.data?.status) : null;
     if (why != null) {
-      shell.notice(c, why);
+      if (needsNewCopy) {
+        shell
+          ..go(c, 16)
+          ..notice(c, 'إحدى وثائقك انتهت أو لم تُقبل. ارفع نسخة سارية لتعود إلى العمل');
+      } else {
+        shell.notice(c, why);
+      }
       return;
     }
     await changeDuty(c, (duty) => duty.setOnline(online), needsLocation: online, entry: online ? 1 : 21);

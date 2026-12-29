@@ -11,6 +11,7 @@ import '../../geography/application/location_search_controller.dart';
 import '../../geography/presentation/pickup_screens.dart';
 import '../../notifications/application/notice_inbox_controller.dart';
 import '../../notifications/presentation/inbox_screens.dart';
+import '../../notifications/presentation/notice_watch.dart';
 import '../../payments/money_desk.dart';
 import '../../payments/presentation/payment_journey.dart';
 import '../../payments/presentation/payment_result_screens.dart';
@@ -207,6 +208,7 @@ final class RiderComposition extends AppComposition {
         covers: const {32, 33, 34, 36},
         ping: d.api.health,
       ),
+      NoticeWatch(shell, client, gate, inbox: 58, journey: const {9, 32, 33, 34, 35, 36}),
       const SwitchedOffSlots(),
     ];
   }

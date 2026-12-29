@@ -145,7 +145,7 @@ abstract class SupportScreens extends ScreenFeature {
   Future<void> conversation(BuildContext c, {bool reply = false}) => showModalBottomSheet<void>(
     context: c,
     isScrollControlled: true,
-    builder: (_) => TicketConversation(desk, canReply: reply),
+    builder: (_) => TicketConversation(desk, canReply: reply, refresh: shell.refreshEvery),
   );
 
   Future<void> _chooseTrip(BuildContext c) async {

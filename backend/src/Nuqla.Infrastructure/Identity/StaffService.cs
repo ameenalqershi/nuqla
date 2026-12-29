@@ -6,8 +6,10 @@ using Nuqla.Application.Identity;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Identity;
+using Nuqla.Domain.Support;
 using Nuqla.Infrastructure.CaptainOnboarding;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Support;
 
 namespace Nuqla.Infrastructure.Identity;
 
@@ -87,7 +89,7 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
             var before=Describe(current,staff,account);var now=clock.GetUtcNow();
             staff.Reassign(role.Id,request.CityId,actor.Id,now);
             if(account.FullName!=name)account.UpdateProfile(name,email,account.EmergencyPhone);
-            account.SetPermissions(Effective(role));
+            Allow(account,Effective(role),actor,now,request.Active!=false&&(account.Status=="active"||request.Active==true));
             if(request.Active==false&&account.Status=="active")account.Suspend();
             if(request.Active==true&&account.Status!="active")account.Reactivate();
             var credential=await db.Set<AdminCredential>().SingleOrDefaultAsync(c=>c.ActorId==id,ct);
@@ -121,10 +123,22 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
         role.Update(name,permissions);
         var effective=Effective(role);
         foreach(var account in await (from a in db.Set<StaffAssignment>() join x in db.Set<UserAccount>() on a.ActorId equals x.Id
-            where a.RoleId==id select x).ToListAsync(ct))account.SetPermissions(effective);
+            where a.RoleId==id select x).ToListAsync(ct))Allow(account,effective,actor,clock.GetUtcNow(),account.Status=="active");
         db.Add(new AuditEntry(actor.Id,"role.update","staffRole",id,before,role.Name+": "+string.Join(", ",role.Permissions),clock.GetUtcNow()));
         await tx.CommitAsync(ct);
         return Wire(role);
+    }
+
+    /// <summary>New rights count at once here; the notice lets the open app of a working
+    /// colleague ask for them now instead of when its session is next renewed.</summary>
+    private void Allow(UserAccount account,string[] permissions,AuthenticatedActor by,DateTimeOffset now,bool tell)
+    {
+        var changed=!permissions.ToHashSet(StringComparer.Ordinal).SetEquals(account.Permissions);
+        account.SetPermissions(permissions);
+        if(!changed||!tell||account.Id==by.Id)return;
+        var (title,body)=account.Language=="en"?("Your access changed","What you may do in the control app was updated.")
+            :("تغيّرت صلاحياتك","حدّثت الإدارة ما يمكنك عمله في تطبيق الإدارة.");
+        new SupportNoticeStore(db).Stage(new RecipientNotice(account.Id,title,body,"access",now),account.PushEnabled);
     }
 
     /// <summary>The new staff member chooses a password and receives an authenticator

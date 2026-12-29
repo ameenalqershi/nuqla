@@ -35,6 +35,9 @@ final class ZoneScreens extends ScreenFeature {
   String _waiting(String what) => desk.loading(what) ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 12 ? desk.loadZones() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen != 12) return;
     _offset = 0;

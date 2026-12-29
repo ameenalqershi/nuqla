@@ -94,6 +94,9 @@ final class StaffScreens extends ScreenFeature {
   };
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 23 ? staff.load() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 23 || screen == 35 && !staff.loaded) unawaited(_load(context));
   }

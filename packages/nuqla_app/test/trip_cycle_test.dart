@@ -393,6 +393,22 @@ void main() {
       expect(captain.app.offer, isNull);
     });
 
+    test('an offer the rider withdrew is known to be over while it is still shown', () async {
+      final server = TripServer();
+      final rider = await _Rider.open(server);
+      final captain = await _Captain.open(server);
+      await rider.book();
+      await captain.app.loadOffer();
+      expect(await captain.app.offerStands(), isTrue);
+      expect(await rider.app.quoteCancellation('changed_mind'), isTrue, reason: rider.app.error);
+      expect(await rider.app.cancel(), isTrue, reason: rider.app.error);
+      expect(captain.app.offer, isNotNull);
+      expect(await captain.app.offerStands(), isFalse);
+      captain.app.forgetOffer();
+      expect(captain.app.offer, isNull);
+      expect(await captain.app.loadOffer(), isTrue);
+    });
+
     test('a rejected offer needs a listed reason and is sent once', () async {
       final server = TripServer();
       final rider = await _Rider.open(server);

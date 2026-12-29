@@ -269,7 +269,8 @@ void main() {
     await tester.riderBooks(rider, newName: riderNamed ? null : riderName);
     riderNamed = true;
     await tester.seeScreen(captain, 2);
-    // The rider changes their mind while the offer is on the captain's phone.
+    // The rider changes their mind while the offer is on the captain's phone, which has not heard of it yet.
+    captain.hearsNothingOf = '/offers';
     await tester.touch(rider, 'rider-32-fig-19:2078');
     await tester.seeScreen(rider, 38);
     await tester.touch(rider, 'design-field-cancellation-reason');
@@ -286,6 +287,7 @@ void main() {
     await tester.seeScreen(captain, 2);
     await tester.touch(captain, 'captain-02-fig-19:2128');
     await answers(tester, captain, 'POST', '/accept', ok: false);
+    captain.hearsNothingOf = null;
     await tester.seeScreen(captain, 38);
     final back = captain.seen.length;
     await tester.touch(captain, 'captain-38-fig-32:2732');

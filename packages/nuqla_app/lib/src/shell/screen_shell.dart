@@ -32,6 +32,9 @@ final class ScreenShell {
   /// The open screens in their order.
   ScreenStack? stack;
 
+  /// How often an open screen reads again; null when it does not.
+  Duration? refreshEvery;
+
   /// Grows when another person signs in, so an older answer is dropped.
   int epoch = 0;
 
@@ -70,7 +73,43 @@ final class ScreenShell {
   }
 
   void redraw() {
-    if (!disposed) _redraw();
+    if (disposed) return;
+    if (_held) {
+      _missed = true;
+    } else {
+      _redraw();
+    }
+  }
+
+  bool _held = false, _missed = false;
+
+  /// Runs a [read] that nobody asked for without showing its steps: the screens
+  /// are redrawn once, when all of it arrived.
+  Future<void> quietly(Future<Object?> Function() read) async {
+    _held = true;
+    try {
+      await background(read());
+    } finally {
+      showNow();
+    }
+  }
+
+  /// Shows what a quiet read held back; whatever it still does is seen at once.
+  void showNow() {
+    if (!_held) return;
+    _held = false;
+    if (!_missed) return;
+    _missed = false;
+    redraw();
+  }
+
+  /// A field on the same navigator as [context] has the keyboard.
+  static bool typing(BuildContext context) {
+    final field = FocusManager.instance.primaryFocus?.context;
+    return field != null &&
+        field.mounted &&
+        field.findAncestorWidgetOfExactType<EditableText>() != null &&
+        identical(Navigator.maybeOf(field), Navigator.maybeOf(context));
   }
 
   TextEditingController field(String id) => fields.controller(id);
@@ -130,7 +169,7 @@ final class ScreenShell {
   bool get reading => _reading != null;
 
   /// Ends with the background read, or after a while when the network is slow.
-  Future<void> quiet() async => _reading?.timeout(const Duration(seconds: 5), onTimeout: () {});
+  Future<void> quiet() async => _reading?.timeout(const Duration(seconds: 5), onTimeout: showNow);
 
   /// Waits for a read that [work] has under way, so what a person does meanwhile
   /// is not lost. It gives up after a while instead of holding the screen.
@@ -150,13 +189,20 @@ final class ScreenShell {
   }
 
   /// The presses being answered now, the current one included.
-  int _presses = 0;
+  final _presses = <Object>{};
+
+  /// A press that opened this page may wait until it closes; it must not hold it back.
+  void arrived() => _presses.clear();
+
+  /// Someone's press is being answered, or the session is changing.
+  bool get busy => _presses.isNotEmpty || locked || auth.busy || auth.restoring;
   Future<bool> pressed(Future<bool> Function() answer) async {
-    _presses++;
+    final press = Object();
+    _presses.add(press);
     try {
       return await answer();
     } finally {
-      _presses--;
+      _presses.remove(press);
     }
   }
 
@@ -165,7 +211,7 @@ final class ScreenShell {
   /// started is not repeated. True when this press must do nothing.
   Future<bool> occupied(BuildContext context, Listenable work, bool Function() busy) async {
     if (!busy()) return false;
-    if (_presses > 1) return true;
+    if (_presses.length > 1) return true;
     final slow = Timer(const Duration(milliseconds: 600), () {
       if (here(context)) notice(context, 'جارٍ التحميل، لحظة من فضلك');
     });
@@ -206,10 +252,20 @@ final class ScreenShell {
     if (!context.mounted) return;
     // A save that lost to another person's has its own original page.
     if (role == 'control' && text == changedMeanwhile && here(context)) return go(context, 51);
-    // The newest message matters most, so it never waits for an older one.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(NoticeBar(text: text));
+    final messenger = ScaffoldMessenger.of(context);
+    // The newest message matters most, so it never waits for an older one,
+    // except for news that nobody had the time to read.
+    if (_newsAt == null || DateTime.now().difference(_newsAt!) > const Duration(seconds: 1)) messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(NoticeBar(text: text));
+  }
+
+  DateTime? _newsAt;
+
+  /// Says what somebody else did. It takes its turn after the page's own message.
+  void news(BuildContext context, String text) {
+    if (!context.mounted) return;
+    _newsAt = DateTime.now();
+    ScaffoldMessenger.of(context).showSnackBar(NoticeBar(text: text));
   }
 
   void go(BuildContext context, int screen, {bool replace = false}) {

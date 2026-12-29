@@ -116,6 +116,13 @@ final class WalletScreens extends ScreenFeature {
         ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == _balance || _rider && screen == 52
+      ? wallet.loadWallet()
+      : screen == _history && !wallet.hasPrevious
+      ? wallet.loadHistory()
+      : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == _balance || _rider && screen == 52) {
       unawaited(wallet.loadWallet());

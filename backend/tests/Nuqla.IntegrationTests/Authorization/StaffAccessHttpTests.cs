@@ -187,6 +187,12 @@ public sealed class StaffAccessHttpTests
             await Refused(400, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider with { Permissions = ["made.up"] }, 1));
             await Refused(412, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider, 2));
             Assert.Equal(2, (await Ok<StaffRole>(Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", control, wider, 1))).Version);
+            // The colleague's open app hears of it at once.
+            await using (var db = Context())
+            {
+                var told = Assert.Single(await db.Set<Nuqla.Domain.Support.RecipientNotice>().AsNoTracking().Where(n => n.Kind == "access").ToListAsync());
+                Assert.Equal(created.Id, told.RecipientId);
+            }
             await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{roles[0].Id}", control, wider, 1));
             await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{supervisor.Id}", staff, wider, 2));
             await Refused(403, Send(HttpMethod.Put, $"/staff/roles/{roles[3].Id}", staff, wider, 1));

@@ -96,6 +96,9 @@ final class DashboardScreens extends ScreenFeature {
         ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 1 && _allowed ? selection!.reporting.loadDashboard() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     _front = screen == 1;
     if (_front) _load(context);

@@ -28,6 +28,7 @@ import '../../geography/application/zone_desk.dart';
 import '../../geography/data/service_catalog.dart';
 import '../../geography/presentation/live_fleet_screens.dart';
 import '../../geography/presentation/zone_screens.dart';
+import '../../notifications/presentation/notice_watch.dart';
 import '../../payments/payment_operations.dart';
 import '../../payments/presentation/payment_day_screens.dart';
 import '../../payments/presentation/payment_gateway_screens.dart';
@@ -134,6 +135,7 @@ final class ControlComposition extends AppComposition {
       const SavedScreens(),
       DoneScreens(shell, hasAudit: d.enableStaffAccess),
       RefusedScreens(shell, showsRole: () => _staff?.canView == true),
+      NoticeWatch(shell, d.sessionApi, gate, onAccess: d.renewSession),
       const SwitchedOffSlots(),
       PathScreens(shell, showsSuspended: () => _captainScreens.showsSuspended),
     ];
@@ -211,6 +213,7 @@ final class ControlComposition extends AppComposition {
       shell.watch(ControlPricingController(d.api, auth, d.controlPricingScope)),
       shell.watch(PricingEditController(auth, client)),
       zoneName: (id) => desk?.entries?.where((e) => e.zone?.id == id).firstOrNull?.zone?.name,
+      categories: _categories,
     );
     return [
       if (desk != null) ...[
@@ -325,18 +328,19 @@ final class ControlComposition extends AppComposition {
     ];
   }
 
+  late final _categories = ScopedCategories(
+    shell.watch(VehicleCategoryController(dependencies.api, sessionChanges: dependencies.sessionChanges)),
+    gate,
+    dependencies.controlPricingScope,
+    redraw: shell.redraw,
+  );
+
   List<ScreenFeature> _services() {
     final d = dependencies;
-    final categories = ScopedCategories(
-      shell.watch(VehicleCategoryController(d.api, sessionChanges: d.sessionChanges)),
-      gate,
-      d.controlPricingScope,
-      redraw: shell.redraw,
-    );
     return [
       CategoryScreens(
         shell,
-        categories,
+        _categories,
         shell.watch(CategoryEditController(auth, d.sessionApi)),
         _fleet,
         showsExpired: () => _captains?.canList == true,

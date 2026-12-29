@@ -94,6 +94,9 @@ final class AuditScreens extends ScreenFeature {
   };
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 24 ? audit.fresh() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     // Each visit starts from the newest event, with nothing typed or chosen.
     if (screen == 24) unawaited(audit.load(const AuditQuery()));

@@ -16,6 +16,9 @@ final class CaptainGoalScreens extends ScreenFeature {
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 13 ? desk.loadGoal() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen == 13) _load(c);
   }

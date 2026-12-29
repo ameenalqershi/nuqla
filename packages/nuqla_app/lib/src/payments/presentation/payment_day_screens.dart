@@ -23,6 +23,9 @@ final class PaymentDayScreens extends ScreenFeature {
       desk.summary == null ? const [] : desk.summary!.providers.sublist(0, desk.summary!.providers.length - 1);
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 16 ? desk.loadSummary() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen == 16) _load(c);
   }

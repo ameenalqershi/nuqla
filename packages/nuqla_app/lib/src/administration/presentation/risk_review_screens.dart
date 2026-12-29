@@ -18,6 +18,9 @@ final class RiskReviewScreens extends ScreenFeature {
   final RiskDesk desk;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 20 && desk.canList ? desk.load() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 20 && desk.canList) desk.load();
   }

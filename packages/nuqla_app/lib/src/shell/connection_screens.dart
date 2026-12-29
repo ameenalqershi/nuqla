@@ -55,7 +55,7 @@ final class ConnectionScreens extends ScreenFeature {
       return;
     }
     if (_front case (final c, final screen)
-        when !_dismissed && covers.contains(screen) && shell.here(c) && FocusManager.instance.primaryFocus?.context?.widget is! EditableText) {
+        when !_dismissed && covers.contains(screen) && shell.here(c) && !ScreenShell.typing(c)) {
       shell.go(c, page);
     }
   }

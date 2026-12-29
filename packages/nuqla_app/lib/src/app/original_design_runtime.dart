@@ -78,6 +78,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
     for (final feature in _features) {
       feature.enter(context, screen);
     }
+    _app.refresh?.front(context, screen);
   }
 
   @override
@@ -86,6 +87,7 @@ final class OriginalDesignRuntime extends DesignRuntime {
     for (final feature in _features) {
       feature.resume(context, screen);
     }
+    _app.refresh?.front(context, screen, again: true);
   }
 
   @override
@@ -132,10 +134,11 @@ final class OriginalDesignRuntime extends DesignRuntime {
 
   @override
   Future<void> swipe(BuildContext context, int screen, double velocity) async {
+    if (_app.shell.reading) await _app.shell.quiet();
     for (final feature in _features) {
+      if (!context.mounted) return;
       final answer = feature.swipe(context, screen, velocity);
       if (answer is Future<bool> ? await answer : answer) return;
-      if (!context.mounted) return;
     }
   }
 

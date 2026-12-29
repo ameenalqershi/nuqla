@@ -66,6 +66,8 @@ public sealed class CategoryApprovalService(NuqlaDbContext db, IFleetCatalogStor
             throw new AppFault(409, "state_conflict", "توجد رحلة تبحث عن كابتن في هذه الفئة. أعد المحاولة بعد لحظات");
         var review = await Losing(change).CountAsync(ct);
         var lost = Losing(change).Select(v => v.Id);
+        await CategoryChangeNotices.StageAsync(db, change.Before.Enabled, change.After.Enabled, change.After.Name,
+            Approved(change).Where(v => !lost.Contains(v.Id)), Losing(change), now, ct);
         await Approved(change).Where(v => !lost.Contains(v.Id)).ExecuteUpdateAsync(set => set
             .SetProperty(v => v.ApprovedCategoryVersion, change.ExpectedVersion + 1).SetProperty(v => v.Version, v => v.Version + 1), ct);
         // Staff can only review a waiting vehicle, so the others go back to them instead of staying approved for rules that ended.

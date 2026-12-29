@@ -30,6 +30,9 @@ final class TopUpScreens extends ScreenFeature {
   ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 17 ? desk.load() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen != 17) return;
     desk.trip = null;

@@ -132,11 +132,22 @@ final class OfferScreens extends ScreenFeature {
   }
 
   /// Looks for an offer without being asked and opens it. An offer lives for
-  /// seconds, so a captain who is online must not have to press for it.
-  Future<void> watch(BuildContext c, bool Function() current) =>
-      _watching ??= _watch(c, current).whenComplete(() => _watching = null);
+  /// seconds, so a captain who is online must not have to press for it, and one
+  /// that is over must not hide the next.
+  Future<void> watch(BuildContext c, int screen, bool Function() current) =>
+      _watching ??= (screen == 2 ? _stillThere(c, current) : _watch(c, screen, current)).whenComplete(() => _watching = null);
 
-  Future<void> _watch(BuildContext c, bool Function() current) async {
+  /// The rider may cancel, or the time run out, while the captain looks at the offer.
+  Future<void> _stillThere(BuildContext c, bool Function() current) async {
+    final d = shift.dispatch, shown = d?.offer;
+    if (d == null || shown == null || d.busy || d.unresolved || !d.expired && await d.offerStands()) return;
+    if (!c.mounted || !current() || d.busy || d.unresolved || d.offer?.id != shown.id) return;
+    d.forgetOffer();
+    shift.releaseOffer();
+    shell.go(c, 38, replace: true);
+  }
+
+  Future<void> _watch(BuildContext c, int screen, bool Function() current) async {
     if (!_waitsForOffers) return;
     final d = shift.dispatch!;
     shift.loadingOffer = true;
@@ -150,7 +161,7 @@ final class OfferScreens extends ScreenFeature {
     if (!c.mounted || !current() || shift.changing || d.offer == null || d.expired) return shift.releaseOffer();
     _rejectReason = null;
     unawaited(HapticFeedback.vibrate());
-    shell.go(c, 2);
+    shell.go(c, 2, replace: screen == 38);
   }
 
   Future<void> _open(BuildContext c) async {
@@ -250,10 +261,13 @@ final class OfferScreens extends ScreenFeature {
       } else {
         d.releaseTerminal();
         shift.duty?.invalidate();
-        if (accept && next == null)
+        if (accept && next == null) {
+          // Still at work: without this the phone stops saying where it is, and no other request comes.
+          unawaited(shift.duty?.load());
           shell.go(c, 38, replace: true);
-        else
+        } else {
           shell.restart(c, 1);
+        }
       }
     } else if (d.offer == null && !d.unresolved) {
       shift.releaseOffer();

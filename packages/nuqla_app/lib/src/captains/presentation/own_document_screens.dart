@@ -101,6 +101,24 @@ final class OwnDocumentScreens extends ScreenFeature {
   };
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) {
+    if (screen == 36) return _decided(context);
+    return screen == 16 || screen == 37 ? documents.load() : null;
+  }
+
+  /// The paper that waits on the original 36 may have been judged meanwhile.
+  Future<void> _decided(BuildContext c) async {
+    final waited = documents.current?.status == 'pending';
+    await documents.load();
+    if (!waited || !c.mounted || !shell.here(c)) return;
+    if (documents.current?.status == 'rejected') shell.go(c, 37, replace: true);
+    if (documents.current?.status == 'approved') {
+      shell.notice(c, 'اعتُمدت الوثيقة: ${documents.kinds[documents.kind] ?? ''}');
+      shell.backTo(c, 16);
+    }
+  }
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen != 16) return;
     _offset = 0;

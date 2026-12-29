@@ -88,6 +88,8 @@ final class TripRatingController extends ChangeNotifier {
     ++_listGeneration;listBusy=false;_cursor=null;_next=null;_back.clear();
     await _page(null);
   }
+  /// The newest page is in view, so reading it again keeps the place in the list.
+  bool get atTop=>!listBusy&&_cursor==null;
   bool get hasNext=>!listBusy&&_next!=null;
   Future<void> next()async{
     if(listBusy||_next==null)return;
