@@ -144,7 +144,7 @@ void main() {
     await tester.seeScreen(rider, 44, within: const Duration(seconds: 40));
     // The captain was looking at the fare to collect: the page closes, and says not to take cash.
     await tester.see(captain, captain.containing('لا تستلم منه نقدًا'), within: soon);
-    expect(captain.screen(7).evaluate(), isEmpty);
+    await tester.until(() => captain.screen(7).evaluate().isEmpty, 'the page to close', on: captain);
 
     await tester.touch(rider, 'rider-44-fig-32:2576');
     await tester.seeScreen(rider, 60);
