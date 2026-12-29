@@ -215,6 +215,8 @@ void main() {
     // Restored, the customer asks for another code once the minute has passed, and is home again.
     await decide(suspend: false);
     await tester.passes(const Duration(minutes: 2));
+    // The page counts down once a second.
+    await tester.see(rider, rider.text('إعادة إرسال الرمز'));
     final before = rider.seen.length;
     await tester.touch(rider, 'resend-code');
     await tester.until(() => rider.seen.skip(before).any((e) => e.path.endsWith('/auth/otp') && e.status == 200), 'another code', on: rider);

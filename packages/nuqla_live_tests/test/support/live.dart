@@ -249,11 +249,14 @@ final class Phone {
   /// [again] is the same phone after its app was closed: the stored session is still there.
   /// [switchedOn] names release settings, such as PAYMENTS, that this test turns on; the files in infra/apps stay as they are.
   Phone(this.role, {Phone? again, Set<String> switchedOn = const {}})
-    : switchedOn = again?.switchedOn ?? switchedOn, _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
+    : _before = again, switchedOn = again?.switchedOn ?? switchedOn, _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
     deps = _release(this);
     _all.add(this);
   }
   static final List<Phone> _all = [];
+
+  /// The app that was closed to open this one.
+  final Phone? _before;
   final String role;
   final Set<String> switchedOn;
   final GlobalKey _key;
@@ -331,7 +334,7 @@ final class Phone {
 
   /// Before the first test.
   static final none = Phone._();
-  Phone._() : role = '', switchedOn = const {}, _key = GlobalKey(), _vault = _Vault(), gps = Gps();
+  Phone._() : _before = null, role = '', switchedOn = const {}, _key = GlobalKey(), _vault = _Vault(), gps = Gps();
 
   bool _disposed = false;
   void dispose() {
@@ -502,6 +505,13 @@ extension Hands on WidgetTester {
   }
 
   Future<void> show(List<Phone> phones, {Map<Phone, int> screens = const {}}) async {
+    // An app is closed between two requests. Closed while its session is being renewed, it would leave
+    // a used token behind, and the new one would start signed out (#158).
+    final closing = [for (final p in phones) if (p._before case final old? when !old._disposed) old];
+    for (var calm = 0; closing.isNotEmpty && calm < 2;) {
+      await pump(const Duration(milliseconds: 30));
+      calm = closing.any((p) => p.waiting) ? 0 : calm + 1;
+    }
     await binding.setSurfaceSize(Size(390.0 * phones.length, 844));
     await pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
