@@ -44,6 +44,8 @@ class DispatchFixture {
   bool electronic=false;
   /// The phone has no network.
   bool offline=false;
+  /// The rider gives up just before the captain accepts.
+  bool withdrawn=false;
   int lost=0;
   late final quote=FareQuote(id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       categoryId:categoryId,categoryName:'فئة فعلية',seats:4,
@@ -114,6 +116,7 @@ class DispatchFixture {
         case '/api/v1/offers/$offerId/accept':
           expect(r.method,'POST');expect(r.headers['if-match'],'"3"');
           acceptKeys.add(r.headers['idempotency-key']!);
+          if(withdrawn){empty=true;return problem('state_conflict','لم يعد الطلب متاحًا',409);}
           if(loseAccept&&acceptKeys.length==1)return http.Response('lost response',503);
           assigned=true;
           return jsonResponse((current=trip('assigned',2)).toJson());
@@ -293,6 +296,30 @@ void main() {
     final sent=f.positions;
     await seconds(12);
     expect(f.positions,sent);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a captain who loses an offer stays visible, and the next one opens by itself',(tester) async {
+    final f=DispatchFixture()..gps=(FakeGps()..permitted=true)..withdrawn=true;
+    await f.start(tester);
+    Future<void> seconds(int count) async {
+      for(var i=0;i<count*2;i++) {
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:5)));
+        await tester.pump(const Duration(milliseconds:500));
+      }
+    }
+    await seconds(8);
+    expect(find.byKey(const ValueKey('screen-2')),findsOneWidget);
+    await tapKey(tester,'captain-02-fig-19:2128');
+    await seconds(2);
+    expect(find.byKey(const ValueKey('screen-38')),findsOneWidget);
+    final sent=f.positions;
+    await seconds(20);
+    expect(f.positions,greaterThan(sent));
+    f.empty=false;
+    await seconds(8);
+    expect(find.byKey(const ValueKey('screen-2')),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -153,8 +153,8 @@ void main() {
       await tester.choose(owner, 'متوقفة');
     }, 'متوقفة');
     // The captain hears why no request comes, and is off duty until the category returns.
-    await tester.passes(const Duration(minutes: 2));
-    await tester.seeScreen(captain, 21, within: soon);
+    // The server looks once a minute for captains who may no longer drive.
+    await tester.seeScreen(captain, 21, within: const Duration(seconds: 100));
     await tester.opens(captain, 19);
     await tester.see(captain, captain.containing('توقفت فئة مركبتك مؤقتًا'), within: soon);
     await tester.opens(rider, 2);
@@ -174,7 +174,7 @@ void main() {
       await tester.touch(owner, 'control-59-status');
       await tester.choose(owner, 'مفعلة');
     }, 'مفعلة');
-    await tester.see(captain, captain.containing('عادت فئة مركبتك'), within: soon);
+    await tester.hears(captain, 'عادت فئة مركبتك');
     await tester.opens(captain, 53);
     await tester.captainGoesOnline(captain);
     await fares(tester);

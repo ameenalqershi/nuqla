@@ -31,15 +31,27 @@ final class NoticeWatch extends ScreenFeature {
 
   bool _starting = false;
 
-  /// The first page looks at once: what arrives from now on is new.
+  /// The page that asked was gone when the answer came, so nothing was said yet.
+  bool _missed = false;
+
+  /// The page in front, which may be another one when the answer comes.
+  (BuildContext, int)? _front;
+
+  /// The first page of an app that refreshes itself looks at once: what arrives from now on is new.
   @override
   void enter(BuildContext context, int screen) {
+    _front = (context, screen);
     // The inbox reads the notices itself.
-    final look = screen == inbox || _newest != null || _starting ? null : refresh(context, screen);
+    if (shell.refreshEvery == null || screen == inbox || _newest != null && !_missed || _starting) return;
+    _missed = false;
+    final look = refresh(context, screen);
     if (look == null) return;
     _starting = true;
     unawaited(look.whenComplete(() => _starting = false));
   }
+
+  @override
+  void resume(BuildContext context, int screen) => _front = (context, screen);
 
   @override
   Future<void>? refresh(BuildContext context, int screen) => switch (shell.auth.session) {
@@ -54,8 +66,14 @@ final class NoticeWatch extends ScreenFeature {
     } catch (_) {
       return; // The next look asks again.
     }
-    // One that arrives under an open sheet waits until the screen is free.
-    if (!c.mounted || !shell.here(c) || !identical(session, shell.auth.session)) return;
+    if (!identical(session, shell.auth.session)) return;
+    if (!c.mounted || !shell.here(c)) {
+      // The news may open another page by itself at this very moment: it is said there.
+      // One that arrives under an open sheet waits until the screen is free.
+      if (_front case (final now, final number) when now != c && now.mounted && shell.here(now)) return _look(now, number, session);
+      _missed = true;
+      return;
+    }
     final before = _newest;
     _newest = last.fold(before ?? DateTime.utc(0), (a, n) => n.createdAt.isAfter(a!) ? n.createdAt : a);
     if (before == null) return;

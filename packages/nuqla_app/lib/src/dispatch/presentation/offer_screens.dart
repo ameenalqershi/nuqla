@@ -261,10 +261,13 @@ final class OfferScreens extends ScreenFeature {
       } else {
         d.releaseTerminal();
         shift.duty?.invalidate();
-        if (accept && next == null)
+        if (accept && next == null) {
+          // Still at work: without this the phone stops saying where it is, and no other request comes.
+          unawaited(shift.duty?.load());
           shell.go(c, 38, replace: true);
-        else
+        } else {
           shell.restart(c, 1);
+        }
       }
     } else if (d.offer == null && !d.unresolved) {
       shift.releaseOffer();

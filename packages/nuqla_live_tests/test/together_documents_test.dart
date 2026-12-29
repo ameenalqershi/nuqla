@@ -40,14 +40,14 @@ void main() {
     await tester.captainGoesOnline(captain);
     await tester.settled([captain]);
     await tester.passes(const Duration(minutes: 1));
-    await tester.see(captain, captain.containing('إحدى وثائقك تنتهي قريبًا'), within: soon);
+    await tester.hears(captain, 'إحدى وثائقك تنتهي قريبًا');
   }, skip: skip != null, timeout: long);
 
   testWidgets('on the day it ends the open page goes off duty and says why, and work cannot start', (tester) async {
     await table(tester);
     await tester.see(captain, captain.text('أنت متصل'));
     await tester.passes(const Duration(days: 2));
-    await tester.see(captain, captain.containing('انتهت صلاحية إحدى وثائقك'), within: soon);
+    await tester.hears(captain, 'انتهت صلاحية إحدى وثائقك');
     await tester.see(captain, captain.text('غير متصل'), within: const Duration(seconds: 90));
     await tester.settled([captain]);
     // Nobody reviews anything now, so the page asks for the new copy, and work leads to it.

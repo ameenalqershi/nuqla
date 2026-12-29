@@ -102,7 +102,7 @@ void main() {
     await tester.seeScreen(control, 49, within: const Duration(seconds: 40));
 
     // The open phone says that the account is approved, and the captain goes to work without opening it again.
-    await tester.see(captain, captain.containing('تم اعتماد حسابك'), within: const Duration(seconds: 20));
+    await tester.hears(captain, 'تم اعتماد حسابك');
     await tester.opens(captain, 53);
     await tester.captainGoesOnline(captain);
   }, skip: skip != null, timeout: long);
@@ -171,8 +171,8 @@ void main() {
     await tester.seeScreen(control, 61);
     await tester.touch(control, 'control-61-fig-32:2926');
     await tester.seeScreen(control, 49);
-    await tester.see(rider, rider.containing('إغلاق طريق المطار'), within: const Duration(seconds: 40));
-    await tester.see(captain, captain.containing('إغلاق طريق المطار'), within: const Duration(seconds: 40));
+    await tester.hears(rider, 'إغلاق طريق المطار', within: const Duration(seconds: 40));
+    await tester.see(captain, captain.text('إغلاق طريق المطار'), within: const Duration(seconds: 40));
   }, skip: skip != null, timeout: long);
 
   testWidgets('a suspended customer leaves the open app at once, is told why at the door, and returns when restored', (tester) async {
@@ -215,8 +215,9 @@ void main() {
     // Restored, the customer asks for another code once the minute has passed, and is home again.
     await decide(suspend: false);
     await tester.passes(const Duration(minutes: 2));
+    final before = rider.seen.length;
     await tester.touch(rider, 'resend-code');
-    await tester.until(() => rider.seen.where((e) => e.path.endsWith('/auth/otp') && e.status == 200).length >= 3, 'another code', on: rider);
+    await tester.until(() => rider.seen.skip(before).any((e) => e.path.endsWith('/auth/otp') && e.status == 200), 'another code', on: rider);
     await tester.write(rider, 'otp', await Live.server.smsCode('+967$riderNumber'));
     await tester.touch(rider, 'rider-12-fig-19:1978');
     await tester.seeScreen(rider, 2);

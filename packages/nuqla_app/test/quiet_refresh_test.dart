@@ -195,6 +195,7 @@ void main() {
 
     arrives(1, 'قديم');
     // The first page looks at once, so nothing that arrives after it is taken for old.
+    page.shell.refreshEvery = const Duration(seconds: 20);
     watch.enter(page.context, 1);
     await tester.pump();
     expect(find.textContaining('قديم'), findsNothing);
@@ -213,5 +214,19 @@ void main() {
     await look(1);
     expect(access, 1);
     expect(find.textContaining('تغيّرت صلاحياتك'), findsOneWidget);
+
+    // The news opens another page by itself while the notice is on its way: it is said there.
+    ScaffoldMessenger.of(page.context).clearSnackBars();
+    arrives(6, 'تم اعتماد حسابك');
+    final late = watch.refresh(page.context, 1);
+    unawaited(Navigator.of(page.context).pushReplacement(PageRouteBuilder<void>(pageBuilder: (_, _, _) => Scaffold(body: Builder(builder: (c) {
+      watch.enter(c, 16);
+      return const SizedBox();
+    })))));
+    await tester.pump();
+    await late;
+    await tester.pump();
+    // Twice while the old page slides away under the new one.
+    expect(find.text('تم اعتماد حسابك: النص'), findsWidgets);
   });
 }

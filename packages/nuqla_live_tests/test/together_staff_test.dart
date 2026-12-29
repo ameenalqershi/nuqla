@@ -94,7 +94,7 @@ void main() {
 
     await tester.opens(owner, 23);
     await tester.ownerWidens(owner, 'control-23-fig-19:2352', [3]);
-    await tester.see(desk, desk.containing('تغيّرت صلاحياتك'), within: soon);
+    await tester.hears(desk, 'تغيّرت صلاحياتك');
     await tester.opens(desk, 26);
     await tester.touch(desk, 'control-26-fig-19:2372');
     await tester.seeScreen(desk, 28);

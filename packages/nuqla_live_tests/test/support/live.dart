@@ -248,7 +248,9 @@ final class Phone {
   Phone(this.role, {Phone? again, Set<String> switchedOn = const {}})
     : switchedOn = again?.switchedOn ?? switchedOn, _key = GlobalKey(), _vault = again?._vault ?? _Vault(), gps = again?.gps ?? Gps() {
     deps = _release(this);
+    _all.add(this);
   }
+  static final List<Phone> _all = [];
   final String role;
   final Set<String> switchedOn;
   final GlobalKey _key;
@@ -256,6 +258,21 @@ final class Phone {
   final Gps gps;
   final List<Exchange> seen = [];
   final List<String> dialled = [];
+
+  /// The messages that passed over the page. They last seconds, so a test that looks later asks here.
+  final Set<String> said = {};
+  static DateTime _heard = DateTime.fromMillisecondsSinceEpoch(0);
+
+  static void _listen() {
+    if (DateTime.now().difference(_heard) < const Duration(milliseconds: 600)) return;
+    _heard = DateTime.now();
+    for (final phone in _all) {
+      final bar = phone._inside(find.byWidgetPredicate((w) => w is SnackBar)), texts = find.descendant(of: bar, matching: find.byType(Text));
+      for (final e in texts.evaluate()) {
+        if ((e.widget as Text).data case final text?) phone.said.add(text);
+      }
+    }
+  }
 
   /// The phone has no network: nothing it asks leaves it.
   bool offline = false;
@@ -499,7 +516,14 @@ extension Hands on WidgetTester {
                 '\nlast: ${on.seen.reversed.take(8).map((e) => '${e.method} ${e.path} ${e.status}').join(', ')}'}');
       }
       await pump(const Duration(milliseconds: 60));
+      Phone._listen();
     }
+  }
+
+  /// The app says [text] over whatever page is open, or said it since the last call that asked.
+  Future<void> hears(Phone phone, String text, {Duration within = const Duration(seconds: 25)}) async {
+    await until(() => phone.said.any((t) => t.contains(text)), 'the message «$text»', on: phone, within: within);
+    phone.said.clear();
   }
 
   /// Opens a page inside the running app, as a press on the way to it does. The app is never closed.
@@ -515,6 +539,7 @@ extension Hands on WidgetTester {
     final end = last.add(const Duration(seconds: 20));
     while (DateTime.now().difference(last) < quiet && DateTime.now().isBefore(end)) {
       await pump(const Duration(milliseconds: 60));
+      Phone._listen();
       final now = phones.fold(0, (sum, p) => sum + p.seen.length);
       if (now != count || phones.any((p) => p.waiting)) {
         count = now;
