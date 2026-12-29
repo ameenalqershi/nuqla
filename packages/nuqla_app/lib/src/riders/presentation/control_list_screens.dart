@@ -182,6 +182,13 @@ final class ControlListScreens extends ScreenFeature {
       key.startsWith('control-rider-') || key.startsWith('control-filter-') ? slotText(original, text(key)) : null;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    9 when riders?.atTop == true => riders!.load(riders!.filter),
+    10 => riders?.again(),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 9 && riders != null) unawaited(_load(context, riders!));
   }

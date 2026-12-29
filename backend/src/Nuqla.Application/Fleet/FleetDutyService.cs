@@ -65,7 +65,7 @@ public sealed class FleetDutyService(IFleetDutyStore store, IFleetEligibilitySou
         : vehicle is null ? "سجّل مركبتك أولًا وانتظر اعتمادها لتبدأ العمل"
         : vehicle.Approval == VehicleApproval.Pending ? "مركبتك قيد المراجعة؛ تبدأ العمل بعد اعتمادها"
         : vehicle.Approval == VehicleApproval.Rejected ? "رُفضت مركبتك؛ عدّل بياناتها وأعد إرسالها لتبدأ العمل"
-        : "مركبتك موقوفة عن العمل؛ تواصل مع الدعم");
+        : "فئة مركبتك متوقفة الآن أو تغيرت شروطها؛ سنخبرك عند عودتها، ويمكنك التواصل مع الدعم");
 
     public Task<DutySnapshot> SetHomewardAsync(AuthenticatedActor actor, HomewardMode request,
         long version, CancellationToken ct) => HomewardAsync(actor, request, version, false, ct);

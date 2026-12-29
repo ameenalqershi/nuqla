@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Nuqla.Infrastructure.Administration;
+using Nuqla.Infrastructure.CaptainOnboarding;
 using Nuqla.Infrastructure.Finance;
 
 /// <summary>
@@ -85,7 +86,7 @@ public static class LiveHost
     }
 
     /// <summary>Time passes: the server's clock moves forward, then the jobs that run on a timer run now,
-    /// as they would on their next tick: the weekly cash settlement and the risk scan.</summary>
+    /// as they would on their next tick: the weekly cash settlement, the risk scan and the notices about documents that end.</summary>
     private static async Task<(int Settlements, int Risks)> AdvanceAsync(LiveClock clock, string connection, IServiceProvider services, TimeSpan by, CancellationToken ct)
     {
         if (by <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(by), "The clock only moves forward.");
@@ -101,6 +102,7 @@ public static class LiveHost
         var (created, refused) = await scope.ServiceProvider.GetRequiredService<CashSettlementCycleService>().PrepareDueAsync(ct);
         if (refused > 0) throw new InvalidOperationException($"{refused} captains' cash evidence did not agree.");
         var risks = await scope.ServiceProvider.GetRequiredService<RiskDetector>().ScanAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<DocumentExpiryNotices>().TellAsync(ct);
         return (created, risks);
     }
 

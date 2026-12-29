@@ -70,12 +70,22 @@ final class SupportDesk extends ChangeNotifier {
     await reader.open(id);error=reader.error;
     final t=ticket;
     if(t==null)return false;
+    _adopt(t);
+    return true;
+  }
+  void _adopt(Ticket t){
     editStatus=t.status=='open'?'inProgress':t.status;
     staffId=t.assignedStaffId;staffName=t.assignedStaffName;
     if(staffId==null&&isControl){staffId=actorId;staffName='أنا';}
     notifyListeners();
-    return true;
   }
+  /// The other side may have written to the open ticket meanwhile.
+  Future<void> again()async{
+    if(!busy&&await reader.again()&&ticket!=null)_adopt(ticket!);
+  }
+  bool get atTop=>offset==0&&!busy&&reader.atTop;
+  /// The newest tickets of the list in view.
+  Future<void> fresh()=>load(closed:closedList,of:requester);
 
   void begin(String? value,{Trip? trip}){
     if(commands.hasUnresolvedWrite&&!commands.busy)commands.reset();

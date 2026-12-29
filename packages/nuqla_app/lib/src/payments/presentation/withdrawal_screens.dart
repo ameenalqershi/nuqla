@@ -20,6 +20,9 @@ final class WithdrawalScreens extends ScreenFeature {
   final PaymentReviewScreens reviews;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 15 && desk.canWithdraw ? desk.loadWithdrawals() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen == 15 && desk.canWithdraw) _load(c);
   }

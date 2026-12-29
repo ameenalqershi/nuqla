@@ -7,6 +7,7 @@ import '../domain/session_repository.dart';
 final class AuthController extends ChangeNotifier {
   AuthController(this.repository) {
     _subscription = repository.changes.listen((value) {
+      endedByServer = value == null && session != null && !busy;
       session = value;
       if (!_disposed) notifyListeners();
     });
@@ -19,6 +20,8 @@ final class AuthController extends ChangeNotifier {
   bool busy = false;
   bool restoring = true;
   bool _disposed = false;
+  /// The server ended the session of a person who did not sign out; told once on the sign-in screen.
+  bool endedByServer = false;
   Future<void> _run(Future<void> Function() operation) async {
     if (busy) return;
     busy = true; error = null; notifyListeners();

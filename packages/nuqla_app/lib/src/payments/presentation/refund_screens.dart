@@ -25,6 +25,9 @@ final class RefundScreens extends ScreenFeature {
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 17 && desk.canRefund ? desk.loadRefunds() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen == 17 && desk.canRefund) _load(c);
   }

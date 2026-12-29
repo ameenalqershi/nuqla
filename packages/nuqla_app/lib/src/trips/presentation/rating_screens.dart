@@ -146,6 +146,9 @@ final class RatingScreens extends ScreenFeature {
         ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 50 && shell.role == 'captain' && ratings?.atTop == true ? ratings!.loadReceived() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (shell.role == 'captain' && screen == 50) unawaited(ratings?.loadReceived());
   }

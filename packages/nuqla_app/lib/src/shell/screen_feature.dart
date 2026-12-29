@@ -36,6 +36,11 @@ abstract class ScreenFeature {
   /// The screen is in front again because the one above it closed.
   void resume(BuildContext context, int screen) {}
 
+  /// Reads the screen in front again while it stays open, for what another
+  /// person changed meanwhile. It keeps the place in a list, says nothing about
+  /// a failure, and answers null when there is nothing to read now.
+  Future<void>? refresh(BuildContext context, int screen) => null;
+
   /// The screens whose presses this feature may own. Null asks it every time.
   Set<int>? get pressScreens => null;
 

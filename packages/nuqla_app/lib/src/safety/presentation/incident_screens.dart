@@ -26,6 +26,13 @@ final class IncidentScreens extends ScreenFeature {
   bool get _open => desk.incident != null && desk.incident!.status != 'resolved';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    20 => desk.loadSummary(),
+    21 when desk.incident != null => desk.open(desk.incident!.id),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 20) unawaited(desk.loadSummary());
   }

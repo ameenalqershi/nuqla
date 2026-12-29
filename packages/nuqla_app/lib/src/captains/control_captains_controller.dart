@@ -62,6 +62,17 @@ final class ControlCaptainsController extends ChangeNotifier {
     await _readList(_list.cursor,_Move.stay);
     if(!busy&&error==null&&_rows.isEmpty)await previous();
   }
+  /// Reads the captain in front again, keeping the documents that are open.
+  Future<void> again()async{
+    final shown=selected;
+    if(shown==null||busy||!_session!.permissions.contains('cap-01.getCaptainById'))return;
+    await _run(()=>canList&&_selected?.id==shown.id,(client)async{
+      final captain=(await client.getCaptainById(id:shown.id)).captain;
+      if(captain.id!=shown.id||captain.version<1)throw const FormatException('Invalid captain');
+      return ()=>_selected=captain;
+    });
+  }
+  bool get atTopOfDocuments=>canReadDocuments&&_files.back.isEmpty;
   Future<void> next()async{if(!busy&&_list.next!=null)await _readList(_list.next,_Move.forward);}
   Future<void> previous()async{if(!busy&&_list.back.isNotEmpty)await _readList(_list.back.last,_Move.backward);}
   bool select(Captain row){
@@ -153,6 +164,7 @@ final class _Pages{
   String? cursor,next;
   final back=<String?>[];
   void moved(_Move move,String? at,String? following){
+    if(move==_Move.reset)back.clear();
     if(move==_Move.forward)back.add(cursor);
     if(move==_Move.backward)back.removeLast();
     cursor=at;next=following;

@@ -36,6 +36,9 @@ final class CaptainSupportScreens extends SupportScreens {
   };
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 35 ? desk.again() : null;
+
+  @override
   Future<bool?> activate(BuildContext c, int screen, ScreenAction action) async {
     final t = action.target;
     if (t == null) return null;

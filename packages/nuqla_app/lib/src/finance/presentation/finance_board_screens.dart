@@ -20,6 +20,9 @@ final class FinanceBoardScreens extends ScreenFeature {
       key.startsWith('settle-board-') || key.startsWith('settle-day-') || key.startsWith('settle-withdrawals');
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 28 || screen == 15 ? desk.loadBoard() : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen == 28 || screen == 15) _load(c);
   }

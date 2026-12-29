@@ -18,6 +18,13 @@ final class RiderPromotionScreens extends ScreenFeature {
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    27 || 40 => desk.loadOffers(),
+    28 => desk.loadInvitation(),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext c, int screen) {
     switch (screen) {
       case 27 || 40:
@@ -59,8 +66,15 @@ final class RiderPromotionScreens extends ScreenFeature {
           ? 'لا توجد خصومات حاليًا'
           : 'الخصومات المتاحة: ${desk.offers.length}',
     'promo-entry' => desk.code == null ? 'استخدم رمزًا ترويجيًا' : 'مُطبّق على رحلتك القادمة: ⁦${desk.code}⁩',
-    'promo-empty-title' => !desk.loaded ? _waiting : 'لا توجد قسائم حالياً',
-    'promo-empty-body' => 'ستظهر العروض المتاحة هنا',
+    // An offer may be published while the empty page is open.
+    'promo-empty-title' =>
+      !desk.loaded
+          ? _waiting
+          : desk.offers.isEmpty
+          ? 'لا توجد قسائم حالياً'
+          : 'وصل عرض جديد',
+    'promo-empty-body' =>
+      desk.offers.isEmpty ? 'ستظهر العروض المتاحة هنا' : 'ارجع إلى العروض واختر خصمك',
     'promo-invite' => desk.invitation == null ? _waiting : 'رمز دعوتك ⁦${desk.invitation!.code}⁩',
     _ => '—',
   };

@@ -124,6 +124,29 @@ final class SupportTicketReader extends ChangeNotifier {
     }
   }
 
+  /// Nothing below the first page was read.
+  bool get atTop => _seenCursors.isEmpty;
+
+  /// Reads the open ticket again without taking it off the screen, whatever the network does.
+  /// True when it changed.
+  Future<bool> again() async {
+    final shown = _selected;
+    if (shown == null || busy || !canGet) return false;
+    final generation = _generation;
+    try {
+      final ticket = await api.getTicket(id: shown.id);
+      if (!_current(generation) || busy || !identical(shown, _selected) || ticket.id != shown.id ||
+          ticket.version < shown.version ||
+          ticket.version == shown.version && ticket.messages.length == shown.messages.length) return false;
+      _selected = ticket;
+      _items = List.unmodifiable(_items.map((t) => t.id == ticket.id ? ticket : t));
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _clear() {
     _items = const [];
     _selected = null;

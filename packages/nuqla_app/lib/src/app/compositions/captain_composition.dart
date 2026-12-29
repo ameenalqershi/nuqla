@@ -28,6 +28,7 @@ import '../../geography/application/zone_desk.dart';
 import '../../geography/presentation/demand_screens.dart';
 import '../../notifications/application/notice_inbox_controller.dart';
 import '../../notifications/presentation/inbox_screens.dart';
+import '../../notifications/presentation/notice_watch.dart';
 import '../../payments/money_desk.dart';
 import '../../payments/presentation/captain_payment_screens.dart';
 import '../../profiles/account_privacy.dart';
@@ -73,7 +74,19 @@ final class CaptainComposition extends AppComposition {
     final profiles = ProfileScreens(shell, profile, trustedPhoneScreens: d.enableSafety ? const {18} : const {});
     final wallet = shell.watch(WalletReadController(d.api, auth, 'captain'));
 
-    final shift = _shift();
+    final documents = d.enableCaptainDocuments
+        ? shell.watch(
+            CaptainDocumentsController(
+              auth,
+              client,
+              d.privateFiles,
+              d.documentKindLabels,
+              d.vehicleDocumentKinds,
+              scanInterval: d.documentScanInterval,
+            ),
+          )
+        : null;
+    final shift = _shift(documents);
     final history = d.enableTripHistory ? shell.watch(TripHistoryController(auth, client, 'captain')) : null;
     final viewed = ViewedTrip(history: history);
     final insight = d.enableSettlements ? shell.watch(CaptainInsight(auth, client)) : null;
@@ -188,19 +201,10 @@ final class CaptainComposition extends AppComposition {
       ?support,
       if (d.enableCaptainRegistration)
         JoiningScreens(shell, joining!, picker!),
-      if (d.enableCaptainDocuments)
+      if (documents != null)
         OwnDocumentScreens(
           shell,
-          shell.watch(
-            CaptainDocumentsController(
-              auth,
-              client,
-              d.privateFiles,
-              d.documentKindLabels,
-              d.vehicleDocumentKinds,
-              scanInterval: d.documentScanInterval,
-            ),
-          ),
+          documents,
           picker!,
           refusals: d.documentRejectionReasons,
           joining: () => joining?.captain != null && joining!.captain!.status != 'approved',
@@ -238,9 +242,9 @@ final class CaptainComposition extends AppComposition {
           // Just before the next position is sent, because that withdraws the offers made for the last one.
           interval: d.locationPolicy!.interval - const Duration(seconds: 1),
           foreground: foreground,
-          screens: const {1, 53},
+          screens: const {1, 2, 38, 53},
           paused: (_) => shift.recovery.running,
-          poll: (c, _, current) => offers.watch(c, current),
+          poll: offers.watch,
         ),
       // Not while driving: only where the captain waits for an offer or for the rider.
       ConnectionScreens(
@@ -251,17 +255,19 @@ final class CaptainComposition extends AppComposition {
         ping: d.api.health,
         keepsTrip: () => shift.dispatch?.trip != null,
       ),
+      NoticeWatch(shell, client, gate, inbox: 19, journey: const {1, 2, 3, 4, 5, 6, 7}),
       const SwitchedOffSlots(),
     ];
   }
 
-  CaptainShift _shift() {
+  CaptainShift _shift(CaptainDocumentsController? documents) {
     final d = dependencies;
-    if (!d.enableCashCycle) return CaptainShift(shell, recovers: false);
+    if (!d.enableCashCycle) return CaptainShift(shell, documents: documents, recovers: false);
     final source = d.locationSource, policy = d.locationPolicy;
     return CaptainShift(
       shell,
       recovers: d.enableTripRecovery,
+      documents: documents,
       duty: shell.watch(CaptainDutyController(d.api, auth)),
       dispatch: shell.watch(
         CaptainDispatchController(

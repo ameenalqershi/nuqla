@@ -26,6 +26,9 @@ final class ControlSettlementScreens extends ScreenFeature {
   String get _waiting => desk.busy ? 'جارٍ التحميل' : 'غير متاح';
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 70 ? desk.loadAll(captainId: captain()?.id, status: 'unpaid') : null;
+
+  @override
   void enter(BuildContext c, int screen) {
     if (screen != 48) _review = null;
     if (screen == 70) _load(c);

@@ -73,6 +73,8 @@ final class TripHistoryController extends ChangeNotifier {
     await _page(null);
   }
   bool get hasNext=>!busy&&_next!=null;
+  /// The newest page is in view, so reading it again keeps the place in the list.
+  bool get atTop=>canList&&!busy&&_cursor==null;
   /// More trips wait on the server below the ones read; staff read them as the list scrolls.
   bool get hasMore=>_next!=null;
   /// Why the page after the rows did not come; asking for it again is [more].

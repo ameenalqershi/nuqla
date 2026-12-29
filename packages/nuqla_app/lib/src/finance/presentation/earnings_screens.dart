@@ -52,6 +52,9 @@ final class EarningsScreens extends ScreenFeature {
   }
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 8 ? _cashEarnings?.load() : null;
+
+  @override
   void enter(BuildContext context, int screen) => screen == 8 ? _cashEarnings?.load() : _cashEarnings?.reset();
 
   @override

@@ -22,6 +22,26 @@ final class CaptainPaymentScreens extends ScreenFeature {
   Withdrawal? _row(int i) => _offset + i < desk.rows.length ? desk.rows[_offset + i] : null;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) {
+    if (screen == 26) return desk.load();
+    if (screen == 51) return _offset == 0 && desk.rows.length <= 12 ? desk.list() : null;
+    final open = desk.selected;
+    return screen == 39 && open != null ? _decided(context, open) : null;
+  }
+
+  /// The request in front may have been answered: its original page replaces the waiting one.
+  Future<void> _decided(BuildContext c, Withdrawal open) async {
+    if (!await desk.open(open) || !c.mounted || !shell.here(c)) return;
+    if (_page(desk.selected!) case final page when page != 39) shell.go(c, page, replace: true);
+  }
+
+  static int _page(Withdrawal w) => switch (w.status) {
+    'succeeded' => 40,
+    'rejected' || 'failed' => 41,
+    _ => 39,
+  };
+
+  @override
   void enter(BuildContext c, int screen) {
     Future<void> show(Future<bool> work) async {
       if (!await work && c.mounted && shell.here(c) && desk.error != null) shell.notice(c, desk.error!);
@@ -156,11 +176,7 @@ final class CaptainPaymentScreens extends ScreenFeature {
         shell.notice(c, desk.error ?? 'تعذر فتح الطلب');
         return true;
       }
-      shell.go(c, switch (desk.selected!.status) {
-        'succeeded' => 40,
-        'rejected' || 'failed' => 41,
-        _ => 39,
-      });
+      shell.go(c, _page(desk.selected!));
       return true;
     }
     if (screen != 26) return false;

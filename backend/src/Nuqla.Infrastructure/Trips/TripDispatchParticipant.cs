@@ -56,6 +56,9 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
         return trip.Version;
     }
 
+    /// <summary>The captain is allowed to arrive, only not from here.</summary>
+    internal const string TooFar = "لم تصل بعد إلى نقطة الالتقاء. اقترب منها ثم أعد المحاولة";
+
     public async Task<TripParticipantFacts> StageArrivedAsync(AuthenticatedActor actor, Guid tripId,
         long expectedVersion, ITripArrivalAuthority authority, CancellationToken ct)
     {
@@ -106,7 +109,7 @@ public sealed class TripDispatchParticipant(NuqlaDbContext db, TimeProvider cloc
         var facts = new TripArrivalFacts(trip.Id, trip.RiderId, actor.Id,
             trip.Version, vehicleId, duty.Version, trip.PickupPoint, assignedAt);
         if (!await authority.CanArriveAsync(actor, facts, ct))
-            throw AppFault.Forbidden();
+            throw new AppFault(403, "forbidden", TooFar);
         now = clock.GetUtcNow();
         if (now >= session.AccessExpiresAt)
             throw new AppFault(401, "invalid_or_expired_token", "انتهت الجلسة؛ سجّل الدخول مجددًا");

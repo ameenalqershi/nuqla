@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
 import 'package:nuqla_core/nuqla_core.dart';
+import '../../fleet/application/scoped_categories.dart';
 import '../../proposals/proposal_controller.dart';
 import '../../shared/change_confirmation.dart';
 import '../../shared/choice_sheet.dart';
@@ -16,7 +17,7 @@ import '../application/pricing_edit_controller.dart';
 
 /// Prices on the original control 13, their change on 30, and the commission on 58.
 final class ControlPricingScreens extends ScreenFeature {
-  ControlPricingScreens(this.shell, this.pricing, this.editor, {required this.zoneName});
+  ControlPricingScreens(this.shell, this.pricing, this.editor, {required this.zoneName, required this.categories});
 
   final ScreenShell shell;
   final ControlPricingController pricing;
@@ -25,7 +26,7 @@ final class ControlPricingScreens extends ScreenFeature {
   /// The name of a service zone; null while it is not known.
   final String? Function(String? zoneId) zoneName;
 
-  static const _labels = ['اقتصادي', 'تاكسي', 'عائلي'];
+  final ScopedCategories categories;
   DateTime? _start;
   // Exact value slots of original 30: label, unit decimals, reader.
   static const _fields = <String, (String, int, int)>{
@@ -104,6 +105,7 @@ final class ControlPricingScreens extends ScreenFeature {
       final name = zoneName(pricing.shownZone);
       return name == null ? 'قواعد التسعير' : 'أسعار $name';
     }
+    if (key.startsWith('control-pricing-name-')) return categories.nameAt(int.parse(key.split('-').last));
     if (!pricing.canRead) return 'غير متاح';
     if (key == 'control-pricing-save' || key == 'control-commission-review') {
       final edit = editor;
@@ -146,7 +148,7 @@ final class ControlPricingScreens extends ScreenFeature {
     if (rule == null) return '—';
     final start = editor.mode == ProposalMode.edit ? _start : editor.shown!.effectiveFrom;
     return switch (key) {
-      'control-pricing-category' || 'control-commission-category' => _labels[_index],
+      'control-pricing-category' || 'control-commission-category' => categories.nameAt(_index),
       'control-commission-city' => rule.zoneName ?? 'نطاق الخدمة',
       'control-commission-start' => start == null ? 'اختر تاريخاً' : pricingDay(start),
       _ => '—',
@@ -166,13 +168,12 @@ final class ControlPricingScreens extends ScreenFeature {
         ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 13 ? Future.wait([pricing.load(), categories.load()]) : null;
+
+  @override
   void enter(BuildContext context, int screen) {
-    if (screen == 13) {
-      unawaited(pricing.load());
-    } else if (!const [30, 58, 49].contains(screen)) {
-      pricing
-        ..showZone(null)
-        ..reset();
+    if (refresh(context, screen) == null && !const [30, 58, 49].contains(screen)) {
+      pricing..showZone(null)..reset();
     }
   }
 
@@ -236,7 +237,7 @@ final class ControlPricingScreens extends ScreenFeature {
     if (action.id == 'control-58-category') {
       final index = await chooseFrom(c, 'الفئة', [
         for (var i = 0; i < 3; i++)
-          if (pricing.latestAt(i) != null) (i, _labels[i]),
+          if (pricing.latestAt(i) != null) (i, categories.nameAt(i)),
       ]);
       if (index == null || !shell.here(c)) return;
       _begin(index);
@@ -265,7 +266,7 @@ final class ControlPricingScreens extends ScreenFeature {
     final edit = editor, change = rule.pendingChange!, current = pricingInput(rule);
     final answer = await confirmChange(
       c,
-      'اعتماد تعديل ${_labels[_index]}',
+      'اعتماد تعديل ${categories.nameAt(_index)}',
       [
         if (change.requesterName case final name?) 'اقترحه: $name',
         ...pricingDifferences(current, change.input),
@@ -343,7 +344,7 @@ final class ControlPricingScreens extends ScreenFeature {
     final input = next(start);
     final answer = await confirmChange(
       c,
-      'مراجعة تعديل ${_labels[_index]}',
+      'مراجعة تعديل ${categories.nameAt(_index)}',
       [...pricingDifferences(pricingInput(rule), input), 'يسري من ${pricingDay(start)} بعد اعتماد مدير آخر'],
       const [('send', 'إرسال للاعتماد')],
     );
@@ -358,7 +359,7 @@ final class ControlPricingScreens extends ScreenFeature {
   Future<void> _editWaitingPrice(BuildContext c) async {
     final index = await chooseFrom(c, 'سعر الانتظار لفئة', [
       for (var i = 0; i < 3; i++)
-        if (pricing.latestAt(i) case final rule?) (i, '${_labels[i]} • ${moneyText(rule.waitingPerMinute)} / دقيقة'),
+        if (pricing.latestAt(i) case final rule?) (i, '${categories.nameAt(i)} • ${moneyText(rule.waitingPerMinute)} / دقيقة'),
     ]);
     if (index == null || !shell.here(c) || !_begin(index)) return;
     final edit = editor, rule = edit.item;

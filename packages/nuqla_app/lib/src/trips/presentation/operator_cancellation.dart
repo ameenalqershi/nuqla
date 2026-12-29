@@ -14,6 +14,9 @@ final class OperatorCancellation {
   final TripHistoryController trips;
   final OperatorCancellationController controller;
 
+  /// A fee was quoted, or is being asked for, and waits for its answer.
+  bool get open => controller.busy || controller.quoteFor(trips.selected) != null;
+
   String stateText(Trip? t) {
     final x = controller, quote = x.quoteFor(t);
     if (!x.eligible(t)) return 'الإجراء غير متاح';

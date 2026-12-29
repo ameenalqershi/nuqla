@@ -47,6 +47,8 @@ public static class CaptainDocumentRegistration
             s.GetRequiredService<ICaptainDocumentAuthority>(),s.GetRequiredService<ICaptainReviewDecisionAuthority>()));
         services.AddScoped<CaptainReviewCommands>();
         services.AddScoped<CaptainDocumentService>();
+        services.AddScoped<DocumentExpiryNotices>();
+        services.AddHostedService<DocumentExpiryWorker>();
         services.AddScoped<Nuqla.Application.Fleet.IFleetVehicleDecisionAuthority,LiveVehicleReviewAuthority>();
         Nuqla.Api.Fleet.FleetEndpoints.AddFleetVehicleReview(services);
         return services;

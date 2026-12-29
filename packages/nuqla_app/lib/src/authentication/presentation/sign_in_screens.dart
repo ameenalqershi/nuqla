@@ -23,6 +23,16 @@ final class SignInScreens extends ScreenFeature {
   final bool registersCaptains;
   final Future<bool> Function(String)? dial;
 
+  /// Whoever was working when the server ended the session reads why the app is back at its door.
+  @override
+  void enter(BuildContext context, int screen) {
+    if (!shell.auth.endedByServer) return;
+    shell.auth.endedByServer = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) shell.notice(context, 'انتهت جلستك. سجّل الدخول من جديد، أو تواصل مع الدعم');
+    });
+  }
+
   static final _supportNumber = RegExp(r'\+[0-9]{7,15}');
 
   /// Staff gave their email and password, and the authenticator is asked for as well.

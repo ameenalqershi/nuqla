@@ -170,6 +170,15 @@ final class ControlCaptainsScreens extends ScreenFeature {
   }
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    6 => fleet?.loadCaptains(),
+    67 || 68 => captains?.refresh(),
+    7 => captains?.again(),
+    8 => captains?.atTopOfDocuments == true ? captains!.refreshDocuments() : null,
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     final x = captains;
     if (x == null) return;

@@ -72,6 +72,9 @@ final class InboxScreens extends ScreenFeature {
   }
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == _screen && gate.open && _offset == 0 && !inbox.wentOn ? inbox.load() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     _offset = 0;
     inbox.reset();

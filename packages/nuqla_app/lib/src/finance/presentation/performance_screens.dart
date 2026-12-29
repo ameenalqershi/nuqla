@@ -22,6 +22,13 @@ final class PerformanceScreens extends ScreenFeature {
   double? metric(String key) => key.startsWith('performance-bar-') ? insight.bar(int.parse(key.split('-').last)) : null;
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => switch (screen) {
+    11 => insight.loadWeek(),
+    21 => insight.loadShift(),
+    _ => null,
+  };
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 1 || screen == 11) unawaited(insight.loadWeek());
     if (screen == 21) unawaited(insight.loadShift());

@@ -74,6 +74,9 @@ final class SystemScreens extends ScreenFeature {
         ];
 
   @override
+  Future<void>? refresh(BuildContext context, int screen) => screen == 47 ? system.loadStatus() : null;
+
+  @override
   void enter(BuildContext context, int screen) {
     if (screen == 47 || screen == 66) unawaited(_load(context, screen == 47 ? system.loadStatus : system.loadPolicy));
   }

@@ -129,6 +129,8 @@ final class Coverage {
 typedef Exchange = ({String method, String path, int status, String body});
 
 /// The phone's network. Signed storage addresses go to the storage the server uses.
+final _public = Uri.parse('https://api.live.test');
+
 final class _Network extends http.BaseClient {
   _Network(this.seen, this.phone);
   final List<Exchange> seen;
@@ -147,17 +149,26 @@ final class _Network extends http.BaseClient {
         ..headers.addAll(request.headers);
       return _inner.send(moved);
     }
-    if (url.host != Live.server.api.host) throw StateError('Unexpected address: ${url.host}');
+    // The apps are given the public HTTPS address, as when they are released; here it leads to the test server.
+    if (url.origin != _public.origin) throw StateError('Unexpected address: ${url.host}');
+    if (phone.offline) throw http.ClientException('No network', url);
     waiting++;
     final http.Response reply;
     try {
-      reply = await http.Response.fromStream(await _inner.send(request));
+      final here = Live.server.api.replace(path: url.path, query: url.hasQuery ? url.query : null);
+      reply = await http.Response.fromStream(await _inner.send(http.Request(request.method, here)
+        ..headers.addAll(request.headers)
+        ..bodyBytes = await request.finalize().toBytes()));
     } finally {
       waiting--;
     }
     seen.add((method: request.method, path: url.path, status: reply.statusCode,
       body: reply.statusCode < 400 ? '' : utf8.decode(reply.bodyBytes)));
     Coverage.answer(phone, request.method, url.path, reply.statusCode);
+    if (phone.losesAnswerTo case final part? when request.method != 'GET' && url.path.contains(part)) {
+      phone.losesAnswerTo = null;
+      throw http.ClientException('The answer was lost', url);
+    }
     return http.StreamedResponse(Stream.value(reply.bodyBytes), reply.statusCode,
       headers: reply.headers, request: request, contentLength: reply.bodyBytes.length);
   }
@@ -245,6 +256,12 @@ final class Phone {
   final Gps gps;
   final List<Exchange> seen = [];
   final List<String> dialled = [];
+
+  /// The phone has no network: nothing it asks leaves it.
+  bool offline = false;
+
+  /// The server does the next change on a path containing this, and its answer is lost on the way back, once.
+  String? losesAnswerTo;
   final List<({String name, String type, int size})> saved = [];
   late final _Network _network = _Network(seen, this);
   /// The screen of the last press, which the answers that follow belong to.
@@ -324,7 +341,7 @@ AppDependencies _release(Phone phone) {
       family = read<String>('FAMILY_CATEGORY_ID') ?? '';
   final deps = AppDependencies(
     role: role,
-    baseUri: Live.server.api,
+    baseUri: _public,
     transport: phone._network,
     vault: phone._vault,
     enableSupport: on('SUPPORT'),
@@ -364,6 +381,8 @@ AppDependencies _release(Phone phone) {
     documentKindLabels: reasons('DOCUMENT_KINDS'),
     documentRejectionReasons: reasons('DOCUMENT_REJECTION_REASONS'),
     vehicleDocumentKinds: {...(read<String>('VEHICLE_DOCUMENT_KINDS') ?? '').split(',').where((k) => k.isNotEmpty)},
+    // The apps on the phones read an open screen again every 20 seconds; a test need not wait that long.
+    refreshInterval: const Duration(seconds: 3),
     tripPollInterval: isControl ? null : seconds('TRIP_POLL_SECONDS'),
     controlPricingScope: isControl
         ? ControlPricingScope(
@@ -483,6 +502,13 @@ extension Hands on WidgetTester {
     }
   }
 
+  /// Opens a page inside the running app, as a press on the way to it does. The app is never closed.
+  Future<void> opens(Phone phone, int number) async {
+    state<NavigatorState>(phone.type(Navigator).first).pushNamed('/screen/$number');
+    await pump(const Duration(milliseconds: 60));
+    await seeScreen(phone, number);
+  }
+
   /// Nothing has been asked of the server for a while, and every answer is drawn.
   Future<void> settled(List<Phone> phones, {Duration quiet = const Duration(milliseconds: 700)}) async {
     var last = DateTime.now(), count = -1;
@@ -540,6 +566,19 @@ extension Hands on WidgetTester {
     // An answer that just arrived may have redrawn the page.
     await see(phone, what);
     await tap(what.last);
+    await pump(const Duration(milliseconds: 250));
+  }
+
+  /// Two people press at the same moment, or one person presses twice: nothing answers in between.
+  Future<void> atOnce((Phone, String) one, (Phone, String) other) async {
+    for (final (phone, id) in [one, other]) {
+      await see(phone, phone.key(id));
+      phone.pressedOn = Coverage.name(phone, phone.open.last);
+      ScaffoldMessenger.maybeOf(element(phone.key(id).first))?.clearSnackBars();
+    }
+    await pump(const Duration(milliseconds: 300));
+    await tap(one.$1.key(one.$2).last);
+    await tap(other.$1.key(other.$2).last, warnIfMissed: false);
     await pump(const Duration(milliseconds: 250));
   }
 

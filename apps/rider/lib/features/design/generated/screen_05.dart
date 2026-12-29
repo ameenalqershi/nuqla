@@ -2342,8 +2342,8 @@ class RiderScreen05 extends StatelessWidget {
                         child: SizedBox(
                           width: 247,
                           height: 23,
-                          child: Text(
-                            "اقتصادي",
+                          child: DesignText(
+                            "fare-name-4", "اقتصادي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -2838,8 +2838,8 @@ class RiderScreen05 extends StatelessWidget {
                         child: SizedBox(
                           width: 247,
                           height: 23,
-                          child: Text(
-                            "تاكسي",
+                          child: DesignText(
+                            "fare-name-5", "تاكسي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),
@@ -3334,8 +3334,8 @@ class RiderScreen05 extends StatelessWidget {
                         child: SizedBox(
                           width: 247,
                           height: 23,
-                          child: Text(
-                            "عائلي",
+                          child: DesignText(
+                            "fare-name-6", "عائلي",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

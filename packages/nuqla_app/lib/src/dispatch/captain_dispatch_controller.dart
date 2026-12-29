@@ -143,6 +143,18 @@ final class CaptainDispatchController extends ChangeNotifier {
     }, clearOfferOnError:true);
   }
 
+  /// Whether the server still holds the offer shown. When it cannot be asked, the offer is kept.
+  Future<bool> offerStands() async {
+    final shown=offer,session=_session;
+    if(shown==null||session==null)return false;
+    try{
+      final page=await (scopedApi?.call(session)??api).listOffers(limit:100);
+      return page.nextCursor!=null||page.items.any((x)=>x.id==shown.id);
+    }catch(_){return true;}
+  }
+  /// The offer shown is over; the next one may be read.
+  void forgetOffer() { if(live&&!busy&&!unresolved){_clearOffer();notifyListeners();} }
+
   Future<bool> accept() => _offerCommand('accept');
   Future<bool> reject(String reason) => _offerCommand('reject',reason);
   Future<bool> _offerCommand(String kind,[String? reason]) {

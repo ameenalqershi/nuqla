@@ -86,6 +86,8 @@ final class FareScreens extends ScreenFeature {
             : 'اختر طريقة الدفع',
       _ when screen != null && key.startsWith('fare-price-') =>
         slots?.priceText(screen, discount: promotions?.discountFor(slots!.quoteForScreen(screen))) ?? '—',
+      // Staff may rename a category; the drawn name stands for one without an offer.
+      _ when screen != null && key.startsWith('fare-name-') => slots?.quoteForScreen(screen)?.categoryName ?? original.data ?? '—',
       _ when screen != null && key.startsWith('fare-eta-') => _eta(screen),
       _ => '—',
     });
