@@ -174,7 +174,7 @@ void main() {
       await tester.touch(owner, 'control-59-status');
       await tester.choose(owner, 'مفعلة');
     }, 'مفعلة');
-    await tester.hears(captain, 'عادت فئة مركبتك');
+    await tester.see(captain, captain.text('عادت فئة مركبتك'), within: soon);
     await tester.opens(captain, 53);
     await tester.captainGoesOnline(captain);
     await fares(tester);

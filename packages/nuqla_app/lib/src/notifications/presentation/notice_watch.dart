@@ -85,6 +85,6 @@ final class NoticeWatch extends ScreenFeature {
     ];
     if (fresh.isEmpty) return;
     final first = fresh.first, whole = '${first.title}: ${first.body}';
-    shell.notice(c, whole.length > _longest ? first.title : whole);
+    shell.news(c, whole.length > _longest ? first.title : whole);
   }
 }

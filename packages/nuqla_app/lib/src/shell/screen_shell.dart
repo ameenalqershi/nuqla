@@ -252,10 +252,20 @@ final class ScreenShell {
     if (!context.mounted) return;
     // A save that lost to another person's has its own original page.
     if (role == 'control' && text == changedMeanwhile && here(context)) return go(context, 51);
-    // The newest message matters most, so it never waits for an older one.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(NoticeBar(text: text));
+    final messenger = ScaffoldMessenger.of(context);
+    // The newest message matters most, so it never waits for an older one,
+    // except for news that nobody had the time to read.
+    if (_newsAt == null || DateTime.now().difference(_newsAt!) > const Duration(seconds: 1)) messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(NoticeBar(text: text));
+  }
+
+  DateTime? _newsAt;
+
+  /// Says what somebody else did. It takes its turn after the page's own message.
+  void news(BuildContext context, String text) {
+    if (!context.mounted) return;
+    _newsAt = DateTime.now();
+    ScaffoldMessenger.of(context).showSnackBar(NoticeBar(text: text));
   }
 
   void go(BuildContext context, int screen, {bool replace = false}) {

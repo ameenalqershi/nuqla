@@ -152,6 +152,9 @@ final class _Network extends http.BaseClient {
     // The apps are given the public HTTPS address, as when they are released; here it leads to the test server.
     if (url.origin != _public.origin) throw StateError('Unexpected address: ${url.host}');
     if (phone.offline) throw http.ClientException('No network', url);
+    if (phone.hearsNothingOf case final part? when request.method == 'GET' && url.path.contains(part)) {
+      throw http.ClientException('The read was lost', url);
+    }
     waiting++;
     final http.Response reply;
     try {
@@ -276,6 +279,9 @@ final class Phone {
 
   /// The phone has no network: nothing it asks leaves it.
   bool offline = false;
+
+  /// Reads of a path containing this fail, so the app goes on with what it already knows.
+  String? hearsNothingOf;
 
   /// The server does the next change on a path containing this, and its answer is lost on the way back, once.
   String? losesAnswerTo;

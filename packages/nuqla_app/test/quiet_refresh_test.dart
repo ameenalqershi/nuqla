@@ -201,6 +201,9 @@ void main() {
     expect(find.textContaining('قديم'), findsNothing);
     arrives(2, 'رد جديد');
     await look(1);
+    // The page says something of its own at the same moment: the notice is still read first.
+    page.shell.notice(page.context, 'حُفظ التغيير');
+    await tester.pump();
     expect(find.text('رد جديد: النص'), findsOneWidget);
     await look(1);
     expect(find.text('رد جديد: النص'), findsNothing);
