@@ -507,8 +507,8 @@ extension Hands on WidgetTester {
 
   Future<void> show(List<Phone> phones, {Map<Phone, int> screens = const {}}) async {
     // An app is closed between two requests. Closed while its session is being renewed, it would leave
-    // a used token behind, and the new one would start signed out (#158).
-    final closing = [for (final p in phones) if (p._before case final old? when !old._disposed) old];
+    // a used token behind, and the new one would start signed out (#158). A second desk beside the first closes nothing.
+    final closing = [for (final p in phones) if (p._before case final old? when !old._disposed && !phones.contains(old)) old];
     for (var calm = 0; closing.isNotEmpty && calm < 2;) {
       await pump(const Duration(milliseconds: 30));
       calm = closing.any((p) => p.waiting) ? 0 : calm + 1;
