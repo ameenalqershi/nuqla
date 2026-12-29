@@ -115,6 +115,9 @@ jobs:
           mkdir -p "$out"
           cp -a backend/tests/Nuqla.LiveHost/bin/Release/net10.0/. "$out/"
           cp tools/demo.sh "$out/demo.sh"
+          # The street maps the demo's captains drive on (DemoStreets looks for packages/nuqla_app beside the host).
+          mkdir -p "$out/packages/nuqla_app/assets"
+          cp -a packages/nuqla_app/assets/maps "$out/packages/nuqla_app/assets/maps"
           echo "$SOURCE" > "$out/DEPLOYED"
           # The address the apps are built for: the server hands out files and reports there.
           echo "$API_URL" > "$out/PUBLIC_URL"
