@@ -828,6 +828,16 @@
         "potracer-0.0.4-py2.py3-none-any.whl"
       ],
       "claimedAt": "2026-12-30T21:59:27.847Z"
+    },
+    {
+      "issue": 165,
+      "agent": "qa-round5-20261231",
+      "paths": [
+        ".github/workflows/adversarial-round5.yml",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialRound5",
+        "backend/tests/Nuqla.UnitTests/AdversarialRound5"
+      ],
+      "claimedAt": "2026-12-30T23:07:52.074Z"
     }
   ]
 }
