@@ -117,6 +117,29 @@ public sealed class FleetGeographyTests
     }
 
     [Fact]
+    public async Task Captain_standing_at_the_pickup_is_estimated_without_an_empty_road_route()
+    {
+        var captain = Guid.NewGuid();
+        // The provider has no route from a place to itself and answers with an error.
+        var roads = new Roads {OnCompute = () => throw new AppFault(503,"maps_unavailable","No route")};
+        var zones = new Zones(Zone());
+        async Task<PickupEstimate?> From(GeoCoordinate point) =>
+            await Service(new Tracking(captain,new(point,Now,10,1)),zones,roads).GetPickupEstimateAsync(captain,Pickup,default);
+        var same = await From(Pickup);
+        Assert.Equal((1L,1),(same!.DistanceMeters,same.DurationSeconds));
+        var row = new LocationObservation(Pickup,Now,10,1);
+        var fence = new Fence(captain,row);
+        await new PickupLocationCommitGuard(fence,fence,zones,new(TimeSpan.FromSeconds(30),TimeSpan.Zero,50),new Clock())
+            .RequireCurrentAsync(same,Pickup,default);
+        var beside = await From(new(15.4001,44.3));
+        Assert.Equal((12L,3),(beside!.DistanceMeters,beside.DurationSeconds));
+        Assert.Equal(0,roads.Calls);
+        // Farther away the road still decides, and its failure is not hidden.
+        Assert.Equal(503,(await Assert.ThrowsAsync<AppFault>(()=>From(new(15.4004,44.3)))).Status);
+        Assert.Equal(1,roads.Calls);
+    }
+
+    [Fact]
     public async Task Original_pickup_estimate_passes_commit_guard_without_recomputing_route()
     {
         var captain = Guid.NewGuid();

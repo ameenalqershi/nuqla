@@ -58,6 +58,20 @@ public sealed class CaptainDutyTests
     }
 
     [Fact]
+    public void GoingOnlineAgainCannotMoveTheLastActivityBack()
+    {
+        var duty = Online();
+        var before = duty.Snapshot;
+        Assert.Throws<InvalidOperationException>(() => duty.GoOnline(2, true, Vehicle(), Now.AddTicks(-1)));
+        Assert.Equal(before, duty.Snapshot);
+        duty.GoOnline(2, true, Vehicle(), Now);
+        // Going offline ends the activity, so a new start is free.
+        duty.GoOffline(3);
+        duty.GoOnline(4, true, Vehicle(), Now.AddSeconds(-1));
+        Assert.Equal(Now.AddSeconds(-1), duty.Snapshot.LastHeartbeat);
+    }
+
+    [Fact]
     public void StaleVersionAndBackwardsHeartbeatLeaveStateUnchanged()
     {
         var duty = Online();

@@ -101,7 +101,7 @@ public sealed class DispatchSweepService(NuqlaDbContext db,TimeProvider clock,
         var free=rules.MaxAttempts-offered.Count;
         if(free<1)return chosen;
         var near=DispatchRanking.Order([..distances.Where(d=>!offered.Contains(d.Key)&&d.Value<=rules.RadiusMeters)
-            .Select(d=>Facts(d.Key,d.Value,d.Value))],rules);
+            .Select(d=>Facts(d.Key,d.Value/DispatchRanking.MetersPerSecond,d.Value))],rules);
         var estimates=new Dictionary<Guid,PickupEstimate>();
         var started=clock.GetTimestamp();
         foreach(var candidate in near)

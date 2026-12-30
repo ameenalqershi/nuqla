@@ -1,4 +1,5 @@
 using Nuqla.Domain.Dispatch;
+using Nuqla.Domain.Identity;
 
 namespace Nuqla.UnitTests.Dispatch;
 
@@ -37,5 +38,48 @@ public sealed class DispatchRankingTests
         Assert.True(rules.IsValid);
         foreach (var bad in new[] { rules with { EtaWeight = 4100 }, rules with { EtaWeight = -100, DistanceWeight = 6600 }, rules with { RadiusMeters = 0 },
             rules with { OfferTimeoutSeconds = 5 }, rules with { MaxAttempts = 1 } }) Assert.False(bad.IsValid);
+    }
+
+    [Fact]
+    public void ACaptainAtThePickupLeavesTheOthersInOrder()
+    {
+        DispatchCandidateFacts here = new(A, 40, 0, 4, 0), near = new(B, 90, 300, 4, 0), far = new(Guid.NewGuid(), 10, 3000, 4, 0);
+        Assert.Equal([here, near, far], DispatchRanking.Order([far, near, here], Only(distance: 10_000)));
+        here = here with { EtaSeconds = 0 };
+        Assert.Equal([here, near, far with { EtaSeconds = 900 }], DispatchRanking.Order([far with { EtaSeconds = 900 }, near, here], Only(eta: 10_000)));
+        // Near and far must still differ enough for the weight to count beside the others.
+        var better = far with { EtaSeconds = 100, Rating = 4.2 };
+        Assert.Equal([here, near, better], DispatchRanking.Order([better, near, here], Only(distance: 9_000, rating: 1_000)));
+        // Metres apart is GPS noise, so arrival time decides between them.
+        Assert.Equal(B, First(Only(distance: 10_000), new(A, 30, 5, 4, 0), new(B, 20, 40, 4, 0)));
+    }
+
+    [Fact]
+    public void ImpossibleFactsAndWeightsAreRefused()
+    {
+        var good = new DispatchCandidateFacts(A, 100, 500, null, 0);
+        var rules = DispatchRuleValues.Initial(15, 5);
+        foreach (var bad in new[] { good with { CaptainId = Guid.Empty }, good with { EtaSeconds = -1 }, good with { EtaSeconds = double.NaN },
+            good with { DistanceMeters = -0.5 }, good with { DistanceMeters = double.PositiveInfinity }, good with { Rating = 0.9 }, good with { Rating = 5.1 },
+            good with { Rating = double.NaN }, good with { RecentTrips = -1 } })
+            Assert.Throws<ArgumentException>(() => DispatchRanking.Order([bad, good with { CaptainId = B }], rules));
+        foreach (var bad in new[] { rules with { EtaWeight = 4100 }, rules with { EtaWeight = -100, DistanceWeight = 6600 }, Only() })
+            Assert.Throws<ArgumentException>(() => DispatchRanking.Order([good], bad));
+        // The deployment's own first values may lie outside what the screen allows; only the weights matter here.
+        Assert.Single(DispatchRanking.Order([good], DispatchRuleValues.Initial(5, 1)));
+        Assert.Single(DispatchRanking.Order([good with { EtaSeconds = 0, DistanceMeters = 0, Rating = 1 }], rules));
+    }
+
+    [Fact]
+    public void AChangeThatCannotBeNumberedChangesNothing()
+    {
+        var now = new DateTimeOffset(2026, 12, 31, 0, 0, 0, TimeSpan.Zero);
+        var values = DispatchRuleValues.Initial(15, 5);
+        var set = new DispatchRuleSet(values, now, long.MaxValue);
+        Assert.Throws<OverflowException>(() => set.Change(values with { RadiusMeters = 6000 }, now.AddMinutes(1)));
+        Assert.Equal((values, now, long.MaxValue), (set.Values, set.UpdatedAt, set.Version));
+        var staff = new StaffSecurityPolicy(new(30, 5), now, long.MaxValue);
+        Assert.Throws<OverflowException>(() => staff.Change(new(60, 5), now.AddMinutes(1)));
+        Assert.Equal((new StaffSecurity(30, 5), now, long.MaxValue), (staff.Values, staff.UpdatedAt, staff.Version));
     }
 }

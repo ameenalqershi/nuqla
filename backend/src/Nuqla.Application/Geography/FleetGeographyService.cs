@@ -1,4 +1,5 @@
 using Nuqla.Application.Common;
+using Nuqla.Domain.Dispatch;
 using Nuqla.Domain.Geography;
 
 namespace Nuqla.Application.Geography;
@@ -21,7 +22,12 @@ public sealed class FleetGeographyService(ITrackingRepository tracking, IZoneRep
         catch (AppFault ex) when (ex.Status == 409) { return null; }
         if (matches[0] is not { } zone || matches[1] is null) return null;
 
-        var result = await routes.ComputeAsync(accepted.Point, canonicalPickup, ct);
+        // A road route from a place to itself is empty and the provider answers it as an
+        // error, which would hold back the trip from every captain, not only this one.
+        var away = accepted.Point.DistanceMetersTo(canonicalPickup);
+        var result = away <= AtPickupMeters
+            ? new(Math.Max(1, (long)Math.Ceiling(away)), Math.Max(1, (int)Math.Ceiling(away / DispatchRanking.MetersPerSecond)), clock.GetUtcNow())
+            : await routes.ComputeAsync(accepted.Point, canonicalPickup, ct);
         if (result.DistanceMeters <= 0 || result.DurationSeconds <= 0)
             throw new AppFault(503, "maps_unavailable", "خدمة تحديد المسار غير متاحة");
         // Check both zone memberships after external route I/O, including a
@@ -44,6 +50,9 @@ public sealed class FleetGeographyService(ITrackingRepository tracking, IZoneRep
             CommitEvidence = new(captainId, accepted, canonicalPickup, zone, matches[1]!, result)
         };
     }
+
+    // About the error of a phone's GPS.
+    private const double AtPickupMeters = 25;
 
     private bool Fresh(LocationObservation? value)
     {
