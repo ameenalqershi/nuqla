@@ -858,6 +858,16 @@
         "backend/tests/Nuqla.UnitTests/Invariants/DomainBoundaryTests.cs"
       ],
       "claimedAt": "2026-12-30T23:30:12.635Z"
+    },
+    {
+      "issue": 171,
+      "agent": "qa-round7-20261231",
+      "paths": [
+        ".github/workflows/adversarial-round7.yml",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialRound7",
+        "backend/tests/Nuqla.UnitTests/AdversarialRound7"
+      ],
+      "claimedAt": "2026-12-30T23:42:43.671Z"
     }
   ]
 }
