@@ -1,4 +1,5 @@
 using Nuqla.Domain.Dispatch;
+using Nuqla.Domain.Common;
 
 namespace Nuqla.Domain.Trips;
 
@@ -31,7 +32,7 @@ public sealed class TripAssignmentRelease
             next.CaptainId==trip.RiderId||next.IssuedAt!=trip.UpdatedAt||
             previous.AssignedAt>trip.UpdatedAt||actor==Guid.Empty||policy==Guid.Empty||
             policyVersion<1||string.IsNullOrWhiteSpace(reason)||reason.Length>128||
-            notes?.Length>500)throw new ArgumentException("Invalid release evidence.");
+            notes?.Length>500||!StoredText.Fits(reason)||!StoredText.Fits(notes))throw new ArgumentException("Invalid release evidence.");
         PreviousOfferId=previous.OfferId;TripId=trip.Id;PreviousCaptainId=previous.CaptainId;
         TargetCaptainId=next.CaptainId;TargetOfferId=next.Id;OperatorId=actor;
         PolicyId=policy;PolicyVersion=policyVersion;ReleasedVersion=trip.Version;

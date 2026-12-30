@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Authorization;
 
 /// <summary>A named permission set shared by every staff member holding it.</summary>
@@ -16,12 +18,14 @@ public sealed class StaffRoleRecord
     public string Description { get; private set; } = "";
     /// <summary>Full access over every city. Provisioned from the server console only.</summary>
     public bool Owner { get; private set; }
-    public string[] Permissions { get; private set; } = [];
+    private string[] _permissions = [];
+    /// <summary>A copy: the set changes only through <see cref="Update"/>, which counts a version.</summary>
+    public string[] Permissions { get => [.. _permissions]; private set => _permissions = value; }
     public long Version { get; private set; } = 1;
     public void Update(string name, string[] permissions) { Set(name, permissions); Version = checked(Version + 1); }
     private void Set(string name, string[] permissions)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 100 || permissions.Length is 0 or > 256 ||
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 100 || !StoredText.Fits(name) || permissions.Length is 0 or > 256 ||
             permissions.Any(p => !ResourceGrant.ValidKey(p))) throw new ArgumentException("Named permission set required.");
         Name = name; Permissions = permissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }

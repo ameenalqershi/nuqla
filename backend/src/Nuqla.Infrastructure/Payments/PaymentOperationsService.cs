@@ -110,10 +110,10 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
     public async Task<PaymentProviderStatusPage> ProvidersAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "control", "pay-02.listPaymentProviders");
-        if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("مؤشر الصفحة أو حجمها غير صحيح");
+        var (page, next) = PaymentCursor.Page(gateway.Providers, cursor, limit);
         var rows = new List<PaymentProviderStatus>();
-        foreach (var p in gateway.Providers.Take(limit)) rows.Add(await StatusAsync(p, ct));
-        return new(rows);
+        foreach (var p in page) rows.Add(await StatusAsync(p, ct));
+        return new(rows, next);
     }
 
     public async Task<PaymentProviderStatus> ProviderAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)

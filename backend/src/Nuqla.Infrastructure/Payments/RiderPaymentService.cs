@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Payments;
@@ -37,9 +38,9 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
     public async Task<RiderPaymentProviderPage> ProvidersAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
         Require(actor, actor.Role == "captain" ? "captain" : "rider");
-        if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("مؤشر الصفحة أو حجمها غير صحيح");
+        var (page, next) = PaymentCursor.Page(gateway.Providers, cursor, limit);
         var off = await db.Set<ProviderSwitch>().Where(s => !s.Enabled).Select(s => s.ProviderId).ToListAsync(ct);
-        return new(gateway.Providers.Select(p => new RiderPaymentProvider(p.Id, p.Name, !off.Contains(p.Id))).Take(limit).ToArray());
+        return new(page.Select(p => new RiderPaymentProvider(p.Id, p.Name, !off.Contains(p.Id))).ToArray(), next);
     }
 
     public async Task<TopUpQuote> QuoteTopUpAsync(AuthenticatedActor actor, TopUpQuoteRequest request, CancellationToken ct)
@@ -48,11 +49,13 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
         CheckAmount(request.Amount);
         await RequireProviderAsync(request.PaymentMethodId, ct);
         var now = clock.GetUtcNow();
+        await using var tx = await QuotingAsync(actor, ct);
         await db.Set<TopUp>().Where(t => t.RiderId == actor.Id && t.Status == TopUpStatus.Quoted && t.ExpiresAt <= now).ExecuteDeleteAsync(ct);
         if (await db.Set<TopUp>().CountAsync(t => t.RiderId == actor.Id && t.Status == TopUpStatus.Quoted, ct) >= 20) throw TooMany();
         var quote = new TopUp(actor.Id, request.PaymentMethodId, request.Amount.MinorUnits, now, policy.QuoteLifetime);
         db.Add(quote);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(quote.Id, Yer(quote.AmountMinor), Yer(0), Yer(quote.AmountMinor), quote.ExpiresAt);
     }
 
@@ -80,17 +83,39 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
         if (notes is { Length: > 200 }) throw AppFault.Invalid("الملاحظات طويلة");
         if (!Regex.IsMatch(request.RecipientPhone, @"\A\+9677[0-9]{8}\z")) throw AppFault.Invalid("أدخل رقم هاتف يمني صحيحًا");
         var now = clock.GetUtcNow();
-        // Every lookup leaves a row for an hour, so phone numbers cannot be tried one after another.
+        // Every lookup leaves a row for an hour, a quote or a miss, so phone numbers cannot be tried one after another.
+        await using var tx = await QuotingAsync(actor, ct);
         await db.Set<WalletTransfer>().Where(t => t.SenderId == actor.Id && t.CompletedAt == null && t.CreatedAt <= now.AddHours(-1)).ExecuteDeleteAsync(ct);
-        if (await db.Set<WalletTransfer>().CountAsync(t => t.SenderId == actor.Id && t.CompletedAt == null, ct) >= 20) throw TooMany();
-        var recipient = await db.Set<UserAccount>().AsNoTracking().SingleOrDefaultAsync(a => a.Phone == request.RecipientPhone && a.Role == "rider" && a.Status == "active", ct)
-            ?? throw new AppFault(404, "recipient_not_found", "لا يوجد حساب راكب نشط بهذا الرقم");
+        await db.Set<MissedRecipient>().Where(m => m.SenderId == actor.Id && m.At <= now.AddHours(-1)).ExecuteDeleteAsync(ct);
+        if (await db.Set<WalletTransfer>().CountAsync(t => t.SenderId == actor.Id && t.CompletedAt == null, ct) +
+            await db.Set<MissedRecipient>().CountAsync(m => m.SenderId == actor.Id, ct) >= 20) throw TooMany();
+        var recipient = await db.Set<UserAccount>().AsNoTracking().SingleOrDefaultAsync(a => a.Phone == request.RecipientPhone && a.Role == "rider" && a.Status == "active", ct);
+        if (recipient is null) throw await MissedAsync(new AppFault(404, "recipient_not_found", "لا يوجد حساب راكب نشط بهذا الرقم"));
         if (recipient.Id == actor.Id) throw AppFault.Invalid("لا يمكنك التحويل إلى محفظتك");
-        if ((await wallet.BalanceAsync(actor.Id, ct)).Available < request.Amount.MinorUnits) throw new AppFault(409, "insufficient_balance", "رصيد محفظتك لا يكفي لهذه العملية");
+        if ((await wallet.BalanceAsync(actor.Id, ct)).Available < request.Amount.MinorUnits)
+            throw await MissedAsync(new AppFault(409, "insufficient_balance", "رصيد محفظتك لا يكفي لهذه العملية"));
         var transfer = new WalletTransfer(actor.Id, recipient.Id, request.Amount.MinorUnits, notes, now, policy.QuoteLifetime);
         db.Add(transfer);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(transfer.Id, Hidden(recipient.FullName), "•••• " + recipient.Phone[^3..], Yer(transfer.AmountMinor), Yer(0), Yer(transfer.AmountMinor), transfer.ExpiresAt);
+
+        // Either refusal tells whether the number has an account, so it counts like a quote.
+        async Task<AppFault> MissedAsync(AppFault refusal)
+        {
+            db.Add(new MissedRecipient(actor.Id, now));
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return refusal;
+        }
+    }
+
+    /// <summary>One quote of a rider at a time, so requests that arrive together cannot pass the limit side by side.</summary>
+    private async Task<IDbContextTransaction> QuotingAsync(AuthenticatedActor actor, CancellationToken ct)
+    {
+        var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"wallet-quotes:" + actor.Id}, 0))", ct);
+        return tx;
     }
 
     public Task<TransferReceipt> TransferAsync(AuthenticatedActor actor, TransferRequest request, string key, CancellationToken ct)

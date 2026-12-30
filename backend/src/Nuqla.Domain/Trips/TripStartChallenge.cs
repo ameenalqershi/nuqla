@@ -7,7 +7,9 @@ public sealed class TripStartChallenge
     private TripStartChallenge() { }
     public Guid TripId { get; private set; }
     public long TripVersion { get; private set; }
-    public byte[] Nonce { get; private set; } = [];
+    private byte[] _nonce = [];
+    /// <summary>A copy: a challenge that was issued keeps the nonce its code was made from.</summary>
+    public byte[] Nonce { get => [.. _nonce]; private set => _nonce = value; }
     public DateTimeOffset IssuedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public int FailedAttempts { get; private set; }

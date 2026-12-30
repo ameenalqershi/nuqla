@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Nuqla.Domain.Common;
 
 namespace Nuqla.Domain.Support;
 
@@ -19,7 +20,8 @@ public sealed class NoticeDraft
         if (audience is not ("riders" or "captains" or "staff" or "all"))
             throw new ArgumentException("Invalid audience.");
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 200 ||
-            string.IsNullOrWhiteSpace(body) || body.Trim().Length > 5000)
+            string.IsNullOrWhiteSpace(body) || body.Trim().Length > 5000 ||
+            !StoredText.Fits(title) || !StoredText.Fits(body))
             throw new ArgumentException("Invalid notice text.");
         if (scheduledAt < now) throw new ArgumentException("Schedule is in the past.");
         var canonical = CanonicalRecipients(recipients);

@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.CaptainOnboarding;
 
 /// <summary>Append-only reference to an externally authorized decision and its
@@ -13,7 +15,7 @@ public sealed class ReviewDecisionRecord
             decision is not ("approve" or "reject" or "revoke" or "approveCaptain") ||
             (documentId is null) != (decision == "approveCaptain") ||
             ((decision is "reject" or "revoke") != !string.IsNullOrWhiteSpace(reason)) ||
-            (reason is not null && (reason.Length > 500 || reason != reason.Trim())))
+            (reason is not null && (reason.Length > 500 || reason != reason.Trim() || !StoredText.Fits(reason))))
             throw new ArgumentException("Invalid review audit evidence.");
         AuditId = auditId; CaptainId = captainId; DocumentId = documentId;
         ReviewVersion = reviewVersion; ReviewerId = reviewerId; Decision = decision;

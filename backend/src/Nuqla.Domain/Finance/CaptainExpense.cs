@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Finance;
 
 /// <summary>A cost the captain wrote down for themselves. It never changes what the captain
@@ -10,7 +12,7 @@ public sealed class CaptainExpense
     public CaptainExpense(Guid captainId, long amountMinor, string category, DateTimeOffset incurredAt, string? notes, DateTimeOffset now)
     {
         if (captainId == Guid.Empty || amountMinor is < 1 or > MaximumMinor || !Categories.Contains(category, StringComparer.Ordinal) ||
-            incurredAt > now || incurredAt < now.AddYears(-1) || notes is { Length: 0 or > 500 })
+            incurredAt > now || incurredAt < now.AddYears(-1) || notes is { Length: 0 or > 500 } || !StoredText.Fits(notes))
             throw new ArgumentException("Invalid expense.");
         Id = Guid.NewGuid(); CaptainId = captainId; AmountMinor = amountMinor; Category = category;
         IncurredAt = incurredAt.ToUniversalTime(); Notes = notes; CreatedAt = now.ToUniversalTime();

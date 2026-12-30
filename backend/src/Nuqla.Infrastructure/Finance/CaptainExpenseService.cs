@@ -51,7 +51,8 @@ public sealed class CaptainExpenseService(NuqlaDbContext db, IIdempotentCommand 
     }
 
     /// <summary>This month in Yemen unless a period is given. The net is the fares of confirmed cash trips
-    /// less the commission and these costs, so a month of repairs may end below zero.</summary>
+    /// less the commission and these costs, so a month of repairs may end below zero. A given period stops before
+    /// its end, so what lies on the border of two periods belongs to the later one only.</summary>
     public async Task<ExpenseSummary> SummaryAsync(AuthenticatedActor actor, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
         RequireCaptain(actor);
@@ -59,11 +60,13 @@ public sealed class CaptainExpenseService(NuqlaDbContext db, IIdempotentCommand 
         var now = clock.GetUtcNow(); var local = now.ToOffset(Yemen);
         var begin = (from ?? new DateTimeOffset(local.Year, local.Month, 1, 0, 0, 0, Yemen)).ToUniversalTime();
         var end = (to ?? now).ToUniversalTime();
+        // Without a period, what happens at this moment is part of the month so far.
+        var stop = to is null ? end.AddTicks(TimeSpan.TicksPerMicrosecond) : end;
         if (begin > end || end - begin > TimeSpan.FromDays(366)) throw AppFault.Invalid("الفترة المالية غير صالحة");
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
-        var spent = await Own(actor).Where(x => x.IncurredAt >= begin && x.IncurredAt <= end).SumAsync(x => x.AmountMinor, ct);
+        var spent = await Own(actor).Where(x => x.IncurredAt >= begin && x.IncurredAt < stop).SumAsync(x => x.AmountMinor, ct);
         var earned = await db.Set<TripLifecycle>().AsNoTracking().Where(t => t.CaptainId == actor.Id && t.Status == TripLifecycleStatus.Completed &&
-            t.PaymentMethodId == InitialCashPolicy.MethodId && t.CashConfirmedAt >= begin && t.CashConfirmedAt <= end)
+            t.PaymentMethodId == InitialCashPolicy.MethodId && t.CashConfirmedAt >= begin && t.CashConfirmedAt < stop)
             .SumAsync(t => t.FinalFareMinor!.Value - t.FinalCommissionMinor!.Value, ct);
         await tx.CommitAsync(ct);
         return new(new(spent, "YER"), new(earned - spent, "YER"), begin, end);

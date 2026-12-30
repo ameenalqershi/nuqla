@@ -37,7 +37,8 @@ public sealed class CaptainPerformanceService(NuqlaDbContext db, TimeProvider cl
         var current = await RatesAsync(actor.Id, begin, end, ct);
         var before = await RatesAsync(actor.Id, begin - (end - begin), begin, ct);
         var rating = await db.Set<TripParticipantRating>().AsNoTracking().Where(r => r.RecipientId == actor.Id && r.ActorRole == "rider").AverageAsync(r => (double?)r.Score, ct);
-        var done = (await Completed(actor.Id, begin, end).Select(t => t.CompletedAt!.Value).ToListAsync(ct))
+        // A trip on the border of two given periods belongs to the later one, as in the rates.
+        var done = (await Completed(actor.Id, begin, to is null ? end : end.AddTicks(-TimeSpan.TicksPerMicrosecond)).Select(t => t.CompletedAt!.Value).ToListAsync(ct))
             .CountBy(at => at.ToOffset(Yemen).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToDictionary();
         var (trips, net) = await MoneyAsync(actor.Id, today, now, ct);
         var month = await Completed(actor.Id, now.AddDays(-30), now).CountAsync(ct);

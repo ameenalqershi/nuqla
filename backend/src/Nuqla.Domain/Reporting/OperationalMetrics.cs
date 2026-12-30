@@ -49,7 +49,8 @@ public static class OperationalMetrics
             f.RatingObserved > f.Active || f.OnlineObserved > f.Active ||
             f.AcceptanceBasisPointsSum > 10000L * f.AcceptanceObserved ||
             f.CancellationBasisPointsSum > 10000L * f.CancellationObserved ||
-            f.RatingSum > 5m * f.RatingObserved || (f.OnlineObserved == 0 && f.OnlineSecondsSum != 0))
+            // A person gives one to five stars, so the mean of a rated captain is never below one.
+            f.RatingSum < f.RatingObserved || f.RatingSum > 5m * f.RatingObserved || (f.OnlineObserved == 0 && f.OnlineSecondsSum != 0))
             throw new InvalidOperationException("Invalid captain facts.");
         // Per-captain rates are averaged only over observed captains.
         // Online duration is sourced from approved durable duty records, not GPS.

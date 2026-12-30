@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Promotions;
 
 public enum DiscountKind { Percentage, Fixed }
@@ -22,7 +24,7 @@ public sealed class PromotionTerms
         validFrom = PromotionTimestamp.Persisted(validFrom);
         validTo = PromotionTimestamp.Persisted(validTo);
         if (id == Guid.Empty || cityId == Guid.Empty || string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(title) ||
-            code.Trim().Length > 128 || title.Trim().Length > 200 ||
+            code.Trim().Length > 128 || title.Trim().Length > 200 || !StoredText.Fits(code) || !StoredText.Fits(title) ||
             validTo <= validFrom || !Enum.IsDefined(kind) || !Enum.IsDefined(eligibility) ||
             maximumMinor is <= 0 || totalQuota is <= 0 || perActorQuota is <= 0 ||
             (kind == DiscountKind.Percentage && (basisPoints is null or <= 0 or > 10000 || fixedMinor.HasValue)) ||
