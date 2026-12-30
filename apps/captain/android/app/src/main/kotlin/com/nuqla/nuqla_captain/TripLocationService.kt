@@ -140,8 +140,9 @@ class TripLocationService : Service() {
             val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
                 else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
             val notification = builder
-                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("نقلة — الرحلة الجارية")
+                .setSmallIcon(R.drawable.ic_notice)
+                .setColor(getColor(R.color.faid_orange))
+                .setContentTitle("فائد: الرحلة الجارية")
                 .setContentText("يُستخدم موقعك لقياس الرحلة حتى عند قفل الشاشة.")
                 .setContentIntent(open)
                 .setOngoing(true)

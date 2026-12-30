@@ -32,7 +32,7 @@ Future<void> showSettlementChannels(ScreenShell shell, BuildContext c, Settlemen
                 [
                   ...settlementSteps(s),
                   owedToCaptain(s)
-                      ? 'تدفع نقلة هذا المبلغ لك. اذكر رقم التسوية ${settlementNumber(s)} عند التواصل.'
+                      ? 'يدفع فائد هذا المبلغ لك. اذكر رقم التسوية ${settlementNumber(s)} عند التواصل.'
                       : 'اذكر رقم التسوية ${settlementNumber(s)} عند السداد، واحتفظ بالسند حتى تظهر التسوية مدفوعة.',
                 ].join('\n'),
               ),

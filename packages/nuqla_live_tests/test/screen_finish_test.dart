@@ -88,8 +88,51 @@ void main() {
         expect(contrast(letters, glass.solid), greaterThan(4.5), reason: '$role $name');
       }
       for (final colour in [...glass.glow.colors, ...glass.hero.colors]) {
-        expect(contrast(glass.onAccent, colour), greaterThan(4.5), reason: '$role main button $colour');
+        expect(contrast(glass.onMain, colour), greaterThan(4.5), reason: '$role main button $colour');
       }
+      expect(contrast(glass.onAccent, glass.accent), greaterThan(4.5), reason: '$role chosen label');
+      expect(contrast(glass.accent, Color.alphaBlend(glass.tint, glass.solid)), greaterThan(4.5), reason: '$role chip');
+      // What is not a letter but has to be seen: the bar of the best day, and the ends of a route.
+      expect(contrast(Glass.dot, glass.solid), greaterThan(2.6), reason: '$role dot');
+      expect(contrast(glass.map.end, glass.map.land), greaterThan(7), reason: '$role end of a route');
+    }
+  });
+
+  testWidgets('the mark of فائد stands where the first one was drawn, and on the pages that ask who is there', (
+    tester,
+  ) async {
+    await tester.runAsync(loadFonts);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The dot and the F of the mark, in the colours of each page.
+    for (final (role, screen, dot, letter, ink) in [
+      ('rider', 1, const Offset(296, 197), const Offset(90, 180), 0xFFFFFFFF),
+      ('rider', 2, const Offset(365, 84), const Offset(285, 75), 0xFF0B0B0C),
+      ('rider', 11, const Offset(256, 531), const Offset(132, 520), 0xFF0B0B0C),
+      ('captain', 44, const Offset(256, 508), const Offset(132, 495), 0xFFF7F7F8),
+      ('control', 38, const Offset(256, 508), const Offset(132, 495), 0xFFF7F7F8),
+    ]) {
+      final page = await draw(tester, ScreenFinish(role: role, screen: screen, child: apps[role]![screen]!.builder()));
+      Color at(Offset p) {
+        final x = page.getUint32((p.dy.round() * 390 + p.dx.round()) * 4);
+        return Color(x >> 8 | (x & 0xFF) << 24);
+      }
+
+      expect(at(dot), Glass.dot, reason: '$role $screen dot');
+      expect(at(letter), Color(ink), reason: '$role $screen letter');
+    }
+  });
+
+  testWidgets('the end of a drawn route has the colour of the map, not of an alarm', (tester) async {
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final end = Glass.forRole('rider').map.end;
+    for (final number in [32, 33, 34, 36]) {
+      final screen = apps['rider']![number]!;
+      final drawn = await draw(tester, ScreenFinish(role: 'rider', screen: number, child: screen.builder()));
+      final at = (310 * 390 + 305) * 4;
+      final pin = Color.fromARGB(255, drawn.getUint8(at), drawn.getUint8(at + 1), drawn.getUint8(at + 2));
+      expect(pin, end.withValues(alpha: 1), reason: 'rider $number');
     }
   });
 
@@ -356,9 +399,10 @@ void main() {
         await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons)))).load();
       });
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      // Where the letters and lines of an icon are; the glass under them shines a little differently in each card.
+      // Where the letters and lines of an icon are: orange has no blue, and the tile under it has.
+      // The glass under them shines a little differently in each card.
       bool alike(ByteData a, ByteData b, Rect area) {
-        bool drawn(ByteData image, int x, int y) => (pixel(image, x, y) >> 24) < 120;
+        bool drawn(ByteData image, int x, int y) => (pixel(image, x, y) >> 8 & 0xFF) < 120;
         var others = 0;
         for (var y = area.top.round(); y < area.bottom; y++) {
           for (var x = area.left.round(); x < area.right; x++) {
@@ -384,8 +428,9 @@ void main() {
         328,
       );
       final cancel = await middle('إلغاء الطلب'), confirm = await middle('تأكيد الحجز');
-      expect(cancel >> 24, greaterThan(cancel >> 16 & 0xFF));
-      expect(confirm >> 24, lessThan(confirm >> 16 & 0xFF));
+      int red(int pixel) => (pixel >> 24) - (pixel >> 16 & 0xFF);
+      expect(red(cancel), greaterThan(15));
+      expect(red(confirm), lessThan(5));
     });
   });
 

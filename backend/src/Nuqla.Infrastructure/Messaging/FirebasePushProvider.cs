@@ -66,7 +66,7 @@ public sealed class FirebasePushProvider(DbContext db, HttpClient http, Firebase
                     token = device.Token,
                     notification = new
                     {
-                        title = open ? notice.Title : english ? "NUQLA" : "نقلة",
+                        title = open ? notice.Title : english ? "Faid" : "فائد",
                         body = open ? notice.Body : english ? "You have a new notification." : "لديك إشعار جديد.",
                     },
                     data = new { noticeId = id },

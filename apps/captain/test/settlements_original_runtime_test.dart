@@ -26,9 +26,9 @@ Settlement settlement(int week, String status, {String owner = actor}) => Settle
   collectionMethod: status == 'paid' ? 'office' : null, externalReference: status == 'paid' ? 'R-100' : null,
   paidAt: status == 'paid' ? DateTime.utc(2026, 12, 13, 9) : null,
   collectionChannels: status != 'approved' || !channels ? null : const [
-    CollectionChannel(method: 'transfer', name: 'شركة الاختبار', beneficiary: 'نقلة', account: '100200'),
-    CollectionChannel(method: 'wallet', name: 'محفظة الاختبار', beneficiary: 'نقلة', account: '777000'),
-    CollectionChannel(method: 'office', name: 'مكتب نقلة', address: 'شارع الاختبار', hours: '8 - 4')]);
+    CollectionChannel(method: 'transfer', name: 'شركة الاختبار', beneficiary: 'فائد', account: '100200'),
+    CollectionChannel(method: 'wallet', name: 'محفظة الاختبار', beneficiary: 'فائد', account: '777000'),
+    CollectionChannel(method: 'office', name: 'مكتب فائد', address: 'شارع الاختبار', hours: '8 - 4')]);
 bool channels = true;
 
 void main() {

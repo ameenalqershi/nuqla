@@ -192,7 +192,7 @@ jobs:
         run: |
           printf '%s' "$ACCOUNT" > "$RUNNER_TEMP/account.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/account.json"
-          notes="نقلة — نسخة التجربة ${SOURCE:0:7}"
+          notes="فائد — نسخة التجربة ${SOURCE:0:7}"
           for app in rider captain control; do
             id="$(printf '%s' "$APPS" | python3 -c "import json,sys;print(json.load(sys.stdin)['$app'])")"
             npx --yes firebase-tools@latest appdistribution:distribute "apks/nuqla-$app.apk" \

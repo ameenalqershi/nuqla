@@ -58,7 +58,7 @@ final class ReceiptScreens extends ScreenFeature {
   String get _message {
     final trip = viewed.trip, receipt = viewed.receipt!;
     return [
-      'فاتورة رحلة نُقلة ${tripReference(receipt.receiptNumber)}',
+      'فاتورة رحلة فائد ${tripReference(receipt.receiptNumber)}',
       if (trip != null) ...['من ${trip.pickup.label} إلى ${trip.destination.label}', tripDateText(trip.bookedAt)],
       'أجرة الرحلة: ${moneyText(receipt.fare)}',
       if (receipt.waitingFee.minorUnits > 0) 'الانتظار: ${moneyText(receipt.waitingFee)}',

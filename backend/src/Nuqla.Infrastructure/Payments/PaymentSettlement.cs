@@ -138,7 +138,7 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         return waiting.Count;
     }
 
-    public string ProviderName(Guid id) => id == WalletProvider ? "محفظة نقلة" + (gateway.Mode == "sandbox" ? " (تجريبية)" : "")
+    public string ProviderName(Guid id) => id == WalletProvider ? "محفظة فائد" + (gateway.Mode == "sandbox" ? " (تجريبية)" : "")
         : gateway.Providers.FirstOrDefault(p => p.Id == id)?.Name ?? "مزود سابق";
 
     private async Task<GatewayOrder?> OrderAsync(Guid id, CancellationToken ct) =>

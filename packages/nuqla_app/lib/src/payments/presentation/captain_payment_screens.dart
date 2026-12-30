@@ -221,7 +221,7 @@ final class CaptainPaymentScreens extends ScreenFeature {
       [
         'المبلغ ${moneyText(amount)}',
         'إلى ${text('epay-out-wallet')} • \u2066${desk.account?.maskedAccount ?? phone}\u2069',
-        'يُحجز المبلغ حتى تُراجع نقلة الطلب',
+        'يُحجز المبلغ حتى يُراجع فائد الطلب',
       ],
       const [('send', 'إرسال الطلب')],
     );

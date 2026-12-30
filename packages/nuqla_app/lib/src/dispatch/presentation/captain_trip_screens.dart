@@ -127,7 +127,7 @@ final class CaptainTripScreens extends ScreenFeature {
       'captain-trip-payment' =>
         trip.discount == null
             ? trip.paymentMethod.label
-            : '${trip.paymentMethod.label} • خصم ${plainNumber(trip.discount!.minorUnits, 2)} على نقلة',
+            : '${trip.paymentMethod.label} • خصم ${plainNumber(trip.discount!.minorUnits, 2)} على فائد',
       'captain-trip-measurement' => measuredText(trip),
       'captain-trip-state' => switch (trip.status) {
         'assigned' || 'arriving' => 'في الطريق',

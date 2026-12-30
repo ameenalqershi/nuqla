@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'brand_mark.dart';
+import 'car_colours.dart';
 import 'glass.dart';
 import 'glass_paint.dart';
 import 'glass_widgets.dart';
@@ -135,15 +137,19 @@ class _Progress {
   /// The top of a page that was drawn dark and is clear here.
   Rect? clearHead;
 
-  /// Stacks that draw a car, which keeps its colours.
-  final _cars = <RenderStack, bool>{};
-  bool isCar(RenderObject child) => switch (child.parent) {
+  /// Stacks that draw a car, which has colours of its own.
+  final _cars = <RenderStack, CarColours?>{};
+  CarColours? carOf(RenderObject child) => switch (child.parent) {
     final RenderStack stack => _cars.putIfAbsent(stack, () {
       final first = stack.firstChild;
-      return first != null && _carSides.contains(_firstColor(first));
+      if (first == null || !_carSides.contains(_firstColor(first))) return null;
+      return _bodyOf(stack) ?? CarColours.silver;
     }),
-    _ => false,
+    _ => null,
   };
+
+  /// The car that is drawn now.
+  CarColours? car;
 
   /// A card with an offer.
   Rect? offer;
@@ -199,11 +205,11 @@ class _Progress {
   /// The colour of letters that stand around [place].
   Color Function(Color) inkAt(Offset place) {
     final lit = accents.any((x) => x.contains(place));
-    if (offer?.contains(place) ?? false) return (_) => glass.warn;
+    if (offer?.contains(place) ?? false) return (_) => glass.dark ? glass.accent : glass.ink;
     return (drawn) => switch (drawn.toARGB32()) {
-      0xFFFFFFFF => lit ? glass.onAccent : glass.ink,
-      0xFF7FECE0 => lit ? glass.onAccent.withValues(alpha: .82) : glass.accent,
-      _ => lit ? glass.onAccent : glass.dressed(drawn),
+      0xFFFFFFFF => lit ? glass.onMain : glass.ink,
+      0xFF7FECE0 => lit ? glass.onMain.withValues(alpha: .82) : glass.accent,
+      _ => lit ? glass.onMain : glass.dressed(drawn),
     };
   }
 }
@@ -236,7 +242,9 @@ class _FinishingContext extends PaintingContext {
   Color _shade(Color drawn) {
     if (at.accents.any((x) => x.contains(_place))) return glass.lit(drawn);
     if (drawn == Colors.white && (at.clearHead?.contains(_place) ?? false)) return glass.ink;
-    return glass.dressed(drawn);
+    // The end of a drawn route. A colour read back from a brush is rounded, so its bytes are compared.
+    if (drawn.toARGB32() == _coral.toARGB32() && _onMap(_place)) return glass.map.end;
+    return glass.shaped(drawn);
   }
 
   /// The canvas for what is already in the right colours.
@@ -245,8 +253,11 @@ class _FinishingContext extends PaintingContext {
   /// What the export draws itself goes through here and comes out in the colours of the app.
   @override
   Canvas get canvas {
-    if (at.plain) return raw;
     final now = raw;
+    if (at.car case final car?) {
+      return SkinCanvas(now, (drawn) => car.part(drawn, glass), shine: car.shine(glass));
+    }
+    if (at.plain) return now;
     if (!identical(_skin?.raw, now)) _skin = SkinCanvas(now, _shade);
     return _skin!;
   }
@@ -254,6 +265,9 @@ class _FinishingContext extends PaintingContext {
   void finish() {
     for (final row in at.rows) {
       if (!at.withIcon.contains(row) && at.bare.isNotEmpty) _tile(row, at.bare.removeAt(0));
+    }
+    if (_signIns.contains('${at.role} ${at.screen}')) {
+      BrandMark.sign(raw, at.origin + const Offset(195, 512), 136, at.role, glass);
     }
     stopRecordingIfNeeded();
   }
@@ -312,10 +326,20 @@ class _FinishingContext extends PaintingContext {
       }
       if (area.height < 600 && at.isCovered(area.shift(-at.origin))) return;
     }
-    if (child is RenderAsDrawn || at.isCar(child)) {
-      if (child is RenderAsDrawn && area.width >= 390) at.map ??= area;
+    if (at.carOf(child) case final car?) {
+      at
+        ..plain = true
+        ..car = car;
+      super.paintChild(child, offset);
+      at
+        ..plain = false
+        ..car = null;
+      return;
+    }
+    if (child is RenderAsDrawn) {
+      if (area.width >= 390) at.map ??= area;
       at.plain = true;
-      if (child is RenderAsDrawn && area.width < 390) {
+      if (area.width < 390) {
         // A map that stands on the page like a card.
         final card = RRect.fromRectAndRadius(Offset.zero & child.size, const Radius.circular(22));
         pushClipRRect(true, offset, card.outerRect, card, (inner, at) => inner.paintChild(child, at));

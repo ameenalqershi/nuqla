@@ -231,7 +231,7 @@ void main() {
     await app.press('design-app-settings');
     expect(find.text('إعدادات التطبيق هي اللغة والإشعارات في السطرين التاليين'), findsOneWidget);
     await app.press('design-about');
-    expect(find.textContaining('نُقلة تطبيق لطلب الرحلات'), findsOneWidget);
+    expect(find.textContaining('فائد تطبيق لطلب الرحلات'), findsOneWidget);
     await tester.tap(find.text('إغلاق'));
     await app.press('promo-settings-entry');
     expect(_screen(19), findsOneWidget);

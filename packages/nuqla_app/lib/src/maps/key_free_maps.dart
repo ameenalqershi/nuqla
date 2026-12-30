@@ -27,15 +27,11 @@ Widget streetWaitingMap(Trip trip, {String note = 'بانتظار موقع ال�
   note: trip.status == 'arrived' ? null : note,
 );
 
-Widget streetPickupMap(
-  GeoPoint anchor,
-  GeoPoint? candidate,
-  VoidCallback moving,
-  ValueChanged<GeoPoint> selected,
-) => StreetMap(
-  key: const ValueKey('street-pickup'),
-  scene: MapScene(around: anchor),
-  padding: const EdgeInsets.only(top: 185, bottom: 125),
-  moving: moving,
-  selected: selected,
-);
+Widget streetPickupMap(GeoPoint anchor, GeoPoint? candidate, VoidCallback moving, ValueChanged<GeoPoint> selected) =>
+    StreetMap(
+      key: const ValueKey('street-pickup'),
+      scene: MapScene(around: anchor),
+      padding: const EdgeInsets.only(top: 185, bottom: 125),
+      moving: moving,
+      selected: selected,
+    );

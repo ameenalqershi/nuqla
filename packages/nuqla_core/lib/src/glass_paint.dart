@@ -98,7 +98,7 @@ extension GlassPaint on Glass {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = lit ? 2 : 1
-        ..color = lit ? accent : ink.withValues(alpha: dark ? .17 : .13),
+        ..color = lit ? Glass.dot : ink.withValues(alpha: dark ? .17 : .13),
     );
   }
 
@@ -111,30 +111,33 @@ extension GlassPaint on Glass {
     _edges(canvas, shape, tone.withValues(alpha: .26));
   }
 
-  /// A card with an offer, warm where the others are clear.
+  /// A card with an offer: the one thing on a page that is all orange.
   void paintOffer(Canvas canvas, RRect shape) {
-    paintCard(canvas, shape);
-    if (dark) return paintTinted(canvas, shape, warn);
+    if (dark) {
+      paintCard(canvas, shape);
+      return paintTinted(canvas, shape, Glass.dot);
+    }
+    _cast(canvas, shape, Glass.dot.withValues(alpha: .34), drop: 10, inset: 12);
     const warm = LinearGradient(
       begin: Alignment.topRight,
       end: Alignment.bottomLeft,
-      colors: [Color(0xF2FFF3E2), Color(0xE6FFDDB5)],
+      colors: [Color(0xFFFF8F40), Glass.dot],
     );
     canvas.drawRRect(shape, Paint()..shader = warm.createShader(shape.outerRect));
-    _edges(canvas, shape, const Color(0x99FFFFFF));
+    _shine(canvas, shape);
   }
 
   /// The one main button of a screen.
   void paintMain(Canvas canvas, RRect shape) {
-    _cast(canvas, shape, accent.withValues(alpha: dark ? .42 : .50), drop: 10, inset: 11);
+    _cast(canvas, shape, _under(.36), drop: 10, inset: 11);
     canvas.drawRRect(shape, Paint()..shader = glow.createShader(shape.outerRect));
     _shine(canvas, shape);
   }
 
-  /// The main button of a page that is all accent.
+  /// The main button of a page that is all in the main colour.
   void paintMainOnAccent(Canvas canvas, RRect shape) {
     _cast(canvas, shape, const Color(0x59000000), drop: 10, inset: 11);
-    canvas.drawRRect(shape, Paint()..color = onAccent);
+    canvas.drawRRect(shape, Paint()..color = onMain);
   }
 
   void _shine(Canvas canvas, RRect shape) => canvas.drawRRect(
@@ -149,15 +152,27 @@ extension GlassPaint on Glass {
       ).createShader(shape.outerRect),
   );
 
+  /// The shadow of something in the main colour; white casts a dark one.
+  Color _under(double alpha) => main.computeLuminance() > .7 ? const Color(0x66000000) : main.withValues(alpha: alpha);
+
   /// The card that carries the one number a screen is about.
   void paintHero(Canvas canvas, RRect shape, {bool raised = true}) {
-    if (raised) _cast(canvas, shape, accent.withValues(alpha: dark ? .38 : .46), drop: 14, inset: 14);
+    if (raised) _cast(canvas, shape, _under(.34), drop: 14, inset: 14);
     canvas.drawRRect(shape, Paint()..shader = hero.createShader(shape.outerRect));
     canvas.save();
     canvas.clipRRect(shape);
-    final ring = Paint()..color = const Color(0x21FFFFFF), area = shape.outerRect;
-    canvas.drawCircle(area.topLeft + const Offset(34, 6), 118, ring);
-    canvas.drawCircle(area.topLeft + const Offset(96, -26), 86, ring);
+    // The dot of the mark, so close that only a part of it is seen, and its glow on the card.
+    final area = shape.outerRect, far = area.height > 700;
+    final center = area.topLeft + (far ? const Offset(24, 40) : const Offset(14, 4)), radius = far ? 96.0 : 48.0;
+    final glowing = Rect.fromCircle(center: center, radius: radius * 3.4);
+    canvas.drawRect(
+      glowing,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [onHero.withValues(alpha: .30), onHero.withValues(alpha: 0)],
+        ).createShader(glowing),
+    );
+    canvas.drawCircle(center, radius, Paint()..color = onHero);
     canvas.restore();
     if (raised) _shine(canvas, shape);
   }
@@ -185,12 +200,12 @@ extension GlassPaint on Glass {
 
   /// The picture of a screen that tells how something ended.
   void paintOrb(Canvas canvas, Offset center, IconData icon, {required bool alarming}) {
-    final tone = alarming ? bad : accent;
+    final tone = alarming ? bad : main, shine = alarming ? bad : Glass.dot;
     Paint halo(double radius, double alpha) => Paint()
       ..shader = RadialGradient(
         colors: [
-          tone.withValues(alpha: alpha),
-          tone.withValues(alpha: 0),
+          shine.withValues(alpha: alpha),
+          shine.withValues(alpha: 0),
         ],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
     canvas.drawCircle(center, 112, halo(112, dark ? .34 : .30));
@@ -199,10 +214,10 @@ extension GlassPaint on Glass {
       paintCard(canvas, ring, more: more, raised: false);
     }
     final core = RRect.fromRectAndRadius(Rect.fromCircle(center: center, radius: 42), const Radius.circular(42));
-    _cast(canvas, core, tone.withValues(alpha: .5), drop: 12, inset: 8);
+    _cast(canvas, core, tone.withValues(alpha: .4), drop: 12, inset: 8);
     final light = alarming
         ? Color.lerp(tone, dark ? Colors.white : const Color(0xFFFF6A52), dark ? .18 : .42)!
-        : bright(.18, .75);
+        : mainLit;
     canvas.drawRRect(
       core,
       Paint()
@@ -213,7 +228,7 @@ extension GlassPaint on Glass {
         ).createShader(core.outerRect),
     );
     _shine(canvas, core);
-    paintIcon(canvas, icon, center, 40, alarming ? (dark ? const Color(0xFF2B0502) : onAccent) : onAccent);
+    paintIcon(canvas, icon, center, 40, alarming ? (dark ? const Color(0xFF2B0502) : Colors.white) : onMain);
   }
 }
 

@@ -122,7 +122,7 @@ internal sealed partial class DemoPapers(NpgsqlDataSource data)
                 if (portrait) body.ConstantItem(112).Height(142).Svg(Portrait(p.Seed));
             });
             page.Footer().Background(Colors.White).PaddingVertical(8).AlignCenter()
-                .Text("بيانات مُختلَقة لتجربة تطبيق نقلة، وليست وثيقة رسمية").FontSize(11).FontColor(Muted);
+                .Text("بيانات مُختلَقة لتجربة تطبيق فائد، وليست وثيقة رسمية").FontSize(11).FontColor(Muted);
         }));
         return card.GenerateImages(new ImageGenerationSettings
         { ImageFormat = ImageFormat.Png, RasterDpi = p.Refusal == "unclear_photo" ? 24 : 190 }).Single();

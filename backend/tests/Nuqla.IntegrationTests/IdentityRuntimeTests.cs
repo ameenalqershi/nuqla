@@ -81,7 +81,7 @@ public sealed class IdentityRuntimeTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/me")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/auth/otp", new { phone = IdentityTestHost.Phone(), role = "control", purpose = "signIn" })).StatusCode);
         var session = await SignIn(host, client); client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-        using var update = new HttpRequestMessage(HttpMethod.Put, "/api/v1/me") { Content = JsonContent.Create(new { fullName = "عميل نقلة", email = "rider@example.test" }) };
+        using var update = new HttpRequestMessage(HttpMethod.Put, "/api/v1/me") { Content = JsonContent.Create(new { fullName = "عميل فائد", email = "rider@example.test" }) };
         update.Headers.TryAddWithoutValidation("If-Match", "1");
         var response = await client.SendAsync(update); var profile = await Read<Profile>(response);
         Assert.Equal(2, profile.Version); Assert.Equal("\"2\"", response.Headers.ETag?.Tag);

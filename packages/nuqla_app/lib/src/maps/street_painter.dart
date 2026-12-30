@@ -232,7 +232,7 @@ final class StreetPainter extends CustomPainter {
     }
     final start = _at(scene.pickup, size), end = _at(scene.destination, size);
     if (start != null && end != null && scene.route.isEmpty) _link(canvas, start, end);
-    if (end != null) _pinAt(canvas, at: end, color: glass.ink, taken: taken, name: scene.to, size: size);
+    if (end != null) _pinAt(canvas, at: end, color: _map.end, taken: taken, name: scene.to, size: size);
     if (start != null) {
       if (scene.waits) beat(start);
       _pinAt(canvas, at: start, color: _map.person, taken: taken, name: scene.from, size: size);
@@ -304,10 +304,19 @@ final class StreetPainter extends CustomPainter {
     RRect part(double l, double t, double r, double b, double c) => RRect.fromLTRBR(l, t, r, b, Radius.circular(c));
     canvas.drawRRect(part(-17, -9, 17, 10, 7), Paint()..color = const Color(0x40000000));
     canvas.drawRRect(part(-17, -9.5, 17, 9.5, 7), Paint()..color = glass.dark ? _map.routeEdge : glass.solid);
-    canvas.drawRRect(part(-15.5, -8, 15.5, 8, 6), Paint()..color = _map.route);
-    canvas.drawRRect(part(-9, -6.5, -4, 6.5, 2), Paint()..color = const Color(0xFF17324A));
-    canvas.drawRRect(part(3, -6.5, 8.5, 6.5, 2.5), Paint()..color = const Color(0xFF17324A));
-    canvas.drawRRect(part(-3.5, -6, 2.5, 6, 2), Paint()..color = Color.lerp(_map.route, const Color(0xFF000000), .18)!);
+    canvas.drawRRect(part(-15.5, -8, 15.5, 8, 6), Paint()..color = _map.end);
+    canvas.drawRRect(
+      part(-9, -6.5, -4, 6.5, 2),
+      Paint()..color = glass.dark ? _map.routeEdge : const Color(0xFF9A9AA2),
+    );
+    canvas.drawRRect(
+      part(3, -6.5, 8.5, 6.5, 2.5),
+      Paint()..color = glass.dark ? _map.routeEdge : const Color(0xFF9A9AA2),
+    );
+    canvas.drawRRect(
+      part(-3.5, -6, 2.5, 6, 2),
+      Paint()..color = Color.lerp(_map.end, glass.dark ? Colors.black : Colors.white, .18)!,
+    );
     canvas.restore();
   }
 

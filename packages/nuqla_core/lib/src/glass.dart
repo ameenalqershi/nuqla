@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// The look of one app: a soft coloured backdrop, clear glass over it and one accent.
+/// The look of one app, taken from the mark of فائد: black, white and one orange dot.
 ///
-/// The rider's is light, for the street by day; the captain's and the control room's are dark, for long hours.
+/// The three apps share the colours in different shares. The rider's is light with black buttons, for the street
+/// by day; the captain's is black with orange buttons, for the night; the control room's is graphite with white
+/// buttons, for long hours. Whatever is alive in any of them is orange: a place, a route, what is chosen.
 @immutable
 final class Glass extends ThemeExtension<Glass> {
   const Glass({
@@ -12,6 +14,10 @@ final class Glass extends ThemeExtension<Glass> {
     required this.ink,
     required this.accent,
     required this.onAccent,
+    required this.main,
+    required this.mainLit,
+    required this.onMain,
+    required this.onHero,
     required this.fill,
     required this.strength,
     required this.edge,
@@ -23,13 +29,24 @@ final class Glass extends ThemeExtension<Glass> {
     required this.map,
   });
 
+  /// The dot of the mark.
+  static const dot = Color(0xFFFF6A04);
+
   final bool dark;
 
   /// The page behind everything, and the three lights in it.
   final Color backdrop;
   final List<Color> blobs;
 
+  /// Letters, and the orange that letters and icons can have on the grounds of this app.
   final Color ink, accent, onAccent;
+
+  /// The main button and the card with the one number of a screen: its colour, where the light falls on it, and
+  /// what is written there.
+  final Color main, mainLit, onMain;
+
+  /// The disc on that card, the dot of the mark seen from close by.
+  final Color onHero;
 
   /// The colour of the glass, and how much of it there is.
   final Color fill;
@@ -43,83 +60,112 @@ final class Glass extends ThemeExtension<Glass> {
 
   static const rider = Glass(
     dark: false,
-    backdrop: Color(0xFFDDE8E8),
-    blobs: [Color(0x8564CBC2), Color(0x6BF6B488), Color(0x758FB7DE)],
-    ink: Color(0xFF0C2230),
-    accent: Color(0xFF006B69),
-    onAccent: Color(0xFFFCFFFF),
-    fill: Color(0xFFFDFEFF),
-    strength: .56,
-    edge: Color(0xD1FCFEFF),
-    cast: Color(0x3B0B3A44),
-    solid: Color(0xFFF2F7F7),
+    backdrop: Color(0xFFF0F0F2),
+    blobs: [Color(0x2EFF8A3D), Color(0x3DD5D7DC), Color(0x5CFFFFFF)],
+    ink: Color(0xFF0B0B0C),
+    accent: Color(0xFFB94300),
+    onAccent: Color(0xFFFFFFFF),
+    main: Color(0xFF0B0B0C),
+    mainLit: Color(0xFF333338),
+    onMain: Color(0xFFFFFFFF),
+    onHero: dot,
+    fill: Color(0xFFFFFFFF),
+    strength: .62,
+    edge: Color(0xD9FFFFFF),
+    cast: Color(0x2B17171C),
+    solid: Color(0xFFFAFAFA),
     ok: Color(0xFF1F7A4A),
-    warn: Color(0xFF9A5600),
-    bad: Color(0xFFB3261E),
-    map: MapInk.day,
+    warn: Color(0xFF8A5A00),
+    bad: Color(0xFFBF1D2C),
+    map: MapInk(
+      land: Color(0xFFF0F0F1),
+      road: Color(0xFFFFFFFF),
+      roadEdge: Color(0xFFDCDCDF),
+      main: Color(0xFFFFE6D2),
+      mainEdge: Color(0xFFEBC9AE),
+      water: Color(0xFFC9DAE6),
+      green: Color(0xFFD9E5D6),
+      name: Color(0xFF5E5E66),
+      mainName: Color(0xFF7A4A26),
+      halo: Color(0xFFFFFFFF),
+      route: dot,
+      routeEdge: Color(0xFFFFFFFF),
+      person: dot,
+      end: Color(0xFF0B0B0C),
+    ),
   );
 
   static const captain = Glass(
     dark: true,
-    backdrop: Color(0xFF08191F),
-    blobs: [Color(0x8C147A82), Color(0x38FFA83C), Color(0x99124260)],
-    ink: Color(0xFFE8F3F3),
-    accent: Color(0xFFFFB84D),
-    onAccent: Color(0xFF2A1900),
-    fill: Color(0xFFD6F4F6),
-    strength: .085,
-    edge: Color(0x2BE2FAFC),
-    cast: Color(0x73000000),
-    solid: Color(0xFF11272E),
+    backdrop: Color(0xFF070708),
+    blobs: [Color(0x21FF6A04), Color(0x3326262B), Color(0x5C2E2E34)],
+    ink: Color(0xFFF7F7F8),
+    accent: Color(0xFFFF7D22),
+    onAccent: Color(0xFF0B0B0C),
+    main: dot,
+    mainLit: Color(0xFFFF9145),
+    onMain: Color(0xFF0B0B0C),
+    onHero: Color(0xFF0B0B0C),
+    fill: Color(0xFFFFFFFF),
+    strength: .075,
+    edge: Color(0x26FFFFFF),
+    cast: Color(0x80000000),
+    solid: Color(0xFF161618),
     ok: Color(0xFF74CE96),
-    warn: Color(0xFFFFBE64),
-    bad: Color(0xFFFF8880),
+    warn: Color(0xFFFFD36B),
+    bad: Color(0xFFFF7F86),
     map: MapInk(
-      land: Color(0xFF0E2027),
-      road: Color(0xFF274049),
-      roadEdge: Color(0xFF152A32),
-      main: Color(0xFF3A555D),
-      mainEdge: Color(0xFF1B333B),
-      water: Color(0xFF0B3444),
-      green: Color(0xFF15352F),
-      name: Color(0xFF9FB9BF),
-      mainName: Color(0xFFD9C7A2),
-      halo: Color(0xFF0E2027),
-      route: Color(0xFFFFB84D),
-      routeEdge: Color(0xFF2A1900),
-      person: Color(0xFFFFB84D),
+      land: Color(0xFF131315),
+      road: Color(0xFF2B2B2F),
+      roadEdge: Color(0xFF1B1B1E),
+      main: Color(0xFF414147),
+      mainEdge: Color(0xFF222226),
+      water: Color(0xFF172530),
+      green: Color(0xFF19241C),
+      name: Color(0xFFA6A6AE),
+      mainName: Color(0xFFD9C4B4),
+      halo: Color(0xFF131315),
+      route: dot,
+      routeEdge: Color(0xFF070708),
+      person: dot,
+      end: Color(0xFFF7F7F8),
     ),
   );
 
   static const control = Glass(
     dark: true,
-    backdrop: Color(0xFF13111F),
-    blobs: [Color(0x805A45A8), Color(0x3D4FC9A8), Color(0x8C2B3A86)],
-    ink: Color(0xFFF0EEF8),
-    accent: Color(0xFF86E3CA),
-    onAccent: Color(0xFF06261E),
-    fill: Color(0xFFE8E4FA),
-    strength: .08,
-    edge: Color(0x29F0ECFF),
+    backdrop: Color(0xFF17181B),
+    blobs: [Color(0x705B606C), Color(0x40454A55), Color(0x80363A44)],
+    ink: Color(0xFFF7F7F8),
+    accent: Color(0xFFFF8A3A),
+    onAccent: Color(0xFF0B0B0C),
+    main: Color(0xFFECECEE),
+    mainLit: Color(0xFFFFFFFF),
+    onMain: Color(0xFF0B0B0C),
+    onHero: dot,
+    fill: Color(0xFFFFFFFF),
+    strength: .075,
+    edge: Color(0x24FFFFFF),
     cast: Color(0x73000000),
-    solid: Color(0xFF1F1C30),
+    solid: Color(0xFF232428),
     ok: Color(0xFF74CE96),
-    warn: Color(0xFFFFBE64),
-    bad: Color(0xFFFF8880),
+    warn: Color(0xFFFFD36B),
+    bad: Color(0xFFFF8A90),
     map: MapInk(
-      land: Color(0xFF191728),
-      road: Color(0xFF34314C),
-      roadEdge: Color(0xFF211F33),
-      main: Color(0xFF4A4668),
-      mainEdge: Color(0xFF28253C),
-      water: Color(0xFF17304A),
-      green: Color(0xFF1E3536),
-      name: Color(0xFFAEA9C8),
-      mainName: Color(0xFFD5CFEA),
-      halo: Color(0xFF191728),
-      route: Color(0xFF86E3CA),
-      routeEdge: Color(0xFF06261E),
-      person: Color(0xFF86E3CA),
+      land: Color(0xFF1D1E22),
+      road: Color(0xFF37393F),
+      roadEdge: Color(0xFF26272C),
+      main: Color(0xFF4D5058),
+      mainEdge: Color(0xFF2C2D33),
+      water: Color(0xFF1D2F3D),
+      green: Color(0xFF223027),
+      name: Color(0xFFB2B4BC),
+      mainName: Color(0xFFDDCBBE),
+      halo: Color(0xFF1D1E22),
+      route: dot,
+      routeEdge: Color(0xFF0B0B0C),
+      person: dot,
+      end: Color(0xFFF7F7F8),
     ),
   );
 
@@ -143,10 +189,10 @@ final class Glass extends ThemeExtension<Glass> {
   Color get quiet => ink.withValues(alpha: dark ? .70 : .72);
   Color get faint => ink.withValues(alpha: .46);
   Color get line => ink.withValues(alpha: .10);
-  Color get well => dark ? ink.withValues(alpha: .08) : const Color(0x12064A58);
-  Color get tint => dark ? accent.withValues(alpha: .15) : const Color(0xFF00A79B).withValues(alpha: .17);
+  Color get well => ink.withValues(alpha: dark ? .08 : .055);
+  Color get tint => dark ? ink.withValues(alpha: .10) : dot.withValues(alpha: .13);
   Color get alarm => bad.withValues(alpha: dark ? .16 : .11);
-  static const star = Color(0xFFE79A1F);
+  static const star = dot;
 
   /// The light falls on glass from its upper corner.
   LinearGradient sheen([double more = 1]) => LinearGradient(
@@ -158,27 +204,23 @@ final class Glass extends ThemeExtension<Glass> {
     ],
   );
 
-  /// The accent where the light falls on it.
-  Color bright(double night, double day) =>
-      dark ? Color.lerp(accent, Colors.white, night)! : Color.lerp(accent, const Color(0xFF0FA79B), day)!;
-
   LinearGradient get glow =>
-      LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bright(.16, .40), accent]);
+      LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [mainLit, main]);
 
   /// A bar of a chart; the best day stands out.
   LinearGradient bar({required bool best}) => LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      accent.withValues(alpha: best ? 1 : .46),
-      accent.withValues(alpha: best ? .62 : .20),
+      best ? dot : ink.withValues(alpha: dark ? .30 : .20),
+      best ? dot.withValues(alpha: .72) : ink.withValues(alpha: dark ? .10 : .07),
     ],
   );
 
   LinearGradient get hero => LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
-    colors: [bright(.20, .42), accent],
+    colors: [mainLit, main],
     stops: const [0, .7],
   );
 
@@ -210,7 +252,7 @@ final class Glass extends ThemeExtension<Glass> {
     0xFF607586 || 0xFF768896 => quiet,
     0xFF006F79 || 0xFF00B59E || 0xFF005D65 || 0xFF005A6A || 0xFF00A995 => accent,
     0xFFE6FAF7 => tint,
-    0xFFA7E5DD => accent.withValues(alpha: .34),
+    0xFFA7E5DD => dot.withValues(alpha: .34),
     0xFFFFFFFF => fill.withValues(alpha: dark ? strength * 1.6 : .8),
     0xFFF4F8FA => well,
     0xFFC5D4D9 || 0xFFB8C7D1 => ink.withValues(alpha: .22),
@@ -224,17 +266,23 @@ final class Glass extends ThemeExtension<Glass> {
     0xFFE09A1A => warn,
     0xFFD64545 => bad,
     0xFF9AAAB5 => faint,
-    0x3300B59E => accent.withValues(alpha: .20),
-    0x44FF7A6B => bad.withValues(alpha: .27),
-    0x550B1B3B => Color(dark ? 0x99000000 : 0x660B1B2B),
+    0x3300B59E => dot.withValues(alpha: .22),
+    0x44FF7A6B => dot.withValues(alpha: .27),
+    0x550B1B3B => Color(dark ? 0x99000000 : 0x66000000),
     _ => drawn,
   };
 
-  /// The same on a surface in the accent colour.
+  /// The colour of a drawn shape, where [dressed] is for letters: a shape may have the pure orange of the mark.
+  Color shaped(Color drawn) => switch (drawn.toARGB32()) {
+    0xFF006F79 || 0xFF00B59E || 0xFF00A995 => dot,
+    _ => dressed(drawn),
+  };
+
+  /// The same on the main button and on the card with the one number.
   Color lit(Color drawn) => switch (drawn.toARGB32()) {
-    0xFFE6FAF7 || 0xFFF4F8FA => onAccent.withValues(alpha: .18),
-    0x3300B59E => onAccent.withValues(alpha: .08),
-    0xFFFFFFFF || 0xFF006F79 || 0xFF00B59E || 0xFF0B1B3B => onAccent,
+    0xFFE6FAF7 || 0xFFF4F8FA => onMain.withValues(alpha: .18),
+    0x3300B59E => onMain.withValues(alpha: .08),
+    0xFFFFFFFF || 0xFF006F79 || 0xFF00B59E || 0xFF0B1B3B => onMain,
     _ => dressed(drawn),
   };
 
@@ -262,22 +310,10 @@ final class MapInk {
     required this.route,
     required this.routeEdge,
     required this.person,
+    required this.end,
   });
-  final Color land, road, roadEdge, main, mainEdge, water, green, name, mainName, halo, route, routeEdge, person;
+  final Color land, road, roadEdge, main, mainEdge, water, green, name, mainName, halo, route, routeEdge;
 
-  static const day = MapInk(
-    land: Color(0xFFEAF0EE),
-    road: Color(0xFFFEFFFF),
-    roadEdge: Color(0xFFD3DEDD),
-    main: Color(0xFFFFF1D2),
-    mainEdge: Color(0xFFE6D3A2),
-    water: Color(0xFFB5DBE6),
-    green: Color(0xFFCBE3D0),
-    name: Color(0xFF556B77),
-    mainName: Color(0xFF6B5A24),
-    halo: Color(0xFFFEFFFF),
-    route: Color(0xFF00807B),
-    routeEdge: Color(0xFFFEFFFF),
-    person: Color(0xFF006B69),
-  );
+  /// Where a trip begins and where someone stands, and where it ends.
+  final Color person, end;
 }

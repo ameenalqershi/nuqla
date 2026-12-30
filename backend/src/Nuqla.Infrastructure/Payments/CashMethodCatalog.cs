@@ -22,7 +22,7 @@ public sealed class CashMethodCatalog(NuqlaDbContext db, TimeProvider clock, Nuq
         if(gateway is null)return new([cash]);
         var off=await db.Set<ProviderSwitch>().Where(s=>!s.Enabled).Select(s=>s.ProviderId).ToListAsync(ct);
         // A trip is booked with cash; these can pay it once it has finished.
-        return new([cash,new PaymentMethod(PaymentSettlement.WalletProvider,"wallet",gateway.Mode=="sandbox"?"محفظة نقلة (تجريبية)":"محفظة نقلة",true),
+        return new([cash,new PaymentMethod(PaymentSettlement.WalletProvider,"wallet",gateway.Mode=="sandbox"?"محفظة فائد (تجريبية)":"محفظة فائد",true),
             ..gateway.Providers.Select(p=>new PaymentMethod(p.Id,"provider",p.Name,!off.Contains(p.Id),p.Id,p.Name))]);
     }
     public async Task<bool> IsCashMethodAllowedAsync(AuthenticatedActor actor,Guid paymentMethodId,CancellationToken ct)

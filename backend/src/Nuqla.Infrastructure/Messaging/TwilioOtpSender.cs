@@ -34,7 +34,7 @@ public sealed class TwilioOtpSender(HttpClient http, TwilioOptions options, Time
                 ["To"] = phone,
                 [options.Sender.StartsWith("MG", StringComparison.Ordinal) && options.Sender.Length == 34
                     ? "MessagingServiceSid" : "From"] = options.Sender,
-                ["Body"] = $"رمز نقلة: {code}\nصالح {minutes} دقائق. لا تشاركه مع أحد.",
+                ["Body"] = $"رمز فائد: {code}\nصالح {minutes} دقائق. لا تشاركه مع أحد.",
             })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",

@@ -3,14 +3,17 @@ import 'dart:ui';
 
 /// A canvas that draws the shapes of the exported screens in the colours of the glass look.
 class SkinCanvas implements Canvas {
-  SkinCanvas(this.raw, this._dressed);
+  SkinCanvas(this.raw, this._dressed, {this.shine});
 
   /// The canvas underneath, for what is already in the right colours.
   final Canvas raw;
   final Color Function(Color) _dressed;
 
+  /// Turns the colours of what is drawn with a gradient.
+  final ColorFilter? shine;
+
   Paint _on(Paint paint) {
-    if (paint.shader != null) return paint;
+    if (paint.shader != null) return shine == null ? paint : (Paint.from(paint)..colorFilter = shine);
     final color = _dressed(paint.color);
     return color == paint.color ? paint : (Paint.from(paint)..color = color);
   }

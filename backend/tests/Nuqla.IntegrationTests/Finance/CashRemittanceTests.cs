@@ -27,8 +27,8 @@ public sealed class CashRemittanceTests
     [Fact]
     public void Every_filled_place_to_pay_is_offered_and_a_half_filled_one_stops_the_server()
     {
-        var set=new Dictionary<string,string>{["Transfer:Name"]="شركة",["Transfer:Beneficiary"]="نقلة",["Transfer:Account"]=" 123 ",
-            ["Wallet:Name"]="محفظة",["Wallet:Beneficiary"]="نقلة",["Wallet:Account"]="777",["Office:Address"]="صنعاء",["Office:Hours"]=""};
+        var set=new Dictionary<string,string>{["Transfer:Name"]="شركة",["Transfer:Beneficiary"]="فائد",["Transfer:Account"]=" 123 ",
+            ["Wallet:Name"]="محفظة",["Wallet:Beneficiary"]="فائد",["Wallet:Account"]="777",["Office:Address"]="صنعاء",["Office:Hours"]=""};
         CashCollectionChannels Read()=>CashCollectionChannels.Read(k=>set.GetValueOrDefault(k));
         Assert.Equal(["transfer","wallet","office"],Read().Items.Select(i=>i.Method));
         Assert.Equal("123",Read().Items[0].Account);Assert.Null(Read().Items[2].Hours);

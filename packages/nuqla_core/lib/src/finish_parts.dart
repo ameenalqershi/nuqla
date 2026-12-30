@@ -8,6 +8,7 @@ extension _Parts on _FinishingContext {
     if (child is RenderParagraph && here.top < 40 && _statusBar.contains(child.text.toPlainText())) return true;
     if (child.size == const Size(106, 4) && here.top > 800) return true; // the phone's own home bar
     if (_isBar(child) && _measured(child)) return true;
+    if (at.role == 'rider' && _oldMark(here)) return true;
     for (final row in at.emptyRows) {
       if (!row.contains(area.center)) continue;
       if (child.size == _dot && at.dots.isNotEmpty) at.dots.removeAt(0);
@@ -19,6 +20,22 @@ extension _Parts on _FinishingContext {
       if (child.size == const Size(18, 18) && area.left - row.left < 20) return !at.touches(row);
     }
     return false;
+  }
+
+  /// The first mark of the project, on the welcome and on the map: the mark of فائد is drawn in its place.
+  bool _oldMark(Rect here) {
+    Rect? place;
+    if (at.screen == 1) {
+      if (here.top == 326 && here.height == 22) return true;
+      if (here.topLeft == const Offset(145, 129)) place = const Rect.fromLTWH(82, 168, 226, 0);
+    } else if (at.screen == 2) {
+      if (here.topLeft == const Offset(235, 53) && here.width == 85) return true;
+      if (here.topLeft == const Offset(330, 49)) place = const Rect.fromLTWH(282, 73, 88, 0);
+    }
+    if (place == null) return false;
+    final letters = at.screen == 1 ? glass.onMain : glass.ink;
+    BrandMark.paint(raw, place.center + at.origin, place.width, letters);
+    return true;
   }
 
   /// True for a sample bar of a chart whose live bars are drawn in its place.
@@ -73,7 +90,7 @@ extension _Parts on _FinishingContext {
       final color = _firstColor(child);
       if (color == _teal || color == _coral) {
         raw.drawCircle(area.center, 11, Paint()..color = glass.solid);
-        raw.drawCircle(area.center, 7.5, Paint()..color = glass.dressed(color!));
+        raw.drawCircle(area.center, 7.5, Paint()..color = color == _teal ? glass.map.person : glass.map.end);
         return true;
       }
     }
@@ -109,7 +126,11 @@ extension _Parts on _FinishingContext {
     // The second line starts where the title starts, not under the arrow.
     final under = at.hasBack && child.size.width == 350 && here.dx == 20 && (here.dy - 90.5).abs() < 1 && size == 13;
     final ink = _stars.hasMatch(text) ? (Color _) => Glass.star : at.inkAt(offset + child.size.center(Offset.zero));
-    at.letters.paint(raw, child, under ? offset.translate(-48, 0) : offset, dressed: ink, oneLine: heading);
+    final end = at.letters.paint(raw, child, under ? offset.translate(-48, 0) : offset, dressed: ink, oneLine: heading);
+    // A title ends like the mark: with its dot.
+    final title =
+        heading || size >= 25 && here.dy < 70 && at.map == null && (here.dx + child.size.width - 370).abs() < 1;
+    if (title && _plainEnd.hasMatch(text)) raw.drawCircle(end.translate(-7, -4.6), 3.1, Paint()..color = Glass.dot);
   }
 
   void _navigation(RenderBox child, Offset offset, List<(RenderBox, Rect)> labels) {
@@ -207,6 +228,16 @@ bool _blank(RenderBox text) => _input(text) == null && (_paragraph(text)?.text.t
 
 bool _visible(Decoration box) => box is BoxDecoration && (box.gradient != null || (box.color?.a ?? 0) > .9);
 
+/// The colours of the car that is drawn in [from].
+CarColours? _bodyOf(RenderObject from) {
+  if (from case RenderDecoratedBox(:final ShapeDecoration decoration)) {
+    if (CarColours.of(decoration.color) case final car?) return car;
+  }
+  CarColours? found;
+  from.visitChildren((x) => found ??= _bodyOf(x));
+  return found;
+}
+
 Color? _firstColor(RenderObject from) {
   final box = _find<RenderDecoratedBox>(from);
   if (box == null) return null;
@@ -243,8 +274,14 @@ const _coral = Color(0xFFFF7A6B);
 const _coralTint = Color(0xFFFFEAE5);
 const _peach = Color(0xFFFFE4DF);
 
+/// The pages that ask who is there, and have room for the mark.
+const _signIns = {'rider 11', 'captain 44', 'control 38'};
+
 /// The dark sides of the drawn cars.
 const _carSides = [Color(0xFF1D3442), Color(0xFF102D4A)];
+
+/// Words that end with a letter, where a dot can follow.
+final _plainEnd = RegExp(r'[\u0621-\u064A\u064B]$');
 
 final _stars = RegExp(r'^[★☆\s]+$');
 
