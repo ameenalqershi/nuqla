@@ -32,7 +32,8 @@ public sealed class DomainInvariantTests
     public void SettlementDueAndRemittanceMustNotWrap(long gross, long commission, long discount, long bonus)
     {
         BigInteger expected = (BigInteger)commission - discount - bonus;
-        bool representable = expected >= long.MinValue && expected <= long.MaxValue;
+        // What the company owes is paid as a magnitude, which long.MinValue does not have.
+        bool representable = BigInteger.Abs(expected) <= long.MaxValue;
         try
         {
             var draft = new CashSettlementDraft(Id(), Id(), 1, Now.AddDays(-7), Now, Now, gross, commission, 1, discount, bonus);
