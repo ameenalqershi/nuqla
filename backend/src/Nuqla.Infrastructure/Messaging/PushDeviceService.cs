@@ -19,8 +19,12 @@ public sealed class PushDeviceService(DbContext db, IUnitOfWork work, TimeProvid
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(request.Token)));
         await using var tx = await work.BeginAsync("push-device:" + digest, ct);
         var now = clock.GetUtcNow();
+        // Checked again here: the session may have ended, or the account been suspended, since the request was let in.
         var family = await db.Set<LoginSession>().AsNoTracking().Where(s => s.Id == actor.SessionId && s.ActorId == actor.Id &&
-            s.RevokedAt == null).Select(s => (Guid?)s.FamilyId).SingleOrDefaultAsync(ct) ?? throw AppFault.Forbidden();
+                s.RevokedAt == null && s.UsedAt == null && s.CreatedAt <= now && s.AccessExpiresAt > now &&
+                db.Set<UserAccount>().Any(a => a.Id == actor.Id && a.Role == actor.Role && a.Status == "active"))
+            .Select(s => (Guid?)s.FamilyId).SingleOrDefaultAsync(ct)
+            ?? throw new AppFault(401, "invalid_or_expired_token", "انتهت الجلسة؛ سجّل الدخول مجددًا");
         var device = await db.Set<PushDevice>().SingleOrDefaultAsync(d => d.Token == request.Token, ct);
         if (device is null) db.Add(new PushDevice(actor.Id, family, request.Token, request.Platform, now));
         else

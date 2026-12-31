@@ -41,7 +41,7 @@ public sealed record AccountActionPolicy(IReadOnlyList<string> SuspensionReasons
         {
             account.Suspend();
             if (request.Until is { } end) db.Add(new AccountSuspension(account.Id, end));
-            foreach (var session in await db.Set<LoginSession>().Where(s => s.ActorId == account.Id && s.RevokedAt == null).ToListAsync(ct)) session.Revoke(now);
+            foreach (var session in await db.Set<LoginSession>().Where(s => s.ActorId == account.Id && s.RevokedAt == null).ToListAsync(ct)) session.End(now);
         }
         else
         {
