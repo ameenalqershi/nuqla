@@ -179,6 +179,23 @@
         "backend/tests/Nuqla.UnitTests/AdversarialRound11"
       ],
       "claimedAt": "2026-12-31T18:08:28.093Z"
+    },
+    {
+      "issue": 191,
+      "agent": "nuqla-claude-server-brand-20261231",
+      "paths": [
+        "backend/src/Nuqla.Application/Pricing/PricingService.cs",
+        "backend/src/Nuqla.Domain/Pricing",
+        "backend/src/Nuqla.Domain/Promotions",
+        "backend/src/Nuqla.Infrastructure/Geography/ZoneApprovalService.cs",
+        "backend/src/Nuqla.Infrastructure/Promotions/InvitationService.cs",
+        "backend/tests/Nuqla.IntegrationTests/Pricing",
+        "backend/tests/Nuqla.IntegrationTests/Promotions",
+        "backend/tests/Nuqla.UnitTests/Pricing",
+        "backend/tests/Nuqla.UnitTests/Promotions",
+        "docs/architecture/module-activation-matrix.md"
+      ],
+      "claimedAt": "2026-12-31T18:54:24.239Z"
     }
   ]
 }
