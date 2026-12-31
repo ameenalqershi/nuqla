@@ -41,8 +41,12 @@ public sealed class FareTariff
         MinimumFare = minimumFare; WaitingPerMinute = waitingPerMinute;
         PeakMultiplierBasisPoints = peakMultiplierBasisPoints;
         CommissionBasisPoints = commissionBasisPoints;
-        EffectiveFrom = effectiveFrom.ToUniversalTime(); Enabled = enabled;
+        EffectiveFrom = FareTimestamp.PersistedStart(effectiveFrom); Enabled = enabled;
+        effectiveExactly = effectiveFrom;
     }
 
-    public bool IsEffectiveAt(DateTimeOffset now) => Enabled && now >= EffectiveFrom;
+    // The instant asked for, known until the tariff is read back; the stored one is never earlier.
+    private readonly DateTimeOffset? effectiveExactly;
+
+    public bool IsEffectiveAt(DateTimeOffset now) => Enabled && now >= (effectiveExactly ?? EffectiveFrom);
 }

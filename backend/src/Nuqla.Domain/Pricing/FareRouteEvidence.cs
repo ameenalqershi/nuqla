@@ -49,6 +49,9 @@ public sealed class FareRouteEvidence
     public bool HasSupportedZonePolicy => PickupZoneId == DestinationZoneId &&
         PickupZoneVersion == DestinationZoneVersion && PickupMultiplier == 10000 && DestinationMultiplier == 10000;
 
+    /// <summary>A route from a point to itself is no trip, whatever was measured.</summary>
+    public bool HasSameEndpoints => PickupLatitude == DestinationLatitude && PickupLongitude == DestinationLongitude;
+
     public bool Matches(FareRouteEvidence current) =>
         PickupZoneId == current.PickupZoneId && PickupZoneVersion == current.PickupZoneVersion &&
         PickupMultiplier == current.PickupMultiplier &&

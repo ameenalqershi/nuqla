@@ -12,8 +12,13 @@ public sealed class FareQuote
         TariffId = tariff.Id; ZoneId = tariff.ZoneId; CategoryId = tariff.CategoryId;
         TariffVersion = tariff.Version; Seats = seats; DistanceMeters = distanceMeters;
         DurationSeconds = durationSeconds; AmountMinorUnits = amountMinorUnits;
-        CommissionMinorUnits = commissionMinorUnits; IssuedAt = issuedAt; ExpiresAt = expiresAt;
+        CommissionMinorUnits = commissionMinorUnits; IssuedAt = FareTimestamp.Persisted(issuedAt); ExpiresAt = expiresAt;
+        issuedExactly = issuedAt;
     }
+
+    // The unrounded instant of a quote issued in this process: the stored one may lie
+    // up to a microsecond before a route that was measured in time.
+    private readonly DateTimeOffset? issuedExactly;
 
     public Guid Id { get; private set; }
     public Guid RiderId { get; private set; }
@@ -41,7 +46,8 @@ public sealed class FareQuote
         ArgumentNullException.ThrowIfNull(evidence);
         if (RouteEvidence is not null || ConsumedBookingId.HasValue ||
             evidence.PickupZoneId != ZoneId || !evidence.HasSupportedZonePolicy ||
-            FareTimestamp.Persisted(evidence.CalculatedAt) > IssuedAt)
+            evidence.CalculatedAt > (issuedExactly ?? IssuedAt) || evidence.HasSameEndpoints ||
+            DistanceMeters <= 0 || DurationSeconds <= 0)
             throw new InvalidOperationException("Invalid or already bound fare evidence.");
         RouteEvidence = evidence.ForPersistence();
     }

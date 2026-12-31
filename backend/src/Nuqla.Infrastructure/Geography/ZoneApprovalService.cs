@@ -159,6 +159,7 @@ public sealed class ZoneApprovalService(NuqlaDbContext db, IZoneRepository zones
 
     private async Task<int> CopyPricesAsync(ServiceZone zone, DateTimeOffset now, CancellationToken ct)
     {
+        now = now.AddTicks(-(now.UtcTicks % 10)); // Copied prices apply from this very moment.
         var all = await PricesOf(zone.CityId).Where(t => t.EffectiveFrom <= now).ToListAsync(ct);
         var current = all.GroupBy(t => t.Id).Select(g => g.MaxBy(t => t.Version)!).Where(t => t.Enabled).ToArray();
         // The zone of the city with the most prices is the model; its identity decides a tie.

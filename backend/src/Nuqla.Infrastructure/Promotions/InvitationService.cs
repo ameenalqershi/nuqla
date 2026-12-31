@@ -18,6 +18,7 @@ namespace Nuqla.Infrastructure.Promotions;
 public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipant attribution, ReferralReadService own, TimeProvider clock, InvitationTerms terms, IServiceSettings? settings = null)
 {
     private static readonly TimeSpan Lookback = TimeSpan.FromDays(2);
+    private const int MostPerPass = 100;
 
     public async Task<Referral> RedeemAsync(AuthenticatedActor actor, ReferralRedemption input, CancellationToken ct)
     {
@@ -48,9 +49,12 @@ public sealed class InvitationService(NuqlaDbContext db, ReferralSignupParticipa
                 // The reward belongs to the city where the invited friend finished that first trip.
                 City = db.Set<TripLifecycle>().Where(t => t.RiderId == a.ReferredId && t.Status == TripLifecycleStatus.Completed).OrderBy(t => t.CompletedAt).ThenBy(t => t.Id)
                     .Select(t => db.Set<ServiceZoneRow>().Where(z => z.Id == t.ZoneId).Select(z => (Guid?)z.CityId).FirstOrDefault()).FirstOrDefault() })
-            .Where(a => a.First >= since).OrderBy(a => a.First).Take(100).ToListAsync(ct);
+            .Where(a => a.First >= since).OrderBy(a => a.First).ThenBy(a => a.ReferredId).ToListAsync(ct);
+        // Trips that earned nothing stay in this list for the whole lookback, so only rewards are
+        // counted against the pass: a limit on the list itself would hide everyone behind them.
         foreach (var row in due)
         {
+            if (issued == MostPerPass) break;
             if (row.City is not { } city) continue;
             if (ServiceSettings.Amount(await settings.ReadAsync(ServiceSettings.InvitationReward, row.First, ct)) is not { } amount) continue;
             await using var tx = await new EfUnitOfWork(db).BeginAsync(PromotionCatalogService.CatalogLock, ct);
