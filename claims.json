@@ -203,6 +203,9 @@
       "issue": 199,
       "agent": "claude-nuqla-r13",
       "paths": [
+        "apps/captain/test/cash_earnings_original_runtime_test.dart",
+        "apps/captain/test/expenses_original_runtime_test.dart",
+        "apps/captain/test/promotions_original_runtime_test.dart",
         "backend/src/Nuqla.Application/Reporting",
         "backend/src/Nuqla.Domain/Reporting",
         "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
