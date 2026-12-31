@@ -37,37 +37,6 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     private static readonly TimeSpan Longest = TimeSpan.FromDays(92);
     private long _snapshot;
 
-    // A staff member without an assignment reaches nothing; without a city, every city.
-    private async Task<(bool Found, Guid? City)> StaffAsync(Guid actor, CancellationToken ct)
-    {
-        var row = await db.Set<StaffAssignment>().AsNoTracking().Where(a => a.ActorId == actor)
-            .Select(a => new { a.CityId }).SingleOrDefaultAsync(ct);
-        return (row is not null, row?.CityId);
-    }
-
-    public async Task<bool> AllowsAsync(AuthenticatedActor current, string operation, ReportSelection selection, CancellationToken ct)
-    {
-        if (operation == "createExport") Exportable(selection);
-        var staff = await StaffAsync(current.Id, ct);
-        if (!staff.Found || staff.City is { } own && selection.CityId is { } asked && asked != own) return false;
-        return selection.CityId is not { } city || places.Cities.Any(c => c.Id == city);
-    }
-
-    public async Task<bool> IsCurrentAsync(AuthenticatedActor actor, string operation, Guid? cityId, CancellationToken ct)
-    {
-        var current = await sessions.ReadCurrentAsync(actor.Id, actor.SessionId, ct);
-        if (current is null || !current.Permissions.Contains("adm-01." + operation, StringComparer.Ordinal)) return false;
-        var staff = await StaffAsync(actor.Id, ct);
-        return staff.Found && (cityId is null || (staff.City is null || staff.City == cityId) && places.Cities.Any(c => c.Id == cityId));
-    }
-
-    public Task<bool> IsSnapshotCurrentAsync(AuthenticatedActor actor, ReportCompositeFence fence, CancellationToken ct) =>
-        fence.Sources.All(s => s.Revision == _snapshot) ? IsCurrentAsync(actor, fence.Operation, fence.CityId, ct) : Task.FromResult(false);
-    public Task<bool> IsTripSnapshotCurrentAsync(AuthenticatedActor actor, OperationalReportFence fence, CancellationToken ct) =>
-        IsOperationalSnapshotCurrentAsync(actor, fence, ct);
-    public Task<bool> IsOperationalSnapshotCurrentAsync(AuthenticatedActor actor, OperationalReportFence fence, CancellationToken ct) =>
-        fence.Sources.All(s => s.Revision == Revision) ? IsCurrentAsync(actor, fence.Operation, fence.Selection.CityId, ct) : Task.FromResult(false);
-
     private string Revision => _snapshot.ToString(CultureInfo.InvariantCulture);
 
     private async Task<T> ReadAsync<T>(Func<Task<T>> read, CancellationToken ct)
@@ -81,11 +50,6 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     private OperationalReportFence Fence(AuthenticatedActor actor, string operation, ReportSelection selection, params string[] sources) =>
         new(operation, actor.Id, actor.SessionId, selection, sources.Select(s => new OperationalSourceEvidence(s, Revision)).ToArray());
 
-    private async Task<Guid?> CityAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
-    {
-        Bounded(selection.From, selection.To);
-        return (await StaffAsync(actor.Id, ct)).City ?? selection.CityId;
-    }
     private static void Bounded(DateTimeOffset from, DateTimeOffset to)
     {
         if (to - from > Longest) throw AppFault.Invalid("أقصى فترة للتقرير 92 يومًا");
@@ -173,7 +137,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<DashboardFacts?> DashboardAsync(AuthenticatedActor actor, CancellationToken ct)
     {
-        var staff = await StaffAsync(actor.Id, ct);
+        var staff = await StaffAsync(actor, "getDashboard", ct);
         var cities = places.Cities.Where(c => staff.City is { } own ? c.Id == own : c.Enabled).ToArray();
         if (!staff.Found || cities.Length == 0) return null;
         // Staff of every city see all of them together, as in finance; one open city is named.
@@ -211,7 +175,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<AnalyticsFacts?> AnalyticsAsync(AuthenticatedActor actor, Guid? cityId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
-        var staff = await StaffAsync(actor.Id, ct);
+        var staff = await StaffAsync(actor, "getAnalyticsSummary", ct);
         var wanted = cityId ?? staff.City;
         var city = places.Cities.FirstOrDefault(c => wanted is { } id ? c.Id == id : c.Enabled);
         if (!staff.Found || city is null) return null;
@@ -253,7 +217,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<TripReportData?> ReadAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
     {
-        var city = await CityAsync(actor, selection, ct);
+        var city = await CityAsync(actor, "getTripReport", selection, ct);
         return await ReadAsync<TripReportData?>(async () =>
         {
             var zones = await db.Set<ServiceZoneRow>().AsNoTracking().Select(z => new { z.Id, z.CityId }).ToDictionaryAsync(z => z.Id, z => z.CityId, ct);
@@ -272,7 +236,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<OperationalReportSnapshot<RevenueFacts>?> RevenueAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
     {
-        var city = await CityAsync(actor, selection, ct);
+        var city = await CityAsync(actor, "getRevenueReport", selection, ct);
         return await ReadAsync<OperationalReportSnapshot<RevenueFacts>?>(async () =>
         {
             var trips = Trips(city, selection);
@@ -285,7 +249,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<OperationalReportSnapshot<PaymentFacts>?> PaymentsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
     {
-        var city = await CityAsync(actor, selection, ct);
+        var city = await CityAsync(actor, "getPaymentReport", selection, ct);
         return await ReadAsync<OperationalReportSnapshot<PaymentFacts>?>(async () =>
         {
             var trips = Trips(city, selection);
@@ -307,7 +271,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<OperationalReportSnapshot<CaptainFacts>?> CaptainsAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
     {
-        var city = await CityAsync(actor, selection, ct);
+        var city = await CityAsync(actor, "getCaptainReport", selection, ct);
         CityOnly(selection);
         return await ReadAsync<OperationalReportSnapshot<CaptainFacts>?>(async () =>
         {
@@ -335,7 +299,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
 
     public async Task<OperationalReportSnapshot<RiderFacts>?> RidersAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct)
     {
-        var city = await CityAsync(actor, selection, ct);
+        var city = await CityAsync(actor, "getRiderReport", selection, ct);
         CityOnly(selection);
         return await ReadAsync<OperationalReportSnapshot<RiderFacts>?>(async () =>
         {
@@ -360,7 +324,7 @@ public sealed partial class LiveReportSource(NuqlaDbContext db, TimeProvider clo
     /// the same hour and weekday in the last four weeks. A week without any service counts as zero.</summary>
     public async Task<ForecastFacts?> ForecastAsync(AuthenticatedActor actor, Guid? cityId, CancellationToken ct)
     {
-        var staff = await StaffAsync(actor.Id, ct);
+        var staff = await StaffAsync(actor, "getDemandForecast", ct);
         var wanted = cityId ?? staff.City;
         var city = places.Cities.FirstOrDefault(c => wanted is { } id ? c.Id == id : c.Enabled);
         if (!staff.Found || city is null) return null;

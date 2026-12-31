@@ -26,9 +26,11 @@ public static class TripMetricCalculator
             (selection.CategoryId is null || f.CategoryId == selection.CategoryId) &&
             (selection.PaymentMethodId is null || f.PaymentMethodId == selection.PaymentMethodId) &&
             (selection.Status is null || f.Status == selection.Status)).ToArray();
-        if (selected.Any(f => f.Id == Guid.Empty || f.Status is not
-                ("searching" or "assigned" or "arriving" or "arrived" or "inProgress" or "completed" or "cancelled" or "noShow") ||
+        if (selected.Any(f => f.Id == Guid.Empty || !ReportSelection.IsTripStatus(f.Status) ||
             f.PickupSeconds < 0 || f.FinalFareMinor < 0 ||
+            // Nothing is final before the trip is completed, and no captain has arrived in these states.
+            (f.FinalFareMinor.HasValue && f.Status != "completed") ||
+            (f.PickupSeconds.HasValue && f.Status is "searching" or "assigned" or "arriving") ||
             (f.FinalFareMinor.HasValue && f.Currency != currency)) ||
             selected.Select(f => f.Id).Distinct().Count() != selected.Length)
             throw new InvalidOperationException("Inconsistent trip report facts.");

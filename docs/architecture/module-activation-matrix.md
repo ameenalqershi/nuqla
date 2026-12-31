@@ -193,6 +193,8 @@ Explicit `AddVerifiedTripLifecycle` composes the existing cancel route with `arr
 
 An account cannot be deleted while money is still on its way to it: a top-up, payment or refund without a final result, or an electronic payment for a captain's trip. The request holds the payment lock, so none can start in between. Every due account is tried in each hourly erasure pass; one whose files or records cannot be erased yet is logged and tried again without holding back the others.
 
+The report source checks the stored session, permission, staff assignment and city itself on every reading, also for a next page of rows that were read before; the outer scope check stays. A finished file keeps the city of its rows (`reporting.exports.city_id`, null for every city), and its owner may read it only while they still reach that city. A ready file from before this column, made without a chosen city by staff of one city, is refused for the hour that is left of it; it can be made again. One expired file that cannot be deleted is reported and tried again in the next pass without holding back the others. An export whose rows contradict themselves, are refused by the source or cannot be drawn ends as failed; a storage or database failure is still tried again.
+
 The meter also keeps a SHA-256 digest of the last accepted fix (evidence id, sequence, place and accuracy). A previous fix with the right sequence and time but another place or accuracy invalidates the meter, and the trip then costs the booked estimate. The digest is deleted when the meter is sealed or invalidated, so no location trail remains. A trip that was already running when the column was added has no digest until its next fix.
 
 ## Direct cash receipt and reconciliation qualification

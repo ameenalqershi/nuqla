@@ -27,6 +27,8 @@ public sealed class ReportExport
     /// <summary>When the artifact was finished: it cannot be fetched before it existed.</summary>
     public DateTimeOffset? ReadyAt { get; private set; }
     public string? ArtifactKey { get; private set; }
+    /// <summary>The city whose data the finished file holds; null when it holds every city.</summary>
+    public Guid? CityId { get; private set; }
     public DateTimeOffset? ArtifactDeletedAt { get; private set; }
 
     public void Start()
@@ -35,13 +37,18 @@ public sealed class ReportExport
         Status = ReportExportStatus.Running;
     }
 
-    public void Complete(DateTimeOffset now, DateTimeOffset expiresAt)
+    /// <summary>The city is that of the rows in the file: a staff member of one city who asked
+    /// without a city got the rows of that city only.</summary>
+    public void Complete(DateTimeOffset now, DateTimeOffset expiresAt, Guid? cityId = null)
     {
         Require(ReportExportStatus.Running);
+        if (cityId == Guid.Empty || Selection.CityId is { } asked && cityId is { } read && read != asked)
+            throw new ArgumentException("The file must hold the city that was asked for.", nameof(cityId));
         // PostgreSQL timestamptz precision is one microsecond; never extend an expiry on reload.
         expiresAt = expiresAt.ToUniversalTime();
         expiresAt = expiresAt.AddTicks(-(expiresAt.Ticks % 10));
         if (expiresAt <= now) throw new ArgumentException("Expiry must be in the future.", nameof(expiresAt));
+        CityId = cityId ?? Selection.CityId;
         ArtifactKey = $"report-exports/{OwnerId:N}/{Id:N}.{Format}";
         ExpiresAt = expiresAt.ToUniversalTime();
         now = now.ToUniversalTime();

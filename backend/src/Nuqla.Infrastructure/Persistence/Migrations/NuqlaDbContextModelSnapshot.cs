@@ -2597,6 +2597,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("artifact_key");
 
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("city_id");
+
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
@@ -2639,6 +2643,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("exports", "reporting", t =>
                         {
                             t.HasCheckConstraint("ck_report_export_artifact", "artifact_key IS NULL OR artifact_key = 'report-exports/' || replace(owner_id::text, '-', '') || '/' || replace(id::text, '-', '') || '.' || format");
+
+                            t.HasCheckConstraint("ck_report_export_city", "city_id IS NULL OR status = 'Ready'");
 
                             t.HasCheckConstraint("ck_report_export_deleted", "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
 

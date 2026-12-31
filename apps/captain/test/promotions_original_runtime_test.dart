@@ -41,6 +41,9 @@ void main() {
       expiresAt: DateTime.utc(2026, 12, 18, 21));
 
   testWidgets('original 13 shows the real weekly goal and the earned level', (tester) async {
+    // In the year of the goal: a date of another year is written with its year.
+    appClock = Clock.fixed(DateTime.utc(2026, 12, 17));
+    addTearDown(() => appClock = const Clock());
     await open(tester, [goal(64)], level: 'gold');
     await until(tester, find.text('⁦64 / 80⁩ رحلة'));
     expect(find.text('هدف الأسبوع • حتى 18 ديسمبر'), findsOneWidget);

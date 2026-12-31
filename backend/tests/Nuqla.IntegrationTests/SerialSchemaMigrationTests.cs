@@ -161,7 +161,8 @@ public sealed class SerialSchemaMigrationTests
             db.ChangeTracker.Clear();
             Assert.Empty(await db.Set<DocumentReview>().ToListAsync());
             Assert.Empty(await db.Set<ReviewDecisionRecord>().ToListAsync());
-            Assert.Null((await db.Set<ReportExport>().AsNoTracking().SingleAsync(x => x.Id == export.Id)).ReadyAt);
+            var kept = await db.Set<ReportExport>().AsNoTracking().SingleAsync(x => x.Id == export.Id);
+            Assert.Equal((null, null), (kept.ReadyAt, kept.CityId));
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         }
         finally
@@ -366,6 +367,7 @@ public sealed class SerialSchemaMigrationTests
             var readyMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportExportReadyAt",StringComparison.Ordinal));
             var missedMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_MissedRecipients",StringComparison.Ordinal));
             var fixDigestMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_TripMeterFixDigest",StringComparison.Ordinal));
+            var exportCityMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportExportCity",StringComparison.Ordinal));
             var dutyChangeMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_DutyChangedVersion",StringComparison.Ordinal));
             var expenseMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CaptainExpenseStorage",StringComparison.Ordinal));
             var discountMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_CouponDiscountStorage",StringComparison.Ordinal));
@@ -377,7 +379,7 @@ public sealed class SerialSchemaMigrationTests
             var noShowMigration=Assert.Single(db.Database.GetMigrations(),m=>m.EndsWith("_ReportedNoShowStorage",StringComparison.Ordinal));
             var ratingMigration=Assert.Single(db.Database.GetMigrations(),
                 m=>m.EndsWith("_TripParticipantRatingStorage",StringComparison.Ordinal));
-            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration).Append(suspensionMigration).Append(proposalMigration).Append(safetyMigration).Append(privacyMigration).Append(rulesMigration).Append(securityMigration).Append(remittanceMigration).Append(discountMigration).Append(expenseMigration).Append(zoneMigration).Append(electronicMigration).Append(administrationMigration).Append(personalOfferMigration).Append(meterFallbackMigration).Append(promotionCityMigration).Append(permissionsMigration).Append(readyMigration).Append(missedMigration).Append(dutyChangeMigration).Append(fixDigestMigration),
+            Assert.Equal(oldHistory.Append(tripMigration).Append(dispatchMigration).Append(startMigration).Append(completionMigration).Append(walletMigration).Append(paymentMigration).Append(financeMigration).Append(cashMigration).Append(presentationMigration).Append(dutyHistoryMigration).Append(cancellationMigration).Append(metricsMigration).Append(meterMigration).Append(settlementMigration).Append(approvalMigration).Append(captainProjectionMigration).Append(assignmentPresentationMigration).Append(ratingMigration).Append(noShowMigration).Append(releaseMigration).Append(documentFileMigration).Append(pushDeviceMigration).Append(registrationMigration).Append(staffMigration).Append(suspensionMigration).Append(proposalMigration).Append(safetyMigration).Append(privacyMigration).Append(rulesMigration).Append(securityMigration).Append(remittanceMigration).Append(discountMigration).Append(expenseMigration).Append(zoneMigration).Append(electronicMigration).Append(administrationMigration).Append(personalOfferMigration).Append(meterFallbackMigration).Append(promotionCityMigration).Append(permissionsMigration).Append(readyMigration).Append(missedMigration).Append(dutyChangeMigration).Append(fixDigestMigration).Append(exportCityMigration),
                 await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementDraft>().AsNoTracking().ToListAsync());
             Assert.Empty(await db.Set<Nuqla.Domain.Finance.CashSettlementLine>().AsNoTracking().ToListAsync());
@@ -510,8 +512,8 @@ public sealed class SerialSchemaMigrationTests
         {
             if (historicalTripShape && schema == "trips" && (name == "start_challenges" || name == "cancellation_quotes" || name == "trip_meters" || name == "assignment_presentation" || name == "participant_ratings" || name == "assignment_releases")) continue;
             var table = identifier.QuoteIdentifier(schema) + "." + identifier.QuoteIdentifier(name);
-            // ready_at was added after every historical baseline (#117); a queued export keeps it null, asserted apart.
-            var row = schema == "reporting" && name == "exports" ? "(to_jsonb(t) - 'ready_at')" :
+            // ready_at (#117) and city_id (#199) were added after every historical baseline; a queued export keeps them null, asserted apart.
+            var row = schema == "reporting" && name == "exports" ? "(to_jsonb(t) - ARRAY['ready_at','city_id'])" :
                 historicalTripShape && schema == "trips" && name == "trips"
                 ? "(to_jsonb(t) - ARRAY['StartedAt','CompletedAt','CompletionEvidenceId','CompletionPolicyId','ActualDistanceMeters','ActualDurationSeconds','FinalPeakApplies','FinalFareMinor','FinalCommissionMinor','FareBasis','DiscountMinor','CashConfirmedAt','CashConfirmationKeyHash','CashConfirmationRequestVersion','CancellationQuoteId','CancellationReasonCode','CancelledAt','NoShowPolicyId','NoShowPolicyVersion','NoShowWaitSeconds','NoShowRadiusMeters','NoShowObservedAt','NoShowSequence','NoShowLatitude','NoShowLongitude','NoShowAccuracyMeters'])" : "to_jsonb(t)";
             await using var cmd = new NpgsqlCommand(

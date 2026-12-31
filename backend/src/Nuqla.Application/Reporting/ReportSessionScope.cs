@@ -14,6 +14,7 @@ public interface IReportSessionAuthority
 public interface IReportDataScope
 {
     Task<bool> AllowsAsync(AuthenticatedActor current, string operation, ReportSelection selection, CancellationToken ct);
+    Task<Guid?> ReachAsync(AuthenticatedActor current, ReportSelection selection, CancellationToken ct) => Task.FromResult(selection.CityId);
 }
 
 public sealed class ReportSessionScope(IReportSessionAuthority sessions, IReportDataScope data) : IReportScope
@@ -29,4 +30,6 @@ public sealed class ReportSessionScope(IReportSessionAuthority sessions, IReport
             return false;
         return await data.AllowsAsync(current, operation, selection, ct);
     }
+
+    public Task<Guid?> ReachAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => data.ReachAsync(actor, selection, ct);
 }
