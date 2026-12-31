@@ -784,13 +784,15 @@
     },
     {
       "issue": 132,
-      "agent": "claude-street-maps",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         "packages/nuqla_app/assets",
         "packages/nuqla_app/lib/src/maps",
         "tools/build-street-maps.py"
       ],
-      "claimedAt": "2026-12-22T20:49:27.349Z"
+      "claimedAt": "2026-12-22T20:49:27.349Z",
+      "recoveredFrom": "claude-street-maps",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 140,
