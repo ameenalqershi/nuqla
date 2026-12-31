@@ -206,6 +206,16 @@
         "docs/architecture/module-activation-matrix.md"
       ],
       "claimedAt": "2026-12-31T20:13:56.348Z"
+    },
+    {
+      "issue": 197,
+      "agent": "qa-round13-20261231",
+      "paths": [
+        ".github/workflows/adversarial-round13.yml",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialRound13",
+        "backend/tests/Nuqla.UnitTests/AdversarialRound13"
+      ],
+      "claimedAt": "2026-12-31T20:38:24.087Z"
     }
   ]
 }
