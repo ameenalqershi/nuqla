@@ -699,21 +699,34 @@ public sealed class CoordinatedFareStorageTests
             Assert.Equal(2,await verify.Set<TripLifecycle>().CountAsync());
             Assert.Equal(1,(await Sweep(nextTrip.Id)).Issued);
             var originalOffer=await verify.Set<DispatchOffer>().AsNoTracking().SingleAsync(o=>o.TripId==nextTrip.Id);
-            // Presence version and accepted GPS sequence advance while the
-            // offer is pending. Old evidence must not be accepted; bounded
-            // renewal must not extend the original deadline.
-            await using(var update=Context())
+            async Task<long> Duty(Action<CaptainDuty> change,LocationObservation? fix=null)
             {
+                await using var update=Context();
                 await using var tx=await new EfUnitOfWork(update).BeginAsync(FleetTransaction.LockKey,default);
                 var dutyStore=new EfFleetDutyStore(update);
                 var duty=await dutyStore.LoadAsync(originalOffer.CaptainId,default);
-                duty.Heartbeat(duty.Snapshot.Version,clock.GetUtcNow());
-                await dutyStore.StageAsync(duty,originalOffer.DutyVersion,default);
+                var before=duty.Snapshot.Version;
+                change(duty);
+                await dutyStore.StageAsync(duty,before,default);
                 await update.Database.ExecuteSqlInterpolatedAsync(
                     $"SELECT pg_advisory_xact_lock(hashtextextended({TrackingTransaction.LockKey(originalOffer.CaptainId)},0))");
-                await new TrackingRepository(update).StoreLatestAsync(originalOffer.CaptainId,new(point,now,5,2),default);
+                if(fix is not null)await new TrackingRepository(update).StoreLatestAsync(originalOffer.CaptainId,fix,default);
                 await tx.CommitAsync(default);
+                return duty.Snapshot.Version;
             }
+            // The phone reports its place every few seconds. That alone must never
+            // hide a waiting offer or use up its renewals: the captain would miss the trip.
+            for(var beat=0;beat<4;beat++)
+            {
+                await Duty(d=>d.Heartbeat(d.Snapshot.Version,clock.GetUtcNow()),beat==0?new(point,now,5,2):null);
+                using var kept=await Offers(captainToken);
+                kept.EnsureSuccessStatusCode();
+                Assert.Equal(originalOffer.Id,Assert.Single(wire.Decode<TripOfferPage>(await kept.Content.ReadAsStringAsync()).Items).Id);
+                Assert.Equal(0,(await Sweep(nextTrip.Id)).Issued);
+            }
+            // A real change of duty while the offer is pending: old evidence must not
+            // be accepted, and bounded renewal must not extend the original deadline.
+            var changedDuty=await Duty(d=>d.SetHomeward(d.Snapshot.Version,null,clock.GetUtcNow()));
             using(var hidden=await Offers(captainToken))
             {
                 hidden.EnsureSuccessStatusCode();
@@ -729,7 +742,9 @@ public sealed class CoordinatedFareStorageTests
             var nextOffer=Assert.Single(renewedRows,o=>o.State==DispatchOfferState.Pending);
             Assert.NotEqual(originalOffer.Id,nextOffer.Id);
             Assert.Equal(originalOffer.ExpiresAt,nextOffer.ExpiresAt);
-            Assert.Equal(originalOffer.DutyVersion+1,nextOffer.DutyVersion);
+            Assert.Equal(changedDuty,nextOffer.DutyVersion);
+            // Accepted below after the phone reported its place once more.
+            await Duty(d=>d.Heartbeat(d.Snapshot.Version,clock.GetUtcNow()));
             Assert.Equal(0,(await Sweep(nextTrip.Id)).Issued);
             using(var updated=await Offers(captainToken))
             {

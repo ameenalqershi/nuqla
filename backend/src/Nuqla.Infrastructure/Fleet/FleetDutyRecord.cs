@@ -13,6 +13,7 @@ public sealed class FleetDutyRecord
     public Guid CaptainId { get; private set; }
     public DutyState State { get; private set; }
     public long Version { get; private set; }
+    public long ChangedVersion { get; private set; }
     public DateTimeOffset? LastHeartbeat { get; private set; }
     public DateTimeOffset? BreakUntil { get; private set; }
     public BreakResume? ResumeMode { get; private set; }
@@ -32,12 +33,12 @@ public sealed class FleetDutyRecord
             home = new HomeDestination(latitude, longitude, until);
         }
         return CaptainDuty.Restore(CaptainId, new DutySnapshot(State, Version, LastHeartbeat,
-            BreakUntil, ResumeMode, home, AssignedTrip, VehicleId));
+            BreakUntil, ResumeMode, home, AssignedTrip, VehicleId) { ChangedVersion = ChangedVersion });
     }
 
     public void Apply(DutySnapshot snapshot)
     {
-        State = snapshot.State; Version = snapshot.Version;
+        State = snapshot.State; Version = snapshot.Version; ChangedVersion = snapshot.ChangedVersion;
         LastHeartbeat = snapshot.LastHeartbeat?.ToUniversalTime();
         BreakUntil = snapshot.BreakUntil?.ToUniversalTime();
         ResumeMode = snapshot.ResumeMode;

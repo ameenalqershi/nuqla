@@ -59,7 +59,7 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
             join t in db.Set<TripLifecycle>().AsNoTracking() on o.TripId equals t.Id
             join p in db.Set<FareQuotePresentation>().AsNoTracking() on t.QuoteId equals p.QuoteId
             where o.CaptainId==actor.Id && o.VehicleId==vehicle.Id && o.CategoryId==vehicle.CategoryId &&
-                o.Passengers<=vehicle.Seats && o.DutyVersion==duty.Version &&
+                o.Passengers<=vehicle.Seats && o.DutyVersion==duty.ChangedVersion &&
                 o.State==DispatchOfferState.Pending && o.IssuedAt<=now && o.ExpiresAt>now &&
                 o.PickupDistanceMeters!=null && o.PickupEtaSeconds!=null &&
                 t.Status==TripLifecycleStatus.Searching && t.PaymentMethodId==InitialCashPolicy.MethodId &&
@@ -108,7 +108,7 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
             var actual=await eligibility.GetAsync(actor.Id,ct);
             var now=clock.GetUtcNow();
             if(now>=expires)throw ExpiredSession();
-            if(duty.State!=DutyState.Online || duty.Version!=current.DutyVersion ||
+            if(duty.State!=DutyState.Online || duty.ChangedVersion!=current.DutyVersion ||
                 duty.VehicleId!=current.VehicleId || duty.LastHeartbeat is not {} heartbeat ||
                 heartbeat>now || now-heartbeat>=policy.Issuance.PresenceLimit ||
                 actual is not {CaptainApproved:true,Vehicle:{} vehicle} ||

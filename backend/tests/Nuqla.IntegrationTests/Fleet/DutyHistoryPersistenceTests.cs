@@ -36,8 +36,11 @@ public sealed class DutyHistoryPersistenceTests
             var initial=new CaptainDuty(captain);
             var now=DateTimeOffset.UtcNow.AddMinutes(-10);
             initial.GoOnline(1,true,car,now);
-            db.Add(new FleetDutyRecord(initial));
-            await db.SaveChangesAsync();
+            // The row as the server of that schema stored it, without the columns added since.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO fleet.captain_duty ("CaptainId","State","Version","LastHeartbeat","VehicleId")
+                VALUES ({captain},{initial.Snapshot.State.ToString()},{initial.Snapshot.Version},{initial.Snapshot.LastHeartbeat!.Value.ToUniversalTime()},{car.Id})
+                """);
             var earliest=DateTimeOffset.UtcNow;
             await DatabaseMigrator.MigrateAsync(db);
             db.ChangeTracker.Clear();
@@ -47,6 +50,7 @@ public sealed class DutyHistoryPersistenceTests
             Assert.Equal(DutyState.Online,baseline.State);
             Assert.True(baseline.ObservedAt>=earliest.AddMilliseconds(-1));
             Assert.Equal(captain,baseline.CaptainId);
+            Assert.Equal((2,2),await db.Set<FleetDutyRecord>().AsNoTracking().Select(d=>new ValueTuple<long,long>(d.Version,d.ChangedVersion)).SingleAsync());
             // Old heartbeat is stale; migration cannot invent earlier hours.
             var reader=new DutyHistoryReader(db,TimeProvider.System);
             var before=await reader.ReadAsync(captain,now.AddMinutes(-1),DateTimeOffset.UtcNow,TimeSpan.FromMinutes(1),default);

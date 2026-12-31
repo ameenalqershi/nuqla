@@ -3775,6 +3775,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("BreakUntil")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long>("ChangedVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<double?>("HomeLatitude")
                         .HasColumnType("double precision");
 
@@ -3812,6 +3815,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.ToTable("captain_duty", "fleet", t =>
                         {
                             t.HasCheckConstraint("ck_duty_break", "(\"State\" = 'Break' AND \"BreakUntil\" IS NOT NULL AND \"ResumeMode\" IN ('Manual','Automatic') AND \"ResumeMode\" IS NOT NULL) OR (\"State\" <> 'Break' AND \"BreakUntil\" IS NULL AND \"ResumeMode\" IS NULL)");
+
+                            t.HasCheckConstraint("ck_duty_changed", "\"ChangedVersion\" BETWEEN 1 AND \"Version\"");
 
                             t.HasCheckConstraint("ck_duty_home", "(\"HomeLatitude\" IS NULL AND \"HomeLongitude\" IS NULL AND \"HomeUntil\" IS NULL) OR (\"State\" = 'Online' AND \"HomeLatitude\" IS NOT NULL AND \"HomeLatitude\" BETWEEN -90 AND 90 AND \"HomeLongitude\" IS NOT NULL AND \"HomeLongitude\" BETWEEN -180 AND 180 AND \"HomeUntil\" IS NOT NULL)");
 

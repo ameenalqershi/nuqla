@@ -58,6 +58,23 @@ public sealed class CaptainDutyTests
     }
 
     [Fact]
+    public void ANewPositionIsNotAChangeOfDuty()
+    {
+        var duty = Online();
+        Assert.Equal((2L, 2L), (duty.Snapshot.Version, duty.Snapshot.ChangedVersion));
+        duty.Heartbeat(2, Now.AddSeconds(5));
+        duty.Heartbeat(3, Now.AddSeconds(10));
+        Assert.Equal((4L, 2L), (duty.Snapshot.Version, duty.Snapshot.ChangedVersion));
+        var restored = CaptainDuty.Restore(captain, duty.Snapshot);
+        restored.Heartbeat(4, Now.AddSeconds(15));
+        Assert.Equal((5L, 2L), (restored.Snapshot.Version, restored.Snapshot.ChangedVersion));
+        restored.SetHomeward(5, null, Now.AddSeconds(15));
+        Assert.Equal((6L, 6L), (restored.Snapshot.Version, restored.Snapshot.ChangedVersion));
+        foreach (var wrong in new[] { 0L, 5L })
+            Assert.Throws<ArgumentException>(() => CaptainDuty.Restore(captain, duty.Snapshot with { ChangedVersion = wrong }));
+    }
+
+    [Fact]
     public void GoingOnlineAgainCannotMoveTheLastActivityBack()
     {
         var duty = Online();
