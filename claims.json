@@ -171,25 +171,6 @@
       "claimedAt": "2026-12-31T14:27:08.680Z"
     },
     {
-      "issue": 187,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "backend/src/Nuqla.Application/Trips/MeteredTripPolicy.cs",
-        "backend/src/Nuqla.Domain/Payments/ElectronicMoney.cs",
-        "backend/src/Nuqla.Domain/Trips/TripMeter.cs",
-        "backend/src/Nuqla.Infrastructure/Administration/RiskReviewService.cs",
-        "backend/src/Nuqla.Infrastructure/Payments",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/TripConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
-        "backend/tests/Nuqla.IntegrationTests/Payments",
-        "backend/tests/Nuqla.IntegrationTests/SerialSchemaMigrationTests.cs",
-        "backend/tests/Nuqla.UnitTests/Payments",
-        "backend/tests/Nuqla.UnitTests/Trips/TripMeterTests.cs",
-        "docs/architecture/module-activation-matrix.md"
-      ],
-      "claimedAt": "2026-12-31T17:30:45.019Z"
-    },
-    {
       "issue": 189,
       "agent": "qa-round11-20261231",
       "paths": [
