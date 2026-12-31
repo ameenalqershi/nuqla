@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.CaptainOnboarding;
 
 /// <summary>What a captain declared when joining. The national number is kept only
@@ -24,9 +26,13 @@ public sealed class CaptainRegistrationRecord
         CityId = cityId;
     }
 
+    /// <summary>The fingerprint has one spelling, because its equality is what finds a second account.</summary>
     public void DeclareIdentity(string protectedNumber, string fingerprint, DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(protectedNumber) || fingerprint.Length != 64) throw new ArgumentException("Protected number required.");
+        if (string.IsNullOrWhiteSpace(protectedNumber) || protectedNumber.Length > 1024 || !StoredText.Fits(protectedNumber) ||
+            fingerprint is not { Length: 64 } || !fingerprint.All(char.IsAsciiHexDigitLower)) throw new ArgumentException("Protected number required.");
+        if (now < RegisteredAt) throw new ArgumentException("An identity follows the registration.", nameof(now));
+        if (now < IdentitySubmittedAt) throw new InvalidOperationException("A newer identity was already submitted.");
         ProtectedNationalNumber = protectedNumber; NationalNumberFingerprint = fingerprint; IdentitySubmittedAt = now;
     }
 
@@ -42,7 +48,8 @@ public sealed class VehicleDecisionRecord
         long detailsVersion, long categoryVersion, bool approved, string? reason, DateTimeOffset now)
     {
         if (vehicleId == Guid.Empty || captainId == Guid.Empty || reviewerId == Guid.Empty || reviewerId == captainId ||
-            approved != (reason is null)) throw new ArgumentException("Complete vehicle decision required.");
+            detailsVersion < 1 || vehicleVersion < detailsVersion || categoryVersion < 1 ||
+            approved != (reason is null) || reason is not null && (string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || !StoredText.Fits(reason))) throw new ArgumentException("Complete vehicle decision required.");
         Id = Guid.NewGuid(); VehicleId = vehicleId; CaptainId = captainId; ReviewerId = reviewerId;
         VehicleVersion = vehicleVersion; DetailsVersion = detailsVersion; CategoryVersion = categoryVersion;
         Approved = approved; Reason = reason; DecidedAt = now;
