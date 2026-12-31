@@ -53,7 +53,9 @@ void main() {
     await tester.tap(key('captain-08-local-1-49-20-677'));
     await see(tester, screen(49));
   }
-  Expense cost(int n, int minor, String category) => Expense(id: 'c0000000-0000-4000-8000-00000000000$n', amount: yer(minor), category: category, incurredAt: DateTime.utc(DateTime.now().year, 1, n, 9));
+  // The app leaves the year out only for the current year in Yemen, which starts three hours before the UTC one.
+  final year = DateTime.now().toUtc().add(const Duration(hours: 3)).year;
+  Expense cost(int n, int minor, String category) => Expense(id: 'c0000000-0000-4000-8000-00000000000$n', amount: yer(minor), category: category, incurredAt: DateTime.utc(year, 1, n, 9));
 
   testWidgets('a captain without costs sees no samples, writes one, and it counts once', (tester) async {
     kept = [];

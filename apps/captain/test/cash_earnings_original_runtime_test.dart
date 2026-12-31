@@ -28,6 +28,9 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
 void main() {
   testWidgets('original C08 binds actual period, net, hours and measured chart; clears on logout',
       (tester) async {
+    // In the year of the period: a date of another year is written with its year.
+    appClock = Clock.fixed(DateTime.utc(2026, 12, 17));
+    addTearDown(() => appClock = const Clock());
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final session = Session(accessToken: 'earnings-live-token', refreshToken: 'refresh',
