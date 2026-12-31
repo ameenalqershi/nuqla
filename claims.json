@@ -13,7 +13,7 @@
     },
     {
       "issue": 5,
-      "agent": "nuqla-claude-captain-review-20261216",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         "apps/control/lib/features/design/generated/screen_23.dart",
         "apps/control/lib/features/design/generated/screen_24.dart",
@@ -54,7 +54,9 @@
         "backend/tests/Nuqla.UnitTests/Authorization",
         "packages/nuqla_app/lib/src/staff"
       ],
-      "claimedAt": "2026-12-14T21:48:07.057Z"
+      "claimedAt": "2026-12-14T21:48:07.057Z",
+      "recoveredFrom": "nuqla-claude-captain-review-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 6,
