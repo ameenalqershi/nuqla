@@ -92,10 +92,19 @@ public sealed class DutyHistoryPersistenceTests
             Assert.InRange(covered.ObservedOnlineSeconds,Math.Max(0,expected-0.000001m),expected+0.000001m);
             // The captains report counts the same seconds for the whole fleet in one query.
             db.Add(new Nuqla.Domain.Identity.UserAccount(captain,"+967700000001","captain",now));
+            // The source reads only for a stored staff member with a live session, the permission and an assignment.
+            string[] permissions=["adm-01.getCaptainReport"];
+            var staff=new Nuqla.Domain.Identity.UserAccount(Guid.NewGuid(),"admin:duty","control",now);
+            staff.SetPermissions(permissions);
+            var role=new Nuqla.Domain.Authorization.StaffRoleRecord(Guid.NewGuid(),1,"Reports","Reports",false,permissions);
+            db.AddRange(staff,role);
             await db.SaveChangesAsync();
-            var actor=new Nuqla.Application.Identity.AuthenticatedActor(Guid.NewGuid(),Guid.NewGuid(),"control",[]);
+            var session=new Nuqla.Domain.Identity.LoginSession(Guid.NewGuid(),staff.Id,Guid.NewGuid(),new string('a',64),new string('b',64),DateTimeOffset.UtcNow);
+            db.AddRange(session,new Nuqla.Domain.Authorization.StaffAssignment(staff.Id,role.Id,null,"duty@example.test",null,now));
+            await db.SaveChangesAsync();
+            var actor=new Nuqla.Application.Identity.AuthenticatedActor(staff.Id,session.Id,"control",permissions);
             var report=await new Nuqla.Infrastructure.Reporting.LiveReportSource(db,TimeProvider.System,
-                new(TimeZoneInfo.Utc,TimeSpan.FromMinutes(1)),null!,null!).CaptainsAsync(actor,
+                new(TimeZoneInfo.Utc,TimeSpan.FromMinutes(1)),null!,new Nuqla.Infrastructure.Reporting.ReportIdentityAuthority(db,TimeProvider.System)).CaptainsAsync(actor,
                 new("captains",baseline.ObservedAt,DateTimeOffset.UtcNow.AddMinutes(1)),default);
             Assert.Equal((1,1),(report!.Facts.Active,report.Facts.OnlineObserved));
             Assert.Equal((long)covered.ObservedOnlineSeconds,report.Facts.OnlineSecondsSum);

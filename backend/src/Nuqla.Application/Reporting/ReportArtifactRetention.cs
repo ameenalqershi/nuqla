@@ -24,8 +24,40 @@ public sealed class ReportArtifactRetention(IExpiredReportArtifacts repository,
         if (batchSize is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(batchSize));
         var cutoff = clock.GetUtcNow().ToUniversalTime();
         cutoff = cutoff.AddTicks(-(cutoff.Ticks % 10));
-        var candidates = await repository.ReadExpiredAsync(cutoff, batchSize, ct);
-        if (candidates.Count > batchSize || candidates.Select(x => x.Id).Distinct().Count() != candidates.Count)
+        var count = 0;
+        Exception? first = null;
+        var broken = new HashSet<Guid>();
+        int before;
+        // A file that cannot be deleted stays the oldest one in every reading, so the reading
+        // goes on past it: one broken file, or a whole batch of them, must not keep the rest.
+        do
+        {
+            before = broken.Count;
+            foreach (var export in await ReadAsync(cutoff, batchSize + before, ct))
+            {
+                if (broken.Contains(export.Id)) continue;
+                ct.ThrowIfCancellationRequested();
+                // Never mark the artifact deleted before the deletion succeeds.
+                // A crash between delete and mark is safe: the next attempt is idempotent.
+                try { await artifacts.DeleteAsync(export.ArtifactKey!, ct); }
+                catch (Exception failure) when (!ct.IsCancellationRequested)
+                {
+                    first ??= failure;
+                    broken.Add(export.Id);
+                    continue;
+                }
+                if (await repository.MarkDeletedAsync(export.Id, cutoff, ct)) count++;
+            }
+        }
+        while (broken.Count > before && count < batchSize && broken.Count < 10 * batchSize);
+        // Reported only after everything else is clean; the broken files are tried again next time.
+        return first is null ? count : throw new IOException($"{broken.Count} expired report files could not be deleted.", first);
+    }
+
+    private async Task<IReadOnlyList<ReportExport>> ReadAsync(DateTimeOffset cutoff, int take, CancellationToken ct)
+    {
+        var candidates = await repository.ReadExpiredAsync(cutoff, take, ct);
+        if (candidates.Count > take || candidates.Select(x => x.Id).Distinct().Count() != candidates.Count)
             throw new InvalidOperationException("Invalid retention batch.");
 
         // Validate the complete batch before deleting anything.
@@ -37,16 +69,6 @@ public sealed class ReportArtifactRetention(IExpiredReportArtifacts repository,
                 export.ArtifactKey != $"report-exports/{export.OwnerId:N}/{export.Id:N}.{export.Format}")
                 throw new InvalidOperationException("Invalid retention candidate.");
         }
-
-        var count = 0;
-        foreach (var export in candidates)
-        {
-            ct.ThrowIfCancellationRequested();
-            // Never mark the artifact deleted before the deletion succeeds.
-            // A crash between delete and mark is safe: the next attempt is idempotent.
-            await artifacts.DeleteAsync(export.ArtifactKey!, ct);
-            if (await repository.MarkDeletedAsync(export.Id, cutoff, ct)) count++;
-        }
-        return count;
+        return candidates;
     }
 }

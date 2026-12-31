@@ -147,7 +147,9 @@ public sealed class B4CityScopeTests
         await using(var scope=w.Factory.Services.CreateAsyncScope())
         {
             var rows=scope.ServiceProvider.GetRequiredService<IReportRows>();
-            var actor=new AuthenticatedActor(w.People["ctl"].Id,Guid.NewGuid(),"control",OperationAuthorization.AllControlPermissions());
+            // The source checks the session itself, so it is asked with the one this person signed in with.
+            var actor=Assert.IsType<AuthenticatedActor>(await scope.ServiceProvider.GetRequiredService<IReportExportAuthority>().ResolveAsync(w.People["ctl"].Id,default));
+            await Assert.ThrowsAsync<Nuqla.Application.Common.AppFault>(()=>rows.ReadAsync(actor with{SessionId=Guid.NewGuid()},"createExport",stored.Selection,null,100,default));
             var read=await rows.ReadAsync(actor,"createExport",stored.Selection,null,100,default);
             Assert.Contains(read,r=>r.Id==c.Trip1);
             Assert.DoesNotContain(read,r=>r.Id==c.Trip2);

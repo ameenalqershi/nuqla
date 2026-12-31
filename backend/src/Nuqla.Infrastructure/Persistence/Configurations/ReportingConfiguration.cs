@@ -22,6 +22,7 @@ public static class ReportingConfiguration
                 "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
             t.HasCheckConstraint("ck_report_export_artifact",
                 "artifact_key IS NULL OR artifact_key = 'report-exports/' || replace(owner_id::text, '-', '') || '/' || replace(id::text, '-', '') || '.' || format");
+            t.HasCheckConstraint("ck_report_export_city", "city_id IS NULL OR status = 'Ready'");
         });
         exports.HasKey(x => x.Id);
         exports.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
@@ -32,6 +33,7 @@ public static class ReportingConfiguration
         exports.Property(x => x.ReadyAt).HasColumnName("ready_at");
         exports.Property(x => x.ArtifactDeletedAt).HasColumnName("artifact_deleted_at");
         exports.Property(x => x.ArtifactKey).HasColumnName("artifact_key").HasMaxLength(128);
+        exports.Property(x => x.CityId).HasColumnName("city_id");
         exports.Property(x => x.Selection).HasColumnName("selection").HasColumnType("jsonb")
             .HasConversion(v => Encode(v), v => Decode(v)).IsRequired();
         exports.HasIndex(x => new { x.OwnerId, x.Id });

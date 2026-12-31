@@ -21,7 +21,7 @@ namespace Nuqla.Infrastructure.Reporting;
 public sealed partial class LiveReportSource : IReportRows
 {
     private const string Rial = "ر.ي", Count = "عدد", Percent = "%";
-    private (Guid Actor, ReportSelection Selection, IReadOnlyList<ReportRow> Rows)? _rows;
+    private (Guid Actor, Guid? City, ReportSelection Selection, IReadOnlyList<ReportRow> Rows)? _rows;
 
     /// <summary>Refuses what cannot be exported before a job is stored.</summary>
     private static void Exportable(ReportSelection s)
@@ -35,11 +35,12 @@ public sealed partial class LiveReportSource : IReportRows
     public async Task<IReadOnlyList<ReportRow>> ReadAsync(AuthenticatedActor actor, string operation, ReportSelection selection,
         Guid? after, int take, CancellationToken ct)
     {
+        // The rows leave the system, so every page asks for the live session and city itself.
+        var city = await CityAsync(actor, operation is "queryReport" or "createExport" ? operation : throw AppFault.Forbidden(), selection, ct);
         // One export reads many pages in one scope; they must come from one reading.
-        if (_rows is not { } cached || cached.Actor != actor.Id || cached.Selection != selection)
+        if (_rows is not { } cached || cached.Actor != actor.Id || cached.City != city || cached.Selection != selection)
         {
             Exportable(selection);
-            var city = await CityAsync(actor, selection, ct);
             var rows = selection.Kind switch
             {
                 "trips" => await TripRowsAsync(city, selection, ct),
@@ -48,8 +49,10 @@ public sealed partial class LiveReportSource : IReportRows
                 "captains" => await CaptainRowsAsync(city, selection, ct),
                 _ => await RiderRowsAsync(city, selection, ct),
             };
-            cached = (actor.Id, selection, rows.OrderBy(r => r.Id).ToArray());
+            cached = (actor.Id, city, selection, rows.OrderBy(r => r.Id).ToArray());
             _rows = cached;
+            // A move to another city while the rows were read must not hand over the old city once more.
+            if (await CityAsync(actor, operation, selection, ct) != city) throw AppFault.Forbidden();
         }
         return cached.Rows.Where(r => after is not { } last || r.Id.CompareTo(last) > 0).Take(take).ToArray();
     }

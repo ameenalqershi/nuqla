@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Domain.Reporting;
 using Nuqla.Contracts.V1;
@@ -63,8 +64,19 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         var export = work.Export;
         if (export.Format != format || export.Status != ReportExportStatus.Running)
             throw new InvalidOperationException("Invalid export claim.");
+        try { return await ProduceAsync(work, export, ct); }
+        // The source refuses this job itself, for example after the session ended while it was read.
+        // Trying again cannot help, unlike a storage or database failure.
+        catch (AppFault fault) when (fault.Status is >= 400 and < 500 && export.Status == ReportExportStatus.Running)
+        { return await FailAsync(work, ct); }
+    }
+
+    private async Task<bool> ProduceAsync(IReportExportWork work, ReportExport export, CancellationToken ct)
+    {
+        var format = export.Format;
         var actor = await ResolveAllowedAsync(export, ct);
         if (actor is null) return await FailAsync(work, ct);
+        var city = await scope.ReachAsync(actor, export.Selection, ct);
 
         var collected = new List<ReportRow>();
         Guid? after = null;
@@ -90,12 +102,15 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
                 metricCount += row.Metrics.Count;
                 inputBytes += 36 + Encoding.UTF8.GetByteCount(row.Label);
                 if (inputBytes > MaxBytes) return await FailAsync(work, ct);
+                var figures = new HashSet<(string, string)>();
                 foreach (var metric in row.Metrics)
                 {
                     ct.ThrowIfCancellationRequested();
                     if (metric is null || metric.Key is null || metric.Unit is null ||
                         metric.Key.Length > MaxCellChars || metric.Unit.Length > MaxCellChars ||
-                        !double.IsFinite(metric.Value)) return await FailAsync(work, ct);
+                        !double.IsFinite(metric.Value) ||
+                        // Two values for one figure contradict each other, and will again next time.
+                        !figures.Add((metric.Key, metric.Unit))) return await FailAsync(work, ct);
                     inputBytes += 32 + Encoding.UTF8.GetByteCount(metric.Key) + Encoding.UTF8.GetByteCount(metric.Unit);
                     if (inputBytes > MaxBytes) return await FailAsync(work, ct);
                 }
@@ -107,7 +122,9 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         ReadOnlyMemory<byte> content;
         if (format == "pdf")
         {
-            content = await pdf!.RenderAsync(export.Selection, collected.AsReadOnly(), MaxBytes, ct);
+            // Rendering depends on these rows alone, so rows that cannot be drawn never will be.
+            try { content = await pdf!.RenderAsync(export.Selection, collected.AsReadOnly(), MaxBytes, ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { return await FailAsync(work, ct); }
             // Minimal envelope check only; actual PDF correctness and Arabic
             // rendering require independent qualification of the configured engine.
             if (content.Length > MaxBytes || content.Length < 12 ||
@@ -125,10 +142,12 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
         // is not allowed to publish data collected under the first session.
         var current = await ResolveAllowedAsync(export, ct);
         if (current is null || current.SessionId != actor.SessionId ||
-            !await scope.AllowsAsync(actor, "createExport", export.Selection, ct))
+            !await scope.AllowsAsync(actor, "createExport", export.Selection, ct) ||
+            // Moved to another city while the rows were read: which city they are of is not certain.
+            await scope.ReachAsync(actor, export.Selection, ct) != city)
             return await FailAsync(work, ct);
         var now = clock.GetUtcNow();
-        export.Complete(now, now.AddHours(1));
+        export.Complete(now, now.AddHours(1), city);
         await artifacts.WriteAsync(export.ArtifactKey!, content, ct);
         await work.CommitAsync(ct);
         return true;
@@ -152,9 +171,7 @@ public sealed class ReportExportWorker(IReportExportQueue queue, IReportExportAu
                 var cells = new string[columns.Count];
                 foreach (var metric in row.Metrics)
                 {
-                    ref var cell = ref cells[columns[(metric.Key, metric.Unit)]];
-                    if (cell is not null) throw new InvalidOperationException("Report source repeated a metric.");
-                    cell = metric.Value.ToString("R", CultureInfo.InvariantCulture);
+                    cells[columns[(metric.Key, metric.Unit)]] = metric.Value.ToString("R", CultureInfo.InvariantCulture);
                 }
                 await writer.WriteLineAsync(string.Join(",", cells.Prepend(Cell(row.Label)).Prepend(row.Id.ToString("D"))).AsMemory(), ct);
                 await writer.FlushAsync(ct);

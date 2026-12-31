@@ -12,7 +12,8 @@ public sealed record ReportSelection
         if (from >= to) throw new ArgumentException("Report interval must be nonempty.", nameof(to));
         if (zoneId == Guid.Empty || cityId == Guid.Empty || categoryId == Guid.Empty || paymentMethodId == Guid.Empty)
             throw new ArgumentException("Filter identifiers must not be empty.");
-        if (status is not null && (string.IsNullOrWhiteSpace(status) || status.Any(char.IsControl)))
+        // An unknown name would match no trip, and the empty report would look like a true one.
+        if (status is not null && !IsTripStatus(status))
             throw new ArgumentException("Invalid status filter.", nameof(status));
         Kind = kind;
         From = from.ToUniversalTime();
@@ -32,6 +33,10 @@ public sealed record ReportSelection
     public Guid? CategoryId { get; }
     public Guid? PaymentMethodId { get; }
     public string? Status { get; }
+
+    /// <summary>The names of the trip states, exactly as the contract writes them.</summary>
+    public static bool IsTripStatus(string? status) => status is
+        "searching" or "assigned" or "arriving" or "arrived" or "inProgress" or "completed" or "cancelled" or "noShow";
 
     public bool Includes(DateTimeOffset timestamp) => timestamp >= From && timestamp < To;
 }

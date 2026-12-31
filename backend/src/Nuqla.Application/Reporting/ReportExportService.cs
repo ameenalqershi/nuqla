@@ -15,6 +15,15 @@ public interface IReportExportRepository
 public interface IReportScope
 {
     Task<bool> AllowsAsync(AuthenticatedActor actor, string operation, ReportSelection selection, CancellationToken ct);
+
+    /// <summary>The only city this person's reports read for the selection now; null when they read every city.</summary>
+    Task<Guid?> ReachAsync(AuthenticatedActor actor, ReportSelection selection, CancellationToken ct) => Task.FromResult(selection.CityId);
+
+    /// <summary>A finished file keeps the city it was made for, so its owner may read it only while
+    /// they still reach that city. A job without a file yet holds no data.</summary>
+    async Task<bool> AllowsExportAsync(AuthenticatedActor actor, ReportExport export, CancellationToken ct) =>
+        await AllowsAsync(actor, "getExport", export.Selection, ct) && (export.Status != ReportExportStatus.Ready ||
+            await ReachAsync(actor, export.Selection, ct) is not { } city || city == export.CityId);
 }
 
 /// <summary>Creates a private artifact locator, with access no longer than expiresAt.
@@ -58,14 +67,14 @@ public sealed class ReportExportService(IReportExportRepository repository, IRep
         Require(actor, "adm-01.getExport");
         var export = await repository.FindOwnedAsync(actor.Id, id, ct);
         if (export is null || export.OwnerId != actor.Id) throw AppFault.Missing();
-        if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
+        if (!await scope.AllowsExportAsync(actor, export, ct)) throw AppFault.Forbidden();
         string? url = null;
         if (export.CanDownload(actor.Id, clock.GetUtcNow()))
         {
             var link = await links.CreateReadLinkAsync(export.ArtifactKey!, export.ExpiresAt!.Value, ct);
             if (!link.IsAbsoluteUri || link.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(link.UserInfo))
                 throw new InvalidOperationException("Private artifact link must be HTTPS.");
-            if (!await scope.AllowsAsync(actor, "getExport", export.Selection, ct)) throw AppFault.Forbidden();
+            if (!await scope.AllowsExportAsync(actor, export, ct)) throw AppFault.Forbidden();
             if (export.CanDownload(actor.Id, clock.GetUtcNow())) url = link.AbsoluteUri;
         }
         return Map(export, url);

@@ -46,6 +46,40 @@ public sealed class ReportingMigrationTests
     }
 
     [PostgresFact]
+    public async Task ReportExportCity_names_the_city_of_ready_files_that_were_asked_for_one()
+    {
+        var pg = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+        Assert.EndsWith("_test",pg.Database ?? "",StringComparison.Ordinal);
+        pg.Database = "nuqla_adm01_city_"+Guid.NewGuid().ToString("N")+"_test";
+        var options = new DbContextOptionsBuilder<NuqlaDbContext>();
+        NuqlaDbContext.Configure(options,pg.ConnectionString);
+        await using var db = new NuqlaDbContext(options.Options);
+        await db.Database.GetService<IRelationalDatabaseCreator>().CreateAsync();
+        try
+        {
+            var migrations = db.Database.GetMigrations().ToArray();
+            var at = Array.FindIndex(migrations,m=>m.EndsWith("_ReportExportCity",StringComparison.Ordinal));
+            await db.GetService<IMigrator>().MigrateAsync(migrations[at-1]);
+            var city = Guid.NewGuid();
+            async Task<Guid> Old(Guid? asked,bool ready)
+            {
+                var export = new ReportExport(Guid.NewGuid(),new("trips",Now.AddDays(-1),Now,cityId:asked),"csv");
+                if (ready) { export.Start(); export.Complete(Now,Now.AddHours(1)); }
+                var selection = System.Text.Json.JsonSerializer.Serialize(export.Selection);
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO reporting.exports (id, owner_id, format, status, selection, artifact_key, ready_at, expires_at) VALUES ({export.Id}, {export.OwnerId}, 'csv', {export.Status.ToString()}, {selection}::jsonb, {export.ArtifactKey}, {export.ReadyAt}, {export.ExpiresAt})");
+                return export.Id;
+            }
+            Guid named = await Old(city,true), unnamed = await Old(null,true), queued = await Old(city,false);
+            await db.GetService<IMigrator>().MigrateAsync();
+            var kept = await db.Set<ReportExport>().AsNoTracking().ToDictionaryAsync(e=>e.Id,e=>e.CityId);
+            Assert.Equal((city,null,null),(kept[named],kept[unnamed],kept[queued]));
+            await db.GetService<IMigrator>().MigrateAsync(migrations[at-1]);
+            Assert.Equal(3,await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM reporting.exports").SingleAsync());
+        }
+        finally { await db.Database.EnsureDeletedAsync(); }
+    }
+
+    [PostgresFact]
     public async Task Upgrade_preserves_support_and_qualifies_real_session_export_lifecycle()
     {
         var connection = Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES");

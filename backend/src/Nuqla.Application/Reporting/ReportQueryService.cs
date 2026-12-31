@@ -69,7 +69,7 @@ public sealed class ReportQueryService(IReportRows rows, IReportScope scope)
             {
                 if (metrics >= ReportExportWorker.MaxMetrics || metric is null || metric.Key is null || metric.Unit is null ||
                     metric.Key.Length > ReportExportWorker.MaxCellChars || metric.Unit.Length > ReportExportWorker.MaxCellChars ||
-                    !double.IsFinite(metric.Value))
+                    !double.IsFinite(metric.Value) || rowMetrics.Any(m => m.Key == metric.Key && m.Unit == metric.Unit))
                     throw new InvalidOperationException("Report source returned an invalid metric.");
                 bytes += 32 + System.Text.Encoding.UTF8.GetByteCount(metric.Key) + System.Text.Encoding.UTF8.GetByteCount(metric.Unit);
                 if (bytes > ReportExportWorker.MaxBytes)
