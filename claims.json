@@ -868,6 +868,16 @@
         "backend/tests/Nuqla.UnitTests/AdversarialRound7"
       ],
       "claimedAt": "2026-12-30T23:42:43.671Z"
+    },
+    {
+      "issue": 174,
+      "agent": "qa-round8-20261231",
+      "paths": [
+        ".github/workflows/adversarial-round8.yml",
+        "backend/tests/Nuqla.IntegrationTests/AdversarialRound8",
+        "backend/tests/Nuqla.UnitTests/AdversarialRound8"
+      ],
+      "claimedAt": "2026-12-31T00:08:44.874Z"
     }
   ]
 }
