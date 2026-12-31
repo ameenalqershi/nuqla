@@ -216,6 +216,16 @@
         "docs/architecture/module-activation-matrix.md"
       ],
       "claimedAt": "2026-12-31T22:28:27.001Z"
+    },
+    {
+      "issue": 200,
+      "agent": "qa-replay-20270101",
+      "paths": [
+        ".github/workflows/adversarial-regression-replay.yml",
+        "backend/tests/Nuqla.IntegrationTests/RegressionAudit20270101",
+        "backend/tests/Nuqla.UnitTests/RegressionAudit20270101"
+      ],
+      "claimedAt": "2026-12-31T22:29:53.075Z"
     }
   ]
 }
