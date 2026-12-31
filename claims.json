@@ -859,16 +859,6 @@
       "claimedAt": "2026-12-30T23:18:17.760Z"
     },
     {
-      "issue": 169,
-      "agent": "nuqla-claude-rounds56-20261231",
-      "paths": [
-        "backend/src/Nuqla.Domain/Common/StoredText.cs",
-        "backend/tests/Nuqla.IntegrationTests/Invariants/MoneyBoundaryTests.cs",
-        "backend/tests/Nuqla.UnitTests/Invariants/DomainBoundaryTests.cs"
-      ],
-      "claimedAt": "2026-12-30T23:30:12.635Z"
-    },
-    {
       "issue": 171,
       "agent": "qa-round7-20261231",
       "paths": [
