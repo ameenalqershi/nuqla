@@ -614,7 +614,7 @@
     },
     {
       "issue": 21,
-      "agent": "nuqla-claude-reassign-20261216",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         ".github/workflows/adversarial-integrity.yml",
         ".github/workflows/adversarial-operations.yml",
@@ -722,7 +722,9 @@
         "tools/verify-contracts.mjs",
         "tools/verify-live-screens.mjs"
       ],
-      "claimedAt": "2026-12-13T04:39:54.411Z"
+      "claimedAt": "2026-12-13T04:39:54.411Z",
+      "recoveredFrom": "nuqla-claude-reassign-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 22,
