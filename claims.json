@@ -85,7 +85,7 @@
     },
     {
       "issue": 8,
-      "agent": "nuqla-claude-captain-review-20261216",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         ".github/workflows/container.yml",
         "apps/captain/ios/Runner/Info.plist",
@@ -143,7 +143,9 @@
         "tools/generate-contracts.mjs",
         "tools/test-original-design-guard.mjs"
       ],
-      "claimedAt": "2026-12-14T01:41:24.889Z"
+      "claimedAt": "2026-12-14T01:41:24.889Z",
+      "recoveredFrom": "nuqla-claude-captain-review-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 9,
