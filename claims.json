@@ -189,6 +189,23 @@
         "backend/tests/Nuqla.UnitTests/AdversarialRound12"
       ],
       "claimedAt": "2026-12-31T19:35:53.531Z"
+    },
+    {
+      "issue": 195,
+      "agent": "nuqla-claude-server-brand-20261231",
+      "paths": [
+        "backend/src/Nuqla.Domain/CaptainOnboarding/CaptainRegistrationRecord.cs",
+        "backend/src/Nuqla.Domain/Identity/AccountDeletion.cs",
+        "backend/src/Nuqla.Domain/Identity/LoginChallenge.cs",
+        "backend/src/Nuqla.Infrastructure/CaptainOnboarding/CaptainRegistrationService.cs",
+        "backend/src/Nuqla.Infrastructure/Payments/RiderPaymentService.cs",
+        "backend/src/Nuqla.Infrastructure/Profiles/AccountPrivacyService.cs",
+        "backend/tests/Nuqla.IntegrationTests/Profiles/AccountErasureTests.cs",
+        "backend/tests/Nuqla.UnitTests/CaptainOnboarding",
+        "backend/tests/Nuqla.UnitTests/Identity",
+        "docs/architecture/module-activation-matrix.md"
+      ],
+      "claimedAt": "2026-12-31T20:13:56.348Z"
     }
   ]
 }
