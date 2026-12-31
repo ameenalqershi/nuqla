@@ -93,19 +93,6 @@
       "claimedAt": "2026-12-21T23:35:43.284Z"
     },
     {
-      "issue": 140,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "apps/captain/android/app/build.gradle.kts",
-        "apps/control/test/path_test.dart",
-        "apps/rider/android/app/build.gradle.kts",
-        "docs/quality/manual-screen-testing.ar.md"
-      ],
-      "claimedAt": "2026-12-23T01:43:23.480Z",
-      "recoveredFrom": "nuqla-claude-control-path-20261223",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
-    },
-    {
       "issue": 149,
       "agent": "nuqla-claude-captain-pass-20261224",
       "paths": [
