@@ -1,0 +1,47 @@
+name: Adversarial round 12 qualification
+on:
+  push:
+    branches: [test/adversarial-round12-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: git rev-parse HEAD > commit.txt
+      - run: dotnet test backend/tests/Nuqla.UnitTests --configuration Release --filter FullyQualifiedName~AdversarialRound12 --logger "trx;LogFileName=domain.trx" --results-directory "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round12-domain-evidence
+          path: |
+            commit.txt
+            ${{ runner.temp }}/evidence/*.trx
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NUQLA_REQUIRE_POSTGRES: '1'
+      NUQLA_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Database=nuqla_test;Username=nuqla_test;Password=ephemeral_ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/postgres
+        with: { database: nuqla_test }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: git rev-parse HEAD > commit.txt
+      - run: dotnet test backend/tests/Nuqla.IntegrationTests --configuration Release --filter FullyQualifiedName~AdversarialRound12 --logger "trx;LogFileName=postgres.trx" --results-directory "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round12-postgres-evidence
+          path: |
+            commit.txt
+            ${{ runner.temp }}/evidence/*.trx
