@@ -198,6 +198,24 @@
         "backend/tests/Nuqla.UnitTests/AdversarialRound13"
       ],
       "claimedAt": "2026-12-31T20:38:24.087Z"
+    },
+    {
+      "issue": 199,
+      "agent": "claude-nuqla-r13",
+      "paths": [
+        "backend/src/Nuqla.Application/Reporting",
+        "backend/src/Nuqla.Domain/Reporting",
+        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
+        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
+        "backend/src/Nuqla.Infrastructure/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/Coverage/B4CityScopeTests.cs",
+        "backend/tests/Nuqla.IntegrationTests/Fleet/DutyHistoryPersistenceTests.cs",
+        "backend/tests/Nuqla.IntegrationTests/Reporting",
+        "backend/tests/Nuqla.IntegrationTests/SerialSchemaMigrationTests.cs",
+        "backend/tests/Nuqla.UnitTests/Reporting",
+        "docs/architecture/module-activation-matrix.md"
+      ],
+      "claimedAt": "2026-12-31T22:28:27.001Z"
     }
   ]
 }
