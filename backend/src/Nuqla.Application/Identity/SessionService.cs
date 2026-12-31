@@ -38,7 +38,7 @@ public sealed class SessionService(IIdentityRepository repository, ISecretServic
         var now = clock.GetUtcNow();
         if (current.UsedAt != null)
         {
-            foreach (var s in await repository.FamilyAsync(current.FamilyId, ct)) s.Revoke(now);
+            foreach (var s in await repository.FamilyAsync(current.FamilyId, ct)) s.End(now);
             await tx.CommitAsync(ct);
             throw Invalid();
         }
@@ -57,7 +57,7 @@ public sealed class SessionService(IIdentityRepository repository, ISecretServic
         var current = await repository.SessionByAccessAsync(secrets.TokenHash(access), ct);
         if (current is null) return;
         await using var tx = await work.BeginAsync("session-family:" + current.FamilyId, ct);
-        foreach (var session in await repository.FamilyAsync(current.FamilyId, ct)) session.Revoke(clock.GetUtcNow());
+        foreach (var session in await repository.FamilyAsync(current.FamilyId, ct)) session.End(clock.GetUtcNow());
         await tx.CommitAsync(ct);
     }
     private static AppFault Invalid() => new(401, "invalid_or_expired_token", "انتهت الجلسة؛ سجّل الدخول مجددًا");

@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Support;
 
 public enum AttachmentUploadStatus { Pending, Verifying, Ready, Rejected, Expired }
@@ -63,7 +65,7 @@ public sealed class SupportAttachment
         string actualSha256, bool scanClean)
     {
         if (Status != AttachmentUploadStatus.Verifying) throw new InvalidOperationException("state_conflict");
-        if (string.IsNullOrWhiteSpace(objectVersion) || objectVersion.Length > 512)
+        if (string.IsNullOrWhiteSpace(objectVersion) || objectVersion.Length > 512 || !StoredText.Fits(objectVersion))
             throw new ArgumentException("Immutable object version required.");
         if (!scanClean || actualSize != SizeBytes || detectedType != ContentType ||
             !string.Equals(actualSha256, Sha256, StringComparison.Ordinal))

@@ -66,4 +66,18 @@ public sealed class SupportAttachmentTests
         Assert.Throws<ArgumentException>(() => new SupportAttachment(owner, "file.html", "text/html", 100, Hash, Now));
         Assert.Throws<ArgumentException>(() => new SupportAttachment(owner, "file.pdf", "application/pdf", SupportAttachment.MaxBytes + 1, Hash, Now));
     }
+
+    [Fact]
+    public void AnObjectVersionTheDatabaseCannotHoldNeverBecomesReady()
+    {
+        var owner = Guid.NewGuid();
+        foreach (var version in new[] { "\0", "v1\0x", "v1" + (char)0xD800, (char)0xDC00 + "v1" })
+        {
+            var upload = Create(owner);
+            upload.BeginVerification(owner, Now);
+            Assert.Throws<ArgumentException>(() => upload.ApplyVerifiedEvidence(version, 100, "application/pdf", Hash, true));
+            Assert.Equal((AttachmentUploadStatus.Verifying, 2L), (upload.Status, upload.Version));
+            Assert.Null(upload.ObjectVersion);
+        }
+    }
 }

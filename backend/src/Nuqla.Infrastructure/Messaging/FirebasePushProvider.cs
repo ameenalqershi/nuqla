@@ -39,7 +39,12 @@ public sealed class FirebasePushProvider(DbContext db, HttpClient http, Firebase
             switch (await SendAsync(device, token, recipient, notice, now, ct))
             {
                 case Result.Accepted: accepted = true; break;
-                case Result.Gone: await db.Set<PushDevice>().Where(d => d.Id == device.Id).ExecuteDeleteAsync(ct); break;
+                // The answer is about the registration that was sent to. The phone may have been registered again
+                // since, perhaps by another account, and that newer registration stays.
+                case Result.Gone:
+                    await db.Set<PushDevice>().Where(d => d.Id == device.Id && d.ActorId == device.ActorId &&
+                        d.SessionFamilyId == device.SessionFamilyId && d.UpdatedAt == device.UpdatedAt).ExecuteDeleteAsync(ct);
+                    break;
                 default: retry = true; break;
             }
         }

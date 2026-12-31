@@ -247,7 +247,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
     private async Task RevokeAsync(Guid actor, Guid? except, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        foreach (var session in await db.Set<LoginSession>().Where(s => s.ActorId == actor && s.RevokedAt == null && s.Id != except).ToListAsync(ct)) session.Revoke(now);
+        foreach (var session in await db.Set<LoginSession>().Where(s => s.ActorId == actor && s.RevokedAt == null && s.Id != except).ToListAsync(ct)) session.End(now);
     }
 
     private Task LockAsync(string name, CancellationToken ct) =>

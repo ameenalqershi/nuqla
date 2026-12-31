@@ -100,7 +100,7 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
                 staff.IssueActivation(Guid.NewGuid(),now+ActivationLifetime);
             }
             if(request.ResetAccess==true||request.Active==false)
-                foreach(var session in await db.Set<LoginSession>().Where(s=>s.ActorId==id&&s.RevokedAt==null).ToListAsync(ct))session.Revoke(now);
+                foreach(var session in await db.Set<LoginSession>().Where(s=>s.ActorId==id&&s.RevokedAt==null).ToListAsync(ct))session.End(now);
             db.Add(new AuditEntry(actor.Id,request.ResetAccess==true?"staff.resetAccess":"staff.update","staff",id,before,Describe(role,staff,account),now));
             await tx.CommitAsync(ct);
         }
