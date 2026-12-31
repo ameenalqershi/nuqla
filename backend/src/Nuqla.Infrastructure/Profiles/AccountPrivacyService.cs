@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Nuqla.Application.Common;
 using Nuqla.Application.Fleet;
 using Nuqla.Application.Identity;
@@ -19,6 +20,7 @@ using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Fleet;
 using Nuqla.Infrastructure.Geography;
+using Nuqla.Infrastructure.Payments;
 using Nuqla.Infrastructure.Persistence;
 
 namespace Nuqla.Infrastructure.Profiles;
@@ -86,6 +88,8 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
             actor.Role == "captain" ? FleetTransaction.LockKey : TripBookingTransaction.LockKey(actor.Id), async () =>
         {
             await LockAsync("account:" + actor.Id, ct);
+            // Nothing can be paid in between the check and the deletion.
+            await LockAsync(PaymentService.LockKey, ct);
             var account = await LiveAsync(actor, ct);
             await RequireFreeAsync(actor, ct);
             await ConsumeAsync(request.ChallengeId, ct);
@@ -106,13 +110,18 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
     public async Task<int> EraseDueAsync(CancellationToken ct)
     {
         var due = await db.Set<AccountDeletion>().AsNoTracking().Where(d => d.ErasedAt == null && d.DueAt <= clock.GetUtcNow())
-            .OrderBy(d => d.DueAt).Select(d => d.ActorId).Take(50).ToListAsync(ct);
+            // All of them: a limit would let accounts that keep failing hide everyone behind them.
+            .OrderBy(d => d.DueAt).ThenBy(d => d.Id).Select(d => d.ActorId).ToListAsync(ct);
         var erased = 0;
         foreach (var id in due)
         {
             try { if (await EraseAsync(id, ct)) erased++; }
             // The files must go first, so this account is tried again an hour later.
             catch (AttachmentStorageUnavailableException) { logger?.LogWarning("Account erasure deferred: document storage is unavailable"); }
+            // A database that is down stops the pass; a single record that cannot be erased does not.
+            catch (Exception e) when (e is ArgumentException or DbUpdateException { InnerException: not NpgsqlException { IsTransient: true } } or
+                InvalidOperationException { InnerException: not NpgsqlException })
+            { logger?.LogError("Account erasure failed with {Error}; it is tried again in an hour", e.GetType().Name); }
         }
         db.ChangeTracker.Clear();
         return erased;
@@ -231,7 +240,16 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         var wallet = await new Wallets.WalletBook(db, clock).BalanceAsync(actor.Id, ct);
         // Each bucket is checked on its own: their sum can exceed a long and wrap below zero.
         if (wallet.Available != 0 || wallet.Held != 0) throw Conflict(captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب");
-        if (!captain) return;
+        if (!captain)
+        {
+            if (await db.Set<TopUp>().AnyAsync(t => t.RiderId == actor.Id && t.Status == TopUpStatus.Pending, ct) ||
+                await db.Set<PaymentOperation>().AnyAsync(p => p.RiderId == actor.Id && p.Status == PaymentStatus.Pending, ct) ||
+                await db.Set<Domain.Payments.RefundRequest>().AnyAsync(r => r.RiderId == actor.Id && (r.Status == RefundStatus.Pending || r.Status == RefundStatus.Approved), ct))
+                throw Conflict("لديك عملية شحن أو دفع أو استرداد لم تنتهِ. انتظر نتيجتها قبل حذف الحساب");
+            return;
+        }
+        if (await db.Set<PaymentOperation>().AnyAsync(p => p.Status == PaymentStatus.Pending && p.Kind != PaymentKind.Refund && trips.Any(t => t.Id == p.TripId), ct))
+            throw Conflict("لديك دفعة إلكترونية في الطريق إلى محفظتك. انتظر نتيجتها قبل حذف الحساب");
         // An electronically paid trip owes nothing: its commission was taken before the captain was credited.
         var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed && !db.Set<PaymentOperation>()
             .Any(p => p.TripId == t.Id && p.Kind == PaymentKind.Fare && p.Status == PaymentStatus.Succeeded));

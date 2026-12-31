@@ -27,6 +27,6 @@ public sealed class AccountChallenge
     /// idempotency key, so a lost response can be read again. It never starts anything new.</summary>
     public bool CanAnswerAgain(DateTimeOffset now) => Consumed && Live(now);
     private bool Live(DateTimeOffset now) => Attempts < 5 && CreatedAt <= now && now < ExpiresAt;
-    public void Attempt() => Attempts++;
+    public void Attempt() => Attempts = Attempts < 5 ? Attempts + 1 : throw new InvalidOperationException("No attempts are left.");
     public void Consume() => Consumed = true;
 }
