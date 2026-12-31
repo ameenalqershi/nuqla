@@ -1771,6 +1771,24 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nuqla.Domain.Payments.MissedRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId", "At");
+
+                    b.ToTable("missed_recipients", "wallet");
+                });
+
             modelBuilder.Entity("Nuqla.Domain.Payments.PaymentEventReceipt", b =>
                 {
                     b.Property<Guid>("ProviderId")
@@ -4319,6 +4337,15 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
                         .WithOne()
                         .HasForeignKey("Nuqla.Domain.Payments.AutoTip", "RiderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nuqla.Domain.Payments.MissedRecipient", b =>
+                {
+                    b.HasOne("Nuqla.Domain.Identity.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

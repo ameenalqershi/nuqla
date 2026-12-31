@@ -20,13 +20,15 @@ public sealed class UserAccount
     public string Language { get; private set; } = "ar";
     public bool PushEnabled { get; private set; } = true;
     public bool MarketingEnabled { get; private set; }
-    public string[] Permissions { get; private set; } = [];
+    private string[] _permissions = [];
+    /// <summary>A copy: permissions change only through <see cref="SetPermissions"/>, which counts a version.</summary>
+    public string[] Permissions { get => [.. _permissions]; private set => _permissions = value; }
     public void UpdateProfile(string name, string? email, string? emergencyPhone)
     { FullName = name; Email = email; EmergencyPhone = emergencyPhone; Version++; }
     public void UpdatePreferences(string language, bool push, bool marketing)
     { Language = language; PushEnabled = push; MarketingEnabled = marketing; Version++; }
     public void SetPermissions(string[] permissions)
-    { if (Role != "control") throw new InvalidOperationException(); Permissions = permissions; Version++; }
+    { if (Role != "control") throw new InvalidOperationException(); Permissions = [.. permissions]; Version++; }
     public void ChangePhone(string phone) { Phone = phone; Version++; }
     public void RequestDeletion()
     { if (Role == "control" || Status != "active") throw new InvalidOperationException(); Status = "pendingDeletion"; Version++; }

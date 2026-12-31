@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Support;
 
 public enum NoticeDeliveryStatus { Pending, Delivered, Failed }
@@ -62,7 +64,7 @@ public sealed class RecipientNotice
 
     private static string Text(string value, int max)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > max)
+        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > max || !StoredText.Fits(value))
             throw new ArgumentException("Invalid notice text.");
         return value.Trim();
     }

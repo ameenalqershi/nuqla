@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Nuqla.Domain.Common;
 
 namespace Nuqla.Domain.Support;
 
@@ -147,7 +148,7 @@ public sealed class SupportTicket
 
     private static string RequireText(string value, int maxLength)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > maxLength)
+        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > maxLength || !StoredText.Fits(value))
             throw new ArgumentException("Invalid ticket text.");
         return value.Trim();
     }

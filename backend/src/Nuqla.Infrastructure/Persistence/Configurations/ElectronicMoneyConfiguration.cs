@@ -27,6 +27,11 @@ internal static class ElectronicMoneyConfiguration
         transfer.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
         transfer.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RecipientId).OnDelete(DeleteBehavior.Restrict);
 
+        var missed = model.Entity<MissedRecipient>();
+        missed.ToTable("missed_recipients", "wallet"); missed.HasKey(x => x.Id); missed.Property(x => x.Id).ValueGeneratedNever();
+        missed.HasIndex(x => new { x.SenderId, x.At });
+        missed.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Cascade);
+
         var refund = model.Entity<RefundRequest>();
         refund.ToTable("refund_requests", "payments", t => t.HasCheckConstraint("ck_refund_request", """
             "AmountMinor" > 0 AND "UpdatedAt" >= "CreatedAt" AND ("DecidedBy" IS NULL) = ("Status" = 'Pending') AND "DecidedBy" IS DISTINCT FROM "RequestedBy"

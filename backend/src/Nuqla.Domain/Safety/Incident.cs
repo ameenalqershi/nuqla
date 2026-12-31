@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Safety;
 
 public enum IncidentStatus { Open, Investigating, Resolved }
@@ -80,6 +82,6 @@ public sealed class Incident
     private void Touch(DateTimeOffset now) { UpdatedAt = now > UpdatedAt ? now : UpdatedAt; Version++; }
 
     private static string Text(string value, int length) =>
-        string.IsNullOrWhiteSpace(value) || value.Trim().Length > length || value.Contains('\0')
+        string.IsNullOrWhiteSpace(value) || value.Trim().Length > length || !StoredText.Fits(value)
             ? throw new ArgumentException("Invalid incident text.") : value.Trim();
 }

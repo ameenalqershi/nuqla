@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Geography;
 
 /// <summary>A simple polygon in geographic coordinates. Edges are straight
@@ -11,7 +13,7 @@ public sealed class ServiceZone
         bool enabled, int priceMultiplierBasisPoints, long version = 1)
     {
         if (id == Guid.Empty || cityId == Guid.Empty) throw new ArgumentException("Zone and city identities are required.");
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200 || !StoredText.Fits(name))
             throw new ArgumentException("Invalid zone name.", nameof(name));
         if (priceMultiplierBasisPoints is < 1 or > 100_000)
             throw new ArgumentOutOfRangeException(nameof(priceMultiplierBasisPoints));

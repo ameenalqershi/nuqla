@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Trips;
 
 /// <summary>Immutable participant feedback, not a financial transaction.</summary>
@@ -22,7 +24,7 @@ public sealed class TripParticipantRating
            trip.CaptainId is not {} captain || actor==Guid.Empty || captain==trip.RiderId ||
            (role=="rider"? actor!=trip.RiderId : role!="captain" || actor!=captain) ||
            now<completed || score is <1 or >5 || comment?.Length>1000 ||
-           (comment is not null && (string.IsNullOrWhiteSpace(comment)||comment.Contains('\0'))) ||
+           (comment is not null && (string.IsNullOrWhiteSpace(comment)||!StoredText.Fits(comment))) ||
            !System.Text.RegularExpressions.Regex.IsMatch(keyHash,@"\A[0-9a-f]{64}\z"))
             throw new ArgumentException("Invalid participant rating.");
         Id=Guid.NewGuid();TripId=trip.Id;ActorId=actor;ActorRole=role;

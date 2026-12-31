@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Places;
 
 public sealed class SavedLocation
@@ -34,7 +36,7 @@ public sealed class SavedLocation
             label.Trim().Length is < 1 or > 100 || addressLabel.Trim().Length is < 1 or > 200 ||
             formattedAddress.Trim().Length is < 1 or > 500 || kind is not ("home" or "work" or "other") ||
             !double.IsFinite(latitude) || !double.IsFinite(longitude) || latitude is < -90 or > 90 || longitude is < -180 or > 180 ||
-            label.Contains('\0') || addressLabel.Contains('\0') || formattedAddress.Contains('\0'))
+            !StoredText.Fits(label) || !StoredText.Fits(addressLabel) || !StoredText.Fits(formattedAddress))
             throw new ArgumentException("Invalid saved location");
         Label = label.Trim(); Kind = kind; AddressId = addressId; AddressLabel = addressLabel.Trim();
         FormattedAddress = formattedAddress.Trim(); Latitude = latitude; Longitude = longitude;

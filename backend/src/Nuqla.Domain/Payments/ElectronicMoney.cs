@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.Payments;
 
 /// <summary>Postgres keeps microseconds; a stored time must read back as the same time.</summary>
@@ -59,7 +61,7 @@ public sealed class WalletTransfer
     private WalletTransfer() { }
     public WalletTransfer(Guid sender, Guid recipient, long amount, string? notes, DateTimeOffset now, TimeSpan lifetime)
     {
-        if (sender == Guid.Empty || recipient == Guid.Empty || sender == recipient || amount <= 0 || notes is { Length: 0 or > 200 } || !Instant.Lasts(now, lifetime))
+        if (sender == Guid.Empty || recipient == Guid.Empty || sender == recipient || amount <= 0 || notes is { Length: 0 or > 200 } || !StoredText.Fits(notes) || !Instant.Lasts(now, lifetime))
             throw new ArgumentException("Invalid transfer.");
         Id = Guid.NewGuid(); SenderId = sender; RecipientId = recipient; AmountMinor = amount; Notes = notes;
         CreatedAt = Instant.Of(now); ExpiresAt = Instant.Of(now + lifetime);
@@ -78,6 +80,20 @@ public sealed class WalletTransfer
         Instant.After(CreatedAt, now);
         CompletedAt = Instant.Of(now);
     }
+}
+
+/// <summary>A transfer that was refused after its recipient was looked up. It counts against the lookups of an hour.</summary>
+public sealed class MissedRecipient
+{
+    private MissedRecipient() { }
+    public MissedRecipient(Guid sender, DateTimeOffset now)
+    {
+        if (sender == Guid.Empty) throw new ArgumentException("Sender required.");
+        Id = Guid.NewGuid(); SenderId = sender; At = Instant.Of(now);
+    }
+    public Guid Id { get; private set; }
+    public Guid SenderId { get; private set; }
+    public DateTimeOffset At { get; private set; }
 }
 
 public enum RefundStatus { Pending, Approved, Succeeded, Failed, Rejected }
@@ -198,7 +214,7 @@ public sealed class ProviderRecord
     private ProviderRecord() { }
     public ProviderRecord(Guid operation, Guid provider, string reference, long ours, long theirs, DateTimeOffset now)
     {
-        if (operation == Guid.Empty || provider == Guid.Empty || string.IsNullOrWhiteSpace(reference) || reference.Length > 100 || ours <= 0 || theirs < 0)
+        if (operation == Guid.Empty || provider == Guid.Empty || string.IsNullOrWhiteSpace(reference) || reference.Length > 100 || !StoredText.Fits(reference) || ours <= 0 || theirs < 0)
             throw new ArgumentException("Invalid provider record.");
         OperationId = operation; ProviderId = provider; Reference = reference; InternalMinor = ours; ProviderMinor = theirs; RecordedAt = Instant.Of(now); Version = 1;
     }

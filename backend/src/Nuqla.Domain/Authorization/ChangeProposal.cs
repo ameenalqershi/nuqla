@@ -23,7 +23,7 @@ public sealed class ChangeProposal
 
     public void Propose(Guid requester, long version, string digest, string payload, DateTimeOffset now, DateTimeOffset expiresAt)
     {
-        if (requester == Guid.Empty || version < 1 || digest.Length != 64 || payload.Length == 0 || expiresAt <= now)
+        if (requester == Guid.Empty || version < 1 || digest.Length != 64 || !digest.All(char.IsAsciiHexDigitLower) || payload.Length == 0 || expiresAt <= now)
             throw new ArgumentException("Complete proposal required.");
         ProposalId = Guid.NewGuid(); RequesterId = requester; ResourceVersion = version;
         Digest = digest; Payload = payload; CreatedAt = now; ExpiresAt = expiresAt;

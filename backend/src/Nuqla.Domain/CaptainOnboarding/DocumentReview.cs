@@ -1,3 +1,5 @@
+using Nuqla.Domain.Common;
+
 namespace Nuqla.Domain.CaptainOnboarding;
 
 public enum DocumentReviewState { Pending, Approved, Rejected, Revoked }
@@ -81,7 +83,7 @@ public sealed class DocumentReview
 
     private static void RequireReason(string? reason)
     {
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || reason != reason.Trim())
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || reason != reason.Trim() || !StoredText.Fits(reason))
             throw new ArgumentException("A nonblank bounded reason is required.", nameof(reason));
     }
 
