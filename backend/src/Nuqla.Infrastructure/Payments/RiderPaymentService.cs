@@ -66,6 +66,8 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
         {
             var quote = await db.Set<TopUp>().SingleOrDefaultAsync(t => t.Id == request.QuoteId && t.RiderId == actor.Id, ct) ?? throw AppFault.Missing();
             await RequireProviderAsync(quote.ProviderId, ct);
+            // Deleting the account takes the same lock, so no money starts towards one that was just deleted.
+            if (!await db.Set<UserAccount>().AnyAsync(a => a.Id == actor.Id && a.Status == "active", ct)) throw AppFault.Forbidden();
             if (await db.Set<TopUp>().CountAsync(t => t.RiderId == actor.Id && t.Status == TopUpStatus.Pending, ct) >= 3)
                 throw Conflict("لديك عمليات شحن لم تنتهِ. انتظر نتيجتها أولًا");
             try { quote.Submit(clock.GetUtcNow()); }

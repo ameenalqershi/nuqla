@@ -106,7 +106,9 @@ public sealed class CaptainRegistrationService(NuqlaDbContext db,TimeProvider cl
                 ??throw new AppFault(409,"state_conflict","أكمل الاسم والمدينة أولًا");
             if(await db.Set<CaptainRegistrationRecord>().AnyAsync(r=>r.NationalNumberFingerprint==fingerprint&&r.CaptainId!=actor.Id,ct))
                 throw new AppFault(409,"state_conflict","تعذر قبول الرقم الوطني. تواصل مع الدعم");
-            record.DeclareIdentity(protection.CreateProtector(Purpose).Protect(number),fingerprint,clock.GetUtcNow());
+            // Another server's clock may be a little ahead of this one.
+            var now=clock.GetUtcNow();var last=record.IdentitySubmittedAt??record.RegisteredAt;
+            record.DeclareIdentity(protection.CreateProtector(Purpose).Protect(number),fingerprint,now<last?last:now);
             await documents.StageSubmissionAsync(actor,Guid.NewGuid(),new(policy.IdentityKind,request.IdentityUploadId,request.IdentityExpiresAt),ct);
             await documents.StageSubmissionAsync(actor,Guid.NewGuid(),new(policy.LicenseKind,request.DrivingLicenseUploadId,request.DrivingLicenseExpiresAt),ct);
             return actor.Id;

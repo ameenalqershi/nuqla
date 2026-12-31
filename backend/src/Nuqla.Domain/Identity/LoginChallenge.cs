@@ -15,6 +15,6 @@ public sealed class LoginChallenge
     public bool Consumed { get; private set; }
     /// <summary>A code does not exist before it was issued, so a clock that went back cannot use it.</summary>
     public bool CanVerify(DateTimeOffset now) => !Consumed && Attempts < 5 && CreatedAt <= now && now < ExpiresAt;
-    public void Attempt() => Attempts++;
+    public void Attempt() => Attempts = Attempts < 5 ? Attempts + 1 : throw new InvalidOperationException("No attempts are left.");
     public void Consume() => Consumed = true;
 }
