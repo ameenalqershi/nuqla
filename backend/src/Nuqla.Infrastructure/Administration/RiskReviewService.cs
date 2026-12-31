@@ -124,15 +124,16 @@ public sealed class RiskReviewService(NuqlaDbContext db, IIdempotentCommand comm
     public async Task<FraudReviewPage> ListAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "control", List);
-        var after = PaymentCursor.Read(cursor, limit);
+        var after = PaymentCursor.ReadGrouped(cursor, limit);
         var rows = InScope(actor, List).AsNoTracking();
         if (after is { } last)
         {
-            var waiting = await rows.Where(r => r.Id == last.Id).Select(r => (bool?)(r.Status == RiskReviewStatus.Pending)).SingleOrDefaultAsync(ct) ?? throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
-            rows = rows.Where(r => waiting && r.Status != RiskReviewStatus.Pending || (r.Status == RiskReviewStatus.Pending) == waiting && (r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0));
+            PaymentCursor.RequireGroup(last.Group, await rows.Where(r => r.Id == last.Id && r.CreatedAt == last.At).Select(r => (bool?)(r.Status == RiskReviewStatus.Pending)).SingleOrDefaultAsync(ct));
+            var waiting = last.Group == PaymentCursor.Waiting;
+            rows = rows.Where(r => r.Id != last.Id && (waiting && r.Status != RiskReviewStatus.Pending || (r.Status == RiskReviewStatus.Pending) == waiting && (r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0)));
         }
         var page = await rows.OrderByDescending(r => r.Status == RiskReviewStatus.Pending).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(limit + 1).ToListAsync(ct);
-        return new(page.Take(limit).Select(Map).ToArray(), page.Count > limit ? PaymentCursor.Of(page[limit - 1].CreatedAt, page[limit - 1].Id) : null);
+        return new(page.Take(limit).Select(Map).ToArray(), page.Count > limit ? PaymentCursor.Of(page[limit - 1].Status == RiskReviewStatus.Pending ? PaymentCursor.Waiting : PaymentCursor.Decided, page[limit - 1].CreatedAt, page[limit - 1].Id) : null);
     }
 
     public async Task<FraudReview> GetAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)

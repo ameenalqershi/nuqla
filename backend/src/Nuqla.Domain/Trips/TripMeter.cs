@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Nuqla.Domain.Geography;
 
 namespace Nuqla.Domain.Trips;
@@ -7,7 +9,8 @@ namespace Nuqla.Domain.Trips;
 /// location. A gap longer than the policy is bridged with the straight line
 /// between the two fixes when that line is still physically plausible, and
 /// counted; any other missing/invalid coverage permanently invalidates the meter.
-/// No coordinates or device secrets are copied into this record.</summary>
+/// No coordinates or device secrets are copied into this record: while the meter
+/// runs it keeps a digest of the last accepted fix, which goes when it closes.</summary>
 public sealed class TripMeter
 {
     private TripMeter() { }
@@ -30,6 +33,14 @@ public sealed class TripMeter
     /// <summary>When the last bridged gap closed (the fix that ended it).</summary>
     public DateTimeOffset? LastGapBridgedAt {get;private set;}
     public DateTimeOffset? SealedAt {get;private set;}
+    /// <summary>Proves that the next segment starts at the very fix the last one ended at. Null once the
+    /// meter is sealed or invalidated, and for a trip already running when this was introduced.</summary>
+    public string? LastFixDigest {get;private set;}
+
+    /// <summary>The widest limits any metering policy may use.</summary>
+    public static bool ValidLimits(int gapSeconds,double accuracy,double speed,int durationSeconds,int samples)=>
+        gapSeconds is >=1 and <=120&&accuracy is >0 and <=100&&speed is >0 and <=80&&
+        durationSeconds is >=60 and <=43200&&samples is >=2 and <=20000;
 
     public TripMeter(TripLifecycle trip,Guid vehicle,Guid policy,long policyVersion,string policyHash,
         LocationObservation anchor)
@@ -42,20 +53,23 @@ public sealed class TripMeter
         TripId=trip.Id;EvidenceId=Guid.NewGuid();CaptainId=captain;VehicleId=vehicle;TripVersion=trip.Version;
         PolicyId=policy;PolicyVersion=policyVersion;PolicyHash=policyHash;StartedAt=started;
         LastRecordedAt=anchor.RecordedAt;LastSequence=anchor.Sequence;Samples=1;
+        LastFixDigest=Digest(anchor);
     }
 
     public void Invalidate()
     {
         if(SealedAt is not null)throw new InvalidOperationException("Meter already sealed.");
-        Invalidated=true;
+        Invalidated=true;LastFixDigest=null;
     }
 
     public void Observe(LocationObservation? previous,LocationObservation current,int maximumGapSeconds,
         double maximumAccuracy,double maximumSpeed,int maximumDurationSeconds,int maximumSamples)
     {
         if(SealedAt is not null)throw new InvalidOperationException("Meter already sealed.");
+        if(!ValidLimits(maximumGapSeconds,maximumAccuracy,maximumSpeed,maximumDurationSeconds,maximumSamples))
+            throw new ArgumentException("Bounded metering limits required.");
         if(Invalidated)return;
-        if(previous is null||previous.Sequence!=LastSequence||previous.RecordedAt!=LastRecordedAt||
+        if(previous is null||!IsLast(previous)||previous.Sequence!=LastSequence||previous.RecordedAt!=LastRecordedAt||
             current.Sequence<=LastSequence||current.RecordedAt<StartedAt||Samples>=maximumSamples||
             previous.AccuracyMeters>maximumAccuracy||current.AccuracyMeters>maximumAccuracy||
             current.RecordedAt-StartedAt>TimeSpan.FromSeconds(maximumDurationSeconds))
@@ -79,19 +93,23 @@ public sealed class TripMeter
             if(bridged)BridgedGaps=checked(BridgedGaps+1);
         }
         catch(OverflowException){Invalidate();return;}
-        LastRecordedAt=current.RecordedAt;LastSequence=current.Sequence;
+        LastRecordedAt=current.RecordedAt;LastSequence=current.Sequence;LastFixDigest=Digest(current);
         if(bridged)LastGapBridgedAt=current.RecordedAt;
     }
     public MeteredCompletionEvidence Seal(TripLifecycle trip,LocationObservation latest,bool peak,DateTimeOffset now)
     {
         if(Invalidated||SealedAt is not null||trip.Id!=TripId||trip.Version!=TripVersion||
             trip.CaptainId!=CaptainId||trip.StartedAt!=StartedAt||trip.Status!=TripLifecycleStatus.InProgress||
-            latest.Sequence!=LastSequence||latest.RecordedAt!=LastRecordedAt||LastRecordedAt>now||
+            latest.Sequence!=LastSequence||latest.RecordedAt!=LastRecordedAt||!IsLast(latest)||LastRecordedAt>now||
             Samples<2||DistanceMillimeters<1000)
             throw new InvalidOperationException("Continuous metering evidence required.");
         var seconds=(long)Math.Floor((LastRecordedAt-StartedAt).TotalSeconds);
         if(seconds<1||seconds>int.MaxValue)throw new InvalidOperationException("Measured duration invalid.");
-        SealedAt=now;
+        SealedAt=now;LastFixDigest=null;
         return new(TripId,TripVersion,EvidenceId,PolicyId,DistanceMillimeters/1000,(int)seconds,peak,LastRecordedAt);
     }
+    // Sequence and time are compared on their own; the digest covers what the distance is computed from.
+    private bool IsLast(LocationObservation fix)=>LastFixDigest is null||LastFixDigest==Digest(fix);
+    private string Digest(LocationObservation fix)=>Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+        FormattableString.Invariant($"{EvidenceId:N}:{fix.Sequence}:{fix.Point.Latitude:R}:{fix.Point.Longitude:R}:{fix.AccuracyMeters:R}"))));
 }

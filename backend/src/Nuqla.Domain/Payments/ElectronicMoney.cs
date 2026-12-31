@@ -15,6 +15,16 @@ internal static class Instant
     }
 }
 
+/// <summary>Why a payment failed or was refused: a short code that the database can hold.</summary>
+public static class ProviderFailure
+{
+    public const string Declined = "declined";
+    public static bool Valid(string? code) => !string.IsNullOrWhiteSpace(code) && code.Length <= 60 && StoredText.Fits(code);
+    /// <summary>A provider's unusable code must not keep the payment, and the money it holds, waiting for ever.</summary>
+    public static string Of(string? code) => Valid(code) ? code! : Declined;
+    internal static void Require(string? code) { if (!Valid(code)) throw new ArgumentException("A short storable reason required."); }
+}
+
 public enum TopUpStatus { Quoted, Pending, Succeeded, Failed }
 
 /// <summary>Adding money to a rider wallet through an external provider. The quote and the
@@ -49,6 +59,7 @@ public sealed class TopUp
     public void Finish(string? failure, DateTimeOffset now)
     {
         if (Status != TopUpStatus.Pending) throw new InvalidOperationException("The top-up is not pending.");
+        if (failure is not null) ProviderFailure.Require(failure);
         Instant.After(UpdatedAt, now);
         FailureCode = failure; Move(failure is null ? TopUpStatus.Succeeded : TopUpStatus.Failed, now);
     }
@@ -176,6 +187,7 @@ public sealed class PayoutRequest
     {
         // An account erased for privacy has no destination left to pay.
         if (amount <= 0 || account.Phone.Length == 0) throw new ArgumentException("Positive amount and a payout destination required.");
+        if (Instant.Of(now) < account.CreatedAt) throw new ArgumentException("A withdrawal cannot precede its account.");
         Id = Guid.NewGuid(); CaptainId = account.CaptainId; AccountId = account.Id; ProviderId = account.ProviderId; MaskedAccount = account.Masked;
         AmountMinor = amount; CreatedAt = UpdatedAt = Instant.Of(now); Version = 1;
     }
@@ -196,12 +208,14 @@ public sealed class PayoutRequest
     {
         if (Status != PayoutStatus.Pending || staff == Guid.Empty || staff == CaptainId || !approve && string.IsNullOrWhiteSpace(reason))
             throw new InvalidOperationException("Invalid withdrawal decision.");
+        if (!approve) ProviderFailure.Require(reason);
         Instant.After(UpdatedAt, now);
         DecidedBy = staff; ReasonCode = approve ? null : reason; Move(approve ? PayoutStatus.Processing : PayoutStatus.Rejected, now);
     }
     public void Finish(string? failure, DateTimeOffset now)
     {
         if (Status != PayoutStatus.Processing) throw new InvalidOperationException("The withdrawal is not being paid.");
+        if (failure is not null) ProviderFailure.Require(failure);
         Instant.After(UpdatedAt, now);
         ReasonCode = failure; Move(failure is null ? PayoutStatus.Succeeded : PayoutStatus.Failed, now);
     }
@@ -240,7 +254,11 @@ public sealed class ProviderRecord
 public sealed class ProviderSwitch
 {
     private ProviderSwitch() { }
-    public ProviderSwitch(Guid id) { ProviderId = id; Enabled = true; Version = 1; }
+    public ProviderSwitch(Guid id)
+    {
+        if (id == Guid.Empty) throw new ArgumentException("Provider required.");
+        ProviderId = id; Enabled = true; Version = 1;
+    }
     public Guid ProviderId { get; private set; }
     public bool Enabled { get; private set; }
     public long Version { get; private set; }
@@ -252,7 +270,11 @@ public sealed class AutoTip
 {
     public static readonly int[] Choices = [0, 500, 1000, 2000, 3000];
     private AutoTip() { }
-    public AutoTip(Guid rider) { RiderId = rider; }
+    public AutoTip(Guid rider)
+    {
+        if (rider == Guid.Empty) throw new ArgumentException("Rider required.");
+        RiderId = rider;
+    }
     public Guid RiderId { get; private set; }
     public int BasisPoints { get; private set; }
     public void Set(int basisPoints)

@@ -46,16 +46,17 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
     {
         const string permission = "pay-02.listRefunds";
         RiderPaymentService.Require(actor, "control", permission);
-        var after = PaymentCursor.Read(cursor, limit);
+        var after = PaymentCursor.ReadGrouped(cursor, limit);
         var trips = StaffScope.Resources(db, actor.Id, permission, "trip", clock.GetUtcNow());
         var rows = db.Set<Domain.Payments.RefundRequest>().AsNoTracking().Where(r => trips.Contains(r.TripId));
         if (after is { } last)
         {
-            var waiting = await rows.Where(r => r.Id == last.Id).Select(r => (bool?)(r.Status == RefundStatus.Pending)).SingleOrDefaultAsync(ct) ?? throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
-            rows = rows.Where(r => waiting && r.Status != RefundStatus.Pending || (r.Status == RefundStatus.Pending) == waiting && (r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0));
+            PaymentCursor.RequireGroup(last.Group, await rows.Where(r => r.Id == last.Id && r.CreatedAt == last.At).Select(r => (bool?)(r.Status == RefundStatus.Pending)).SingleOrDefaultAsync(ct));
+            var waiting = last.Group == PaymentCursor.Waiting;
+            rows = rows.Where(r => r.Id != last.Id && (waiting && r.Status != RefundStatus.Pending || (r.Status == RefundStatus.Pending) == waiting && (r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0)));
         }
         var page = await rows.OrderByDescending(r => r.Status == RefundStatus.Pending).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(limit + 1).ToListAsync(ct);
-        return new(page.Take(limit).Select(Map).ToArray(), page.Count > limit ? PaymentCursor.Of(page[limit - 1].CreatedAt, page[limit - 1].Id) : null);
+        return new(page.Take(limit).Select(Map).ToArray(), page.Count > limit ? PaymentCursor.Of(page[limit - 1].Status == RefundStatus.Pending ? PaymentCursor.Waiting : PaymentCursor.Decided, page[limit - 1].CreatedAt, page[limit - 1].Id) : null);
     }
 
     public async Task<Refund> DecideRefundAsync(AuthenticatedActor actor, Guid id, Decision decision, long version, string key, CancellationToken ct)
@@ -141,19 +142,24 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
         return await StatusAsync(provider, ct);
     }
 
+    /// <summary>Differences first, then what nobody approved yet, then newest. Amounts never change, so a
+    /// record only ever moves from the second group to the third.</summary>
     public async Task<ReconciliationPage> RecordsAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "control", "fin-01.listReconciliations");
-        var after = PaymentCursor.Read(cursor, limit);
+        var after = PaymentCursor.ReadGrouped(cursor, limit);
         var rows = Records(actor, "fin-01.listReconciliations").AsNoTracking();
-        // Differences first, then what nobody approved yet, then newest.
-        var ordered = await rows.Select(r => new { Row = r, Rank = r.InternalMinor != r.ProviderMinor ? 0 : r.ApprovedAt == null ? 1 : 2 })
-            .OrderBy(x => x.Rank).ThenByDescending(x => x.Row.RecordedAt).ThenByDescending(x => x.Row.OperationId)
-            .Where(x => after == null || db.Set<ProviderRecord>().Any(l => l.OperationId == after.Value.Id && (
-                x.Rank > (l.InternalMinor != l.ProviderMinor ? 0 : l.ApprovedAt == null ? 1 : 2) ||
-                x.Rank == (l.InternalMinor != l.ProviderMinor ? 0 : l.ApprovedAt == null ? 1 : 2) && (x.Row.RecordedAt < l.RecordedAt || x.Row.RecordedAt == l.RecordedAt && x.Row.OperationId.CompareTo(l.OperationId) < 0))))
-            .Select(x => x.Row).Take(limit + 1).ToListAsync(ct);
-        return new(ordered.Take(limit).Select(Map).ToArray(), ordered.Count > limit ? PaymentCursor.Of(ordered[limit - 1].RecordedAt, ordered[limit - 1].OperationId) : null);
+        var grouped = rows.Select(r => new { Row = r, Rank = r.InternalMinor != r.ProviderMinor ? 0 : r.ApprovedAt == null ? 1 : 2 });
+        if (after is { } last)
+        {
+            var now = await grouped.Where(x => x.Row.OperationId == last.Id && x.Row.RecordedAt == last.At).Select(x => (int?)x.Rank).SingleOrDefaultAsync(ct);
+            if (now is null || now != last.Group && (now, last.Group) != (2, 1)) throw PaymentCursor.Invalid();
+            grouped = grouped.Where(x => x.Row.OperationId != last.Id && (x.Rank > last.Group || x.Rank == last.Group &&
+                (x.Row.RecordedAt < last.At || x.Row.RecordedAt == last.At && x.Row.OperationId.CompareTo(last.Id) < 0)));
+        }
+        var ordered = await grouped.OrderBy(x => x.Rank).ThenByDescending(x => x.Row.RecordedAt).ThenByDescending(x => x.Row.OperationId).Take(limit + 1).ToListAsync(ct);
+        return new(ordered.Take(limit).Select(x => Map(x.Row)).ToArray(),
+            ordered.Count > limit ? PaymentCursor.Of(ordered[limit - 1].Rank, ordered[limit - 1].Row.RecordedAt, ordered[limit - 1].Row.OperationId) : null);
     }
 
     public async Task<Reconciliation> RecordAsync(AuthenticatedActor actor, Guid id, CancellationToken ct)

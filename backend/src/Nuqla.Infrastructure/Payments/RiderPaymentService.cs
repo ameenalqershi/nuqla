@@ -184,7 +184,11 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
         Require(actor, "rider", "pay-02.listPayments");
         var after = PaymentCursor.Read(cursor, limit);
         var rows = Visible(actor, "pay-02.listPayments");
-        if (after is { } last) rows = rows.Where(r => r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0);
+        if (after is { } last)
+        {
+            if (!await rows.AnyAsync(r => r.Id == last.Id && r.CreatedAt == last.At, ct)) throw PaymentCursor.Invalid();
+            rows = rows.Where(r => r.CreatedAt < last.At || r.CreatedAt == last.At && r.Id.CompareTo(last.Id) < 0);
+        }
         var page = await rows.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(limit + 1).ToListAsync(ct);
         var shown = page.Take(limit).ToArray();
         return new(await MapAsync(shown, ct), page.Count > limit ? PaymentCursor.Of(shown[^1].CreatedAt, shown[^1].Id) : null);

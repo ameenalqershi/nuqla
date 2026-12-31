@@ -3521,6 +3521,10 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Invalidated")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("LastFixDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset?>("LastGapBridgedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3563,7 +3567,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("trip_meters", "trips", t =>
                         {
-                            t.HasCheckConstraint("ck_trip_meter_shape", "\"TripVersion\" > 0 AND \"PolicyVersion\" > 0 AND \"LastSequence\" >= 0\nAND \"DistanceMillimeters\" >= 0 AND \"Samples\" BETWEEN 1 AND 20000\nAND \"PolicyHash\" ~ '^[0-9a-f]{64}$'\nAND (\"SealedAt\" IS NULL OR (NOT \"Invalidated\" AND \"Samples\" >= 2 AND \"DistanceMillimeters\" >= 1000\n    AND \"LastRecordedAt\" > \"StartedAt\" AND \"SealedAt\" >= \"LastRecordedAt\"))");
+                            t.HasCheckConstraint("ck_trip_meter_shape", "\"TripVersion\" > 0 AND \"PolicyVersion\" > 0 AND \"LastSequence\" >= 0\nAND \"DistanceMillimeters\" >= 0 AND \"Samples\" BETWEEN 1 AND 20000\nAND \"PolicyHash\" ~ '^[0-9a-f]{64}$'\nAND (\"SealedAt\" IS NULL OR (NOT \"Invalidated\" AND \"Samples\" >= 2 AND \"DistanceMillimeters\" >= 1000\n    AND \"LastRecordedAt\" > \"StartedAt\" AND \"SealedAt\" >= \"LastRecordedAt\"))\nAND (\"LastFixDigest\" IS NULL OR \"LastFixDigest\" ~ '^[0-9a-f]{64}$' AND \"SealedAt\" IS NULL AND NOT \"Invalidated\")");
                         });
                 });
 
