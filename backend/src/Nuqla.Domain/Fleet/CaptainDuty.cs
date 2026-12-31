@@ -70,6 +70,7 @@ public sealed class CaptainDuty
             RequireVersion(expectedVersion);
             RequireNotBusy();
             if (!Approved(captainApproved, vehicle)) throw new InvalidOperationException("Approved captain and owned approved vehicle required.");
+            RequireForward(now);
             Set(state with { State = DutyState.Online, LastHeartbeat = now, BreakUntil = null, ResumeMode = null, Homeward = null, VehicleId = vehicle.Id });
         }
     }
@@ -90,8 +91,7 @@ public sealed class CaptainDuty
         {
             RequireVersion(expectedVersion);
             if (state.State == DutyState.Offline) throw new InvalidOperationException("Offline captain cannot publish availability heartbeat.");
-            if (state.LastHeartbeat is { } last && now < last)
-                throw new InvalidOperationException("Heartbeat cannot move backwards.");
+            RequireForward(now);
             Set(state with { LastHeartbeat = now });
         }
     }
@@ -192,6 +192,11 @@ public sealed class CaptainDuty
     {
         if (state.State == DutyState.Busy || state.AssignedTrip is not null)
             throw new InvalidOperationException("Cannot change duty while assigned.");
+    }
+    private void RequireForward(DateTimeOffset now)
+    {
+        if (state.LastHeartbeat is { } last && now < last)
+            throw new InvalidOperationException("Heartbeat cannot move backwards.");
     }
     private void RequireVersion(long expected)
     {

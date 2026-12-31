@@ -30,7 +30,12 @@ public sealed class StaffSecurityPolicy
     public DateTimeOffset UpdatedAt { get; private set; }
     public long Version { get; private set; }
     public StaffSecurity Values => new(SessionMinutes, MaxLoginAttempts);
-    public void Change(StaffSecurity values, DateTimeOffset now) { Set(values, now); Version++; }
+    public void Change(StaffSecurity values, DateTimeOffset now) 
+    {
+        var next = checked(Version + 1);
+        Set(values, now);
+        Version = next;
+    }
     private void Set(StaffSecurity values, DateTimeOffset now)
     {
         if (!values.IsValid) throw new ArgumentException("Invalid staff security policy.");

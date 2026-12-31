@@ -29,7 +29,8 @@ public sealed class EfDispatchOfferStore(DbContext db) : IDispatchOfferStore
         await RequireTripLockAsync(offer.TripId,ct);
         var previous=await db.Set<DispatchOffer>().SingleOrDefaultAsync(x=>x.Id==previousId &&
             x.TripId==offer.TripId && x.CaptainId==offer.CaptainId,ct)??throw AppFault.Missing();
-        if(offer.State!=DispatchOfferState.Pending||offer.Version!=1||offer.PickupCalculatedAt is null||
+        // The captain must be able to take the new offer at once: the old one ends here.
+        if(!offer.IsAvailableTo(offer.CaptainId,now)||offer.Version!=1||offer.PickupCalculatedAt is null||
             !previous.IsAvailableTo(offer.CaptainId,now)||previous.ExpiresAt<offer.ExpiresAt||
             previous.DutyVersion>=offer.DutyVersion||previous.VehicleId!=offer.VehicleId||
             previous.CategoryVersion!=offer.CategoryVersion||

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Nuqla.Application.Common;
 using Nuqla.Application.Trips;
 using Nuqla.Domain.Dispatch;
 using Nuqla.Infrastructure.Dispatch;
@@ -132,6 +133,56 @@ public sealed class DispatchOfferPersistenceTests
         finally
         {
             if (created) await setup.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [PostgresFact]
+    public async Task Only_an_offer_that_can_be_taken_now_replaces_a_live_one()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("NUQLA_TEST_POSTGRES"));
+        Assert.EndsWith("_test", connection.Database ?? "", StringComparison.Ordinal);
+        connection.Database = "nuqla_renewal_" + Guid.NewGuid().ToString("N") + "_test";
+        await using var db = new OfferDb(new DbContextOptionsBuilder<OfferDb>().UseNpgsql(connection.ConnectionString).Options);
+        var start = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero);
+        var now = start.AddSeconds(20);
+        var created = false;
+        try
+        {
+            created = await db.Database.EnsureCreatedAsync();
+            Assert.True(created);
+            var old = new DispatchOffer(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                1, 1, 1, 2, new(15.34, 44.21), start, start.AddSeconds(60));
+            old.BindPickupMetrics(100, 20, start);
+            db.Add(old);
+            await db.SaveChangesAsync();
+
+            async Task<Guid> Renew(DateTimeOffset issued, DateTimeOffset expires)
+            {
+                db.ChangeTracker.Clear();
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({TripTransaction.LockKey(old.TripId)}, 0))");
+                var next = new DispatchOffer(Guid.NewGuid(), old.TripId, old.RiderId, old.CaptainId, old.VehicleId, old.CategoryId,
+                    1, 1, 2, 2, old.Pickup, issued, expires);
+                next.BindPickupMetrics(90, 18, issued);
+                await new EfDispatchOfferStore(db).StageReplacementAsync(old.Id, next, now, default);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+                return next.Id;
+            }
+
+            foreach (var (issued, expires) in new[] { (start, now), (start, now.AddSeconds(-5)), (now.AddSeconds(1), old.ExpiresAt) })
+            {
+                Assert.Equal(409, (await Assert.ThrowsAsync<AppFault>(() => Renew(issued, expires))).Status);
+                Assert.True((await db.Set<DispatchOffer>().AsNoTracking().SingleAsync()).IsAvailableTo(old.CaptainId, now));
+            }
+            var renewed = await Renew(now, old.ExpiresAt);
+            var live = Assert.Single(await db.Set<DispatchOffer>().AsNoTracking().ToListAsync(), o => o.IsAvailableTo(old.CaptainId, now));
+            Assert.Equal(renewed, live.Id);
+        }
+        finally
+        {
+            if (created) await db.Database.EnsureDeletedAsync();
         }
     }
 }

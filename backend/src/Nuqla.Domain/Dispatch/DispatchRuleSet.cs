@@ -11,7 +11,8 @@ public sealed record DispatchRuleValues(int RadiusMeters, int OfferTimeoutSecond
 
     // Reassignment needs room for one offer besides the named captain's.
     public bool IsValid => RadiusMeters is >= 500 and <= 50_000 && OfferTimeoutSeconds is >= 10 and <= 120 &&
-        MaxAttempts is >= 2 and <= 20 && new[] { EtaWeight, DistanceWeight, RatingWeight, FairnessWeight }.All(w => w is >= 0 and <= 10_000) &&
+        MaxAttempts is >= 2 and <= 20 && HasValidWeights;
+    public bool HasValidWeights => new[] { EtaWeight, DistanceWeight, RatingWeight, FairnessWeight }.All(w => w is >= 0 and <= 10_000) &&
         EtaWeight + DistanceWeight + RatingWeight + FairnessWeight == 10_000;
 }
 
@@ -38,7 +39,12 @@ public sealed class DispatchRuleSet
     public long Version { get; private set; }
     public DispatchRuleValues Values => new(RadiusMeters, OfferTimeoutSeconds, MaxAttempts, EtaWeight, DistanceWeight, RatingWeight, FairnessWeight);
 
-    public void Change(DispatchRuleValues values, DateTimeOffset now) { Set(values, now); Version++; }
+    public void Change(DispatchRuleValues values, DateTimeOffset now) 
+    {
+        var next = checked(Version + 1);
+        Set(values, now);
+        Version = next;
+    }
 
     private void Set(DispatchRuleValues v, DateTimeOffset now)
     {
