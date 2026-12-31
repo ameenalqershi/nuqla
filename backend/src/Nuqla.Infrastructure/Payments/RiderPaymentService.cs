@@ -254,6 +254,6 @@ public sealed class RiderPaymentService(NuqlaDbContext db, IIdempotentCommand co
     private static string Hidden(string? name)
     {
         var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 0 ? "راكب نقلة" : parts.Length == 1 ? parts[0] : $"{parts[0]} {parts[^1][0]}.";
+        return parts.Length == 0 ? "راكب فائد" : parts.Length == 1 ? parts[0] : $"{parts[0]} {parts[^1][0]}.";
     }
 }

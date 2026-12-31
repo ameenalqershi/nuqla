@@ -261,7 +261,7 @@ public sealed class TripReadService(NuqlaDbContext db,TimeProvider clock,Nuqla.A
     private PaymentMethod Method(Guid provider)
     {
         if(provider==Nuqla.Infrastructure.Payments.PaymentSettlement.WalletProvider)
-            return new(provider,"wallet",gateway?.Mode=="sandbox"?"محفظة نقلة (تجريبية)":"محفظة نقلة",true);
+            return new(provider,"wallet",gateway?.Mode=="sandbox"?"محفظة فائد (تجريبية)":"محفظة فائد",true);
         var name=gateway?.Providers.FirstOrDefault(p=>p.Id==provider)?.Name??"دفع إلكتروني";
         return new(provider,"provider",name,true,provider,name);
     }

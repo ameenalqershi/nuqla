@@ -121,7 +121,7 @@ void main() {
     await tapKey(tester, 'epay-back-amount'); await tester.enterText(find.byKey(const ValueKey('change-value')), '300'); await tapKey(tester, 'change-next');
     await tapKey(tester, 'control-34-fig-19:2404'); await ready(tester, find.text('اختر سبب الاسترداد'));
     await tapKey(tester, 'epay-back-reason'); await pick(tester, 'مبلغ غير صحيح');
-    await tapKey(tester, 'epay-back-method'); await pick(tester, 'محفظة نقلة');
+    await tapKey(tester, 'epay-back-method'); await pick(tester, 'محفظة فائد');
     ScaffoldMessenger.of(tester.element(screen(34))).clearSnackBars();
     await tester.pumpAndSettle(); // shot 34
     await tapKey(tester, 'control-34-fig-19:2404'); await ready(tester, screen(48));

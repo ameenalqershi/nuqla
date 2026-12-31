@@ -49,7 +49,7 @@ public sealed class TripNoticeInterceptor : SaveChangesInterceptor
                         "Your captain has arrived", "Your captain is waiting at the pickup point.");
                     break;
                 case TripLifecycleStatus.Completed:
-                    Tell(trip.RiderId, "انتهت الرحلة", "شكرًا لاستخدامك نقلة. الإيصال في سجل رحلاتك.",
+                    Tell(trip.RiderId, "انتهت الرحلة", "شكرًا لاستخدامك فائد. الإيصال في سجل رحلاتك.",
                         "Trip completed", "Thank you for riding with NUQLA. The receipt is in your trips.");
                     break;
                 case TripLifecycleStatus.NoShow:

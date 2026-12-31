@@ -169,7 +169,7 @@ final class RiderPromotionScreens extends ScreenFeature {
     ]);
     if (way == null || !c.mounted || !shell.here(c)) return;
     if (way == 'whatsapp' &&
-        await openLink!(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('جرّب نقلة في رحلتك القادمة: $link')}')))
+        await openLink!(Uri.parse('https://wa.me/?text=${Uri.encodeComponent('جرّب فائد في رحلتك القادمة: $link')}')))
       return;
     final copied = await copyText(link);
     if (c.mounted && shell.here(c))

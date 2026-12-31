@@ -188,7 +188,7 @@ class RiderScreen28 extends StatelessWidget {
                           width: 246,
                           height: 21,
                           child: Text(
-                            "شارك نُقلة مع أصدقائك",
+                            "شارك فائد مع أصدقائك",
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
                             textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

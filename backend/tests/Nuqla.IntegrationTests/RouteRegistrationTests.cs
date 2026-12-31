@@ -333,7 +333,7 @@ public class RouteRegistrationTests
             ["Storage:Endpoint"]="https://storage.example.invalid",["Storage:Bucket"]="nuqla-private",
             ["Storage:AccessKeyId"]="unused",["Storage:SecretAccessKey"]="unused",
             ["Support:Phone"]="+9671000000",["NUQLA_API_DOMAIN"]="api.example.invalid",["NUQLA_POSTGRES_PASSWORD"]="unused",["NUQLA_FIREBASE_SERVICE_ACCOUNT"]="",
-            ["CashFinance:Collection:Transfer:Name"]="شركة حوالات",["CashFinance:Collection:Transfer:Beneficiary"]="نقلة",["CashFinance:Collection:Transfer:Account"]="0000",["CashFinance:Collection:Wallet:Name"]="محفظة",["CashFinance:Collection:Wallet:Beneficiary"]="نقلة",["CashFinance:Collection:Wallet:Account"]="0000",["CashFinance:Collection:Office:Address"]="صنعاء",["CashFinance:Collection:Office:Hours"]="8 - 4",
+            ["CashFinance:Collection:Transfer:Name"]="شركة حوالات",["CashFinance:Collection:Transfer:Beneficiary"]="فائد",["CashFinance:Collection:Transfer:Account"]="0000",["CashFinance:Collection:Wallet:Name"]="محفظة",["CashFinance:Collection:Wallet:Beneficiary"]="فائد",["CashFinance:Collection:Wallet:Account"]="0000",["CashFinance:Collection:Office:Address"]="صنعاء",["CashFinance:Collection:Office:Hours"]="8 - 4",
             ["CashFinance:WeeklyGoal:Trips"]="80",["CashFinance:WeeklyGoal:RewardMinor"]="500000",
             ["Promotions:AndroidAppUrl"]="https://play.google.com/store/apps/details?id=example",["Promotions:AppleAppUrl"]="https://apps.apple.com/app/id1",
             ["CashCycle:ProductionApproved"]="true"

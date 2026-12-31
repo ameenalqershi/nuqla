@@ -23,7 +23,7 @@ public sealed record CashCollectionChannels(IReadOnlyList<CollectionChannel> Ite
             items.Add(new(method,name,Beneficiary:beneficiary,Account:account));
         }
         var (address,hours)=(Value("Office:Address"),Value("Office:Hours"));
-        if(address is not null)items.Add(new("office",Value("Office:Name")??"مكتب نقلة",Address:address,Hours:hours));
+        if(address is not null)items.Add(new("office",Value("Office:Name")??"مكتب فائد",Address:address,Hours:hours));
         else if(hours is not null||Value("Office:Name") is not null)throw Bad("Office");
         return new(items);
     }

@@ -112,7 +112,7 @@ final class TripPaymentScreens extends ScreenFeature {
         final answer = await confirmChange(
           c,
           'دفع أجرة الرحلة',
-          ['المبلغ ${moneyText(due)} من محفظة نقلة${desk.sandbox ? ' (تجريبي)' : ''}'],
+          ['المبلغ ${moneyText(due)} من محفظة فائد${desk.sandbox ? ' (تجريبي)' : ''}'],
           const [('pay', 'دفع')],
         );
         if (answer == null || !c.mounted) return true;

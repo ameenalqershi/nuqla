@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nuqla_api_client/nuqla_api_client.dart';
+import 'package:nuqla_core/nuqla_core.dart' show Glass;
 import '../geography/zone_demand.dart';
 import '../shell/screen_feature.dart';
 import '../shell/screen_shell.dart';
@@ -65,7 +66,7 @@ MapScene endsScene(Address from, Address to, {GeoPoint? self, bool waits = false
   waits: waits,
 );
 
-const _tones = {'high': Color(0xFFE5484D), 'balanced': Color(0xFFF5A524), 'low': Color(0xFF00B39F)};
+const _tones = {'high': Color(0xFFE5342B), 'balanced': Glass.dot, 'low': Color(0xFF8E8E96)};
 
 /// The areas of one city, because two cities do not fit one picture: the busiest, or [near] me.
 MapScene? zonesScene(List<ZoneDemand>? zones, {GeoPoint? self, bool captains = false}) {

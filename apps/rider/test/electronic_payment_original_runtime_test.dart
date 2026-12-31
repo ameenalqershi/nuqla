@@ -26,7 +26,7 @@ void main() {
 
   Trip trip() => Trip.fromJson(f.trip('completed', 5).toJson()
     ..['paymentStatus'] = paid ? 'succeeded' : 'pending'
-    ..addAll(paid ? {'paymentMethod': PaymentMethod(id: payProvider!, kind: payProvider == walletId ? 'wallet' : 'provider', label: payProvider == walletId ? 'محفظة نقلة (تجريبية)' : 'جيب (تجريبي)', enabled: true).toJson()} : {}));
+    ..addAll(paid ? {'paymentMethod': PaymentMethod(id: payProvider!, kind: payProvider == walletId ? 'wallet' : 'provider', label: payProvider == walletId ? 'محفظة فائد (تجريبية)' : 'جيب (تجريبي)', enabled: true).toJson()} : {}));
   PaymentIntent payment(Money amount) => PaymentIntent(id: payId, reference: 'TX-77777777', amount: amount, status: status, failureCode: failure, updatedAt: f.now, version: 1,
       fee: yer(0), total: amount, providerName: 'جيب (تجريبي)', kind: kind, tripId: kind == 'topUp' ? null : tripId);
 
@@ -61,7 +61,7 @@ void main() {
         switch (path) {
           case 'me/places': return jsonResponse({'items': []});
           case 'wallet': return jsonResponse(Wallet(id: session().actorId, available: yer(balance), held: yer(0), version: 1, updatedAt: f.now, mode: 'sandbox').toJson());
-          case 'payment-methods': return jsonResponse(PaymentMethodPage(items: [f.trip('completed', 5).paymentMethod, PaymentMethod(id: walletId, kind: 'wallet', label: 'محفظة نقلة (تجريبية)', enabled: true)]).toJson());
+          case 'payment-methods': return jsonResponse(PaymentMethodPage(items: [f.trip('completed', 5).paymentMethod, PaymentMethod(id: walletId, kind: 'wallet', label: 'محفظة فائد (تجريبية)', enabled: true)]).toJson());
           case 'payment-providers/available': return jsonResponse(RiderPaymentProviderPage(items: [for (var i = 1; i < 4; i++) RiderPaymentProvider(id: gate(i), name: '${const ['جوالي', 'جيب', 'كاش'][i - 1]} (تجريبي)', enabled: i != 3)]).toJson());
           case 'payments/$payId': return jsonResponse(payment(amount).toJson());
           case 'payments/$payId/receipt': return jsonResponse(PaymentReceipt(paymentId: payId, reference: 'TX-77777777', amount: amount, fee: yer(0), total: amount, providerName: 'جيب (تجريبي)', status: 'succeeded', occurredAt: DateTime.utc(2026, 12, 17, 9, 5)).toJson());

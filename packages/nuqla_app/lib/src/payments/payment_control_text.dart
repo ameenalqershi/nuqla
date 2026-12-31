@@ -17,7 +17,7 @@ const withdrawalRejections = {
   'needs_review': 'يحتاج إلى مراجعة',
   'suspicious': 'نشاط غير معتاد',
 };
-const refundWays = {'original': 'وسيلة الدفع الأصلية', 'wallet': 'محفظة نقلة'};
+const refundWays = {'original': 'وسيلة الدفع الأصلية', 'wallet': 'محفظة فائد'};
 String refundState(String status) => switch (status) {
   'pending' => 'بانتظار القرار',
   'approved' => 'قيد التنفيذ',

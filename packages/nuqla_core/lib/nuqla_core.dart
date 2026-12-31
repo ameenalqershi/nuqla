@@ -240,7 +240,7 @@ class NuqlaNavigationApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'NUQLA $role',
+    title: const {'captain': 'فائد كابتن', 'control': 'فائد الإدارة'}[role] ?? 'فائد',
     debugShowCheckedModeBanner: false,
     // The words Flutter adds itself: copy and paste, calendars, and what a screen reader says.
     locale: const Locale('ar'),

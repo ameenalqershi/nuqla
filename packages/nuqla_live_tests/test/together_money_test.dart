@@ -217,7 +217,7 @@ void main() {
     await tester.touch(control, 'epay-back-reason');
     await tester.choose(control, 'مبلغ غير صحيح');
     await tester.touch(control, 'epay-back-method');
-    await tester.choose(control, 'محفظة نقلة');
+    await tester.choose(control, 'محفظة فائد');
     await tester.touch(control, 'control-34-fig-19:2404');
     await tester.seeScreen(control, 48);
     await tester.touch(control, 'control-48-fig-32:2890');

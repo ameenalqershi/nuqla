@@ -240,7 +240,7 @@ void main() {
     expect(rider.screen(39).evaluate(), isEmpty);
     // The page about the wallet itself still opens.
     await riderOn(tester, 39);
-    await tester.see(rider, rider.text('محفظة نُقلة'));
+    await tester.see(rider, rider.text('محفظة فائد'));
   }, skip: skip != null, timeout: long);
 
   testWidgets('with no vouchers yet, an empty or wrong discount code is refused', (tester) async {

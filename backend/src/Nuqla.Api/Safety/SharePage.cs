@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Nuqla.Application.Branding;
 
 namespace Nuqla.Api.Safety;
 
@@ -37,16 +38,18 @@ internal static class SharePage
         read();
         """;
     private const string Style = """
-        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f5f6f8; color: #14213d; font: 18px/1.7 system-ui, sans-serif }
-        main { box-sizing: border-box; width: min(92vw, 420px); padding: 28px; background: #fff; border-radius: 18px; text-align: center }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f0f0f2; color: #0b0b0c; font: 18px/1.7 system-ui, sans-serif }
+        main { box-sizing: border-box; width: min(92vw, 420px); overflow: hidden; background: #fff; border-radius: 28px; text-align: center; box-shadow: 0 18px 50px #17171c26 }
+        header { padding: 34px 28px 30px; background: radial-gradient(circle at 0 0, #ff6a04 0 46px, #ff6a0440 47px, #ff6a0400 190px), #0b0b0c }
+        svg { display: block; margin: auto } section { padding: 24px 28px 28px }
         h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600 } #state { margin: 12px 0 0; font-size: 26px; font-weight: 700 } #note { margin: 4px 0 20px }
-        a { display: block; padding: 12px; border-radius: 12px; background: #14213d; color: #fff; text-decoration: none } a[hidden] { display: none }
+        a { display: block; padding: 12px; border-radius: 16px; background: #0b0b0c; color: #fff; font-weight: 600; text-decoration: none } a[hidden] { display: none }
         """;
     private static readonly string Html = $"""
         <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="robots" content="noindex"><title>متابعة رحلة • نقلة</title><style>{Style}</style></head>
-        <body><main><h1>متابعة رحلة على نقلة</h1><p id="state" role="status">جارٍ التحميل</p><p id="note"></p>
-        <a id="map" target="_blank" rel="noopener noreferrer" hidden>عرض الموقع على الخريطة</a></main><script>{Script}</script></body></html>
+        <meta name="robots" content="noindex"><title>متابعة رحلة • فائد</title><style>{Style}</style></head>
+        <body><main><header>{BrandMark.Svg("#ffffff", 190)}</header><section><h1>متابعة رحلة على فائد</h1><p id="state" role="status">جارٍ التحميل</p><p id="note"></p>
+        <a id="map" target="_blank" rel="noopener noreferrer" hidden>عرض الموقع على الخريطة</a></section></main><script>{Script}</script></body></html>
         """;
     private static readonly string Policy = $"default-src 'none'; connect-src 'self'; script-src '{Hash(Script)}'; style-src '{Hash(Style)}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 

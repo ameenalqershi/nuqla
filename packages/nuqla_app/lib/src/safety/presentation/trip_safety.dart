@@ -54,7 +54,7 @@ final class TripSafety {
       shell.notice(c, desk.error ?? 'تعذرت مشاركة الرحلة');
       return;
     }
-    final message = Uri.encodeComponent('تابع رحلتي مباشرة على نقلة: ${link.url}'), number = phone?.replaceAll('+', '');
+    final message = Uri.encodeComponent('تابع رحلتي مباشرة على فائد: ${link.url}'), number = phone?.replaceAll('+', '');
     final target = switch (way) {
       'whatsapp' => Uri.parse('https://wa.me/?text=$message'),
       'trusted' => Uri.parse('https://wa.me/$number?text=$message'),

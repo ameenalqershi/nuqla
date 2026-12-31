@@ -48,7 +48,7 @@ String settlementBalance(Iterable<Settlement> rows, {required bool own}) {
   if (gets.minorUnits == 0) return own ? 'المطلوب سداده ${moneyText(pays)}' : moneyText(pays);
   return pays.minorUnits == 0
       ? own
-            ? 'لك عند نقلة ${moneyText(gets)}'
+            ? 'لك عند فائد ${moneyText(gets)}'
             : '${moneyText(gets)} للكابتن'
       : own
       ? 'عليك ${moneyText(pays)} • لك ${moneyText(gets)}'

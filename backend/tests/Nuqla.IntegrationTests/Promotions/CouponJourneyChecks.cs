@@ -99,7 +99,7 @@ internal static class CouponJourneyChecks
         using (var page = await client.GetAsync(new Uri(invitations[0].ShareUrl).AbsolutePath))
         {
             page.EnsureSuccessStatusCode();
-            Assert.Contains("نقلة", await page.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            Assert.Contains("فائد", await page.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
         async Task<Referral> Invitation() => await Read<Referral>(await Send(client, HttpMethod.Get, "/api/v1/referral", rider));
 

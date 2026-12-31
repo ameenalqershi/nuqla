@@ -195,7 +195,7 @@ final class PromotionEditorScreens extends ScreenFeature {
         if (_percentage) most == null ? 'دون حد أقصى للخصم' : 'الحد الأقصى للخصم ${promotionMoney(most)}',
         'آخر يوم ${promotionLastDay(_end!)}',
         'يسري في ${desk.cityName(city)} فقط',
-        'تتحمل نقلة الخصم، ويحصل الكابتن على صافي الأجرة كاملًا.',
+        'يتحمل فائد الخصم، ويحصل الكابتن على صافي الأجرة كاملًا.',
       ],
       [('publish', editing == null ? 'نشر' : 'حفظ')],
     );

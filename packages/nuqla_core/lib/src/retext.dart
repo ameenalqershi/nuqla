@@ -18,7 +18,9 @@ class Retext {
 
   /// Paints [paragraph] in its box at [offset]. [color] stands for the drawn colour, and [scale] for a
   /// text that has less room than it was drawn with.
-  void paint(
+  ///
+  /// Tells where the last line ends on its left, on the ground that its letters stand on.
+  Offset paint(
     Canvas canvas,
     RenderParagraph paragraph,
     Offset offset, {
@@ -52,7 +54,10 @@ class Retext {
       _set[paragraph] = line;
     }
     final free = box.height - line.painter.height;
-    line.painter.paint(canvas, offset.translate(0, free / 2 - line.lift));
+    final at = offset.translate(0, free / 2 - line.lift);
+    line.painter.paint(canvas, at);
+    final last = line.painter.computeLineMetrics().lastOrNull;
+    return last == null ? at : at + Offset(last.left, last.baseline);
   }
 
   /// The width that a text that shrinks to its slot could take, at the size it is drawn with.

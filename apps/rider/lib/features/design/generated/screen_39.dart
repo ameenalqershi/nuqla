@@ -96,7 +96,7 @@ class RiderScreen39 extends StatelessWidget {
                   width: 302,
                   height: 32,
                   child: Text(
-                    "محفظة نُقلة",
+                    "محفظة فائد",
                     textDirection: TextDirection.rtl,
                     textAlign: TextAlign.right,
                     textHeightBehavior: const TextHeightBehavior(leadingDistribution: TextLeadingDistribution.even),

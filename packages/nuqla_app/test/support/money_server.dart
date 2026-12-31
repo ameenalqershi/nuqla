@@ -114,7 +114,7 @@ final class MoneyServer {
       case ['payment-methods']:
         return _json(const PaymentMethodPage(items: [
           PaymentMethod(id: '8434293b-ae71-4edc-b9fa-1b9348ae078e', kind: 'cash', label: 'نقداً', enabled: true),
-          PaymentMethod(id: walletMethodId, kind: 'wallet', label: 'محفظة نقلة', enabled: true),
+          PaymentMethod(id: walletMethodId, kind: 'wallet', label: 'محفظة فائد', enabled: true),
         ]).toJson());
       case ['payment-providers', 'available']:
         return _json(const RiderPaymentProviderPage(items: [

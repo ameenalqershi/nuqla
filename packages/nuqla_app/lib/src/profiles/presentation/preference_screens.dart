@@ -58,7 +58,7 @@ final class PreferenceScreens extends ScreenFeature {
       ),
       if (rider) ...const [
         ScreenAction('design-app-settings', 'إعدادات التطبيق', Rect.fromLTWH(20, 297, 350, 65), null),
-        ScreenAction('design-about', 'حول نُقلة', Rect.fromLTWH(20, 601, 350, 65), null),
+        ScreenAction('design-about', 'حول فائد', Rect.fromLTWH(20, 601, 350, 65), null),
       ],
     ];
   }
@@ -80,9 +80,9 @@ final class PreferenceScreens extends ScreenFeature {
     if (action.id == 'design-about') {
       await confirmChange(
         c,
-        'حول نُقلة',
+        'حول فائد',
         const [
-          'نُقلة تطبيق لطلب الرحلات في اليمن. ترى السعر قبل الحجز، وتدفع نقدًا أو إلكترونيًا بعد الرحلة.',
+          'فائد تطبيق لطلب الرحلات في اليمن. ترى السعر قبل الحجز، وتدفع نقدًا أو إلكترونيًا بعد الرحلة.',
           'تتابع وصول الكابتن على الخريطة، ولا تبدأ الرحلة إلا برمز تعطيه له.',
           'للمساعدة افتح «الدعم» من القائمة.',
         ],

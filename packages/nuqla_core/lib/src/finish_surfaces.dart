@@ -63,7 +63,7 @@ extension _Surfaces on _FinishingContext {
       }
       if (at.accents.any((x) => x.contains(area.center))) {
         glass.paintMainOnAccent(raw, shape(17));
-        if (label != null) _label(area, label, color: glass.accent);
+        if (label != null) _label(area, label, color: glass.main);
         return true;
       }
       at.accents.add(area);
@@ -77,7 +77,9 @@ extension _Surfaces on _FinishingContext {
         glass.paintHero(raw, shape(28));
       }
     } else if (color == Colors.white) {
-      if (area.height == 75 && round < 20) {
+      if (at.accents.any((x) => x.contains(area.center))) {
+        glass.paintWell(raw, shape(16), color: glass.onMain.withValues(alpha: .16));
+      } else if (area.height == 75 && round < 20) {
         glass.paintField(raw, shape(17));
       } else if (_onMap(area.center) && !_inSheet(area)) {
         _frosted(shape(max(round, 16)), clear: .16);
@@ -96,7 +98,7 @@ extension _Surfaces on _FinishingContext {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.8
-          ..color = glass.accent,
+          ..color = Glass.dot,
       );
     } else {
       glass.paintWell(raw, shape(max(round, 14)), color: glass.dressed(color!));
@@ -152,6 +154,7 @@ extension _Surfaces on _FinishingContext {
       raw.drawRRect(bar, Paint()..shader = glass.bar(best: box.color == _teal).createShader(area));
       return;
     }
+    _place = area.center;
     _asIs(child, offset);
   }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nuqla.Application.Branding;
 using Nuqla.Application.Reporting;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Reporting;
@@ -14,7 +15,7 @@ namespace Nuqla.Infrastructure.Reporting;
 /// It shows exactly the rows of the CSV file; nothing is calculated here.</summary>
 public sealed class PdfReportRenderer : IPdfReportRenderer
 {
-    private const string Family = "Tajawal", Ink = "#071A38", Muted = "#5B6B80", Line = "#DCE5EA", Brand = "#006E75";
+    private const string Family = "Tajawal", Ink = BrandMark.Black, Muted = "#66666E", Line = "#E2E2E6", Brand = BrandMark.Orange;
     private const int Columns = 6;
     private static readonly TimeSpan Yemen = TimeSpan.FromHours(3);
 
@@ -39,7 +40,11 @@ public sealed class PdfReportRenderer : IPdfReportRenderer
             page.DefaultTextStyle(t => t.FontFamily(Family).FontSize(10).FontColor(Ink));
             page.Header().PaddingBottom(12).Column(head =>
             {
-                head.Item().Text("نقلة • " + Title(selection.Kind)).FontSize(18).Bold().FontColor(Brand);
+                head.Item().Row(row =>
+                {
+                    row.RelativeItem().AlignMiddle().Text(BrandMark.Name + " • " + Title(selection.Kind)).FontSize(18).Bold();
+                    row.ConstantItem(82).Svg(BrandMark.Svg(BrandMark.Black, 82));
+                });
                 head.Item().Text($"من {Day(selection.From)} حتى {Day(selection.To.AddTicks(-1))} • عدد الصفوف: {rows.Count}").FontColor(Muted);
             });
             page.Content().Element(body => Body(body, rows, metrics, ct));
