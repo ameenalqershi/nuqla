@@ -331,7 +331,7 @@
     },
     {
       "issue": 12,
-      "agent": "nuqla-claude-reassign-20261216",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_02.dart",
         "apps/captain/lib/features/design/generated/screen_38.dart",
@@ -351,7 +351,9 @@
         "backend/tests/Nuqla.UnitTests/Dispatch",
         "packages/nuqla_app/lib/src/dispatch"
       ],
-      "claimedAt": "2026-12-14T01:52:31.478Z"
+      "claimedAt": "2026-12-14T01:52:31.478Z",
+      "recoveredFrom": "nuqla-claude-reassign-20261216",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 14,
