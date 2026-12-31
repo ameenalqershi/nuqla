@@ -159,14 +159,6 @@
         "backend/tests/Nuqla.UnitTests/AdversarialRound9"
       ],
       "claimedAt": "2026-12-31T02:28:39.257Z"
-    },
-    {
-      "issue": 183,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "backend/tests/Nuqla.UnitTests/Identity"
-      ],
-      "claimedAt": "2026-12-31T02:41:32.166Z"
     }
   ]
 }
