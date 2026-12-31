@@ -13,6 +13,7 @@ public static class FleetDutyConfiguration
         b.ToTable("captain_duty", schema, t =>
         {
             t.HasCheckConstraint("ck_duty_version", "\"Version\" > 0");
+            t.HasCheckConstraint("ck_duty_changed", "\"ChangedVersion\" BETWEEN 1 AND \"Version\"");
             t.HasCheckConstraint("ck_duty_state", "\"State\" IN ('Offline','Online','Break','Busy')");
             t.HasCheckConstraint("ck_duty_trip", "(\"State\" = 'Busy') = (\"AssignedTrip\" IS NOT NULL)");
             t.HasCheckConstraint("ck_duty_presence", "(\"State\" = 'Offline') = (\"LastHeartbeat\" IS NULL)");

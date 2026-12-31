@@ -4,6 +4,7 @@ using Nuqla.Domain.Fleet;
 namespace Nuqla.Application.Fleet;
 
 public sealed record FleetCategoryCapacity(Guid Id, string Name, int Seats, long Version);
+/// <param name="DutyVersion">The version of the last change of duty; a newer position does not move it.</param>
 public sealed record FleetCandidate(Guid CaptainId, Guid VehicleId, long DutyVersion);
 public sealed record FleetAssignmentEvidence(Guid VehicleId, long CategoryVersion, long DutyVersion);
 public sealed record FleetCandidatePage(IReadOnlyList<FleetCandidate> Candidates, Guid? NextCursor);
@@ -84,7 +85,7 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         var now = clock.GetUtcNow();
         var candidates = retained
             .Where(c => c.Duty.CanAccept(true, c.Vehicle, categoryId, passengers, now, presenceLimit))
-            .Select(c => new FleetCandidate(c.Duty.CaptainId, c.Vehicle.Id, c.Duty.Snapshot.Version))
+            .Select(c => new FleetCandidate(c.Duty.CaptainId, c.Vehicle.Id, c.Duty.Snapshot.ChangedVersion))
             .ToArray();
         // Cursor advances by scanned rows, not accepted rows.
         return new(candidates, ids.Count > scanLimit ? ids[scanLimit - 1] : null);
@@ -140,7 +141,9 @@ public sealed class FleetDispatchService(IFleetCatalogStore catalog, IFleetDutyS
         else
             await ResolveCategoryAsync(categoryId, passengers, ct);
         var duty = await duties.ReadAsync(captainId, ct);
-        if (duty.Snapshot.Version != expectedVersion) throw AppFault.Version();
+        // An offer is bound to the last change of duty; the captain may have moved since.
+        if ((evidence is null ? duty.Snapshot.Version : duty.Snapshot.ChangedVersion) != expectedVersion) throw AppFault.Version();
+        expectedVersion = duty.Snapshot.Version;
         var current = await eligibility.GetAsync(captainId, ct);
         if (current is not { CaptainApproved: true, Vehicle: { } vehicle } ||
             (evidence is not null && vehicle.Id != evidence.VehicleId))

@@ -24,7 +24,13 @@ public sealed record HomeDestination
 public sealed record DutySnapshot(
     DutyState State, long Version, DateTimeOffset? LastHeartbeat,
     DateTimeOffset? BreakUntil, BreakResume? ResumeMode,
-    HomeDestination? Homeward, Guid? AssignedTrip, Guid? VehicleId);
+    HomeDestination? Homeward, Guid? AssignedTrip, Guid? VehicleId)
+{
+    private readonly long? changed;
+    /// <summary>The version of the last change other than presence. A captain who only moves is
+    /// still the captain an offer was made to, so offers are bound to this and not to Version.</summary>
+    public long ChangedVersion { get => changed ?? Version; init => changed = value; }
+}
 
 /// <summary>
 /// Domain command boundary. Approval and vehicle are authoritative server-side
@@ -52,6 +58,7 @@ public sealed class CaptainDuty
         var busy = snapshot.State == DutyState.Busy;
         var onBreak = snapshot.State == DutyState.Break;
         if (!Enum.IsDefined(snapshot.State) || snapshot.Version < 1 ||
+            snapshot.ChangedVersion < 1 || snapshot.ChangedVersion > snapshot.Version ||
             offline != (snapshot.VehicleId is null) || snapshot.VehicleId == Guid.Empty ||
             offline != (snapshot.LastHeartbeat is null) ||
             busy != (snapshot.AssignedTrip is not null) || snapshot.AssignedTrip == Guid.Empty ||
@@ -92,7 +99,7 @@ public sealed class CaptainDuty
             RequireVersion(expectedVersion);
             if (state.State == DutyState.Offline) throw new InvalidOperationException("Offline captain cannot publish availability heartbeat.");
             RequireForward(now);
-            Set(state with { LastHeartbeat = now });
+            Set(state with { LastHeartbeat = now }, presenceOnly: true);
         }
     }
 
@@ -202,5 +209,9 @@ public sealed class CaptainDuty
     {
         if (expected != state.Version) throw new InvalidOperationException("Stale duty version.");
     }
-    private void Set(DutySnapshot next) => state = next with { Version = checked(state.Version + 1) };
+    private void Set(DutySnapshot next, bool presenceOnly = false)
+    {
+        var version = checked(state.Version + 1);
+        state = next with { Version = version, ChangedVersion = presenceOnly ? state.ChangedVersion : version };
+    }
 }

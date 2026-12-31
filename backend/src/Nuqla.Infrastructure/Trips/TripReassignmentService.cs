@@ -102,7 +102,7 @@ public sealed class TripReassignmentService(NuqlaDbContext db,TimeProvider clock
         var wait=TimeSpan.FromSeconds((await new Nuqla.Infrastructure.Dispatch.DispatchRuleService(db,dispatch,clock).CurrentAsync(ct)).Values.OfferTimeoutSeconds);
         trip.ReleaseForReassignment(version,old.CaptainId,old.OfferId,now);
         var offer=new DispatchOffer(newOfferId,id,trip.RiderId,request.CaptainId,vehicle.Id,trip.CategoryId,
-            trip.Version,trip.CategoryVersion,target.Snapshot.Version,trip.Passengers,trip.PickupPoint,now,now.Add(wait));
+            trip.Version,trip.CategoryVersion,target.Snapshot.ChangedVersion,trip.Passengers,trip.PickupPoint,now,now.Add(wait));
         offer.BindPickupMetrics(estimate.DistanceMeters,estimate.DurationSeconds,estimate.CalculatedAt);
         foreach(var prior in pending)prior.Supersede(prior.Version,now);
         var release=new TripAssignmentRelease(trip,old,offer,actor.Id,policy.Id,policy.Version,request.ReasonCode,request.Notes);
