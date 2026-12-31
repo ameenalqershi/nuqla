@@ -416,7 +416,7 @@
     },
     {
       "issue": 16,
-      "agent": "nuqla-claude-finance-20261217",
+      "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
         "apps/captain/lib/features/design/generated/screen_09.dart",
         "apps/captain/lib/features/design/generated/screen_48.dart",
@@ -435,7 +435,9 @@
         "packages/nuqla_app/lib/src/wallets",
         "packages/nuqla_app/test/wallet_read_controller_test.dart"
       ],
-      "claimedAt": "2026-12-15T23:15:11.134Z"
+      "claimedAt": "2026-12-15T23:15:11.134Z",
+      "recoveredFrom": "nuqla-claude-finance-20261217",
+      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
     },
     {
       "issue": 17,
