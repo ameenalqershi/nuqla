@@ -32,8 +32,9 @@ public sealed class CashSettlementDraft
             to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||discount<0||discount>gross||bonus<0||count is <1 or >10000)
             throw new ArgumentException("Explicit closed cash settlement period and valid totals required.");
         // Neither side may owe more than a long can hold; a wrapped amount would reverse who pays whom.
+        // What the company owes is shown and paid as the amount's negation, which long.MinValue does not have.
         var due=(System.Numerics.BigInteger)commission-discount-bonus;
-        if(due<long.MinValue||due>long.MaxValue)
+        if(due<-long.MaxValue||due>long.MaxValue)
             throw new ArgumentException("The settlement amount is out of range.");
         Id=Guid.NewGuid();CaptainId=captain;PolicyId=policy;PolicyVersion=policyVersion;
         PeriodFrom=from;PeriodTo=to;CreatedAt=now;GrossMinor=gross;CommissionMinor=commission;
@@ -58,6 +59,9 @@ public sealed class CashSettlementLine
         if(trip==Guid.Empty||captain!=draft.CaptainId||gross<=0||commission<0||commission>gross||discount<0||discount>gross||
             at<draft.PeriodFrom||at>=draft.PeriodTo)
             throw new ArgumentException("Settlement line must belong to the closed cash period.");
+        // The totals are the sums of the lines, and no line is negative, so none can exceed its total.
+        if(gross>draft.GrossMinor||commission>draft.CommissionMinor||discount>draft.DiscountMinor)
+            throw new ArgumentException("A settlement line cannot exceed the settlement's totals.");
         TripId=trip;SettlementId=draft.Id;CaptainId=captain;GrossMinor=gross;CommissionMinor=commission;DiscountMinor=discount;ConfirmedAt=at;
     }
 }

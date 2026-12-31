@@ -6,6 +6,7 @@ using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Finance;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Trips;
@@ -59,6 +60,12 @@ public sealed class CashConfirmationService(NuqlaDbContext db,TimeProvider clock
         CheckSession(session);
         try{trip.ConfirmCash(version,actor.Id,hash,clock.GetUtcNow());}
         catch(InvalidOperationException){throw new AppFault(409,"state_conflict","تعذر تأكيد النقد");}
+        // A settled period is closed. Only a server whose clock is behind can stamp a trip into it, and no
+        // settlement would ever collect that trip. Preparing a settlement takes the same payment lock, so
+        // the captain's settlements cannot change before this commits.
+        var at=trip.CashConfirmedAt!.Value;
+        if(await db.Set<CashSettlementDraft>().AnyAsync(s=>s.CaptainId==actor.Id && s.PeriodFrom<=at && s.PeriodTo>at,ct))
+            throw new AppFault(409,"state_conflict","تعذر تسجيل وقت التأكيد الصحيح. لم يُحفظ شيء؛ أعد المحاولة بعد قليل");
         await tx.CommitAsync(ct);
         return Receipt(trip);
     }

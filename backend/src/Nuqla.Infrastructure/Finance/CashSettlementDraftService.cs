@@ -61,8 +61,6 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             draft=new CashSettlementDraft(captain,policy.Id,policy.Version,from,to,Persisted(clock.GetUtcNow()),
                 rows.Sum(t=>t.FinalFareMinor!.Value),rows.Sum(t=>t.FinalCommissionMinor!.Value),rows.Count,
                 rows.Sum(t=>t.AppliedDiscountMinor),target?.Earned(from,to,rows.Count)??0);
-            // What the company owes is shown and paid as the amount's negation, which long.MinValue does not have.
-            if(draft.DueMinor==long.MinValue)throw new OverflowException();
         }
         catch(Exception e) when (e is OverflowException or ArgumentException)
         {
@@ -147,12 +145,14 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
             foreach(var d in page)await authorization.RequireAsync(actor,permission,"settlement",d.Id,ct);
         }
         var items=new List<Settlement>();
-        foreach(var d in page.Take(limit))items.Add(For(actor,await ProjectAsync(d,ct)));
+        foreach(var d in page.Take(limit))items.Add(For(actor,await ProjectAsync(d,ct,complete:actor.Role=="captain")));
         ScopedCashFinanceRead.Check(clock,session);
         return new(items,page.Count>limit?page[limit-1].Id.ToString("N"):null);
     }
 
-    internal async Task<Settlement> ProjectAsync(CashSettlementDraft draft,CancellationToken ct)
+    /// <param name="complete">False only for the staff list, where one captain's incomplete settlement must not
+    /// hide everyone else's. Opening, approving or collecting that settlement is still refused.</param>
+    internal async Task<Settlement> ProjectAsync(CashSettlementDraft draft,CancellationToken ct,bool complete=true)
     {
         // Replay/read verifies exact membership against durable trip evidence,
         // not merely the stored header sums.
@@ -170,6 +170,12 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
                 x.Trip.FinalCommissionMinor!=x.Line.CommissionMinor||
                 x.Trip.AppliedDiscountMinor!=x.Line.DiscountMinor))
             throw Conflict();
+        // The lines agree with the totals, but the totals are only right if no trip of the period is missing.
+        if(complete&&await db.Set<TripLifecycle>().AnyAsync(t=>t.CaptainId==draft.CaptainId&&
+            t.Status==TripLifecycleStatus.Completed&&t.PaymentMethodId==InitialCashPolicy.MethodId&&
+            t.CashConfirmedAt>=draft.PeriodFrom&&t.CashConfirmedAt<draft.PeriodTo&&
+            !db.Set<CashSettlementLine>().Any(l=>l.TripId==t.Id&&l.SettlementId==draft.Id),ct))
+            throw new AppFault(409,"state_conflict","هذه التسوية غير مكتملة: رحلة نقدية من فترتها لم تُضف إليها. راجع الإدارة المالية");
         var approved=await db.Set<CashSettlementApprovalDecision>().AnyAsync(x=>x.SettlementId==draft.Id&&x.Approved,ct);
         var name=await db.Set<UserAccount>().AsNoTracking().Where(a=>a.Id==draft.CaptainId).Select(a=>a.FullName).SingleAsync(ct);
         var paid=await db.Set<CashRemittance>().AsNoTracking().SingleOrDefaultAsync(r=>r.SettlementId==draft.Id,ct);
