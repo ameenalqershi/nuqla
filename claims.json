@@ -37,39 +37,6 @@
       "claimedAt": "2026-12-14T21:35:47.424Z"
     },
     {
-      "issue": 9,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "apps/captain/lib/features/design/generated/screen_01.dart",
-        "apps/captain/lib/features/design/generated/screen_21.dart",
-        "apps/captain/lib/features/design/generated/screen_29.dart",
-        "apps/captain/lib/features/design/generated/screen_43.dart",
-        "apps/captain/lib/features/design/generated/screen_47.dart",
-        "apps/captain/test/captain_duty_original_runtime_test.dart",
-        "apps/captain/test/homeward_original_runtime_test.dart",
-        "apps/control/lib/features/design/generated/screen_11.dart",
-        "apps/control/lib/features/design/generated/screen_59.dart",
-        "apps/control/test/control_category_original_runtime_test.dart",
-        "backend/src/Nuqla.Api/Fleet",
-        "backend/src/Nuqla.Application/Fleet",
-        "backend/src/Nuqla.Domain/Fleet",
-        "backend/src/Nuqla.Infrastructure/Fleet",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetCatalogConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/FleetDutyConfiguration.cs",
-        "backend/tests/Nuqla.IntegrationTests/Fleet",
-        "backend/tests/Nuqla.UnitTests/Fleet",
-        "packages/nuqla_app/lib/src/fleet/application/captain_duty_controller.dart",
-        "packages/nuqla_app/lib/src/fleet/application/category_edit_controller.dart",
-        "packages/nuqla_app/lib/src/fleet/application/vehicle_category_controller.dart",
-        "packages/nuqla_app/lib/src/shared/change_confirmation.dart",
-        "packages/nuqla_app/lib/src/shared/proposal_controller.dart",
-        "packages/nuqla_app/test/vehicle_category_controller_test.dart"
-      ],
-      "claimedAt": "2026-12-13T03:50:59.289Z",
-      "recoveredFrom": "nuqla-claude-captain-review-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
-    },
-    {
       "issue": 10,
       "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
