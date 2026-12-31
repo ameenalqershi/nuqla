@@ -33,7 +33,7 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
         db.ChangeTracker.Clear();
         if (await OrderAsync(id, ct) != order) return;
         var now = clock.GetUtcNow();
-        var failure = result.Status == PaymentStatus.Succeeded ? null : result.FailureCode ?? "declined";
+        var failure = result.Status == PaymentStatus.Succeeded ? null : ProviderFailure.Of(result.FailureCode);
         if (failure is null)
         {
             if (await db.Set<ProviderRecord>().AnyAsync(r => r.OperationId == id, ct)) return;

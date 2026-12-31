@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Nuqla.Domain.Trips;
 
 namespace Nuqla.Application.Trips;
 
@@ -18,10 +19,8 @@ public sealed record MeteredTripPolicy(Guid Id,long Version,int MaximumGapSecond
 {
     public void Validate()
     {
-        if(Id==Guid.Empty||Version<1||MaximumGapSeconds is <1 or >120||
-            !double.IsFinite(MaximumAccuracyMeters)||MaximumAccuracyMeters<=0||MaximumAccuracyMeters>100||
-            !double.IsFinite(MaximumSpeedMetersPerSecond)||MaximumSpeedMetersPerSecond<=0||MaximumSpeedMetersPerSecond>80||
-            MaximumDurationSeconds is <60 or >43200||MaximumSamples is <2 or >20000||
+        if(Id==Guid.Empty||Version<1||!TripMeter.ValidLimits(MaximumGapSeconds,MaximumAccuracyMeters,
+                MaximumSpeedMetersPerSecond,MaximumDurationSeconds,MaximumSamples)||
             !double.IsFinite(EndpointRadiusMeters)||EndpointRadiusMeters<=0||EndpointRadiusMeters>1000||
             StaffCompletionAfterSeconds is <60 or >86400||StaffCompletionAfterSeconds<MaximumGapSeconds)
             throw new ArgumentException("Explicit bounded metering policy required.");

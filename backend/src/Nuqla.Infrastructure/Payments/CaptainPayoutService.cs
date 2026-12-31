@@ -23,10 +23,16 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
     public async Task<PayoutMethodPage> AccountsAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
     {
         RiderPaymentService.Require(actor, "captain");
-        if (limit is < 1 or > 100 || cursor is not null) throw AppFault.Invalid("مؤشر الصفحة أو حجمها غير صحيح");
+        var after = PaymentCursor.Read(cursor, limit);
+        var rows = db.Set<PayoutAccount>().AsNoTracking().Where(a => a.CaptainId == actor.Id && a.Phone != "");
+        if (after is { } last)
+        {
+            if (!await rows.AnyAsync(a => a.Id == last.Id && a.CreatedAt == last.At, ct)) throw PaymentCursor.Invalid();
+            rows = rows.Where(a => a.CreatedAt < last.At || a.CreatedAt == last.At && a.Id.CompareTo(last.Id) < 0);
+        }
         var off = await SwitchedOffAsync(ct);
-        var rows = await db.Set<PayoutAccount>().AsNoTracking().Where(a => a.CaptainId == actor.Id && a.Phone != "").OrderByDescending(a => a.CreatedAt).Take(limit).ToListAsync(ct);
-        return new(rows.Select(a => Map(a, off)).ToArray());
+        var page = await rows.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).Take(limit + 1).ToListAsync(ct);
+        return new(page.Take(limit).Select(a => Map(a, off)).ToArray(), page.Count > limit ? PaymentCursor.Of(page[limit - 1].CreatedAt, page[limit - 1].Id) : null);
     }
 
     public Task<PayoutMethod> AddAccountAsync(AuthenticatedActor actor, PayoutMethodInput input, string key, CancellationToken ct)
@@ -76,7 +82,9 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
             if ((await SwitchedOffAsync(ct)).Contains(account.ProviderId)) throw RiderPaymentService.Conflict("هذه المحفظة متوقفة الآن. اختر محفظة أخرى");
             if (await db.Set<PayoutRequest>().AnyAsync(p => p.CaptainId == actor.Id && (p.Status == PayoutStatus.Pending || p.Status == PayoutStatus.Processing), ct))
                 throw RiderPaymentService.Conflict("لديك طلب سحب قيد المراجعة");
-            var payout = new PayoutRequest(account, request.Amount.MinorUnits, clock.GetUtcNow());
+            // The account may have been added a moment ago by a server whose clock is ahead of this one.
+            var now = clock.GetUtcNow();
+            var payout = new PayoutRequest(account, request.Amount.MinorUnits, now < account.CreatedAt ? account.CreatedAt : now);
             db.Add(payout);
             await wallet.PostAsync(WalletPostingKind.Hold, payout.Id, actor.Id, payout.AmountMinor, ct);
             return payout.Id;
@@ -98,19 +106,31 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
     {
         const string permission = "fin-01.listWithdrawals";
         RiderPaymentService.Require(actor, "captain", permission);
-        var after = PaymentCursor.Read(cursor, limit);
         var rows = Visible(actor, permission);
-        if (after is { } last)
+        if (actor.Role == "captain")
         {
-            var waiting = await rows.Where(p => p.Id == last.Id).Select(p => (bool?)(p.Status == PayoutStatus.Pending)).SingleOrDefaultAsync(ct) ?? throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
-            rows = actor.Role == "captain"
-                ? rows.Where(p => p.CreatedAt < last.At || p.CreatedAt == last.At && p.Id.CompareTo(last.Id) < 0)
-                : rows.Where(p => waiting && p.Status != PayoutStatus.Pending || (p.Status == PayoutStatus.Pending) == waiting && (p.CreatedAt < last.At || p.CreatedAt == last.At && p.Id.CompareTo(last.Id) < 0));
+            if (PaymentCursor.Read(cursor, limit) is { } seen)
+            {
+                if (!await rows.AnyAsync(p => p.Id == seen.Id && p.CreatedAt == seen.At, ct)) throw PaymentCursor.Invalid();
+                rows = rows.Where(p => p.CreatedAt < seen.At || p.CreatedAt == seen.At && p.Id.CompareTo(seen.Id) < 0);
+            }
+            rows = rows.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id);
         }
-        var ordered = actor.Role == "captain" ? rows.OrderByDescending(p => p.CreatedAt) : rows.OrderByDescending(p => p.Status == PayoutStatus.Pending).ThenByDescending(p => p.CreatedAt);
-        var page = await ordered.ThenByDescending(p => p.Id).Take(limit + 1).ToListAsync(ct);
+        else
+        {
+            if (PaymentCursor.ReadGrouped(cursor, limit) is { } last)
+            {
+                PaymentCursor.RequireGroup(last.Group, await rows.Where(p => p.Id == last.Id && p.CreatedAt == last.At).Select(p => (bool?)(p.Status == PayoutStatus.Pending)).SingleOrDefaultAsync(ct));
+                var waiting = last.Group == PaymentCursor.Waiting;
+                rows = rows.Where(p => p.Id != last.Id && (waiting && p.Status != PayoutStatus.Pending || (p.Status == PayoutStatus.Pending) == waiting && (p.CreatedAt < last.At || p.CreatedAt == last.At && p.Id.CompareTo(last.Id) < 0)));
+            }
+            rows = rows.OrderByDescending(p => p.Status == PayoutStatus.Pending).ThenByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id);
+        }
+        var page = await rows.Take(limit + 1).ToListAsync(ct);
         var shown = page.Take(limit).ToArray();
-        return new(await MapAsync(shown, ct), page.Count > limit ? PaymentCursor.Of(shown[^1].CreatedAt, shown[^1].Id) : null);
+        string Next(PayoutRequest p) => actor.Role == "captain" ? PaymentCursor.Of(p.CreatedAt, p.Id)
+            : PaymentCursor.Of(p.Status == PayoutStatus.Pending ? PaymentCursor.Waiting : PaymentCursor.Decided, p.CreatedAt, p.Id);
+        return new(await MapAsync(shown, ct), page.Count > limit ? Next(shown[^1]) : null);
     }
 
     public async Task<Withdrawal> DecideAsync(AuthenticatedActor actor, Guid id, Decision decision, long version, string key, CancellationToken ct)

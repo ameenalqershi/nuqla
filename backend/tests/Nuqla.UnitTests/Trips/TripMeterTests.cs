@@ -81,4 +81,49 @@ public sealed class TripMeterTests
         meter.Observe(anchor,far,30,10,50,3600,1000);
         Assert.True(meter.Invalidated);Assert.Equal((0L,0,1),(meter.DistanceMillimeters,meter.BridgedGaps,meter.Samples));
     }
+
+    /// <summary>The meter refuses limits that no policy may have, whoever passes them.</summary>
+    [Theory]
+    [InlineData(0,10,50,3600,1000)]
+    [InlineData(121,10,50,3600,1000)]
+    [InlineData(30,double.NaN,50,3600,1000)]
+    [InlineData(30,double.PositiveInfinity,50,3600,1000)]
+    [InlineData(30,0,50,3600,1000)]
+    [InlineData(30,101,50,3600,1000)]
+    [InlineData(30,10,double.NaN,3600,1000)]
+    [InlineData(30,10,81,3600,1000)]
+    [InlineData(30,10,50,59,1000)]
+    [InlineData(30,10,50,43201,1000)]
+    [InlineData(30,10,50,3600,1)]
+    [InlineData(30,10,50,3600,20001)]
+    public void Limits_outside_every_policy_are_refused_and_change_nothing(int gap,double accuracy,double speed,int duration,int samples)
+    {
+        var (_,anchor,meter)=Prepare();
+        var next=new LocationObservation(new GeoCoordinate(15.351,44.201),anchor.RecordedAt.AddSeconds(10),5,11);
+        Assert.Throws<ArgumentException>(()=>meter.Observe(anchor,next,gap,accuracy,speed,duration,samples));
+        Assert.Equal((0L,1,false),(meter.DistanceMillimeters,meter.Samples,meter.Invalidated));
+        meter.Observe(anchor,next,30,10,50,3600,1000);
+        Assert.Equal(2,meter.Samples);
+    }
+
+    /// <summary>The next segment starts at the very fix the last one ended at, not at another with its number and time.</summary>
+    [Theory]
+    [InlineData(15.349,44.199,5)]
+    [InlineData(15.35,44.2,0)]
+    [InlineData(15.35,44.2,5.000001)]
+    public void A_replaced_fix_never_sets_the_distance(double lat,double lon,double accuracy)
+    {
+        var (trip,anchor,meter)=Prepare();
+        var next=new LocationObservation(new GeoCoordinate(15.351,44.201),anchor.RecordedAt.AddSeconds(10),5,11);
+        meter.Observe(new(new GeoCoordinate(lat,lon),anchor.RecordedAt,accuracy,anchor.Sequence),next,30,10,50,3600,1000);
+        Assert.Equal((0L,true,null),(meter.DistanceMillimeters,meter.Invalidated,meter.LastFixDigest));
+
+        var (other,start,running)=Prepare();
+        running.Observe(start,next,30,10,50,3600,1000);
+        Assert.Throws<InvalidOperationException>(()=>running.Seal(other,new(new GeoCoordinate(lat,lon),next.RecordedAt,accuracy,next.Sequence),false,next.RecordedAt));
+        Assert.NotNull(running.LastFixDigest);
+        running.Seal(other,next,false,next.RecordedAt);
+        // Nothing that could reveal a place stays behind.
+        Assert.Null(running.LastFixDigest);
+    }
 }

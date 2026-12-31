@@ -208,10 +208,11 @@ public static class TripConfiguration
             AND "PolicyHash" ~ '^[0-9a-f]{64}$'
             AND ("SealedAt" IS NULL OR (NOT "Invalidated" AND "Samples" >= 2 AND "DistanceMillimeters" >= 1000
                 AND "LastRecordedAt" > "StartedAt" AND "SealedAt" >= "LastRecordedAt"))
+            AND ("LastFixDigest" IS NULL OR "LastFixDigest" ~ '^[0-9a-f]{64}$' AND "SealedAt" IS NULL AND NOT "Invalidated")
             """));
         meter.HasKey(x=>x.TripId);
         meter.Property(x=>x.TripId).ValueGeneratedNever();
-        meter.Property(x=>x.PolicyHash).HasMaxLength(64);
+        meter.Property(x=>x.PolicyHash).HasMaxLength(64);meter.Property(x=>x.LastFixDigest).HasMaxLength(64);
         meter.HasIndex(x=>x.EvidenceId).IsUnique();
         meter.HasOne<TripLifecycle>().WithOne().HasForeignKey<TripMeter>(x=>x.TripId).OnDelete(DeleteBehavior.Restrict);
         var code = model.Entity<TripStartChallenge>();
