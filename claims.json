@@ -839,31 +839,6 @@
       "claimedAt": "2026-12-26T15:02:07.314Z"
     },
     {
-      "issue": 163,
-      "agent": "nuqla-claude-faid-brand-20261230",
-      "paths": [
-        "AGENTS.md",
-        "apps/captain/web",
-        "apps/control/web",
-        "apps/rider/lib/features/design/generated/screen_01.dart",
-        "apps/rider/lib/features/design/generated/screen_02.dart",
-        "apps/rider/lib/features/design/generated/screen_10.dart",
-        "apps/rider/lib/features/design/generated/screen_31.dart",
-        "apps/rider/lib/features/design/generated/screen_39.dart",
-        "apps/rider/web",
-        "backend/tests/Nuqla.IntegrationTests/IdentityRuntimeTests.cs",
-        "backend/tests/Nuqla.LiveHost/Demo/DemoPapers.cs",
-        "docs/DEMO.ar.md",
-        "docs/design",
-        "numpy-2.6.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-        "packages/nuqla_app/test/support/money_server.dart",
-        "packages/nuqla_live_tests/test/electronic_payments_test.dart",
-        "packages/nuqla_live_tests/test/together_money_test.dart",
-        "potracer-0.0.4-py2.py3-none-any.whl"
-      ],
-      "claimedAt": "2026-12-30T21:59:27.847Z"
-    },
-    {
       "issue": 165,
       "agent": "qa-round5-20261231",
       "paths": [
