@@ -103,19 +103,6 @@
       "claimedAt": "2026-12-24T23:01:49.037Z"
     },
     {
-      "issue": 151,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "apps/rider/lib/features/design/generated/screen_21.dart",
-        "apps/rider/test/clear_answers_original_runtime_test.dart",
-        "packages/nuqla_app/test/street_map_test.dart",
-        "packages/nuqla_live_tests/test/rider_screens_test.dart"
-      ],
-      "claimedAt": "2026-12-25T21:37:02.577Z",
-      "recoveredFrom": "nuqla-claude-rider-pass-20261225",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
-    },
-    {
       "issue": 153,
       "agent": "nuqla-claude-support-number-20261226",
       "paths": [
