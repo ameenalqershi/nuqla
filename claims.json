@@ -37,32 +37,6 @@
       "claimedAt": "2026-12-14T21:35:47.424Z"
     },
     {
-      "issue": 12,
-      "agent": "nuqla-claude-server-brand-20261231",
-      "paths": [
-        "apps/captain/lib/features/design/generated/screen_02.dart",
-        "apps/captain/lib/features/design/generated/screen_38.dart",
-        "apps/captain/lib/features/design/generated/screen_52.dart",
-        "apps/captain/test/dispatch_original_runtime_test.dart",
-        "apps/control/lib/features/design/generated/screen_05.dart",
-        "apps/control/lib/features/design/generated/screen_14.dart",
-        "apps/control/lib/features/design/generated/screen_31.dart",
-        "apps/control/test/control_reassignment_original_runtime_test.dart",
-        "apps/control/test/dispatch_rules_original_runtime_test.dart",
-        "backend/src/Nuqla.Api/Dispatch",
-        "backend/src/Nuqla.Application/Dispatch",
-        "backend/src/Nuqla.Domain/Dispatch",
-        "backend/src/Nuqla.Infrastructure/Dispatch",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/DispatchConfiguration.cs",
-        "backend/tests/Nuqla.IntegrationTests/Dispatch",
-        "backend/tests/Nuqla.UnitTests/Dispatch",
-        "packages/nuqla_app/lib/src/dispatch"
-      ],
-      "claimedAt": "2026-12-14T01:52:31.478Z",
-      "recoveredFrom": "nuqla-claude-reassign-20261216",
-      "recoveryEvidence": "https://github.com/ameenalqershi/nuqla/issues/173#issuecomment-8238939227"
-    },
-    {
       "issue": 14,
       "agent": "nuqla-claude-server-brand-20261231",
       "paths": [
