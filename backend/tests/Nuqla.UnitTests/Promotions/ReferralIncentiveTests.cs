@@ -73,6 +73,22 @@ public sealed class ReferralIncentiveTests
         Assert.Throws<ArgumentException>(() => new IncentiveCampaign(Guid.NewGuid(), "Campaign", Start, Start.AddDays(1), 1, -1));
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, 9)]
+    [InlineData(3, 8)]
+    public void CampaignTooShortToStoreIsRefused(int from, int to) =>
+        Assert.Throws<ArgumentException>(() => new IncentiveCampaign(Guid.NewGuid(), "Campaign", Start.AddTicks(from), Start.AddTicks(to), 1, 1000));
+
+    [Fact]
+    public void CampaignKeepsTheBoundsThatStorageKeeps()
+    {
+        var campaign = new IncentiveCampaign(Guid.NewGuid(), "Campaign", Start.ToOffset(TimeSpan.FromHours(3)), Start.AddTicks(19), 1, 1000);
+        Assert.Equal((Start, Start.AddTicks(10)), (campaign.StartsAt, campaign.ExpiresAt));
+        Assert.Equal(TimeSpan.Zero, campaign.StartsAt.Offset);
+        Assert.False(campaign.Evaluate(Captain, [new(Guid.NewGuid(), Captain, campaign.ExpiresAt)], Start.AddDays(1)).TargetReached);
+    }
+
     [Fact]
     public void QuoteLessEligibilityNeverPromisesAmount()
     {

@@ -38,7 +38,7 @@ public static class FareCalculator
         if (expiresAt <= issuedAt)
             throw new ArgumentOutOfRangeException(nameof(lifetime), "Quote lifetime is below storage precision.");
         return new FareQuote(riderId, pickupId, destinationId, tariff, seats, distanceMeters,
-            durationSeconds, fare, commission, issuedAt, expiresAt);
+            durationSeconds, fare, commission, now, expiresAt);
     }
 
     public static long WaitingCharge(FareTariff tariff, int chargeableSeconds)

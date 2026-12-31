@@ -12,10 +12,12 @@ public sealed class IncentiveCampaign
     public IncentiveCampaign(Guid id, string title, DateTimeOffset startsAt, DateTimeOffset expiresAt,
         int target, long rewardMinor)
     {
+        // A window that storage would shorten to nothing is not a window.
+        startsAt = PromotionTimestamp.Persisted(startsAt); expiresAt = PromotionTimestamp.Persisted(expiresAt);
         if (id == Guid.Empty || string.IsNullOrWhiteSpace(title) || title.Trim().Length > 200 || !StoredText.Fits(title) || expiresAt <= startsAt || target <= 0 || rewardMinor <= 0)
             throw new ArgumentException("Invalid incentive terms");
-        Id = id; Title = title.Trim(); StartsAt = startsAt.ToUniversalTime();
-        ExpiresAt = expiresAt.ToUniversalTime(); Target = target; RewardMinor = rewardMinor;
+        Id = id; Title = title.Trim(); StartsAt = startsAt;
+        ExpiresAt = expiresAt; Target = target; RewardMinor = rewardMinor;
     }
 
     public Guid Id { get; }

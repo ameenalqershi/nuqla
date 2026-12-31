@@ -309,7 +309,7 @@ public sealed class PricingService(IPricingRepository repository, IUnitOfWork wo
     {
         if (context.Evidence is not { } evidence || evidence.PickupZoneId != context.ZoneId ||
             !evidence.IsFresh(now, maximumRouteAge) || !evidence.HasSupportedZonePolicy ||
-            context.DistanceMeters <= 0 || context.DurationSeconds <= 0)
+            evidence.HasSameEndpoints || context.DistanceMeters <= 0 || context.DurationSeconds <= 0)
             throw new AppFault(409, "state_conflict", "بيانات المسار غير صالحة أو سياسة المنطقة غير معتمدة");
     }
 
