@@ -214,6 +214,8 @@
       "agent": "claude-01VS732D",
       "paths": [
         ".github/workflows/qualification.yml",
+        "backend/src/Nuqla.Api/Geography/TrackingEndpoints.cs",
+        "backend/src/Nuqla.Api/Places/PlaceEndpoints.cs",
         "backend/src/Nuqla.Infrastructure/Payments/PaymentOperationsService.cs",
         "backend/src/Nuqla.Infrastructure/Payments/PaymentSettlement.cs",
         "backend/src/Nuqla.Infrastructure/Profiles/AccountPrivacyService.cs",
