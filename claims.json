@@ -222,9 +222,12 @@
         "backend/tests/Nuqla.IntegrationTests/Payments/ErasureRaceTests.cs",
         "backend/tests/Nuqla.IntegrationTests/Qualification",
         "backend/tests/Nuqla.IntegrationTests/Regression",
+        "backend/tests/Nuqla.UnitTests/Qualification",
+        "backend/tests/Nuqla.UnitTests/Regression",
         "docs/KEYS.ar.md",
         "docs/architecture/module-activation-matrix.md",
         "docs/quality/qualification-20270101.md",
+        "docs/quality/qualification-evidence-20270101.md",
         "packages/nuqla_app/lib/src/profiles/presentation/privacy_screens.dart",
         "packages/nuqla_app/lib/src/staff/audit_log_controller.dart"
       ],
