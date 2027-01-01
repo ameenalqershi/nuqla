@@ -208,32 +208,6 @@
         "backend/tests/Nuqla.UnitTests/RegressionAudit20270101"
       ],
       "claimedAt": "2026-12-31T22:29:53.075Z"
-    },
-    {
-      "issue": 202,
-      "agent": "claude-nuqla-r4",
-      "paths": [
-        "backend/src/Nuqla.Application/Support/SupportTicketService.cs",
-        "backend/src/Nuqla.Domain/Finance/CashSettlementDraft.cs",
-        "backend/src/Nuqla.Domain/Support/SupportTicket.cs",
-        "backend/src/Nuqla.Domain/Trips/TripMeter.cs",
-        "backend/src/Nuqla.Infrastructure/Payments/RiderPaymentService.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/ReportingConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Configurations/SupportConfiguration.cs",
-        "backend/src/Nuqla.Infrastructure/Persistence/Migrations",
-        "backend/src/Nuqla.Infrastructure/Wallets",
-        "backend/tests/Nuqla.IntegrationTests/Invariants",
-        "backend/tests/Nuqla.IntegrationTests/Payments",
-        "backend/tests/Nuqla.IntegrationTests/Reporting",
-        "backend/tests/Nuqla.IntegrationTests/SerialSchemaMigrationTests.cs",
-        "backend/tests/Nuqla.IntegrationTests/Support",
-        "backend/tests/Nuqla.IntegrationTests/Trips",
-        "backend/tests/Nuqla.UnitTests/Finance",
-        "backend/tests/Nuqla.UnitTests/Support",
-        "backend/tests/Nuqla.UnitTests/Trips",
-        "docs/architecture/module-activation-matrix.md"
-      ],
-      "claimedAt": "2027-01-01T03:01:03.145Z"
     }
   ]
 }
