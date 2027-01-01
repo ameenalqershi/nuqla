@@ -75,6 +75,8 @@ public sealed class PairedRequestEvidence : IHostingStartup
         if (mutant is >= 200 and < 300) return (control ? "failed" : "accepted-control-not-successful", "mutant accepted");
         if (mutant == 429) return ("inconclusive", "rate limited");
         // Only the session differs, and the original's session was valid: nothing but 401 is right.
+        // Text that cannot be stored is refused before anybody is asked who they are, so the session was not reached.
+        if (probe == Forged && mutant == 400 && original == 400 && Message(mutantText) == Message(originalText)) return ("not-reached", "same refusal as original");
         if (probe == Forged) return mutant == 401 ? ("passed", "forged session refused") : ("failed", "forged session answered " + mutant);
         if (probe == Secret) return mutant is 400 or 401 or 404 or 410 ? ("passed", "altered secret refused") : ("failed", "altered secret answered " + mutant);
         if (probe == WrongMethod) return mutant is 404 or 405 ? ("passed", "other method refused") : ("failed", "other method answered " + mutant);
