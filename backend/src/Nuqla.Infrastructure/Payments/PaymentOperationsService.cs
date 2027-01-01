@@ -14,7 +14,7 @@ using RefundRequest = Nuqla.Contracts.V1.RefundRequest;
 namespace Nuqla.Infrastructure.Payments;
 
 /// <summary>The finance staff's side: refunds by two people, the providers, the day's payments and matching them with the provider.</summary>
-public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentCommand commands, IPaymentGateway gateway, PaymentSettlement settlement, TimeProvider clock)
+public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentCommand commands, IPaymentGateway gateway, PaymentSettlement settlement, WalletBook wallet, TimeProvider clock)
 {
     private static readonly TimeSpan Yemen = TimeSpan.FromHours(3);
     public static readonly string[] Rejections = ["not_justified", "wrong_amount", "needs_review"];
@@ -31,8 +31,13 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
             if (request.Amount.Currency != "YER" || request.Amount.MinorUnits < 1) throw AppFault.Invalid("أدخل مبلغ الاسترداد");
             var taken = await db.Set<Domain.Payments.RefundRequest>().Where(r => r.PaymentId == payment.Id && r.Status != RefundStatus.Rejected && r.Status != RefundStatus.Failed).SumAsync(r => r.AmountMinor, ct);
             if (request.Amount.MinorUnits > payment.AmountMinor - taken) throw RiderPaymentService.Conflict("المبلغ أكبر من المتبقي من هذه الدفعة");
+            var toWallet = request.RefundMethod == "wallet" || payment.ProviderId == PaymentSettlement.WalletProvider;
+            // Asked for either way: it also makes a final erasure of this rider wait for the request, or the request for it.
+            if (!await wallet.HasOwnerAsync(payment.RiderId, ct) && toWallet)
+                throw RiderPaymentService.Conflict(payment.ProviderId == PaymentSettlement.WalletProvider ? "حُذف حساب العميل نهائيًا، فلا محفظة له تستقبل المبلغ"
+                    : "حُذف حساب العميل نهائيًا، فلا محفظة له تستقبل المبلغ. أعده إلى وسيلة الدفع الأصلية");
             Domain.Payments.RefundRequest refund;
-            try { refund = new(payment, request.Amount.MinorUnits, request.ReasonCode, request.RefundMethod == "wallet" || payment.ProviderId == PaymentSettlement.WalletProvider, actor.Id, clock.GetUtcNow()); }
+            try { refund = new(payment, request.Amount.MinorUnits, request.ReasonCode, toWallet, actor.Id, clock.GetUtcNow()); }
             catch (ArgumentException) { throw AppFault.Invalid("اختر سبب الاسترداد من القائمة"); }
             db.Add(refund);
             db.Add(new AuditEntry(actor.Id, "refund.request", "refund", refund.Id, null, Describe(refund), refund.CreatedAt));

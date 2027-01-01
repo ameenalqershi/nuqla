@@ -177,6 +177,7 @@ const auditActionNames=<String,String>{
   'role.update':'تغيير الصلاحيات','captain.approve':'اعتماد كابتن',
   'rider.suspend':'تعليق حساب عميل','rider.reactivate':'إعادة تفعيل عميل',
   'captain.suspend':'تعليق حساب كابتن','captain.reactivate':'إعادة تفعيل كابتن',
+  'rider.deletion_wait':'تأجيل حذف حساب عميل','captain.deletion_wait':'تأجيل حذف حساب كابتن',
   'document.approve':'اعتماد وثيقة','document.reject':'رفض وثيقة','document.revoke':'إلغاء اعتماد وثيقة',
   'vehicle.approve':'اعتماد مركبة','vehicle.reject':'رفض مركبة',
   'incident.assign':'تعيين مسؤول عن بلاغ','incident.investigate':'بدء متابعة بلاغ','incident.escalate':'تصعيد بلاغ','incident.resolve':'إغلاق بلاغ',
