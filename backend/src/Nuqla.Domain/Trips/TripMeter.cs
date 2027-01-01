@@ -69,8 +69,11 @@ public sealed class TripMeter
         if(!ValidLimits(maximumGapSeconds,maximumAccuracy,maximumSpeed,maximumDurationSeconds,maximumSamples))
             throw new ArgumentException("Bounded metering limits required.");
         if(Invalidated)return;
+        // The tracking policy accepts a second fix of the same instant when its sequence is later. It adds no
+        // time and no distance, so it only becomes the fix that the next segment starts at.
+        var sameInstant=previous is not null&&current.RecordedAt==previous.RecordedAt;
         if(previous is null||!IsLast(previous)||previous.Sequence!=LastSequence||previous.RecordedAt!=LastRecordedAt||
-            current.Sequence<=LastSequence||current.RecordedAt<StartedAt||Samples>=maximumSamples||
+            current.Sequence<=LastSequence||!sameInstant&&current.RecordedAt<StartedAt||Samples>=maximumSamples||
             previous.AccuracyMeters>maximumAccuracy||current.AccuracyMeters>maximumAccuracy||
             current.RecordedAt-StartedAt>TimeSpan.FromSeconds(maximumDurationSeconds))
         {Invalidate();return;}
@@ -80,7 +83,7 @@ public sealed class TripMeter
         // uncertainty of both accepted readings. Conservative lower bound
         // avoids adding GPS jitter to the billed distance.
         var lower=Math.Max(0,distance-previous.AccuracyMeters-current.AccuracyMeters);
-        if(elapsed<=0||!double.IsFinite(lower)||lower/elapsed>maximumSpeed)
+        if(elapsed<0||!double.IsFinite(lower)||lower>0&&(sameInstant||lower/elapsed>maximumSpeed))
         {Invalidate();return;}
         // A longer gap at a plausible speed is bridged: the same conservative
         // straight line is billed, never a guessed road distance.

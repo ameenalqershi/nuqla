@@ -126,4 +126,35 @@ public sealed class TripMeterTests
         // Nothing that could reveal a place stays behind.
         Assert.Null(running.LastFixDigest);
     }
+
+    /// <summary>The tracking policy accepts a later sequence of the same instant, so the meter goes on from it:
+    /// no time, no distance, no lost trip (#202).</summary>
+    [Fact]
+    public void A_second_fix_of_the_same_instant_adds_nothing_and_the_meter_goes_on_from_it()
+    {
+        var (trip,anchor,meter)=Prepare();
+        var again=new LocationObservation(new GeoCoordinate(anchor.Point.Latitude+0.00002,anchor.Point.Longitude),anchor.RecordedAt,5,11);
+        var policy=new LocationAcceptancePolicy(TimeSpan.FromMinutes(1),TimeSpan.Zero,100);
+        Assert.Equal(LocationDecision.Accepted,policy.Evaluate(again,anchor.RecordedAt,anchor));
+        meter.Observe(anchor,again,30,10,50,3600,1000);
+        Assert.False(meter.Invalidated);
+        Assert.Equal((0L,2,11L,anchor.RecordedAt,0),(meter.DistanceMillimeters,meter.Samples,meter.LastSequence,meter.LastRecordedAt,meter.BridgedGaps));
+        var next=new LocationObservation(new GeoCoordinate(15.351,44.201),anchor.RecordedAt.AddSeconds(10),5,12);
+        meter.Observe(again,next,30,10,50,3600,1000);
+        Assert.Equal((long)Math.Floor((again.Point.DistanceMetersTo(next.Point)-10)*1000),meter.DistanceMillimeters);
+        Assert.Equal(10,meter.Seal(trip,next,false,next.RecordedAt).DurationSeconds);
+    }
+
+    [Theory]
+    [InlineData("elsewhere")]
+    [InlineData("same sequence")]
+    [InlineData("earlier")]
+    [InlineData("accuracy")]
+    public void A_fix_of_the_same_instant_never_hides_a_broken_stream(string fault)
+    {
+        var (_,anchor,meter)=Prepare();
+        meter.Observe(anchor,new LocationObservation(fault=="elsewhere"?new GeoCoordinate(15.351,44.201):anchor.Point,
+            fault=="earlier"?anchor.RecordedAt.AddTicks(-10):anchor.RecordedAt,fault=="accuracy"?11:5,fault=="same sequence"?10:11),30,10,50,3600,1000);
+        Assert.True(meter.Invalidated);Assert.Equal((0L,1),(meter.DistanceMillimeters,meter.Samples));
+    }
 }

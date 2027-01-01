@@ -28,6 +28,8 @@ public sealed class CashSettlementDraft
     public CashSettlementDraft(Guid captain,Guid policy,long policyVersion,DateTimeOffset from,DateTimeOffset to,
         DateTimeOffset now,long gross,long commission,int count,long discount=0,long bonus=0)
     {
+        // The times as PostgreSQL keeps them: a period shorter than it can tell apart is empty once stored.
+        from=Stored(from);to=Stored(to);now=Stored(now);
         if(captain==Guid.Empty||policy==Guid.Empty||policyVersion<1||from>=to||to>now||
             to-from>TimeSpan.FromDays(31)||gross<=0||commission<0||commission>gross||discount<0||discount>gross||bonus<0||count is <1 or >10000)
             throw new ArgumentException("Explicit closed cash settlement period and valid totals required.");
@@ -40,6 +42,7 @@ public sealed class CashSettlementDraft
         PeriodFrom=from;PeriodTo=to;CreatedAt=now;GrossMinor=gross;CommissionMinor=commission;
         NetMinor=gross-commission;DiscountMinor=discount;BonusMinor=bonus;TripCount=count;
     }
+    internal static DateTimeOffset Stored(DateTimeOffset at)=>new(at.UtcTicks-at.UtcTicks%10,TimeSpan.Zero);
 }
 
 public sealed class CashSettlementLine
@@ -56,6 +59,7 @@ public sealed class CashSettlementLine
     public CashSettlementLine(CashSettlementDraft draft,Guid trip,Guid captain,long gross,long commission,DateTimeOffset at,long discount=0)
     {
         ArgumentNullException.ThrowIfNull(draft);
+        at=CashSettlementDraft.Stored(at);
         if(trip==Guid.Empty||captain!=draft.CaptainId||gross<=0||commission<0||commission>gross||discount<0||discount>gross||
             at<draft.PeriodFrom||at>=draft.PeriodTo)
             throw new ArgumentException("Settlement line must belong to the closed cash period.");

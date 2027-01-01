@@ -122,4 +122,22 @@ public sealed class SupportTicketTests
         Assert.Throws<InvalidOperationException>(() => ticket.Update(_staff, true, TicketStatus.Open,
             null, null, Now, 3));
     }
+
+    [Fact]
+    public void NothingIsDatedBeforeTheLastChangeOfTheTicket()
+    {
+        var ticket = NewTicket();
+        ticket.Assign(_staff, true, _staff, 1, Now.AddMinutes(10));
+        var early = Now.AddMinutes(10).AddTicks(-10);
+        Assert.Throws<ArgumentException>(() => ticket.Close(_staff, true, "done", 2, early));
+        Assert.Throws<ArgumentException>(() => ticket.AddMessage(_owner, false, "late", early, 2));
+        Assert.Throws<ArgumentException>(() => ticket.Assign(_staff, true, Guid.NewGuid(), 2, early));
+        Assert.Throws<ArgumentException>(() => ticket.Update(_staff, true, TicketStatus.Open, null, null, early, 2));
+        Assert.Equal((2, TicketStatus.InProgress, null, 1), (ticket.Version, ticket.Status, ticket.ClosedAt, ticket.Messages.Count));
+        // The same moment is in order, also when the stored time has lost its last digit.
+        ticket.Update(_staff, true, TicketStatus.Open, null, null, Now.AddMinutes(10).AddTicks(7), 2);
+        Assert.Equal(Now.AddMinutes(10), ticket.ChangedAt);
+        ticket.Close(_staff, true, "done", 3, Now.AddMinutes(10));
+        Assert.Equal((Now.AddMinutes(10), Now.AddMinutes(10)), (ticket.ClosedAt!.Value, ticket.ChangedAt));
+    }
 }

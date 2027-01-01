@@ -17,7 +17,7 @@ public static class ReportingConfiguration
             t.HasCheckConstraint("ck_report_export_format", "format IN ('csv','pdf')");
             t.HasCheckConstraint("ck_report_export_status", "status IN ('Queued','Running','Ready','Failed')");
             t.HasCheckConstraint("ck_report_export_ready",
-                "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL)");
+                "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL AND ready_at IS NOT NULL AND ready_at < expires_at) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL AND ready_at IS NULL)");
             t.HasCheckConstraint("ck_report_export_deleted",
                 "artifact_deleted_at IS NULL OR (status = 'Ready' AND expires_at IS NOT NULL AND artifact_deleted_at >= expires_at)");
             t.HasCheckConstraint("ck_report_export_artifact",
