@@ -208,6 +208,27 @@
         "backend/tests/Nuqla.UnitTests/RegressionAudit20270101"
       ],
       "claimedAt": "2026-12-31T22:29:53.075Z"
+    },
+    {
+      "issue": 204,
+      "agent": "claude-01VS732D",
+      "paths": [
+        ".github/workflows/qualification.yml",
+        "backend/src/Nuqla.Infrastructure/Payments/PaymentOperationsService.cs",
+        "backend/src/Nuqla.Infrastructure/Payments/PaymentSettlement.cs",
+        "backend/src/Nuqla.Infrastructure/Profiles/AccountPrivacyService.cs",
+        "backend/src/Nuqla.Infrastructure/Wallets/WalletBook.cs",
+        "backend/tests/Nuqla.IntegrationTests/Payments/DeletedAccountMoneyTests.cs",
+        "backend/tests/Nuqla.IntegrationTests/Payments/ErasureRaceTests.cs",
+        "backend/tests/Nuqla.IntegrationTests/Qualification",
+        "backend/tests/Nuqla.IntegrationTests/Regression",
+        "docs/KEYS.ar.md",
+        "docs/architecture/module-activation-matrix.md",
+        "docs/quality/qualification-20270101.md",
+        "packages/nuqla_app/lib/src/profiles/presentation/privacy_screens.dart",
+        "packages/nuqla_app/lib/src/staff/audit_log_controller.dart"
+      ],
+      "claimedAt": "2027-01-01T03:36:41.307Z"
     }
   ]
 }
