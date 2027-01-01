@@ -3,6 +3,8 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Payments;
+using Nuqla.Application.Support;
+using Nuqla.Domain.Identity;
 using Nuqla.Domain.Payments;
 using Nuqla.Domain.Support;
 using Nuqla.Domain.Trips;
@@ -154,7 +156,10 @@ public sealed class PaymentSettlement(NuqlaDbContext db, IUnitOfWork work, IPaym
     public async Task NotifyAsync(Guid person, string title, string body, string englishTitle, string englishBody, CancellationToken ct)
     {
         var store = new SupportNoticeStore(db);
-        if (await store.GetActivePreferencesAsync(person, ct) is { } p)
+        // Someone who asked for deletion reads on their return why there is money in the wallet. They have no device left to push to.
+        var p = await store.GetActivePreferencesAsync(person, ct) ?? await db.Set<UserAccount>().AsNoTracking()
+            .Where(a => a.Id == person && a.Status == "pendingDeletion" && !a.Phone.StartsWith(UserAccount.ErasedPhone)).Select(a => new SupportNoticePreferences(a.Language, false)).SingleOrDefaultAsync(ct);
+        if (p is not null)
             store.Stage(new RecipientNotice(person, p.Language == "en" ? englishTitle : title, p.Language == "en" ? englishBody : body, "payment", clock.GetUtcNow()), p.PushEnabled);
     }
 }

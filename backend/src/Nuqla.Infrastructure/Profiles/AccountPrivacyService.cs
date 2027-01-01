@@ -9,6 +9,7 @@ using Nuqla.Application.Profiles;
 using Nuqla.Application.Support;
 using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
+using Nuqla.Domain.Authorization;
 using Nuqla.Domain.CaptainOnboarding;
 using Nuqla.Domain.Finance;
 using Nuqla.Domain.Fleet;
@@ -105,7 +106,7 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         }, ct);
     }
 
-    /// <summary>Erases the accounts whose waiting time has ended. Trips and receipts stay
+    /// <summary>Erases the accounts whose waiting time has ended and whom nobody owes anything. Trips and receipts stay
     /// for the accounts of the company and the captain, without a name or a number.</summary>
     public async Task<int> EraseDueAsync(CancellationToken ct)
     {
@@ -134,9 +135,22 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         // Sign-in holds the same lock, so a last-minute return is never half erased.
         await using var tx = await work.BeginAsync("otp-phone:" + phone, ct);
         await LockAsync("account:" + id, ct);
+        // Held until the end: whatever promises this person money reads the row in share mode first (WalletBook.HasOwnerAsync).
+        await db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM identity.accounts WHERE "Id" = {id} FOR NO KEY UPDATE""", ct);
         var deletion = await db.Set<AccountDeletion>().SingleOrDefaultAsync(d => d.ActorId == id && d.ErasedAt == null, ct);
         var account = await db.Set<UserAccount>().SingleAsync(a => a.Id == id, ct);
         if (deletion is null || account.Status != "pendingDeletion" || account.Phone != phone) return false;
+        // Money may have arrived while they waited. Nothing is erased until they come back and take it.
+        if (await BlockedByAsync(id, account.Role, ct) is { } blocked)
+        {
+            logger?.LogInformation("Account erasure waits: money or a trip is still open");
+            var action = account.Role + ".deletion_wait";
+            // Said once for each request, so staff can call the person; the amount stays in the wallet screens.
+            if (!await db.Set<AuditEntry>().AnyAsync(e => e.Action == action && e.ResourceId == id && e.OccurredAt >= deletion.RequestedAt, ct))
+                db.Add(new AuditEntry(AuditEntry.Console, action, account.Role, id, null, blocked.Staff, clock.GetUtcNow()));
+            await tx.CommitAsync(ct);
+            return false;
+        }
         await EraseFilesAsync(id, ct);
         if (account.Role == "captain") await EraseCaptainAsync(id, ct);
         account.Erase();
@@ -232,32 +246,42 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
 
     private async Task RequireFreeAsync(AuthenticatedActor actor, CancellationToken ct)
     {
-        var captain = actor.Role == "captain";
-        var trips = db.Set<TripLifecycle>().Where(t => captain ? t.CaptainId == actor.Id : t.RiderId == actor.Id);
+        if (await BlockedByAsync(actor.Id, actor.Role, ct) is { } blocked) throw Conflict(blocked.Person);
+    }
+
+    /// <summary>What still ties this person to their account, in words for them and for staff. Asked when they
+    /// request the deletion and again before the final erasure.</summary>
+    private async Task<(string Person, string Staff)?> BlockedByAsync(Guid id, string role, CancellationToken ct)
+    {
+        var captain = role == "captain";
+        var trips = db.Set<TripLifecycle>().Where(t => captain ? t.CaptainId == id : t.RiderId == id);
         if (await trips.AnyAsync(t => t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned ||
             t.Status == TripLifecycleStatus.Arriving || t.Status == TripLifecycleStatus.Arrived || t.Status == TripLifecycleStatus.InProgress, ct))
-            throw Conflict(captain ? "لديك رحلة جارية. أنهها قبل حذف الحساب" : "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب");
-        var wallet = await new Wallets.WalletBook(db, clock).BalanceAsync(actor.Id, ct);
+            return (captain ? "لديك رحلة جارية. أنهها قبل حذف الحساب" : "لديك رحلة أو طلب جارٍ. أنهه أو ألغه قبل حذف الحساب", "له رحلة جارية");
+        var wallet = await new Wallets.WalletBook(db, clock).BalanceAsync(id, ct);
         // Each bucket is checked on its own: their sum can exceed a long and wrap below zero.
-        if (wallet.Available != 0 || wallet.Held != 0) throw Conflict(captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب");
+        if (wallet.Available != 0 || wallet.Held != 0)
+            return (captain ? "في محفظتك رصيد. اسحبه قبل حذف الحساب" : "في محفظتك رصيد. استخدمه أو حوّله قبل حذف الحساب", "في محفظته رصيد لم يستلمه");
         if (!captain)
         {
-            if (await db.Set<TopUp>().AnyAsync(t => t.RiderId == actor.Id && t.Status == TopUpStatus.Pending, ct) ||
-                await db.Set<PaymentOperation>().AnyAsync(p => p.RiderId == actor.Id && p.Status == PaymentStatus.Pending, ct) ||
-                await db.Set<Domain.Payments.RefundRequest>().AnyAsync(r => r.RiderId == actor.Id && (r.Status == RefundStatus.Pending || r.Status == RefundStatus.Approved), ct))
-                throw Conflict("لديك عملية شحن أو دفع أو استرداد لم تنتهِ. انتظر نتيجتها قبل حذف الحساب");
-            return;
+            if (await db.Set<TopUp>().AnyAsync(t => t.RiderId == id && t.Status == TopUpStatus.Pending, ct) ||
+                await db.Set<PaymentOperation>().AnyAsync(p => p.RiderId == id && p.Status == PaymentStatus.Pending, ct) ||
+                await db.Set<Domain.Payments.RefundRequest>().AnyAsync(r => r.RiderId == id && (r.Status == RefundStatus.Pending || r.Status == RefundStatus.Approved), ct))
+                return ("لديك عملية شحن أو دفع أو استرداد لم تنتهِ. انتظر نتيجتها قبل حذف الحساب", "له عملية شحن أو دفع أو استرداد لم تنتهِ");
+            return null;
         }
         if (await db.Set<PaymentOperation>().AnyAsync(p => p.Status == PaymentStatus.Pending && p.Kind != PaymentKind.Refund && trips.Any(t => t.Id == p.TripId), ct))
-            throw Conflict("لديك دفعة إلكترونية في الطريق إلى محفظتك. انتظر نتيجتها قبل حذف الحساب");
+            return ("لديك دفعة إلكترونية في الطريق إلى محفظتك. انتظر نتيجتها قبل حذف الحساب", "له دفعة إلكترونية لم تصل بعد");
         // An electronically paid trip owes nothing: its commission was taken before the captain was credited.
         var completed = trips.Where(t => t.Status == TripLifecycleStatus.Completed && !db.Set<PaymentOperation>()
             .Any(p => p.TripId == t.Id && p.Kind == PaymentKind.Fare && p.Status == PaymentStatus.Succeeded));
-        if (await completed.AnyAsync(t => t.CashConfirmedAt == null, ct)) throw Conflict("لديك رحلة لم تؤكد استلام أجرتها. أكدها قبل حذف الحساب");
+        if (await completed.AnyAsync(t => t.CashConfirmedAt == null, ct))
+            return ("لديك رحلة لم تؤكد استلام أجرتها. أكدها قبل حذف الحساب", "له رحلة لم يؤكد استلام أجرتها");
         // Afterwards nobody could be reached about the money.
         if (await completed.AnyAsync(t => !db.Set<CashSettlementLine>().Any(l => l.TripId == t.Id &&
             db.Set<CashRemittance>().Any(r => r.SettlementId == l.SettlementId)), ct))
-            throw Conflict("لديك عمولات لم تُسوَّ بعد. تصدر التسوية بعد انتهاء الأسبوع، ويمكنك حذف الحساب بعد تسجيل سدادها");
+            return ("لديك عمولات لم تُسوَّ بعد. تصدر التسوية بعد انتهاء الأسبوع، ويمكنك حذف الحساب بعد تسجيل سدادها", "عليه عمولات لم تُسوَّ بعد");
+        return null;
     }
 
     private static AppFault Conflict(string detail) => new(409, "state_conflict", detail);

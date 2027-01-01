@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
+using Nuqla.Domain.Identity;
 using Nuqla.Domain.Wallets;
 using Nuqla.Infrastructure.Persistence;
 
@@ -23,6 +24,19 @@ public sealed class WalletBook(NuqlaDbContext db, TimeProvider clock)
         return (await Bucket(WalletBucket.Available), await Bucket(WalletBucket.Held));
     }
 
+    /// <summary>Whether somebody can still come for this wallet's money. A person who asked for deletion signs in to
+    /// withdraw it, and their final erasure waits while they are owed anything; an erased account is nobody's. The row
+    /// stays shared until the caller's transaction ends, so the erasure sees what is being promised here.</summary>
+    public async Task<bool> HasOwnerAsync(Guid owner, CancellationToken ct)
+    {
+        // Only a request that is already waiting leads to an erasure, so nobody else's row needs the lock.
+        if ((await db.Database.SqlQuery<string>($"""SELECT "Status" AS "Value" FROM identity.accounts WHERE "Id" = {owner}""").ToListAsync(ct)).SingleOrDefault() != "pendingDeletion") return true;
+        // The erasure holds the row while it deletes files over the network: every payment would wait for it here.
+        var phone = (await db.Database.SqlQuery<string>($"""SELECT "Phone" AS "Value" FROM identity.accounts WHERE "Id" = {owner} FOR SHARE SKIP LOCKED""").ToListAsync(ct)).SingleOrDefault()
+            ?? throw new AppFault(409, "state_conflict", "حساب المستلم يتغير الآن. أعد المحاولة بعد قليل");
+        return !phone.StartsWith(UserAccount.ErasedPhone, StringComparison.Ordinal);
+    }
+
     /// <summary>Saved at once, so the next posting of this transaction sees the new balance.</summary>
     public async Task PostAsync(WalletPostingKind kind, Guid reference, Guid owner, long amount, CancellationToken ct, Guid? recipient = null)
     {
@@ -32,6 +46,7 @@ public sealed class WalletBook(NuqlaDbContext db, TimeProvider clock)
         var posting = WalletPosting.Create(kind, reference, Guid.NewGuid(), owner, recipient, amount, clock.GetUtcNow());
         if (posting.ToOwnerId is { } receiver)
         {
+            if (!await HasOwnerAsync(receiver, ct)) throw new AppFault(409, "state_conflict", "حُذف الحساب المستلم نهائيًا، فلا محفظة له تستقبل المبلغ");
             var (available, held) = await BalanceAsync(receiver, ct);
             // The sender learns only that the amount does not fit, never the other wallet's balance.
             if ((posting.ToBucket == WalletBucket.Held ? held : available) > long.MaxValue - amount)
