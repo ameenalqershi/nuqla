@@ -176,9 +176,9 @@ internal sealed class OperationHost : IAsyncDisposable
     }
 
     public async Task<(int Status, string Text)> Send(OperationSpec op, string actor, string? body = null,
-        string? query = null, string? omitHeader = null, string? badHeader = null, string? key = null, Guid? resource = null, bool pair = false)
+        string? query = null, string? omitHeader = null, string? badHeader = null, string? key = null, Guid? resource = null, bool pair = false, string? path = null)
     {
-        var path = op.Url(resource ?? MissingId) + (query ?? "");
+        path ??= op.Url(resource ?? MissingId) + (query ?? "");
         using var request = new HttpRequestMessage(new HttpMethod(op.Method), path);
         if (actor != "anon") request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens[actor]);
         // Include valid header envelopes unless deliberately testing one of them.

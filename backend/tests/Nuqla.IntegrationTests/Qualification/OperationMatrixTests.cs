@@ -231,6 +231,21 @@ public sealed class OperationMatrixTests
     }
 
     [PostgresFact]
+    public async Task Every_path_identifier_that_is_not_one_is_refused_by_the_contract()
+    {
+        await using var host = await OperationHost.StartAsync(); var e = new Evidence();
+        var snapshot = await host.SnapshotAsync();
+        foreach (var op in OperationSpec.All.Where(o => Served(host, o) && o.Route.Contains('{')))
+        {
+            var r = await host.Send(op, op.AllowedActor, op.Body ? op.BodySample : null, path: System.Text.RegularExpressions.Regex.Replace(op.Route, @"\{[^}]+\}", "not-an-id"));
+            var problem = r.Status is 400 or 404 ? ResponseProblem(r.Status, r.Text) : "a malformed identifier should answer 400 or 404";
+            e.Record(op, "malformed-id", op.AllowedActor, r.Status, problem.Length == 0 ? "passed" : r.Status == 429 ? "inconclusive" : "failed", problem);
+            snapshot = await CheckState(host, op, e, "malformed-id", snapshot);
+        }
+        e.Finish();
+    }
+
+    [PostgresFact]
     public async Task Every_required_command_header_is_probed_for_absence_and_invalid_value()
     {
         await using var host = await OperationHost.StartAsync(); var e = new Evidence();

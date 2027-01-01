@@ -236,7 +236,9 @@ public sealed class PairedRequestEvidence : IHostingStartup
                     {
                         var key = op.Id + ":" + t.Probe.Name;
                         if (control) HasSuccessfulControl.TryAdd(key, 0);
-                        var (outcome, basis) = Classify(t.Probe.Name, t.Status, t.Text, original, originalText);
+                        // A host that serves only some modules has no such route for anybody, whatever the session.
+                        var (outcome, basis) = original == 404 && t.Status == 404 && context.GetEndpoint() is null ? ("not-reached", "route not served by this host")
+                            : Classify(t.Probe.Name, t.Status, t.Text, original, originalText);
                         return new Result(op.Id, op.Area, t.Probe.Name, t.Status, original, outcome, basis);
                     }).ToArray();
                     lock (Gate) File.AppendAllLines(file, results.Select(x => JsonSerializer.Serialize(x)));
