@@ -2652,7 +2652,7 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_report_export_owner", "owner_id <> '00000000-0000-0000-0000-000000000000'");
 
-                            t.HasCheckConstraint("ck_report_export_ready", "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL)");
+                            t.HasCheckConstraint("ck_report_export_ready", "(status = 'Ready' AND expires_at IS NOT NULL AND artifact_key IS NOT NULL AND ready_at IS NOT NULL AND ready_at < expires_at) OR (status <> 'Ready' AND expires_at IS NULL AND artifact_key IS NULL AND ready_at IS NULL)");
 
                             t.HasCheckConstraint("ck_report_export_status", "status IN ('Queued','Running','Ready','Failed')");
                         });
@@ -3055,6 +3055,9 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3103,6 +3106,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.ToTable("tickets", "support", t =>
                         {
+                            t.HasCheckConstraint("ck_ticket_changed", "\"ChangedAt\" >= \"CreatedAt\" AND (\"ClosedAt\" IS NULL OR \"ClosedAt\" <= \"ChangedAt\")");
+
                             t.HasCheckConstraint("ck_ticket_closed", "(\"Status\" = 'Closed') = (\"ClosedAt\" IS NOT NULL AND \"ClosureReason\" IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_ticket_role", "\"RequesterRole\" IN ('Rider','Captain')");

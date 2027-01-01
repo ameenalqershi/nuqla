@@ -18,6 +18,7 @@ public static class SupportConfiguration
             t.HasCheckConstraint("ck_ticket_version", "\"Version\" >= 1");
             t.HasCheckConstraint("ck_ticket_status", "\"Status\" IN ('Open','InProgress','Closed')");
             t.HasCheckConstraint("ck_ticket_closed", "(\"Status\" = 'Closed') = (\"ClosedAt\" IS NOT NULL AND \"ClosureReason\" IS NOT NULL)");
+            t.HasCheckConstraint("ck_ticket_changed", "\"ChangedAt\" >= \"CreatedAt\" AND (\"ClosedAt\" IS NULL OR \"ClosedAt\" <= \"ChangedAt\")");
             t.HasCheckConstraint("ck_ticket_role", "\"RequesterRole\" IN ('Rider','Captain')");
         });
         tickets.HasKey(x => x.Id);

@@ -35,4 +35,18 @@ public sealed class SettlementBoundaryTests
         Assert.Throws<ArgumentException>(() => Line(draft, gross, commission, discount));
         Assert.Equal(1000, Line(draft, 1000, 100, 50).GrossMinor);
     }
+
+    /// <summary>PostgreSQL keeps microseconds, so a period inside one of them is empty once it is stored (#202).</summary>
+    [Fact]
+    public void A_period_that_is_empty_once_stored_is_no_period()
+    {
+        CashSettlementDraft Of(DateTimeOffset from, DateTimeOffset to) => new(Captain, Guid.NewGuid(), 1, from, to, To, 1000, 100, 1);
+        Assert.Throws<ArgumentException>(() => Of(To.AddTicks(-9), To.AddTicks(-1)));
+        Assert.Throws<ArgumentException>(() => Of(To.AddTicks(-10), To.AddTicks(-1)));
+        var shortest = Of(To.AddTicks(-11), To.AddTicks(-1));
+        Assert.Equal((To.AddTicks(-20), To.AddTicks(-10)), (shortest.PeriodFrom, shortest.PeriodTo));
+        // A line is compared as it will be stored too: inside the first microsecond, not in the one that ends the period.
+        Assert.Equal(To.AddTicks(-20), new CashSettlementLine(shortest, Guid.NewGuid(), Captain, 1000, 100, To.AddTicks(-11)).ConfirmedAt);
+        Assert.Throws<ArgumentException>(() => new CashSettlementLine(shortest, Guid.NewGuid(), Captain, 1000, 100, To.AddTicks(-10)));
+    }
 }

@@ -6,7 +6,7 @@ using Nuqla.Infrastructure.Persistence;
 namespace Nuqla.Infrastructure.Wallets;
 
 /// <summary>Writes postings inside the caller's transaction. A balance is always the sum of the journal,
-/// and the database itself refuses an overdraft or a changed posting.</summary>
+/// and the database itself refuses an overdraft, a balance it cannot hold or a changed posting.</summary>
 public sealed class WalletBook(NuqlaDbContext db, TimeProvider clock)
 {
     public async Task LockAsync(CancellationToken ct)
@@ -29,7 +29,15 @@ public sealed class WalletBook(NuqlaDbContext db, TimeProvider clock)
         await LockAsync(ct);
         if (kind is WalletPostingKind.Transfer or WalletPostingKind.Hold or WalletPostingKind.Payment && (await BalanceAsync(owner, ct)).Available < amount)
             throw new AppFault(409, "insufficient_balance", "رصيد محفظتك لا يكفي لهذه العملية");
-        db.Add(WalletPosting.Create(kind, reference, Guid.NewGuid(), owner, recipient, amount, clock.GetUtcNow()));
+        var posting = WalletPosting.Create(kind, reference, Guid.NewGuid(), owner, recipient, amount, clock.GetUtcNow());
+        if (posting.ToOwnerId is { } receiver)
+        {
+            var (available, held) = await BalanceAsync(receiver, ct);
+            // The sender learns only that the amount does not fit, never the other wallet's balance.
+            if ((posting.ToBucket == WalletBucket.Held ? held : available) > long.MaxValue - amount)
+                throw new AppFault(409, "state_conflict", "لا تتسع المحفظة المستلمة لهذا المبلغ. جرّب مبلغًا أقل أو تواصل مع الدعم");
+        }
+        db.Add(posting);
         await db.SaveChangesAsync(ct);
     }
 }

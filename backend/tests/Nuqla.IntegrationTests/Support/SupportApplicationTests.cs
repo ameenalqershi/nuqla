@@ -8,7 +8,7 @@ namespace Nuqla.IntegrationTests.Support;
 
 // Application/contract boundary tests using isolated port doubles.
 // Database transaction, replay and HTTP behavior need separate real integration tests.
-public sealed class SupportApplicationTests
+public sealed partial class SupportApplicationTests
 {
     private readonly Ports _ports = new();
     private readonly Guid _owner = Guid.NewGuid();
@@ -139,9 +139,9 @@ public sealed class SupportApplicationTests
         Assert.Empty(_ports.PushRequests);
     }
 
-    private sealed class FixedClock : TimeProvider
+    private sealed class FixedClock(DateTimeOffset? at = null) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow() => at ?? Now;
     }
 
     [Fact]

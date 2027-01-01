@@ -92,15 +92,16 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
         {
             var ticket = await AuthorizedTicket(actor, id, "addTicketMessage", false, ct, forUpdate: true);
             var verified = await AuthorizeAttachments(actor, request.AttachmentIds, ct);
+            var now = After(ticket);
             Mutate(() =>
             {
                 ticket.AddMessage(actor.Id, actor.Role == "control", request.Body,
-                    clock.GetUtcNow(), ticket.Version, verified.Select(x => x.Id));
+                    now, ticket.Version, verified.Select(x => x.Id));
                 return true;
             });
             await policy.LinkAttachmentsAsync(actor, ticket.Id, verified.Select(a => a.Id).ToArray(), ct);
             if (actor.Role == "control")
-                await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, clock.GetUtcNow(), ct);
+                await notices.StageAsync(ticket, SupportNoticeKind.StaffReply, now, ct);
             return MapMessage(ticket.Messages[^1], verified);
         }, ct);
     }
@@ -117,12 +118,13 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             if (ticket.Version != version) throw AppFault.Version();
             var reason = string.IsNullOrWhiteSpace(request.Notes) ? request.ReasonCode :
                 request.ReasonCode + ": " + request.Notes;
+            var now = After(ticket);
             Mutate(() =>
             {
-                ticket.Close(actor.Id, true, reason, version, clock.GetUtcNow());
+                ticket.Close(actor.Id, true, reason, version, now);
                 return true;
             });
-            await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, clock.GetUtcNow(), ct);
+            await notices.StageAsync(ticket, SupportNoticeKind.TicketClosed, now, ct);
             return await MapAsync(actor, ticket, "closeTicket", ct);
         }, ct);
     }
@@ -152,7 +154,7 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             throw AppFault.Forbidden();
         var verified = await AuthorizeAttachments(actor, request.AttachmentIds, ct);
         var previous = await MapAsync(actor, ticket, "updateTicket", ct);
-        var now = clock.GetUtcNow();
+        var now = After(ticket);
         Mutate(() => { ticket.Update(actor.Id, true, status, target, request.Message, now, version,
             verified.Select(a => a.Id)); return true; });
         await policy.LinkAttachmentsAsync(actor, id, verified.Select(a => a.Id).ToArray(), ct);
@@ -234,6 +236,13 @@ public sealed class SupportTicketService(ISupportRepository repository, ISupport
             _ => throw new InvalidOperationException("Unknown ticket state")
         }, t.Category, messages, t.Version, "T-" + t.Id.ToString("N")[..8].ToUpperInvariant(), t.CreatedAt, t.AssignedStaffId, t.TripId,
             t.Category == SupportTicket.SafetyCategory ? "urgent" : "normal");
+
+    /// <summary>A server whose clock is behind the one that wrote the last change dates this change at that one, never before it.</summary>
+    private DateTimeOffset After(SupportTicket ticket)
+    {
+        var now = clock.GetUtcNow();
+        return now < ticket.ChangedAt ? ticket.ChangedAt : now;
+    }
 
     private static T Mutate<T>(Func<T> execute)
     {

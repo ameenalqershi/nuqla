@@ -33,6 +33,7 @@ public sealed class SupportTicket
         Category = RequireText(category, 100);
         TripId = tripId;
         CreatedAt = now.ToUniversalTime();
+        ChangedAt = Stored(now);
         _messages.Add(CreateMessage(requesterId, message, now, attachmentIds));
     }
 
@@ -43,6 +44,8 @@ public sealed class SupportTicket
     public string Category { get; private set; } = null!;
     public Guid? TripId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    /// <summary>When the ticket last changed: a message, an assignment or its closing. Nothing after it may be dated before it.</summary>
+    public DateTimeOffset ChangedAt { get; private set; }
     public TicketStatus Status { get; private set; } = TicketStatus.Open;
     public Guid? AssignedStaffId { get; private set; }
     public DateTimeOffset? ClosedAt { get; private set; }
@@ -63,7 +66,7 @@ public sealed class SupportTicket
         EnsureMutable(expectedVersion, now);
         var message = CreateMessage(actorId, body, now, attachmentIds);
         _messages.Add(message);
-        Version++;
+        Changed(now);
     }
 
     public void Assign(Guid staffActorId, bool authorizedControlScope, Guid assignedStaffId,
@@ -75,7 +78,7 @@ public sealed class SupportTicket
         if (AssignedStaffId == assignedStaffId && Status == TicketStatus.InProgress) return;
         AssignedStaffId = assignedStaffId;
         Status = TicketStatus.InProgress;
-        Version++;
+        Changed(now);
     }
 
     public void Close(Guid staffActorId, bool authorizedControlScope, string reason,
@@ -87,7 +90,7 @@ public sealed class SupportTicket
         ClosureReason = validatedReason;
         ClosedAt = now.ToUniversalTime();
         Status = TicketStatus.Closed;
-        Version++;
+        Changed(now);
     }
 
     /// <summary>One versioned administrative change. Authority for the transition,
@@ -118,7 +121,7 @@ public sealed class SupportTicket
             ClosedAt = now.ToUniversalTime();
             ClosureReason = reason;
         }
-        Version++;
+        Changed(now);
     }
 
     private void EnsureControl(Guid actorId, bool authorizedControlScope)
@@ -131,8 +134,17 @@ public sealed class SupportTicket
     {
         if (Version != expectedVersion) throw new InvalidOperationException("version_conflict");
         if (Status == TicketStatus.Closed) throw new InvalidOperationException("state_conflict");
-        if (now < _messages[^1].CreatedAt) throw new ArgumentException("Timestamp precedes last message.");
+        if (Stored(now) < ChangedAt) throw new ArgumentException("Timestamp precedes the last change.");
     }
+
+    private void Changed(DateTimeOffset now)
+    {
+        ChangedAt = Stored(now);
+        Version++;
+    }
+
+    // PostgreSQL keeps microseconds; the same time must still compare as the same after a reload.
+    private static DateTimeOffset Stored(DateTimeOffset at) => new(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero);
 
     private static TicketMessage CreateMessage(Guid actorId, string body, DateTimeOffset now,
         IEnumerable<Guid>? attachmentIds)

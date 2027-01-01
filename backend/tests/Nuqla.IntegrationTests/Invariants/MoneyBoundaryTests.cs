@@ -2,6 +2,9 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Payments;
+using Nuqla.Domain.Wallets;
+using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Wallets;
 using Nuqla.IntegrationTests.Coverage;
 
 namespace Nuqla.IntegrationTests.Invariants;
@@ -88,5 +91,28 @@ public sealed class MoneyBoundaryTests
         // Without a period, what was just written down is in the month so far.
         await w.Post<Expense>(w.Captain, "expenses", new ExpenseInput(Yer(5), "fuel", w.Clock.Now));
         Assert.Equal(1500, (await w.Get<ExpenseSummary>(w.Captain, "expenses/summary")).TotalExpenses.MinorUnits);
+    });
+
+    /// <summary>A wallet holds at most what an amount can say; what does not fit is a plain answer and nothing moves (#202).</summary>
+    [PostgresFact]
+    public Task ATransferThatDoesNotFitTheOtherWalletIsAClearConflictAndChangesNothing() => A3World.Run(async w =>
+    {
+        await w.Fund(5000);
+        await using (var fill = w.Db())
+        {
+            await using var tx = await new EfUnitOfWork(fill).BeginAsync(WalletLedgerService.LockKey, default);
+            await new WalletBook(fill, w.Clock).PostAsync(WalletPostingKind.Funding, Guid.NewGuid(), w.Friend.Id, long.MaxValue - 50_000, default);
+            await tx.CommitAsync(default);
+        }
+        var fits = await w.Post<TransferQuote>(w.Rider, "wallet/transfer-quotes", new TransferQuoteRequest(w.Friend.Phone, Yer(500)));
+        var over = await w.Post<TransferQuote>(w.Rider, "wallet/transfer-quotes", new TransferQuoteRequest(w.Friend.Phone, Yer(100)));
+        await w.Post<TransferReceipt>(w.Rider, "wallet/transfers", new TransferRequest(fits.Id));
+        for (var i = 0; i < 2; i++)
+            await w.Refused(HttpStatusCode.Conflict, "state_conflict", w.Send(w.Rider, HttpMethod.Post, "wallet/transfers", new TransferRequest(over.Id)));
+        await using var db = w.Db();
+        Assert.Equal((450_000, long.MaxValue), ((await new WalletBook(db, w.Clock).BalanceAsync(w.Rider.Id, default)).Available,
+            (await new WalletBook(db, w.Clock).BalanceAsync(w.Friend.Id, default)).Available));
+        Assert.Null((await db.Set<WalletTransfer>().SingleAsync(t => t.Id == over.Id)).CompletedAt);
+        Assert.Equal(1, await db.Set<WalletPosting>().CountAsync(p => p.Kind == WalletPostingKind.Transfer));
     });
 }
