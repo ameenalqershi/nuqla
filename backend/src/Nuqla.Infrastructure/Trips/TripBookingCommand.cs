@@ -47,7 +47,7 @@ public sealed class TripBookingCommand(NuqlaDbContext db,TimeProvider clock,
                 r=>r.ActorId==actor.Id && r.OperationId==Operation && r.Key==key,ct);
             if(record is null)return null;
             if(record.RequestHash!=hash)throw new AppFault(409,"idempotency_conflict","استُخدم مفتاح الطلب لبيانات مختلفة");
-            var response=JsonSerializer.Deserialize<Trip>(record.ResponseJson,json)
+            var response=JsonSerializer.Deserialize<Trip>(record.AnswerAt(clock.GetUtcNow()),json)
                 ??throw new InvalidOperationException("Booking replay missing response.");
             if(response.RiderId!=actor.Id || !await db.Set<TripLifecycle>().AnyAsync(t=>t.Id==response.Id && t.RiderId==actor.Id,ct))
                 throw AppFault.Missing();

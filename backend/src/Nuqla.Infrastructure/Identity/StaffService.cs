@@ -54,9 +54,10 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
     {
         var name=Name(request.Name);var email=Email(request.Email);
         if(request.Active==false||request.ResetAccess==true)throw AppFault.Invalid("بيانات الموظف الجديد غير صالحة");
+        StaffAssignment scope=null!;
         var id=await commands.ExecuteAsync(actor.Id,"createStaff",key,request,Lock,async()=>
+            scope=await ScopeAsync(actor,"id-02.createStaff",ct),async()=>
         {
-            var scope=await ScopeAsync(actor,"id-02.createStaff",ct);
             var role=await AssignableAsync(actor,scope,request,ct);
             if(await db.Set<StaffAssignment>().AnyAsync(a=>a.Email==email,ct)||await db.Set<AdminCredential>().AnyAsync(a=>a.Email==email,ct))
                 throw new AppFault(409,"state_conflict","البريد مستخدم لموظف آخر");
@@ -68,6 +69,8 @@ public sealed class StaffService(NuqlaDbContext db,TimeProvider clock,IIdempoten
             db.AddRange(account,staff,new AuditEntry(actor.Id,"staff.create","staff",account.Id,null,Describe(role,staff,account),now));
             return account.Id;
         },ct);
+        // A repeat shows the person only while they and this administrator still share a city.
+        if(scope.CityId is {} city&&!await db.Set<StaffAssignment>().AnyAsync(a=>a.ActorId==id&&a.CityId==city,ct))throw AppFault.Missing();
         return await ReadAsync(id,true,ct);
     }
 

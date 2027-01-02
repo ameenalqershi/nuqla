@@ -66,10 +66,13 @@ public sealed class PromotionCatalogService(IPromotionCatalogRepository reposito
     public Task<Promotion> CreateAsync(AuthenticatedActor actor, PromotionInput input, string key, CancellationToken ct)
     {
         RequirePermission(actor, "eng-01.createPromotion");
-        return commands.ExecuteAsync(actor.Id, "createPromotion", key, input, CatalogLock, async () =>
+        PromotionTerms terms = null!;
+        return commands.ExecuteAsync(actor.Id, "createPromotion", key, input, CatalogLock, () =>
         {
-            var terms = Parse(Guid.NewGuid(), input, creationQuota);
-            await EnsureCityHeld(actor, terms.CityId, ct);
+            terms = Parse(Guid.NewGuid(), input, creationQuota);
+            return EnsureCityHeld(actor, terms.CityId, ct);
+        }, async () =>
+        {
             await EnsureCodeUnique(terms.Code, null, ct);
             var promotion = new VersionedPromotion(terms);
             repository.Add(promotion);

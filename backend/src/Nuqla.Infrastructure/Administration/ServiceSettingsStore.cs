@@ -50,7 +50,7 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
         if (!OperatingValues.Follows(key, current, value)) throw AppFault.Invalid("لا تُحذف مدينة مستخدمة. أوقفها بدلًا من ذلك");
         var id = Id(key);
         var waiting = await db.Set<ChangeProposal>().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id, ct);
-        var open = waiting is not null && waiting.ExpiresAt > now && waiting.ResourceVersion == at;
+        var open = waiting is not null && waiting.CreatedAt <= now && waiting.ExpiresAt > now && waiting.ResourceVersion == at;
         if (input.Approve == true)
         {
             // The approver confirms exactly what they were shown, never a newer proposal.
@@ -68,7 +68,8 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
         else if (ServiceSettings.NeedsSecondPerson(key))
         {
             if (waiting is null) db.Add(waiting = new ChangeProposal(Kind, id));
-            waiting.Propose(actor.Id, at, Digest(key, value), value.Length == 0 ? "-" : value, now, now + Lifetime);
+            var made = waiting.NotBefore(now);
+            waiting.Propose(actor.Id, at, Digest(key, value), value.Length == 0 ? "-" : value, made, made + Lifetime);
             db.Add(new AuditEntry(actor.Id, "setting.propose", key, id, Text(current), Text(value), now));
         }
         else Apply("setting.update");
@@ -95,7 +96,7 @@ public sealed class ServiceSettingsService(NuqlaDbContext db, ConfiguredSettings
     {
         var (value, version) = await CurrentAsync(key, ct);
         var id = Id(key); var now = clock.GetUtcNow();
-        var waiting = await db.Set<ChangeProposal>().AsNoTracking().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id && p.ExpiresAt > now && p.ResourceVersion == version, ct);
+        var waiting = await db.Set<ChangeProposal>().AsNoTracking().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id && p.CreatedAt <= now && p.ExpiresAt > now && p.ResourceVersion == version, ct);
         if (waiting is null) return new(Key: key, Value: value, Version: version);
         var name = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == waiting.RequesterId).Select(a => a.FullName).SingleOrDefaultAsync(ct);
         return new(Key: key, Value: value, Version: version, PendingValue: waiting.Payload == "-" ? "" : waiting.Payload,

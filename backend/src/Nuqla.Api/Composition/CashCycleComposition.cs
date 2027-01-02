@@ -233,8 +233,10 @@ public sealed record CashCycleComposition(bool Trips,bool Finance)
             services.AddSingleton(report);
             services.AddScoped<Nuqla.Infrastructure.Trips.TripNoShowService>();
         }
+        services.AddScoped<IdempotencyRetention>();
         if(Required<bool>(c,"EnableWorkers"))
         {
+            services.AddHostedService<IdempotencyRetentionWorker>();
             services.AddVerifiedDispatchWorker(new DispatchCyclePolicy(Seconds(c,"DispatchIntervalSeconds"),
                 Seconds(c,"DispatchTickBudgetSeconds"),Required<int>(c,"DispatchMaximumSteps")));
             var interval=Seconds(c,"FleetMaintenanceIntervalSeconds");

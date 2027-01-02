@@ -6,6 +6,8 @@ namespace Nuqla.Infrastructure.Safety;
 
 public static class TripShareGrantMapping
 {
+    public const string Sequence = "Sequence";
+
     public static void Configure(EntityTypeBuilder<TripShareGrant> b, string schema = "safety")
     {
         b.ToTable("trip_share_grants", schema, t =>
@@ -21,6 +23,8 @@ public static class TripShareGrantMapping
         b.Property(x => x.IssuerId).HasColumnName("issuer_id");
         b.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(64).IsRequired();
         b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        // The order links were made in. Links of one trip are made under its lock, so a later one is always greater.
+        b.Property<long>(Sequence).HasColumnName("sequence").UseIdentityAlwaysColumn();
         b.Property(x => x.ExpiresAt).HasColumnName("expires_at");
         b.Property(x => x.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
         b.HasIndex(x => x.TokenHash).IsUnique();

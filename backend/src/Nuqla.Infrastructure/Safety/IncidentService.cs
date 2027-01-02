@@ -168,9 +168,9 @@ public sealed class IncidentService(NuqlaDbContext db, IIdempotentCommand comman
     {
         if (id == Guid.Empty || version < 1) throw AppFault.Invalid("بيانات البلاغ غير صالحة");
         if (actor.Role != "control" || !actor.Permissions.Contains(permission, StringComparer.Ordinal)) throw AppFault.Forbidden();
-        return commands.ExecuteAsync(actor.Id, operation, key, new { id, version, input }, LockKey(id), async () =>
+        return commands.ExecuteAsync(actor.Id, operation, key, new { id, version, input }, LockKey(id),
+            () => new PostgresResourceAuthorization(db, clock).RequireAsync(actor, permission, Kind, id, ct), async () =>
         {
-            await new PostgresResourceAuthorization(db, clock).RequireAsync(actor, permission, Kind, id, ct);
             var report = await db.Set<Report>().SingleOrDefaultAsync(i => i.Id == id, ct) ?? throw AppFault.Missing();
             if (report.Version != version) throw AppFault.Version();
             if (report.Status == IncidentStatus.Resolved) throw new AppFault(409, "state_conflict", "البلاغ مغلق");

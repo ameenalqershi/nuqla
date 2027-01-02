@@ -2,12 +2,14 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Application.Common;
 using Nuqla.Application.Identity;
+using Nuqla.Application.Trips;
 using Nuqla.Contracts.V1;
 using Nuqla.Domain.Authorization;
 using Nuqla.Domain.Identity;
 using Nuqla.Domain.Trips;
 using Nuqla.Infrastructure.Authorization;
 using Nuqla.Infrastructure.Persistence;
+using Nuqla.Infrastructure.Safety;
 
 namespace Nuqla.Infrastructure.Trips;
 
@@ -26,16 +28,24 @@ public sealed class TripContactService(NuqlaDbContext db, TimeProvider clock)
         if (actor.Id == Guid.Empty || actor.SessionId == Guid.Empty) throw AppFault.Forbidden();
         key = IdempotencyKeys.Require(key);
         if (target.Party is not ("rider" or "captain")) throw AppFault.Invalid("حدد الطرف المطلوب");
+        if (actor.Role is not ("rider" or "captain" or "control") || actor.Role == target.Party ||
+            actor.Role == "control" && !actor.Permissions.Contains(Permission, StringComparer.Ordinal)) throw AppFault.Forbidden();
+        var hash = IdempotencyKeys.Hash(new { id, target.Party });
+        await using var tx = await new EfUnitOfWork(db).BeginAsync($"idempotency:{actor.Id}:{Operation}:{key}", ct);
+        // Nothing is read before every lock is held. The trip, the account, the session and the staff scope then stay
+        // as they are until the number is given, so a right taken away meanwhile gives none.
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({TripTransaction.LockKey(id)}, 0))", ct);
+        await HoldAsync(actor, id, ct);
+        await SafetyActor.RequireAsync(db, clock, actor, ct);
         var now = clock.GetUtcNow();
         var trips = db.Set<TripLifecycle>().AsNoTracking().Where(t => t.Id == id);
-        switch (actor.Role)
+        if (actor.Role == "rider") trips = trips.Where(t => t.RiderId == actor.Id);
+        else if (actor.Role == "captain") trips = trips.Where(t => t.CaptainId == actor.Id);
+        else
         {
-            case "rider" when target.Party == "captain": trips = trips.Where(t => t.RiderId == actor.Id); break;
-            case "captain" when target.Party == "rider": trips = trips.Where(t => t.CaptainId == actor.Id); break;
-            case "control" when actor.Permissions.Contains(Permission, StringComparer.Ordinal):
-                var scope = StaffScope.Resources(db, actor.Id, Permission, "trip", now);
-                trips = trips.Where(t => scope.Contains(t.Id)); break;
-            default: throw AppFault.Forbidden();
+            await SafetyActor.RequireAsync(db, clock, actor, ct, Permission);
+            var scope = StaffScope.Resources(db, actor.Id, Permission, "trip", now);
+            trips = trips.Where(t => scope.Contains(t.Id));
         }
         var trip = await trips.Select(t => new { t.RiderId, t.CaptainId, t.Status }).SingleOrDefaultAsync(ct) ?? throw AppFault.Missing();
         if (trip.Status is not (TripLifecycleStatus.Assigned or TripLifecycleStatus.Arriving or TripLifecycleStatus.Arrived or TripLifecycleStatus.InProgress))
@@ -43,14 +53,12 @@ public sealed class TripContactService(NuqlaDbContext db, TimeProvider clock)
         var person = target.Party == "rider" ? trip.RiderId : trip.CaptainId;
         var phone = await db.Set<UserAccount>().AsNoTracking().Where(a => a.Id == person && a.Role == target.Party).Select(a => a.Phone).SingleOrDefaultAsync(ct);
         if (phone is not ['+', ..]) throw AppFault.Missing();
-        var hash = IdempotencyKeys.Hash(new { id, target.Party });
-        await using var tx = await new EfUnitOfWork(db).BeginAsync($"idempotency:{actor.Id}:{Operation}:{key}", ct);
         var saved = await db.IdempotencyRecords.AsNoTracking()
             .SingleOrDefaultAsync(r => r.ActorId == actor.Id && r.OperationId == Operation && r.Key == key, ct);
         if (saved is not null)
         {
             if (saved.RequestHash != hash) throw IdempotencyKeys.Reused();
-            var opened = JsonSerializer.Deserialize<Opened>(saved.ResponseJson, ContractJson.CreateOptions())!;
+            var opened = JsonSerializer.Deserialize<Opened>(saved.AnswerAt(now), ContractJson.CreateOptions())!;
             if (opened.ExpiresAt <= now) throw new AppFault(409, "state_conflict", "انتهت مدة رقم الاتصال؛ اطلبه من جديد");
             return new("tel:" + phone, opened.ExpiresAt);
         }
@@ -62,6 +70,19 @@ public sealed class TripContactService(NuqlaDbContext db, TimeProvider clock)
             JsonSerializer.Serialize(new Opened(expires), ContractJson.CreateOptions()), at, at.AddDays(30)));
         await tx.CommitAsync(ct);
         return new("tel:" + phone, expires);
+    }
+
+    /// <summary>Keeps what the right to the number rests on, in the order every other command takes it.</summary>
+    private async Task HoldAsync(AuthenticatedActor actor, Guid trip, CancellationToken ct)
+    {
+        await db.Database.SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM identity.accounts WHERE "Id" = {actor.Id} FOR SHARE""").ToListAsync(ct);
+        await db.Database.SqlQuery<Guid>($"""SELECT "Id" AS "Value" FROM identity.sessions WHERE "Id" = {actor.SessionId} FOR SHARE""").ToListAsync(ct);
+        if (actor.Role != "control") return;
+        await db.Database.SqlQuery<Guid>($"""
+            SELECT "ResourceId" AS "Value" FROM "authorization".resource_grants
+            WHERE "ActorId" = {actor.Id} AND "Permission" = {Permission} AND "ResourceKind" = 'trip' AND "ResourceId" = {trip} FOR SHARE
+            """).ToListAsync(ct);
+        await db.Database.SqlQuery<Guid>($"""SELECT "ActorId" AS "Value" FROM "authorization".staff_assignments WHERE "ActorId" = {actor.Id} FOR SHARE""").ToListAsync(ct);
     }
 
     private sealed record Opened(DateTimeOffset ExpiresAt);

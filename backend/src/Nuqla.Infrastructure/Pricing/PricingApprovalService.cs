@@ -26,19 +26,20 @@ public sealed class PricingApprovalService(NuqlaDbContext db, IPricingRepository
     {
         if (actor.Role != "control" || !actor.Permissions.Contains(Request, StringComparer.Ordinal)) throw AppFault.Forbidden();
         if (id == Guid.Empty || version < 1) throw AppFault.Invalid("معرف التعرفة أو إصدارها غير صحيح");
-        return commands.ExecuteAsync(actor.Id, "requestPricingApproval", key, new { id, version, input }, PricingService.TariffLock, async () =>
+        return commands.ExecuteAsync(actor.Id, "requestPricingApproval", key, new { id, version, input }, PricingService.TariffLock,
+            () => new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Request, Kind, id, ct), async () =>
         {
-            await new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Request, Kind, id, ct);
             var current = await tariffs.LatestAsync(id, ct) ?? throw AppFault.Missing();
             if (current.Version != version) throw AppFault.Version();
             var now = Now();
             var (_, change) = PricingService.Revise(current, input, now);
             if (Same(change)) throw AppFault.Invalid("لم تتغير أي قيمة");
-            var expires = input.EffectiveFrom < now + Lifetime ? input.EffectiveFrom : now + Lifetime;
-            if (expires <= now) throw AppFault.Invalid("تاريخ سريان التعرفة غير صحيح");
             var proposal = await db.Set<ChangeProposal>().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id, ct);
+            var made = proposal?.NotBefore(now) ?? now;
+            var expires = input.EffectiveFrom < made + Lifetime ? input.EffectiveFrom : made + Lifetime;
+            if (expires <= made) throw AppFault.Invalid("تاريخ سريان التعرفة غير صحيح");
             if (proposal is null) db.Add(proposal = new ChangeProposal(Kind, id));
-            proposal.Propose(actor.Id, version, change.Digest, JsonSerializer.Serialize(input, ContractJson.CreateOptions()), now, expires);
+            proposal.Propose(actor.Id, version, change.Digest, JsonSerializer.Serialize(input, ContractJson.CreateOptions()), made, expires);
             db.Add(new AuditEntry(actor.Id, "tariff.propose", Kind, id, Describe(change.Before), Describe(change.After), now));
             await db.SaveChangesAsync(ct);
             return new Approval(proposal.ProposalId, "updatePricing", id, actor.Id, "pending", 1, proposal.Digest, proposal.ExpiresAt, version);
@@ -76,7 +77,7 @@ public sealed class PricingApprovalService(NuqlaDbContext db, IPricingRepository
         {
             var scope = StaffScope.Resources(db, actor.Id, Permission, Kind, now);
             pending = await db.Set<ChangeProposal>().AsNoTracking().Where(p => p.Kind == Kind && ids.Contains(p.ResourceId) &&
-                p.ExpiresAt > now && scope.Contains(p.ResourceId)).ToDictionaryAsync(p => p.ResourceId, ct);
+                p.CreatedAt <= now && p.ExpiresAt > now && scope.Contains(p.ResourceId)).ToDictionaryAsync(p => p.ResourceId, ct);
         }
         var people = pending.Values.Select(p => p.RequesterId).Distinct().ToArray();
         var names = await db.Set<UserAccount>().AsNoTracking().Where(a => people.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.FullName, ct);

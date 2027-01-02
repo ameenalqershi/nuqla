@@ -162,8 +162,17 @@ public sealed class AccountPrivacyService(NuqlaDbContext db, IIdempotentCommand 
         await db.Set<TripShareGrant>().Where(g => g.IssuerId == id).ExecuteDeleteAsync(ct);
         await db.Set<AccountChallenge>().Where(c => c.ActorId == id).ExecuteDeleteAsync(ct);
         await db.Set<LoginChallenge>().Where(c => c.Phone == phone && c.Role == account.Role).ExecuteDeleteAsync(ct);
-        // Stored replies repeat the name and number of this person.
+        // Stored replies repeat the name and number of this person. Their own go; those of anybody who dealt with them
+        // lose the answer and keep the key.
         await db.IdempotencyRecords.Where(r => r.ActorId == id).ExecuteDeleteAsync(ct);
+        var marks = await db.Set<Domain.Safety.Incident>().Where(i => i.ReporterId == id || db.Set<TripLifecycle>().Any(t => t.Id == i.TripId && t.RiderId == id))
+            .Select(i => i.Id.ToString()).ToListAsync(ct);
+        marks.Add(id.ToString());
+        if (!string.IsNullOrEmpty(phone)) marks.Add(phone);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE foundation.idempotency_records SET response_json = 'null'::jsonb WHERE response_json <> 'null'::jsonb
+                AND EXISTS (SELECT 1 FROM unnest({marks.ToArray()}) mark WHERE position(mark in response_json::text) > 0)
+            """, ct);
         await tx.CommitAsync(ct);
         return true;
     }

@@ -65,9 +65,9 @@ public sealed class CaptainAccountService(NuqlaDbContext db, IIdempotentCommand 
     public Task<Captain> ChangeAsync(AuthenticatedActor actor, Guid id, AccountAction request, long version, string key, CancellationToken ct)
     {
         var (suspend, notes) = policy.Check(actor, Permission, id, request);
-        return commands.ExecuteAsync(actor.Id, "changeCaptainAccount", key, new { id, version, request }, FleetTransaction.LockKey, async () =>
+        return commands.ExecuteAsync(actor.Id, "changeCaptainAccount", key, new { id, version, request }, FleetTransaction.LockKey,
+            () => new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Permission, "captain", id, ct), async () =>
         {
-            await new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Permission, "captain", id, ct);
             var account = await db.Set<UserAccount>().SingleOrDefaultAsync(a => a.Id == id && a.Role == "captain", ct) ?? throw AppFault.Missing();
             if ((await directory.ObserveAsync(id, ct)).Version != version) throw AppFault.Version();
             if (suspend && await db.Set<TripLifecycle>().AnyAsync(t => t.CaptainId == id && (t.Status == TripLifecycleStatus.Assigned ||

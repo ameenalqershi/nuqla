@@ -10,8 +10,12 @@ namespace Nuqla.Infrastructure.Persistence;
 
 public sealed class IdempotentCommand(NuqlaDbContext db, IUnitOfWork work, TimeProvider clock) : IIdempotentCommand
 {
+    public Task<T> ExecuteAsync<T>(Guid actor, string operation, string key, object payload,
+        string resourceLock, Func<Task<T>> execute, CancellationToken ct) =>
+        ExecuteAsync(actor, operation, key, payload, resourceLock, () => Task.CompletedTask, execute, ct);
+
     public async Task<T> ExecuteAsync<T>(Guid actor, string operation, string key, object payload,
-        string resourceLock, Func<Task<T>> execute, CancellationToken ct)
+        string resourceLock, Func<Task> authorize, Func<Task<T>> execute, CancellationToken ct)
     {
         if (!Regex.IsMatch(key, @"\A[!-~]{16,128}\z"))
             throw AppFault.Invalid("يلزم مفتاح طلب صالح لمنع تكرار العملية");
@@ -23,9 +27,11 @@ public sealed class IdempotentCommand(NuqlaDbContext db, IUnitOfWork work, TimeP
         {
             if (previous.RequestHash != hash)
                 throw new AppFault(409, "idempotency_conflict", "استُخدم مفتاح الطلب لبيانات مختلفة");
-            return JsonSerializer.Deserialize<T>(previous.ResponseJson, options)!;
+            await authorize();
+            return JsonSerializer.Deserialize<T>(previous.AnswerAt(clock.GetUtcNow()), options)!;
         }
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({resourceLock}, 0))", ct);
+        await authorize();
         var result = await execute();
         var now = clock.GetUtcNow();
         db.IdempotencyRecords.Add(new IdempotencyRecord(actor, operation, key, hash, 200,

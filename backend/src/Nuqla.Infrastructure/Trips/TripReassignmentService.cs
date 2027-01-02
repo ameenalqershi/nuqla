@@ -124,7 +124,7 @@ public sealed class TripReassignmentService(NuqlaDbContext db,TimeProvider clock
         var record=await db.IdempotencyRecords.AsNoTracking().SingleOrDefaultAsync(r=>r.ActorId==actor.Id&&r.OperationId==Operation&&r.Key==key,ct);
         if(record is null)return null;
         if(record.RequestHash!=hash)throw new AppFault(409,"idempotency_conflict","استُخدم مفتاح الطلب لبيانات مختلفة");
-        var result=JsonSerializer.Deserialize<Trip>(record.ResponseJson,ContractJson.CreateOptions())??throw Conflict();
+        var result=JsonSerializer.Deserialize<Trip>(record.AnswerAt(clock.GetUtcNow()),ContractJson.CreateOptions())??throw Conflict();
         if(result.Id!=id||!await db.Set<TripLifecycle>().AnyAsync(t=>t.Id==id&&t.Version==result.Version&&t.Status==TripLifecycleStatus.Searching,ct))throw Conflict();
         return result;
     }

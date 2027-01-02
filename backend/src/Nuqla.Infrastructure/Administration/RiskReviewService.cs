@@ -150,9 +150,11 @@ public sealed class RiskReviewService(NuqlaDbContext db, IIdempotentCommand comm
         var sound = decision.Approves(RiskReview.Reasons);
         await commands.ExecuteAsync(actor.Id, "decideFraudReview", key, new { id, version, decision }, "admin:risk", async () =>
         {
+            if (!await InScope(actor, Act).AnyAsync(r => r.Id == id, ct)) throw AppFault.Missing();
+        }, async () =>
+        {
             // The staff scope is a no-tracking query, so the row is loaded apart from it.
-            var row = await db.Set<RiskReview>().SingleOrDefaultAsync(r => r.Id == id, ct);
-            if (row is null || !await InScope(actor, Act).AnyAsync(r => r.Id == id, ct)) throw AppFault.Missing();
+            var row = await db.Set<RiskReview>().SingleAsync(r => r.Id == id, ct);
             if (row.Version != version) throw AppFault.Version();
             if (row.Status != RiskReviewStatus.Pending) throw RiderPaymentService.Conflict("اتُخذ القرار في هذه المراجعة من قبل");
             var now = clock.GetUtcNow();
