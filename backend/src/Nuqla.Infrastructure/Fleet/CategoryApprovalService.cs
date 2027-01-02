@@ -27,9 +27,9 @@ public sealed class CategoryApprovalService(NuqlaDbContext db, IFleetCatalogStor
     {
         if (actor.Role != "control" || !actor.Permissions.Contains(Request, StringComparer.Ordinal)) throw AppFault.Forbidden();
         if (id == Guid.Empty || version < 1) throw AppFault.Invalid("بيانات الفئة غير صالحة");
-        return commands.ExecuteAsync(actor.Id, "requestCategoryApproval", key, new { id, version, input }, FleetTransaction.LockKey, async () =>
+        return commands.ExecuteAsync(actor.Id, "requestCategoryApproval", key, new { id, version, input }, FleetTransaction.LockKey,
+            () => new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Request, Kind, id, ct), async () =>
         {
-            await new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Request, Kind, id, ct);
             var current = await catalog.ReadCategoryAsync(id, ct) ?? throw AppFault.Missing();
             if (current.Version != version) throw AppFault.Version();
             FleetCategory next;
@@ -41,7 +41,8 @@ public sealed class CategoryApprovalService(NuqlaDbContext db, IFleetCatalogStor
             now = now.AddTicks(-(now.UtcTicks % 10)); // Stored instants have microsecond precision.
             var proposal = await db.Set<ChangeProposal>().SingleOrDefaultAsync(p => p.Kind == Kind && p.ResourceId == id, ct);
             if (proposal is null) db.Add(proposal = new ChangeProposal(Kind, id));
-            proposal.Propose(actor.Id, version, Digest(change), JsonSerializer.Serialize(change.After, ContractJson.CreateOptions()), now, now + Lifetime);
+            var made = proposal.NotBefore(now);
+            proposal.Propose(actor.Id, version, Digest(change), JsonSerializer.Serialize(change.After, ContractJson.CreateOptions()), made, made + Lifetime);
             db.Add(new AuditEntry(actor.Id, "category.propose", Kind, id, Describe(change.Before), Describe(change.After), now));
             await db.SaveChangesAsync(ct);
             return new Approval(proposal.ProposalId, "updateCategory", id, actor.Id, "pending", 1, proposal.Digest, proposal.ExpiresAt, version);
@@ -88,7 +89,7 @@ public sealed class CategoryApprovalService(NuqlaDbContext db, IFleetCatalogStor
         var ids = page.Items.Select(c => c.Id).ToArray();
         var scope = StaffScope.Resources(db, actor.Id, Permission, Kind, now);
         var pending = await db.Set<ChangeProposal>().AsNoTracking().Where(p => p.Kind == Kind && ids.Contains(p.ResourceId) &&
-            p.ExpiresAt > now && scope.Contains(p.ResourceId)).ToListAsync(ct);
+            p.CreatedAt <= now && p.ExpiresAt > now && scope.Contains(p.ResourceId)).ToListAsync(ct);
         var items = page.Items.ToArray();
         foreach (var p in pending)
         {

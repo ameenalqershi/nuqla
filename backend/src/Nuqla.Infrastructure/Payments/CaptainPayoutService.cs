@@ -140,8 +140,10 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
         var approve = decision.Approves(Rejections);
         await commands.ExecuteAsync(actor.Id, "decideWithdrawal", key, new { id, version, decision }, PaymentService.LockKey, async () =>
         {
-            var payout = await db.Set<PayoutRequest>().SingleOrDefaultAsync(p => p.Id == id, ct);
-            if (payout is null || !await Visible(actor, permission).AnyAsync(p => p.Id == id, ct)) throw AppFault.Missing();
+            if (!await Visible(actor, permission).AnyAsync(p => p.Id == id, ct)) throw AppFault.Missing();
+        }, async () =>
+        {
+            var payout = await db.Set<PayoutRequest>().SingleAsync(p => p.Id == id, ct);
             if (payout.Version != version) throw AppFault.Version();
             var now = clock.GetUtcNow();
             try { payout.Decide(actor.Id, approve, decision.ReasonCode, now); }
@@ -155,7 +157,7 @@ public sealed class CaptainPayoutService(NuqlaDbContext db, IIdempotentCommand c
             return true;
         }, ct);
         await settlement.AdvanceAsync(id, ct);
-        return (await MapAsync([await Visible(actor, permission).SingleAsync(p => p.Id == id, ct)], ct)).Single();
+        return (await MapAsync([await db.Set<PayoutRequest>().AsNoTracking().SingleAsync(p => p.Id == id, ct)], ct)).Single();
     }
 
     private IQueryable<PayoutRequest> Visible(AuthenticatedActor actor, string permission)

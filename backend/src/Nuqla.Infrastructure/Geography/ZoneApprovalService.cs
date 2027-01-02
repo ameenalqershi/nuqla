@@ -30,11 +30,14 @@ public sealed class ZoneApprovalService(NuqlaDbContext db, IZoneRepository zones
         Require(actor, Request);
         if (request.ZoneId is null != request.ZoneVersion is null || request.ZoneId == Guid.Empty || request.ZoneVersion is < 1 or long.MaxValue)
             throw AppFault.Invalid("بيانات المنطقة غير صالحة");
+        ZoneAdministrationScope scope = null!;
         var response = await commands.ExecuteAsync(actor.Id, "requestZoneApproval", key, request, ZoneCatalogTransaction.LockKey, async () =>
         {
-            var scope = await LockedScopeAsync(actor, Request, ct) ?? throw AppFault.Forbidden();
+            scope = await LockedScopeAsync(actor, Request, ct) ?? throw AppFault.Forbidden();
+            if (!scope.CityIds.Contains(request.Input.CityId)) throw AppFault.Forbidden();
+        }, async () =>
+        {
             var input = request.Input;
-            if (!scope.CityIds.Contains(input.CityId)) throw AppFault.Forbidden();
             ServiceZone? current = null;
             if (request.ZoneId is { } id)
             {
@@ -62,7 +65,8 @@ public sealed class ZoneApprovalService(NuqlaDbContext db, IZoneRepository zones
             var proposal = await db.Set<ChangeProposal>().SingleOrDefaultAsync(p => p.Kind == kind && p.ResourceId == next.Id, ct);
             if (proposal is null) db.Add(proposal = new ChangeProposal(kind, next.Id));
             var version = current?.Version ?? 1;
-            proposal.Propose(actor.Id, version, digest, JsonSerializer.Serialize(Input(next), ContractJson.CreateOptions()), now, now + Lifetime);
+            var made = proposal.NotBefore(now);
+            proposal.Propose(actor.Id, version, digest, JsonSerializer.Serialize(Input(next), ContractJson.CreateOptions()), made, made + Lifetime);
             db.Add(new AuditEntry(actor.Id, "zone.propose", "zone", next.Id, current is null ? null : Describe(current), Describe(next), now));
             await db.SaveChangesAsync(ct);
             return new Approval(proposal.ProposalId, operation, next.Id, actor.Id, "pending", 1, digest, proposal.ExpiresAt, version);
@@ -75,11 +79,11 @@ public sealed class ZoneApprovalService(NuqlaDbContext db, IZoneRepository zones
     {
         Require(actor, List);
         Guid after = default;
-        if (limit is < 1 or > 100 || cursor is not null && !Guid.TryParseExact(cursor, "N", out after)) throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
+        if (limit is < 1 or > 100 || cursor is not null && (!Guid.TryParseExact(cursor, "N", out after) || after == Guid.Empty)) throw AppFault.Invalid("مؤشر الصفحة غير صحيح");
         var scope = await ReadScopeAsync(actor, "listZoneRequests", ct) ?? throw AppFault.Forbidden();
         var now = clock.GetUtcNow();
         // Few rows wait at any time, and the city of a new zone is only inside its proposal.
-        var waiting = await db.Set<ChangeProposal>().AsNoTracking().Where(p => (p.Kind == Existing || p.Kind == New) && p.ExpiresAt > now)
+        var waiting = await db.Set<ChangeProposal>().AsNoTracking().Where(p => (p.Kind == Existing || p.Kind == New) && p.CreatedAt <= now && p.ExpiresAt > now)
             .OrderBy(p => p.ProposalId).ToListAsync(ct);
         var ids = waiting.Where(p => p.Kind == Existing).Select(p => p.ResourceId).ToArray();
         var current = await db.Set<ServiceZoneRow>().AsNoTracking().Where(z => ids.Contains(z.Id)).ToDictionaryAsync(z => z.Id, z => new { z.CityId, z.Version }, ct);
@@ -145,33 +149,46 @@ public sealed class ZoneApprovalService(NuqlaDbContext db, IZoneRepository zones
                 if (row.ToDomain().Overlaps(next)) throw new AppFault(409, "state_conflict", $"حدود المنطقة تتداخل مع {row.Name}");
         if (before is null)
         {
-            if (!await PricesOf(next.CityId).AnyAsync(ct)) throw new AppFault(409, "state_conflict", "لا توجد أسعار في هذه المدينة لتبدأ بها المنطقة الجديدة");
+            await PricesOfAsync(next.CityId, clock.GetUtcNow(), ct);
             return;
         }
+        // Who sees a trip, its money and its reports follows the city of its zone, so a zone with any trip stays where it is.
+        if (before.CityId != next.CityId && await db.Set<TripLifecycle>().AnyAsync(t => t.ZoneId == next.Id, ct))
+            throw new AppFault(409, "state_conflict", "سُجّلت رحلات في هذه المنطقة، فلا تنتقل إلى مدينة أخرى. أنشئ منطقة جديدة في المدينة الأخرى");
         // Before the trip starts, its pickup must stay inside an enabled zone.
         if ((before.Enabled && !next.Enabled || !before.Polygon.SequenceEqual(next.Polygon)) && await db.Set<TripLifecycle>().AnyAsync(t => t.ZoneId == next.Id &&
-                (t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned || t.Status == TripLifecycleStatus.Arriving), ct))
+                (t.Status == TripLifecycleStatus.Searching || t.Status == TripLifecycleStatus.Assigned || t.Status == TripLifecycleStatus.Arriving ||
+                t.Status == TripLifecycleStatus.Arrived), ct))
             throw new AppFault(409, "state_conflict", "توجد رحلات لم تبدأ بعد في هذه المنطقة. أعد المحاولة بعد لحظات");
     }
 
-    private IQueryable<FareTariff> PricesOf(Guid city) => db.Set<FareTariff>().AsNoTracking().Where(t => db.Set<ServiceZoneRow>()
-        .Any(z => z.Id == t.ZoneId && z.CityId == city));
+    /// <summary>What a new zone of this city charges: the prices in force now in its open zones. The zone with the most
+    /// prices is the model, its identity deciding a tie, and the others add the services it lacks. Only when no open zone has
+    /// a price do the closed ones serve. Both the proposal and its approval need at least one price.</summary>
+    private async Task<IReadOnlyList<FareTariff>> PricesOfAsync(Guid city, DateTimeOffset now, CancellationToken ct)
+    {
+        var zones = await db.Set<ServiceZoneRow>().AsNoTracking().Where(z => z.CityId == city).ToDictionaryAsync(z => z.Id, z => z.Enabled, ct);
+        var all = await db.Set<FareTariff>().AsNoTracking().Where(t => t.EffectiveFrom <= now && db.Set<ServiceZoneRow>()
+            .Any(z => z.Id == t.ZoneId && z.CityId == city)).ToListAsync(ct);
+        var current = all.GroupBy(t => t.Id).Select(g => g.MaxBy(t => t.Version)!).Where(t => t.Enabled && zones.ContainsKey(t.ZoneId)).ToArray();
+        if (current.Any(t => zones[t.ZoneId])) current = [.. current.Where(t => zones[t.ZoneId])];
+        var prices = new List<FareTariff>();
+        foreach (var zone in current.GroupBy(t => t.ZoneId).OrderByDescending(g => g.Count()).ThenBy(g => g.Key))
+        {
+            var known = prices.Select(t => t.CategoryId).ToHashSet();
+            prices.AddRange(zone.Where(t => !known.Contains(t.CategoryId)));
+        }
+        return prices.Count > 0 ? prices : throw new AppFault(409, "state_conflict", "لا توجد أسعار سارية في هذه المدينة لتبدأ بها المنطقة الجديدة");
+    }
 
     private async Task<int> CopyPricesAsync(ServiceZone zone, DateTimeOffset now, CancellationToken ct)
     {
         now = now.AddTicks(-(now.UtcTicks % 10)); // Copied prices apply from this very moment.
-        var all = await PricesOf(zone.CityId).Where(t => t.EffectiveFrom <= now).ToListAsync(ct);
-        var current = all.GroupBy(t => t.Id).Select(g => g.MaxBy(t => t.Version)!).Where(t => t.Enabled).ToArray();
-        // The zone of the city with the most prices is the model; its identity decides a tie.
-        var model = current.GroupBy(t => t.ZoneId).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault()
-            ?? throw new AppFault(409, "state_conflict", "لا توجد أسعار في هذه المدينة لتبدأ بها المنطقة الجديدة");
-        foreach (var t in model)
-        {
-            var copy = new FareTariff(Guid.NewGuid(), zone.Id, t.CategoryId, 1, t.BaseFare, t.PerKilometer, t.PerMinute, t.MinimumFare, t.WaitingPerMinute,
-                t.PeakMultiplierBasisPoints, t.CommissionBasisPoints, now, true);
-            db.Add(copy);
-        }
-        return model.Count();
+        var prices = await PricesOfAsync(zone.CityId, now, ct);
+        foreach (var t in prices)
+            db.Add(new FareTariff(Guid.NewGuid(), zone.Id, t.CategoryId, 1, t.BaseFare, t.PerKilometer, t.PerMinute, t.MinimumFare, t.WaitingPerMinute,
+                t.PeakMultiplierBasisPoints, t.CommissionBasisPoints, now, true));
+        return prices.Count;
     }
 
     /// <summary>The same scope, held against a concurrent revocation until the caller commits.</summary>

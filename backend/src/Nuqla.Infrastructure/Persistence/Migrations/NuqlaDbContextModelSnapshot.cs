@@ -2767,6 +2767,13 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -3980,7 +3987,8 @@ namespace Nuqla.Infrastructure.Persistence.Migrations
 
                     b.HasKey("ActorId", "OperationId", "Key");
 
-                    b.HasIndex("ExpiresAt");
+                    b.HasIndex("ExpiresAt")
+                        .HasFilter("response_json <> 'null'::jsonb");
 
                     b.ToTable("idempotency_records", "foundation", t =>
                         {

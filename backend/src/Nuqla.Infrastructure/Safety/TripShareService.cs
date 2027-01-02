@@ -30,9 +30,10 @@ public sealed class TripShareService(NuqlaDbContext db, ITrackingRepository trac
         var trip = await OwnedAsync(actor, tripId, ct);
         if (!Running(trip.Status)) throw new AppFault(409, "state_conflict", "المشاركة متاحة بعد تعيين الكابتن وحتى نهاية الرحلة");
         var now = Now();
-        // A repeated request makes another link, since the first one is never stored. Old ones make room.
+        // A repeated request makes another link, since the first one is never stored. The oldest make room, by the
+        // order they were made in: two may share an instant, and a clock may go back.
         var live = db.Set<TripShareGrant>().Where(g => g.TripId == tripId && g.IssuerId == actor.Id && g.RevokedAt == null);
-        var old = await live.OrderByDescending(g => g.CreatedAt).Skip(MaximumLinks - 1).Select(g => g.Id).ToListAsync(ct);
+        var old = await live.OrderByDescending(g => EF.Property<long>(g, TripShareGrantMapping.Sequence)).Skip(MaximumLinks - 1).Select(g => g.Id).ToListAsync(ct);
         if (old.Count > 0) await live.Where(g => old.Contains(g.Id)).ExecuteUpdateAsync(s => s.SetProperty(g => g.RevokedAt, g => (DateTimeOffset?)(g.CreatedAt > now ? g.CreatedAt : now)), ct);
         var grant = TripShareGrant.Issue(tripId, actor.Id, now, now + policy.Lifetime, policy.Lifetime, out var token);
         await _store.StageAsync(grant, ct);

@@ -28,7 +28,9 @@ public sealed class TripShareGrant
             throw new ArgumentException("Trip and issuer identities are required.");
         // PostgreSQL keeps microseconds: compare what will be stored, so the link never expires as it is made.
         static DateTimeOffset Stored(DateTimeOffset at) => new(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero);
-        if (maximumLifetime <= TimeSpan.Zero || Stored(expiresAt) <= Stored(now) ||
+        // The grant also holds exactly that, so it answers the same before it is saved and after it is read back.
+        var (created, expires) = (Stored(now), Stored(expiresAt));
+        if (maximumLifetime <= TimeSpan.Zero || expires <= created ||
             expiresAt - now > maximumLifetime)
             throw new ArgumentOutOfRangeException(nameof(expiresAt));
 
@@ -39,7 +41,7 @@ public sealed class TripShareGrant
             return new TripShareGrant
             {
                 Id = Guid.NewGuid(), TripId = tripId, IssuerId = issuerId,
-                CreatedAt = now, ExpiresAt = expiresAt,
+                CreatedAt = created, ExpiresAt = expires,
                 TokenHash = Convert.ToHexString(SHA256.HashData(secret))
             };
         }

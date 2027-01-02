@@ -217,7 +217,7 @@ public sealed class CashSettlementDraftService(NuqlaDbContext db,TimeProvider cl
         var hash=IdempotencyKeys.Hash(new{id,version,request.Decision,request.CollectionMethod,ExternalReference=reference});
         var saved=await db.IdempotencyRecords.AsNoTracking().SingleOrDefaultAsync(r=>r.ActorId==actor.Id&&r.OperationId==operation&&r.Key==key,ct);
         if(saved is not null)
-            return saved.RequestHash==hash?System.Text.Json.JsonSerializer.Deserialize<Settlement>(saved.ResponseJson,ContractJson.CreateOptions())!
+            return saved.RequestHash==hash?System.Text.Json.JsonSerializer.Deserialize<Settlement>(saved.AnswerAt(clock.GetUtcNow()),ContractJson.CreateOptions())!
                 :throw IdempotencyKeys.Reused();
         var draft=await db.Set<CashSettlementDraft>().AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id,ct)??throw AppFault.Missing();
         var before=await ProjectAsync(draft,ct);

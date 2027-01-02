@@ -20,9 +20,9 @@ public sealed class RiderAccountService(NuqlaDbContext db, IIdempotentCommand co
     public Task<Profile> ChangeAsync(AuthenticatedActor actor, Guid id, AccountAction request, long version, string key, CancellationToken ct)
     {
         var (suspend, notes) = policy.Check(actor, Permission, id, request);
-        return commands.ExecuteAsync(actor.Id, "changeRiderAccount", key, new { id, version, request }, TripBookingTransaction.LockKey(id), async () =>
+        return commands.ExecuteAsync(actor.Id, "changeRiderAccount", key, new { id, version, request }, TripBookingTransaction.LockKey(id),
+            () => new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Permission, "rider", id, ct), async () =>
         {
-            await new PostgresResourceAuthorization(db, clock).RequireAsync(actor, Permission, "rider", id, ct);
             var account = await db.Set<UserAccount>().SingleOrDefaultAsync(a => a.Id == id && a.Role == "rider", ct) ?? throw AppFault.Missing();
             if (account.Version != version) throw AppFault.Version();
             if (suspend && await db.Set<TripLifecycle>().AnyAsync(t => t.RiderId == id && (t.Status == TripLifecycleStatus.Searching ||

@@ -69,7 +69,7 @@ public sealed class TripCancellationService(NuqlaDbContext db,TimeProvider clock
         if(previous is not null)
         {
             if(previous.RequestHash!=hash)throw new AppFault(409,"idempotency_conflict","استُخدم مفتاح الطلب لبيانات مختلفة");
-            var response=JsonSerializer.Deserialize<Trip>(previous.ResponseJson,json)!;
+            var response=JsonSerializer.Deserialize<Trip>(previous.AnswerAt(clock.GetUtcNow()),json)!;
             if(response.Id!=trip.Id || trip.Status!=TripLifecycleStatus.Cancelled || response.Version!=trip.Version ||
                 trip.CancellationQuoteId!=quoteId)throw Conflict();
             if(clock.GetUtcNow()>=expires)throw InvalidSession();

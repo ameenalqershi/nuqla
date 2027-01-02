@@ -201,6 +201,12 @@ The tracking rule accepts a second fix of the same instant when its sequence is 
 
 A support ticket keeps when it last changed (`support.tickets."ChangedAt"`): a message, an assignment or its closing. Nothing is dated before that; a server whose clock is behind uses the time of the last change. When an older ticket was assigned is not known, so it starts from its latest message or its closing. A ready report file must have a ready time before its expiry. A posting that does not fit the receiving wallet is refused with 409 `state_conflict` and nothing of it is kept.
 
+A contact reads the trip, the other person and their number only after it holds the trip lock, and shares the caller's account, session and staff rights until it commits; its five minutes start then. A stored answer of a staff command is given again only after the same scope check as the first time (`IIdempotentCommand.ExecuteAsync` with `authorize`), and the final erasure of an account also erases the answers that name the person.
+
+A zone with any trip never changes its city (owner's decision of 2027-01-01), and it is neither closed nor reshaped before its trips start, the captain's arrival included. A new zone copies the prices in force now from the open zones of its city: the zone with the most prices first, then the services it lacks from the others. Closed zones serve only when no open one has a price. A proposal and its approval ask the same question.
+
+A sensitive proposal is never dated before the one it replaces and is listed only from the instant it was made. The payment summary of today ends at this moment and reads all its figures from one snapshot. The links of a trip make room in the order they were made (`safety.trip_share_grants.sequence`), not by their time.
+
 The meter also keeps a SHA-256 digest of the last accepted fix (evidence id, sequence, place and accuracy). A previous fix with the right sequence and time but another place or accuracy invalidates the meter, and the trip then costs the booked estimate. The digest is deleted when the meter is sealed or invalidated, so no location trail remains. A trip that was already running when the column was added has no digest until its next fix.
 
 ## Direct cash receipt and reconciliation qualification

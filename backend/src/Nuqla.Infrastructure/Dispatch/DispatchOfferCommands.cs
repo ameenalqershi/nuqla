@@ -173,6 +173,7 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
             await fence.AcquireFleetAsync(ct);
             var expires=await fence.LockLiveCaptainAsync(actor,ct);
             if(record.RequestHash!=hash)throw Mismatch();
+            _=record.AnswerAt(clock.GetUtcNow());
             var current=await ReadOwned(actor,id,ct);
             if(current.State!=DispatchOfferState.Rejected||current.Version!=version+1)throw Conflict();
             if(clock.GetUtcNow()>=expires)throw ExpiredSession();
@@ -191,7 +192,7 @@ public sealed class DispatchOfferCommands(NuqlaDbContext db,TimeProvider clock,
             r.ActorId==actor.Id&&r.OperationId=="acceptOffer"&&r.Key==key,ct);
         if(record is null)return null;
         if(record.RequestHash!=hash)throw Mismatch();
-        var previous=JsonSerializer.Deserialize<Trip>(record.ResponseJson,ContractJson.CreateOptions())??throw Conflict();
+        var previous=JsonSerializer.Deserialize<Trip>(record.AnswerAt(clock.GetUtcNow()),ContractJson.CreateOptions())??throw Conflict();
         var offer=await ReadOwned(actor,id,ct);
         if(previous.Id!=owned.TripId||offer.State!=DispatchOfferState.Accepted||
             offer.AssignedTripVersion!=previous.Version||previous.CaptainId!=actor.Id||

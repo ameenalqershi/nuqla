@@ -23,10 +23,13 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
     {
         const string permission = "pay-02.createRefund";
         RiderPaymentService.Require(actor, "control", permission);
+        PaymentOperation payment = null!;
         var id = await commands.ExecuteAsync(actor.Id, "createRefund", key, request, PaymentService.LockKey, async () =>
         {
             var trips = StaffScope.Resources(db, actor.Id, permission, "trip", clock.GetUtcNow());
-            var payment = await db.Set<PaymentOperation>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == request.PaymentId && p.Kind != PaymentKind.Refund && trips.Contains(p.TripId), ct) ?? throw AppFault.Missing();
+            payment = await db.Set<PaymentOperation>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == request.PaymentId && p.Kind != PaymentKind.Refund && trips.Contains(p.TripId), ct) ?? throw AppFault.Missing();
+        }, async () =>
+        {
             if (payment.Status != PaymentStatus.Succeeded) throw RiderPaymentService.Conflict("لا تُسترد إلا دفعة ناجحة");
             if (request.Amount.Currency != "YER" || request.Amount.MinorUnits < 1) throw AppFault.Invalid("أدخل مبلغ الاسترداد");
             var taken = await db.Set<Domain.Payments.RefundRequest>().Where(r => r.PaymentId == payment.Id && r.Status != RefundStatus.Rejected && r.Status != RefundStatus.Failed).SumAsync(r => r.AmountMinor, ct);
@@ -72,9 +75,11 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
         var operation = await commands.ExecuteAsync(actor.Id, "decideRefund", key, new { id, version, decision }, PaymentService.LockKey, async () =>
         {
             var trips = StaffScope.Resources(db, actor.Id, permission, "trip", clock.GetUtcNow());
+            if (!await db.Set<Domain.Payments.RefundRequest>().AnyAsync(r => r.Id == id && trips.Contains(r.TripId), ct)) throw AppFault.Missing();
+        }, async () =>
+        {
             // The staff scope is a no-tracking query, and that would apply to a query it is part of.
-            var refund = await db.Set<Domain.Payments.RefundRequest>().SingleOrDefaultAsync(r => r.Id == id, ct);
-            if (refund is null || !await trips.ContainsAsync(refund.TripId, ct)) throw AppFault.Missing();
+            var refund = await db.Set<Domain.Payments.RefundRequest>().SingleAsync(r => r.Id == id, ct);
             if (refund.Version != version) throw AppFault.Version();
             if (refund.RequestedBy == actor.Id) throw RiderPaymentService.Conflict("أنت من طلب هذا الاسترداد. يلزم قرار موظف آخر");
             var now = clock.GetUtcNow();
@@ -93,24 +98,27 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
         return Map(await db.Set<Domain.Payments.RefundRequest>().AsNoTracking().SingleAsync(r => r.Id == id, ct));
     }
 
-    /// <summary>Today in Yemen, inside the staff member's city.</summary>
+    /// <summary>Today in Yemen up to this moment, inside the staff member's city. Every figure comes from one snapshot, so
+    /// money that moves meanwhile is in all of them or in none.</summary>
     public async Task<PaymentOperationsSummary> SummaryAsync(AuthenticatedActor actor, CancellationToken ct)
     {
         const string permission = "pay-02.getPaymentOperationsSummary";
         RiderPaymentService.Require(actor, "control", permission);
         var now = clock.GetUtcNow(); var local = now.ToOffset(Yemen);
         var start = new DateTimeOffset(local.Date, Yemen).ToUniversalTime();
+        await using var snapshot = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var trips = StaffScope.Resources(db, actor.Id, permission, "trip", now); var riders = StaffScope.Resources(db, actor.Id, permission, "rider", now);
-        var payments = db.Set<PaymentOperation>().AsNoTracking().Where(p => trips.Contains(p.TripId) && p.UpdatedAt >= start);
-        var topUps = db.Set<TopUp>().AsNoTracking().Where(t => riders.Contains(t.RiderId) && t.UpdatedAt >= start);
+        var payments = db.Set<PaymentOperation>().AsNoTracking().Where(p => trips.Contains(p.TripId) && p.UpdatedAt >= start && p.UpdatedAt <= now);
+        var topUps = db.Set<TopUp>().AsNoTracking().Where(t => riders.Contains(t.RiderId) && t.UpdatedAt >= start && t.UpdatedAt <= now);
         var totals = await payments.Where(p => p.Kind != PaymentKind.Refund && p.Status == PaymentStatus.Succeeded).Select(p => new { p.ProviderId, p.AmountMinor })
             .Concat(topUps.Where(t => t.Status == TopUpStatus.Succeeded).Select(t => new { t.ProviderId, t.AmountMinor }))
             .GroupBy(x => x.ProviderId).Select(g => new { g.Key, Total = g.Sum(x => x.AmountMinor) }).ToListAsync(ct);
-        var cash = await db.Set<TripLifecycle>().AsNoTracking().Where(t => trips.Contains(t.Id) && t.CashConfirmedAt >= start).Select(t => new { t.FinalFareMinor, t.DiscountMinor }).ToListAsync(ct);
+        var cash = await db.Set<TripLifecycle>().AsNoTracking().Where(t => trips.Contains(t.Id) && t.CashConfirmedAt >= start && t.CashConfirmedAt <= now).Select(t => new { t.FinalFareMinor, t.DiscountMinor }).ToListAsync(ct);
         var failed = await payments.CountAsync(p => p.Status == PaymentStatus.Failed, ct) + await topUps.CountAsync(t => t.Status == TopUpStatus.Failed, ct);
+        var waiting = await db.Set<Domain.Payments.RefundRequest>().CountAsync(r => trips.Contains(r.TripId) && r.Status == RefundStatus.Pending, ct);
+        await snapshot.CommitAsync(ct);
         return new([.. totals.OrderByDescending(t => t.Total).ThenBy(t => t.Key).Select(t => new ProviderPaymentSummary(settlement.ProviderName(t.Key), RiderPaymentService.Yer(t.Total), "succeeded")),
-            new("نقداً", RiderPaymentService.Yer(cash.Sum(t => t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor.Value))), "succeeded")], failed,
-            await db.Set<Domain.Payments.RefundRequest>().CountAsync(r => trips.Contains(r.TripId) && r.Status == RefundStatus.Pending, ct));
+            new("نقداً", RiderPaymentService.Yer(cash.Sum(t => t.FinalFareMinor!.Value - Math.Min(t.DiscountMinor, t.FinalFareMinor.Value))), "succeeded")], failed, waiting);
     }
 
     public async Task<PaymentProviderStatusPage> ProvidersAsync(AuthenticatedActor actor, string? cursor, int limit, CancellationToken ct)
@@ -180,6 +188,8 @@ public sealed class PaymentOperationsService(NuqlaDbContext db, IIdempotentComma
         await commands.ExecuteAsync(actor.Id, "decideReconciliation", key, new { id, version, decision }, PaymentService.LockKey, async () =>
         {
             if (!await Records(actor, "fin-01.decideReconciliation").AnyAsync(r => r.OperationId == id, ct)) throw AppFault.Missing();
+        }, async () =>
+        {
             var record = await db.Set<ProviderRecord>().SingleAsync(r => r.OperationId == id, ct);
             if (record.Version != version) throw AppFault.Version();
             var now = clock.GetUtcNow();

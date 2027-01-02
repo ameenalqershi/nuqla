@@ -74,6 +74,7 @@ public sealed class NuqlaDbContext(DbContextOptions<NuqlaDbContext> options) : D
         requests.Property(x => x.ResponseJson).HasColumnName("response_json").HasColumnType("jsonb").IsRequired();
         requests.Property(x => x.CreatedAt).HasColumnName("created_at");
         requests.Property(x => x.ExpiresAt).HasColumnName("expires_at");
-        requests.HasIndex(x => x.ExpiresAt);
+        // Only answers that are still stored: the erased ones stay for ever and would only slow the cleaner.
+        requests.HasIndex(x => x.ExpiresAt).HasFilter("response_json <> 'null'::jsonb");
     }
 }

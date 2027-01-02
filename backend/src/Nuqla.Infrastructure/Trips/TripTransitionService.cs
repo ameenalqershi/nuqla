@@ -66,7 +66,7 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
         {
             if(previous.RequestHash!=hash)throw new AppFault(409,"idempotency_conflict","استُخدم مفتاح الطلب لبيانات مختلفة");
             RequireSession(expires);
-            using var doc=JsonDocument.Parse(previous.ResponseJson);
+            using var doc=JsonDocument.Parse(previous.AnswerAt(clock.GetUtcNow()));
             if(doc.RootElement.TryGetProperty("error",out _))
             {
                 var failed=JsonSerializer.Deserialize<FailedStart>(previous.ResponseJson,json)!;
@@ -157,7 +157,7 @@ public sealed class TripTransitionService(NuqlaDbContext db,TimeProvider clock,
         if(previous is not null)
         {
             if(previous.RequestHash!=hash)throw new AppFault(409,"idempotency_conflict","استُخدم مفتاح الطلب لبيانات مختلفة");
-            var replay=JsonSerializer.Deserialize<Trip>(previous.ResponseJson,json)??throw Conflict();
+            var replay=JsonSerializer.Deserialize<Trip>(previous.AnswerAt(clock.GetUtcNow()),json)??throw Conflict();
             if(replay.Id!=tripId||replay.Version!=trip.Version||replay.Status!="completed"||
                 trip.Status!=TripLifecycleStatus.Completed||trip.Version!=version+1)throw Conflict();
             return replay;

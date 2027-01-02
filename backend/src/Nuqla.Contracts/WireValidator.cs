@@ -103,7 +103,8 @@ public sealed class WireValidator
             string text = value.GetString()!;
             if (!Storable(text)) Fail("text");
             if (schema.TryGetProperty("enum", out var choices) && !choices.EnumerateArray().Any(x => x.GetString() == text)) Fail("enum");
-            if (schema.TryGetProperty("pattern", out var pattern) && !Regex.IsMatch(text, Ecma(pattern.GetString()!), RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) Fail("pattern");
+            // The time this takes grows with the text only, so no clock has to end it: one did, on a busy server, for genuine text.
+            if (schema.TryGetProperty("pattern", out var pattern) && !Regex.IsMatch(text, Ecma(pattern.GetString()!), RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)) Fail("pattern");
             if (schema.TryGetProperty("minLength", out var min) && text.Length < min.GetInt32()) Fail("minLength");
             if (schema.TryGetProperty("maxLength", out var max) && text.Length > max.GetInt32()) Fail("maxLength");
             if (schema.TryGetProperty("format", out var format))
