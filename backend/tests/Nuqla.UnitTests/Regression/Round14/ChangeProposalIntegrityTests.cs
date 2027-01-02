@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Nuqla.Domain.Authorization;
 
 namespace Nuqla.UnitTests.Regression.Round14;
@@ -74,15 +75,16 @@ public sealed class ChangeProposalIntegrityTests
         Assert.True(proposal.ApprovableBy(first, 4, Other, Now.AddTicks(ahead)));
     }
 
+    // An attribute is stored as UTF-8 and loses half a surrogate pair, so such text is written escaped and decoded in the test.
     [Theory]
-    [InlineData("before\0after")]
-    [InlineData("\0")]
-    [InlineData("\ud83d")]
-    [InlineData("\ude97 later")]
+    [InlineData("before\\0after")]
+    [InlineData("\\0")]
+    [InlineData("\\ud83d")]
+    [InlineData("\\ude97 later")]
     public void APayloadTheDatabaseCannotHoldIsRefusedAndChangesNothing(string payload)
     {
         var proposal = Waiting(out _); var before = State(proposal);
-        Assert.ThrowsAny<ArgumentException>(() => proposal.Propose(Guid.NewGuid(), 4, Other, payload, Now, Now + Life));
+        Assert.ThrowsAny<ArgumentException>(() => proposal.Propose(Guid.NewGuid(), 4, Other, Regex.Unescape(payload), Now, Now + Life));
         Assert.Equal(before, State(proposal));
     }
 
@@ -97,10 +99,10 @@ public sealed class ChangeProposalIntegrityTests
     }
 
     [Theory]
-    [InlineData("zone\0new")]
-    [InlineData("zone\ud83d")]
+    [InlineData("zone\\0new")]
+    [InlineData("zone\\ud83d")]
     public void AKindTheDatabaseCannotHoldIsRefused(string kind) =>
-        Assert.ThrowsAny<ArgumentException>(() => new ChangeProposal(kind, Guid.NewGuid()));
+        Assert.ThrowsAny<ArgumentException>(() => new ChangeProposal(Regex.Unescape(kind), Guid.NewGuid()));
 
     [Fact]
     public void AKindFitsItsColumnToTheLastCharacter()

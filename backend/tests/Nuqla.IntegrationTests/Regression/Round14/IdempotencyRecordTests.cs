@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Nuqla.Infrastructure.Persistence;
 
@@ -41,10 +42,11 @@ public sealed class IdempotencyRecordTests
     [InlineData("true")]
     public void AnOrdinaryReplyIsAccepted(string json) => Assert.Equal(json, Record(json).ResponseJson);
 
+    // An attribute is stored as UTF-8 and loses half a surrogate pair, so such text is written escaped and decoded in the test.
     [Theory]
-    [InlineData("op\0eration")]
-    [InlineData("op\ud83d")]
-    public void AnOperationNameTheDatabaseCannotHoldIsRefused(string operation) => Assert.ThrowsAny<ArgumentException>(() => Record(operation: operation));
+    [InlineData("op\\0eration")]
+    [InlineData("op\\ud83d")]
+    public void AnOperationNameTheDatabaseCannotHoldIsRefused(string operation) => Assert.ThrowsAny<ArgumentException>(() => Record(operation: Regex.Unescape(operation)));
 
     [PostgresFact]
     public async Task ARecordReadsBackExactlyAsItWasWritten()
