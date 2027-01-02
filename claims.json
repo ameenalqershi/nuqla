@@ -217,6 +217,7 @@
         "backend/src/Nuqla.Api/Composition/IdempotencyRetentionWorker.cs",
         "backend/src/Nuqla.Application/Common/IIdempotentCommand.cs",
         "backend/src/Nuqla.Application/Promotions/PromotionCatalogService.cs",
+        "backend/src/Nuqla.Contracts/WireValidator.cs",
         "backend/src/Nuqla.Domain/Authorization/ChangeProposal.cs",
         "backend/src/Nuqla.Domain/Safety/TripShareGrant.cs",
         "backend/src/Nuqla.Infrastructure/Administration/RiskReviewService.cs",
